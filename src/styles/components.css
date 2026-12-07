@@ -1289,18 +1289,19 @@
 
 .graph-tl-meta {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 .graph-tl-meta-left {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px 10px;
+  gap: 4px 10px;
   min-width: 0;
+  flex: 1 1 auto;
   font-size: 0.78rem;
   color: var(--ink-muted);
 }
@@ -1325,6 +1326,7 @@
 .graph-tl-link-btn {
   padding: 2px 7px;
   font-size: 0.77rem;
+  flex-shrink: 0;
 }
 
 .graph-tl-title-btn {
@@ -1360,10 +1362,10 @@
 }
 
 .graph-tl-link-item {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 8px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 2px 8px;
   font-size: 0.82rem;
 }
 
@@ -1380,7 +1382,6 @@
   align-items: baseline;
   gap: 5px;
   min-width: 0;
-  flex: 1 1 auto;
 }
 
 .graph-tl-target:hover {
@@ -1394,7 +1395,7 @@
 }
 
 .graph-tl-note {
-  flex-basis: 100%;
+  grid-column: 1 / -1;
   font-size: 0.78rem;
   color: var(--ink-muted);
   padding-left: 2px;
@@ -1413,7 +1414,7 @@
   color: var(--ink-muted);
   cursor: pointer;
   flex-shrink: 0;
-  margin-left: auto;
+  margin-top: -2px;
 }
 
 .graph-tl-unlink:hover {

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -161,14 +161,14 @@ function formatCardFooter(paper: Paper): string {
   const authorPart = formatAuthorsShort(paper.authors);
   const venuePart = paper.venue?.trim() || `${paper.year}`;
   const combined = `${authorPart} · ${venuePart}`;
-  return combined.length > 31 ? `${combined.slice(0, 30)}…` : combined;
+  return combined.length > 29 ? `${combined.slice(0, 28)}…` : combined;
 }
 
-const CARD_W = 224;
+const CARD_W = 208;
 const CARD_H = 86;
-const COL_GAP = 296;
+const COL_GAP = 272;
 const ROW_GAP = 26;
-const PAD_X = 48;
+const PAD_X = 28;
 
 export function CitationGraphView({
   papers,
@@ -199,6 +199,7 @@ export function CitationGraphView({
   const [connectNote, setConnectNote] = useState('');
 
   const canvasWrapRef = useRef<HTMLDivElement | null>(null);
+  const hasAutoFitRef = useRef(false);
   const panStateRef = useRef<{
     active: boolean;
     pointerId: number;
@@ -462,6 +463,21 @@ export function CitationGraphView({
 
     return { width, height, years, positions, routedEdges, getColX };
   }, [visiblePapers, visibleLinks, paperMap]);
+
+  useEffect(() => {
+    if (hasAutoFitRef.current || viewMode !== 'map') return;
+    const wrapWidth = canvasWrapRef.current?.clientWidth ?? 0;
+    if (wrapWidth >= 768 && layout.width > wrapWidth) {
+      hasAutoFitRef.current = true;
+      const fitted = Math.max(
+        0.78,
+        Math.min(1, Number(((wrapWidth - 8) / layout.width).toFixed(2))),
+      );
+      setZoom(fitted);
+    } else if (wrapWidth > 0) {
+      hasAutoFitRef.current = true;
+    }
+  }, [viewMode, layout.width]);
 
   const connectedToHovered = useMemo(() => {
     if (!hoveredId) return null;
@@ -977,7 +993,7 @@ export function CitationGraphView({
                 const palette = STATUS_NODE_COLORS[paper.status];
                 const isSelected = selectedPaperId === paper.id;
                 const isDimmed = Boolean(connectedToHovered && !connectedToHovered.has(paper.id));
-                const [line1, line2] = wrapTwoLines(paper.title, 28);
+                const [line1, line2] = wrapTwoLines(paper.title, 26);
                 const count = linkCountsByPaper.get(paper.id) ?? 0;
 
                 return (
@@ -1012,7 +1028,9 @@ export function CitationGraphView({
                       fill={isSelected ? 'var(--accent)' : 'var(--ink-muted)'}
                       fontFamily="var(--font-mono)"
                     >
-                      {paper.bibtexKey.slice(0, 17)}
+                      {paper.bibtexKey.length > 18
+                        ? `${paper.bibtexKey.slice(0, 17)}…`
+                        : paper.bibtexKey}
                     </text>
                     {count > 0 && (
                       <text
@@ -1231,7 +1249,6 @@ export function CitationGraphView({
                                   <span>{target.title}</span>
                                   <span className="mono graph-tl-target-yr">({target.year})</span>
                                 </button>
-                                {link.note && <span className="graph-tl-note">{link.note}</span>}
                                 <button
                                   type="button"
                                   className="graph-tl-unlink"
@@ -1240,6 +1257,7 @@ export function CitationGraphView({
                                 >
                                   <X size={13} />
                                 </button>
+                                {link.note && <span className="graph-tl-note">{link.note}</span>}
                               </div>
                             );
                           })}
@@ -1265,7 +1283,6 @@ export function CitationGraphView({
                                   <span>{source.title}</span>
                                   <span className="mono graph-tl-target-yr">({source.year})</span>
                                 </button>
-                                {link.note && <span className="graph-tl-note">{link.note}</span>}
                                 <button
                                   type="button"
                                   className="graph-tl-unlink"
@@ -1274,6 +1291,7 @@ export function CitationGraphView({
                                 >
                                   <X size={13} />
                                 </button>
+                                {link.note && <span className="graph-tl-note">{link.note}</span>}
                               </div>
                             );
                           })}
