@@ -734,12 +734,21 @@ export type CarouselSlide =
     };
 
 export function buildCarouselSlides(briefing: PaperBriefing): CarouselSlide[] {
+  const coverOverview =
+    briefing.gist &&
+    !textOverlaps(briefing.gist, briefing.hookHeadline) &&
+    !(briefing.metric && textOverlaps(briefing.gist, briefing.metric.label))
+      ? trimAtWordBoundary(briefing.gist, 145)
+      : !briefing.metric
+        ? briefing.gist
+        : undefined;
+
   const slides: CarouselSlide[] = [
     {
       kind: 'cover',
       heading: briefing.hookHeadline,
       metric: briefing.metric,
-      overview: !briefing.metric ? briefing.gist : undefined,
+      overview: coverOverview,
       swipeCta: briefing.compare ? 'Swipe for the breakdown' : 'Swipe to see how it works',
     },
   ];
@@ -766,12 +775,7 @@ export function buildCarouselSlides(briefing: PaperBriefing): CarouselSlide[] {
       startIndex: 0,
     });
   } else if (bullets.length > 0) {
-    const totalCharCount = bullets.reduce(
-      (sum, b) => sum + b.lead.length + b.text.length,
-      0,
-    );
-    const shouldSplitChunks =
-      bullets.length >= 4 || (bullets.length === 3 && totalCharCount > 275);
+    const shouldSplitChunks = bullets.length >= 4;
 
     if (!shouldSplitChunks) {
       slides.push({

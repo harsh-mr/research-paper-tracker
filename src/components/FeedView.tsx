@@ -158,8 +158,16 @@ function CarouselVideo({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [muted, setMuted] = useState(true);
   const [inView, setInView] = useState(false);
+  const [hasActivated, setHasActivated] = useState(isActiveSlide);
 
   useEffect(() => {
+    if (isActiveSlide) {
+      setHasActivated(true);
+    }
+  }, [isActiveSlide]);
+
+  useEffect(() => {
+    if (!hasActivated) return;
     const el = videoRef.current;
     if (!el || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(
@@ -172,7 +180,7 @@ function CarouselVideo({
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [hasActivated]);
 
   useEffect(() => {
     const el = videoRef.current;
@@ -192,15 +200,17 @@ function CarouselVideo({
           : 'post-video-stage'
       }
     >
-      <video
-        ref={videoRef}
-        src={src}
-        muted={muted}
-        loop
-        playsInline
-        preload={isActiveSlide ? 'auto' : 'metadata'}
-        aria-label={label}
-      />
+      {hasActivated && (
+        <video
+          ref={videoRef}
+          src={src}
+          muted={muted}
+          loop
+          playsInline
+          preload="auto"
+          aria-label={label}
+        />
+      )}
       <button
         type="button"
         className="post-video-mute"
@@ -258,9 +268,15 @@ export function FeedView({
   );
   const [tuneOpen, setTuneOpen] = useState<boolean>(false);
   const [pendingSignalCount, setPendingSignalCount] = useState<number>(0);
-  const [sessionSeenSnapshot, setSessionSeenSnapshot] = useState<
-    Record<string, { count: number; lastSeenAt: string }>
-  >(() => ({ ...tasteProfile.seenArxivIds }));
+  const [rankingSnapshot, setRankingSnapshot] = useState<{
+    tasteProfile: TasteProfile;
+    savedPapers: Paper[];
+    watches: RadarWatch[];
+  }>(() => ({
+    tasteProfile,
+    savedPapers: papers,
+    watches,
+  }));
 
   // Compare two papers side-by-side
   const [compareIds, setCompareIds] = useState<string[]>([]);
@@ -292,11 +308,19 @@ export function FeedView({
   const activeSlideRef = useRef<Record<string, number>>({});
   activeSlideRef.current = activeSlideById;
   const keyboardScrollUntilRef = useRef<number>(0);
+  const programmaticScrollUntilRef = useRef<Record<string, number>>({});
 
-  const latestSeenRef = useRef(tasteProfile.seenArxivIds);
-  latestSeenRef.current = tasteProfile.seenArxivIds;
-  const snapshotInitializedRef = useRef<boolean>(
-    Object.keys(tasteProfile.seenArxivIds).length > 0,
+  const latestTasteRef = useRef(tasteProfile);
+  latestTasteRef.current = tasteProfile;
+  const latestPapersRef = useRef(papers);
+  latestPapersRef.current = papers;
+  const latestWatchesRef = useRef(watches);
+  latestWatchesRef.current = watches;
+  const hasSessionActivityRef = useRef<boolean>(false);
+  const hydratedSnapshotSyncedRef = useRef<boolean>(
+    tasteProfile.interactionCount > 0 ||
+      Object.keys(tasteProfile.seenArxivIds).length > 0 ||
+      tasteProfile.preset !== 'balanced',
   );
   const seenSessionSetRef = useRef<Set<string>>(new Set());
   const swipeSignalSentRef = useRef<
@@ -308,15 +332,22 @@ export function FeedView({
   const dwellTimerMapRef = useRef<Map<string, number>>(new Map());
 
   useEffect(() => {
-    if (
-      !snapshotInitializedRef.current &&
-      pendingSignalCount === 0 &&
-      Object.keys(tasteProfile.seenArxivIds).length > 0
-    ) {
-      snapshotInitializedRef.current = true;
-      setSessionSeenSnapshot({ ...tasteProfile.seenArxivIds });
+    if (hydratedSnapshotSyncedRef.current || hasSessionActivityRef.current) {
+      return;
     }
-  }, [tasteProfile.seenArxivIds, pendingSignalCount]);
+    const hasPersistedTaste =
+      tasteProfile.interactionCount > 0 ||
+      Object.keys(tasteProfile.seenArxivIds).length > 0 ||
+      tasteProfile.preset !== 'balanced';
+    if (hasPersistedTaste) {
+      hydratedSnapshotSyncedRef.current = true;
+      setRankingSnapshot({
+        tasteProfile: { ...tasteProfile },
+        savedPapers: latestPapersRef.current,
+        watches: latestWatchesRef.current,
+      });
+    }
+  }, [tasteProfile]);
 
   useEffect(() => {
     if (!tuneOpen) return;
@@ -385,6 +416,7 @@ export function FeedView({
 
   const fireSignal = useCallback(
     (item: TrendingPaper, signal: TasteSignalKind) => {
+      hasSessionActivityRef.current = true;
       if (signal !== 'fast_skip' && signal !== 'mute') {
         interactedSessionRef.current.add(item.arxivId);
       }
@@ -420,7 +452,11 @@ export function FeedView({
   );
 
   const refreshForYouSnapshot = useCallback(() => {
-    setSessionSeenSnapshot({ ...latestSeenRef.current });
+    setRankingSnapshot({
+      tasteProfile: { ...latestTasteRef.current },
+      savedPapers: latestPapersRef.current,
+      watches: latestWatchesRef.current,
+    });
     setPendingSignalCount(0);
   }, []);
 
@@ -431,10 +467,15 @@ export function FeedView({
 
   const handlePresetChange = useCallback(
     (preset: TastePreset) => {
-      refreshForYouSnapshot();
+      setRankingSnapshot({
+        tasteProfile: { ...latestTasteRef.current, preset },
+        savedPapers: latestPapersRef.current,
+        watches: latestWatchesRef.current,
+      });
+      setPendingSignalCount(0);
       onSetTastePreset?.(preset);
     },
-    [refreshForYouSnapshot, onSetTastePreset],
+    [onSetTastePreset],
   );
 
   const handleResetTasteClick = useCallback(() => {
@@ -442,7 +483,11 @@ export function FeedView({
     swipeSignalSentRef.current.clear();
     interactedSessionRef.current.clear();
     fastSkipSentRef.current.clear();
-    setSessionSeenSnapshot({});
+    setRankingSnapshot({
+      tasteProfile: createDefaultTasteProfile(),
+      savedPapers: latestPapersRef.current,
+      watches: latestWatchesRef.current,
+    });
     setPendingSignalCount(0);
     onResetTaste?.();
     onNotify('Reset personalization taste profile');
@@ -452,6 +497,14 @@ export function FeedView({
     for (const id of tasteProfile.mutedArxivIds) {
       onUnmuteArxiv?.(id);
     }
+    setRankingSnapshot({
+      tasteProfile: {
+        ...latestTasteRef.current,
+        mutedArxivIds: [],
+      },
+      savedPapers: latestPapersRef.current,
+      watches: latestWatchesRef.current,
+    });
     onNotify('Restored hidden papers');
   }, [tasteProfile.mutedArxivIds, onUnmuteArxiv, onNotify]);
 
@@ -473,9 +526,17 @@ export function FeedView({
     [trackCounts],
   );
 
+  const mutedKey = tasteProfile.mutedArxivIds.join(',');
+
   const { visibleItems, reasonById } = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const reasons = new Map<string, string>();
+    const liveMutedSet = new Set(
+      mutedKey
+        .split(',')
+        .map((id) => id.toLowerCase().trim())
+        .filter(Boolean),
+    );
 
     if (focusedArxivId) {
       const target = items.filter(
@@ -513,13 +574,14 @@ export function FeedView({
       const ranked = rankForYouFeed({
         items,
         briefingsById,
-        tasteProfile,
-        savedPapers: papers,
-        watches,
-        sessionSeenSnapshot,
+        tasteProfile: rankingSnapshot.tasteProfile,
+        savedPapers: rankingSnapshot.savedPapers,
+        watches: rankingSnapshot.watches,
+        sessionSeenSnapshot: rankingSnapshot.tasteProfile.seenArxivIds,
       });
       const filtered: TrendingPaper[] = [];
       for (const entry of ranked) {
+        if (liveMutedSet.has(entry.item.arxivId.toLowerCase().trim())) continue;
         if (!matchesTrackAndSearch(entry.item)) continue;
         filtered.push(entry.item);
         if (entry.reason) {
@@ -529,12 +591,9 @@ export function FeedView({
       return { visibleItems: filtered, reasonById: reasons };
     }
 
-    const mutedSet = new Set(
-      tasteProfile.mutedArxivIds.map((id) => id.toLowerCase().trim()),
-    );
     const list = items.filter(
       (item) =>
-        !mutedSet.has(item.arxivId.toLowerCase().trim()) &&
+        !liveMutedSet.has(item.arxivId.toLowerCase().trim()) &&
         matchesTrackAndSearch(item),
     );
 
@@ -558,10 +617,8 @@ export function FeedView({
   }, [
     items,
     briefingsById,
-    tasteProfile,
-    papers,
-    watches,
-    sessionSeenSnapshot,
+    rankingSnapshot,
+    mutedKey,
     activeTrack,
     feedMode,
     searchQuery,
@@ -611,6 +668,7 @@ export function FeedView({
                     !seenSessionSetRef.current.has(id)
                   ) {
                     seenSessionSetRef.current.add(id);
+                    hasSessionActivityRef.current = true;
                     onMarkFeedSeenRef.current?.(id);
                   }
                 }, 2000);
@@ -637,6 +695,7 @@ export function FeedView({
             if (elapsed >= 2000) {
               if (!seenSessionSetRef.current.has(id)) {
                 seenSessionSetRef.current.add(id);
+                hasSessionActivityRef.current = true;
                 onMarkFeedSeenRef.current?.(id);
               }
             } else if (
@@ -801,6 +860,7 @@ export function FeedView({
 
   const scrollToCardSlide = useCallback(
     (arxivId: string, targetIdx: number) => {
+      programmaticScrollUntilRef.current[arxivId] = Date.now() + 450;
       setActiveSlideById((prev) =>
         prev[arxivId] === targetIdx ? prev : { ...prev, [arxivId]: targetIdx },
       );
@@ -1358,6 +1418,9 @@ export function FeedView({
                     }}
                     className="post-carousel-track"
                     onScroll={(e) => {
+                      if (Date.now() < (programmaticScrollUntilRef.current[item.arxivId] ?? 0)) {
+                        return;
+                      }
                       const track = e.currentTarget;
                       const width = track.clientWidth;
                       if (!width) return;

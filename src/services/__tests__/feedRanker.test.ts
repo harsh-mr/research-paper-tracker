@@ -80,7 +80,7 @@ describe('feedRanker Research Taste Engine', () => {
     });
 
     expect(ranked[0].item.arxivId).toBe('2612.00003');
-    expect(ranked[0].reason).toBe('Because you read Systems');
+    expect(ranked[0].reason).toBe('More in Systems');
   });
 
   it('cross-pollinates Saved Library + Radar watches and reacts to Builder/Radar presets', () => {
@@ -151,10 +151,10 @@ describe('feedRanker Research Taste Engine', () => {
       nowMs: Date.parse('2026-12-07T12:00:00Z'),
     });
     expect(rankedRadar.find((r) => r.item.arxivId === '2612.22222')?.reason).toBe(
-      'Matches "Consensus Watch" watch',
+      'Radar · Consensus Watch',
     );
     expect(rankedRadar.find((r) => r.item.arxivId === '2612.11111')?.reason).toBe(
-      'Similar to your library',
+      'Similar to Saved',
     );
 
     const profileBuilder = { ...createDefaultTasteProfile(), preset: 'builder' as const };

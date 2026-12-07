@@ -446,10 +446,14 @@ export function rankForYouFeed({
 
   const formatReason = (c: ScoredCandidate, isWildcard: boolean): string | undefined => {
     if (isWildcard) return 'Frontier pick';
-    if (c.matchedWatchName) return `Matches "${c.matchedWatchName}" watch`;
-    if (c.matchedLibrary) return 'Similar to your library';
+    if (c.matchedWatchName) {
+      return c.matchedWatchName.length <= 15
+        ? `Radar · ${c.matchedWatchName}`
+        : 'Radar match';
+    }
+    if (c.matchedLibrary) return 'Similar to Saved';
     if ((tasteProfile.topicWeights[c.item.topic] ?? 0) >= 6) {
-      return `Because you read ${c.item.topic}`;
+      return `More in ${c.item.topic}`;
     }
     if (c.stars >= 50) return `${formatCompactStars(c.stars)}★ Open Code`;
     return undefined;
