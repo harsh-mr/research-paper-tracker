@@ -8,6 +8,7 @@ const SHORTCUTS: Array<{ keys: string; description: string }> = [
   { keys: '/', description: 'Focus global search' },
   { keys: 'i', description: 'Open Import Paper modal' },
   { keys: 'j / k', description: 'Step next / previous card in Feed or Radar' },
+  { keys: '← / →', description: 'Step previous / next slide in active paper deck' },
   { keys: 's', description: 'Save focused card to Library' },
   { keys: 'l', description: 'Upvote / like focused paper in Feed' },
   { keys: 'x', description: 'Dismiss or restore focused Radar entry' },

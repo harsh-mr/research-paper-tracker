@@ -100,6 +100,83 @@ export interface PaperBullet {
   text: string;
 }
 
+export interface DeckCoverSlide {
+  type: 'cover';
+  tag: string;
+  heading: string;
+  metric?: {
+    value: string;
+    label: string;
+  };
+  readTime?: string;
+}
+
+export interface DeckBulletsSlide {
+  type: 'bullets';
+  tag: string;
+  heading: string;
+  bullets: Array<{
+    lead: string;
+    text: string;
+  }>;
+}
+
+export interface DeckCompareSlide {
+  type: 'compare';
+  tag: string;
+  heading: string;
+  before: {
+    label: string;
+    text: string;
+  };
+  after: {
+    label: string;
+    text: string;
+  };
+  takeaway?: string;
+}
+
+export interface DeckVisualSlide {
+  type: 'visual';
+  tag: string;
+  heading: string;
+  mediaUrl: string;
+  mediaKind: 'image' | 'video';
+  caption: string;
+}
+
+export interface DeckCatchSlide {
+  type: 'catch';
+  tag: string;
+  heading: string;
+  limitations: Array<{
+    lead: string;
+    text: string;
+  }>;
+  whyItMatters: string;
+}
+
+export type DeckSlide =
+  | DeckCoverSlide
+  | DeckBulletsSlide
+  | DeckCompareSlide
+  | DeckVisualSlide
+  | DeckCatchSlide;
+
+export interface PaperDeck {
+  arxivId: string;
+  generatedAt: string;
+  topic: string;
+  gist: string;
+  slides: DeckSlide[];
+}
+
+export interface DailyDecksFile {
+  version: 1;
+  updatedAt: string;
+  decks: Record<string, PaperDeck>;
+}
+
 export interface TrendingPaper {
   arxivId: string;
   title: string;
@@ -120,6 +197,7 @@ export interface TrendingPaper {
   pdfUrl: string;
   topic: string;
   bullets: PaperBullet[];
+  deck?: PaperDeck;
 }
 
 export interface WorkspaceState {

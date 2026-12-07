@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  AlertTriangle,
   ArrowDown,
   ArrowUp,
   Bookmark,
@@ -9,7 +10,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Code2,
-  Cpu,
+  Copy,
   ExternalLink,
   FileText,
   Flame,
@@ -19,7 +20,6 @@ import {
   RefreshCw,
   Share2,
   Sparkles,
-  TrendingUp,
   Volume2,
   VolumeX,
   X,
@@ -27,12 +27,13 @@ import {
 import {
   STATUS_LABELS,
   type Collection,
+  type DeckSlide,
   type Paper,
   type ReadingStatus,
   type TrendingPaper,
 } from '../types/paper';
 import { generateBibtexKey, paperToBibtex } from '../services/bibtex';
-import { buildOrderedMediaSlides } from '../services/trendingApi';
+import { buildFallbackDeck, getSlidePillLabel } from '../services/deckBuilder';
 import type { AddPaperOptions } from '../state/useTrackerStore';
 
 interface FeedViewProps {
@@ -78,6 +79,22 @@ function getInitials(name: string): string {
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
 }
 
+function getSearchableDeckText(item: TrendingPaper): string {
+  if (!item.deck) return '';
+  const parts: string[] = [item.deck.gist];
+  for (const s of item.deck.slides) {
+    parts.push(s.heading);
+    if (s.type === 'bullets') {
+      for (const b of s.bullets) parts.push(`${b.lead} ${b.text}`);
+    } else if (s.type === 'compare') {
+      parts.push(s.before.text, s.after.text);
+    } else if (s.type === 'catch') {
+      parts.push(s.whyItMatters);
+    }
+  }
+  return parts.join(' ').toLowerCase();
+}
+
 interface ReelCardProps {
   item: TrendingPaper;
   index: number;
@@ -89,8 +106,10 @@ interface ReelCardProps {
   onSave: (item: TrendingPaper) => void;
   onOpenDetails: (item: TrendingPaper) => void;
   onShare: (item: TrendingPaper) => void;
+  onCopyBibtex: (item: TrendingPaper) => void;
   onFilterKeyword: (kw: string) => void;
   registerRef: (arxivId: string, el: HTMLElement | null) => void;
+  registerSlideStepper: (arxivId: string, fn: ((delta: number) => void) | null) => void;
 }
 
 function ReelCard({
@@ -104,10 +123,13 @@ function ReelCard({
   onSave,
   onOpenDetails,
   onShare,
+  onCopyBibtex,
   onFilterKeyword,
   registerRef,
+  registerSlideStepper,
 }: ReelCardProps) {
-  const slides = useMemo(() => buildOrderedMediaSlides(item), [item]);
+  const deck = useMemo(() => item.deck ?? buildFallbackDeck(item), [item]);
+  const slides = deck.slides;
   const [slideIdx, setSlideIdx] = useState(0);
   const [muted, setMuted] = useState(true);
   const [playing, setPlaying] = useState(true);
@@ -116,9 +138,26 @@ function ReelCard({
 
   const cardRef = useRef<HTMLElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const safeSlideIdx = slideIdx < slides.length ? slideIdx : 0;
-  const activeSlide = slides[safeSlideIdx];
+  const activeSlide: DeckSlide | undefined = slides[safeSlideIdx];
+
+  const stepSlide = useCallback(
+    (delta: number) => {
+      if (slides.length <= 1) return;
+      setSlideIdx((prev) => {
+        const current = prev < slides.length ? prev : 0;
+        return (current + delta + slides.length) % slides.length;
+      });
+    },
+    [slides.length],
+  );
+
+  useEffect(() => {
+    registerSlideStepper(item.arxivId, stepSlide);
+    return () => registerSlideStepper(item.arxivId, null);
+  }, [item.arxivId, registerSlideStepper, stepSlide]);
 
   // Observe card visibility for video auto-play/pause & active stepper index
   useEffect(() => {
@@ -128,7 +167,7 @@ function ReelCard({
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          if (entry.isIntersecting && entry.intersectionRatio >= 0.55) {
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.5) {
             onVisible(item.arxivId);
             if (videoRef.current && playing) {
               void videoRef.current.play().catch(() => {});
@@ -138,12 +177,12 @@ function ReelCard({
           }
         }
       },
-      { threshold: [0.2, 0.55] },
+      { threshold: [0.2, 0.5] },
     );
 
     observer.observe(el);
     return () => observer.disconnect();
-  }, [item.arxivId, onVisible, playing]);
+  }, [item.arxivId, onVisible, playing, safeSlideIdx]);
 
   useEffect(() => {
     const vid = videoRef.current;
@@ -165,6 +204,7 @@ function ReelCard({
 
   const creatorName = item.orgName || item.authors[0] || 'arXiv Preprint';
   const totalLikes = item.upvotes + (isLiked ? 1 : 0);
+  const isVideoSlide = activeSlide?.type === 'visual' && activeSlide.mediaKind === 'video';
 
   return (
     <article
@@ -194,13 +234,18 @@ function ReelCard({
           <div className="reel-author-meta">
             <span className="reel-creator-name">{creatorName}</span>
             <span className="reel-subline tabular-nums">
-              {formatShortDate(item.publishedDate)} · {item.topic} ·{' '}
+              {formatShortDate(item.publishedDate)} · {deck.topic} ·{' '}
               <span className="mono">{item.arxivId}</span>
             </span>
           </div>
         </div>
 
         <div className="reel-header-badges">
+          {slides.length > 1 && (
+            <span className="deck-count-badge mono tabular-nums" title="Slides in this deck">
+              {slides.length} slides
+            </span>
+          )}
           {item.githubRepo && (
             <a
               href={item.githubRepo}
@@ -229,103 +274,269 @@ function ReelCard({
         </div>
       </div>
 
-      {/* 2. Hero Media Stage */}
-      <div className={`reel-media-stage ${activeSlide?.kind === 'video' ? 'video-stage' : ''}`}>
-        {activeSlide?.kind === 'video' ? (
-          <>
-            <video
-              ref={videoRef}
-              key={activeSlide.url}
-              src={activeSlide.url}
-              poster={item.thumbnailUrl}
-              className="reel-video"
-              playsInline
-              muted={muted}
-              loop
-              autoPlay={index === 0}
-              preload={isActiveCard || index === 0 ? 'auto' : 'none'}
-              onClick={togglePlay}
-            />
-            <span className="reel-media-badge">DEMO</span>
-            <div className="reel-video-controls">
-              <button
-                type="button"
-                className="reel-overlay-btn"
-                onClick={togglePlay}
-                aria-label={playing ? 'Pause demo video' : 'Play demo video'}
-              >
-                {playing ? <Pause size={14} strokeWidth={2} /> : <Play size={14} strokeWidth={2} />}
-              </button>
-              <button
-                type="button"
-                className="reel-overlay-btn"
-                onClick={() => setMuted((m) => !m)}
-                aria-label={muted ? 'Unmute video' : 'Mute video'}
-              >
-                {muted ? (
-                  <VolumeX size={14} strokeWidth={2} />
-                ) : (
-                  <Volume2 size={14} strokeWidth={2} />
-                )}
-              </button>
-            </div>
-          </>
-        ) : activeSlide && !brokenImages[activeSlide.url] ? (
-          <img
-            src={activeSlide.url}
-            alt={item.title}
-            className="reel-thumb"
-            loading={index < 3 ? 'eager' : 'lazy'}
-            onError={() =>
-              setBrokenImages((prev) => ({
-                ...prev,
-                [activeSlide.url]: true,
-              }))
-            }
-          />
-        ) : (
-          <div className="reel-media-fallback">
-            <span className="mono-chip">{item.topic}</span>
-            <div className="reel-fallback-title">{item.title}</div>
-            <span className="mono" style={{ fontSize: '0.8rem', color: 'var(--rail-muted)' }}>
-              arXiv:{item.arxivId}
-            </span>
-          </div>
+      {/* 2. Dynamic Multi-Slide Visual Deck Stage */}
+      <div
+        className={`deck-stage ${isVideoSlide ? 'is-video-slide' : ''}`}
+        onTouchStart={(e) => {
+          const touch = e.changedTouches[0];
+          touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+        }}
+        onTouchEnd={(e) => {
+          if (!touchStartRef.current || slides.length <= 1) return;
+          const touch = e.changedTouches[0];
+          const dx = touch.clientX - touchStartRef.current.x;
+          const dy = touch.clientY - touchStartRef.current.y;
+          touchStartRef.current = null;
+          if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+            stepSlide(dx < 0 ? 1 : -1);
+          }
+        }}
+      >
+        {slides.length > 1 && (
+          <span className="deck-slide-counter mono tabular-nums">
+            {safeSlideIdx + 1}/{slides.length}
+          </span>
         )}
 
+        <div className="deck-slide-body">
+          {activeSlide?.type === 'cover' && (
+            <div className="deck-cover-wrap">
+              <div className="deck-slide-meta-row">
+                <span className="mono-chip">{activeSlide.tag}</span>
+                {activeSlide.readTime && (
+                  <span className="mono deck-meta-note">{activeSlide.readTime} read</span>
+                )}
+              </div>
+
+              <h2 className="deck-cover-heading">{activeSlide.heading}</h2>
+
+              {activeSlide.metric && (
+                <div className="deck-metric-band">
+                  <span className="deck-metric-value mono tabular-nums">
+                    {activeSlide.metric.value}
+                  </span>
+                  <span className="deck-metric-label">{activeSlide.metric.label}</span>
+                </div>
+              )}
+
+              <button
+                type="button"
+                className="deck-official-title"
+                onClick={() => onOpenDetails(item)}
+                title="Open paper details and abstract"
+              >
+                {item.title}
+              </button>
+            </div>
+          )}
+
+          {activeSlide?.type === 'bullets' && (
+            <div className="deck-bullets-wrap">
+              <div className="deck-slide-meta-row">
+                <span className="mono-chip">{activeSlide.tag}</span>
+              </div>
+
+              <h2 className="deck-slide-heading">{activeSlide.heading}</h2>
+
+              <ol className="deck-bullet-list">
+                {activeSlide.bullets.map((b, bIdx) => (
+                  <li key={`${b.lead}-${bIdx}`} className="deck-bullet-item">
+                    <span className="deck-bullet-num mono tabular-nums" aria-hidden="true">
+                      {bIdx + 1}
+                    </span>
+                    <div className="deck-bullet-copy">
+                      <strong className="deck-bullet-lead">{b.lead}:</strong>{' '}
+                      <span>{b.text}</span>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+
+          {activeSlide?.type === 'compare' && (
+            <div className="deck-compare-wrap">
+              <div className="deck-slide-meta-row">
+                <span className="mono-chip">{activeSlide.tag}</span>
+              </div>
+
+              <h2 className="deck-slide-heading">{activeSlide.heading}</h2>
+
+              <div className="deck-compare-grid">
+                <div className="deck-compare-col is-before">
+                  <span className="deck-compare-label">{activeSlide.before.label}</span>
+                  <p className="deck-compare-text">{activeSlide.before.text}</p>
+                </div>
+                <div className="deck-compare-col is-after">
+                  <span className="deck-compare-label">{activeSlide.after.label}</span>
+                  <p className="deck-compare-text">{activeSlide.after.text}</p>
+                </div>
+              </div>
+
+              {activeSlide.takeaway && (
+                <p className="deck-punchline">{activeSlide.takeaway}</p>
+              )}
+            </div>
+          )}
+
+          {activeSlide?.type === 'visual' && (
+            <div className="deck-visual-wrap">
+              <div className="deck-slide-meta-row">
+                <span className="mono-chip">{activeSlide.tag}</span>
+              </div>
+
+              <h2 className="deck-slide-heading">{activeSlide.heading}</h2>
+
+              <div className="deck-visual-frame">
+                {activeSlide.mediaKind === 'video' ? (
+                  <>
+                    <video
+                      ref={videoRef}
+                      key={activeSlide.mediaUrl}
+                      src={activeSlide.mediaUrl}
+                      className="reel-video"
+                      playsInline
+                      muted={muted}
+                      loop
+                      autoPlay={index === 0 && isActiveCard}
+                      preload={isActiveCard || index === 0 ? 'auto' : 'none'}
+                      onClick={togglePlay}
+                    />
+                    <span className="reel-media-badge">DEMO</span>
+                    <div className="reel-video-controls">
+                      <button
+                        type="button"
+                        className="reel-overlay-btn"
+                        onClick={togglePlay}
+                        aria-label={playing ? 'Pause demo video' : 'Play demo video'}
+                      >
+                        {playing ? <Pause size={14} strokeWidth={2} /> : <Play size={14} strokeWidth={2} />}
+                      </button>
+                      <button
+                        type="button"
+                        className="reel-overlay-btn"
+                        onClick={() => setMuted((m) => !m)}
+                        aria-label={muted ? 'Unmute video' : 'Mute video'}
+                      >
+                        {muted ? (
+                          <VolumeX size={14} strokeWidth={2} />
+                        ) : (
+                          <Volume2 size={14} strokeWidth={2} />
+                        )}
+                      </button>
+                    </div>
+                  </>
+                ) : !brokenImages[activeSlide.mediaUrl] ? (
+                  <img
+                    src={activeSlide.mediaUrl}
+                    alt={activeSlide.caption || activeSlide.heading}
+                    className="deck-visual-img"
+                    loading={index < 2 ? 'eager' : 'lazy'}
+                    onError={() =>
+                      setBrokenImages((prev) => ({
+                        ...prev,
+                        [activeSlide.mediaUrl]: true,
+                      }))
+                    }
+                  />
+                ) : (
+                  <div className="deck-visual-fallback">
+                    <span className="mono-chip">{deck.topic}</span>
+                    <div className="deck-visual-fallback-title">{item.title}</div>
+                    <span className="mono deck-meta-note">arXiv:{item.arxivId}</span>
+                  </div>
+                )}
+              </div>
+
+              <p className="deck-visual-caption">{activeSlide.caption}</p>
+            </div>
+          )}
+
+          {activeSlide?.type === 'catch' && (
+            <div className="deck-catch-wrap">
+              <div className="deck-slide-meta-row">
+                <span className="deck-catch-chip">
+                  <AlertTriangle size={12} strokeWidth={2} />
+                  <span>{activeSlide.tag}</span>
+                </span>
+              </div>
+
+              <h2 className="deck-slide-heading">{activeSlide.heading}</h2>
+
+              <ul className="deck-catch-list">
+                {activeSlide.limitations.map((lim, lIdx) => (
+                  <li key={`${lim.lead}-${lIdx}`} className="deck-catch-item">
+                    <strong className="deck-bullet-lead">{lim.lead}:</strong>{' '}
+                    <span>{lim.text}</span>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="deck-why-box">
+                <strong>Why it matters:</strong> {activeSlide.whyItMatters}
+              </div>
+
+              <div className="deck-catch-actions">
+                <a
+                  href={item.pdfUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn-sm"
+                >
+                  <FileText size={13} strokeWidth={1.75} />
+                  <span>Read PDF</span>
+                </a>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => onCopyBibtex(item)}
+                >
+                  <Copy size={13} strokeWidth={1.75} />
+                  <span>Copy BibTeX</span>
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
         {slides.length > 1 && (
-          <>
+          <div className="deck-nav">
             <button
               type="button"
-              className="reel-carousel-btn left"
-              onClick={() => setSlideIdx((prev) => (prev - 1 + slides.length) % slides.length)}
-              aria-label="Previous media"
+              className="deck-nav-arrow"
+              onClick={() => stepSlide(-1)}
+              aria-label="Previous slide"
+              title="Previous slide (Left arrow)"
             >
               <ChevronLeft size={16} strokeWidth={2} />
             </button>
+
+            <div className="deck-pill-strip" role="tablist" aria-label="Paper deck slides">
+              {slides.map((s, idx) => (
+                <button
+                  key={`${s.type}-${idx}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={idx === safeSlideIdx}
+                  className={`deck-pill ${idx === safeSlideIdx ? 'active' : ''}`}
+                  onClick={() => setSlideIdx(idx)}
+                >
+                  <span className="mono tabular-nums">{idx + 1}</span>
+                  <span>{getSlidePillLabel(s, idx)}</span>
+                </button>
+              ))}
+            </div>
+
             <button
               type="button"
-              className="reel-carousel-btn right"
-              onClick={() => setSlideIdx((prev) => (prev + 1) % slides.length)}
-              aria-label="Next media"
+              className="deck-nav-arrow"
+              onClick={() => stepSlide(1)}
+              aria-label="Next slide"
+              title="Next slide (Right arrow)"
             >
               <ChevronRight size={16} strokeWidth={2} />
             </button>
-            <span className="reel-slide-counter mono">
-              {safeSlideIdx + 1}/{slides.length}
-            </span>
-            <div className="reel-dots" role="tablist" aria-label="Media slides">
-              {slides.map((s, idx) => (
-                <button
-                  key={s.url}
-                  type="button"
-                  className={`reel-dot ${idx === safeSlideIdx ? 'active' : ''}`}
-                  onClick={() => setSlideIdx(idx)}
-                  aria-label={`Slide ${idx + 1}`}
-                />
-              ))}
-            </div>
-          </>
+          </div>
         )}
       </div>
 
@@ -386,36 +597,11 @@ function ReelCard({
         </button>
       </div>
 
-      {/* 4. Punchy Title + 3 Ultra-Short Bullets */}
-      <div className="reel-body">
-        <h2 className="reel-title">
-          <button
-            type="button"
-            className="reel-title-btn"
-            onClick={() => onOpenDetails(item)}
-          >
-            {item.title}
-          </button>
-        </h2>
-
-        <ul className="reel-bullets">
-          {item.bullets.map((b) => (
-            <li key={b.kind} className="reel-bullet-item">
-              <span className="reel-bullet-icon" aria-hidden="true">
-                {b.kind === 'what' ? (
-                  <Sparkles size={14} strokeWidth={1.85} />
-                ) : b.kind === 'how' ? (
-                  <Cpu size={14} strokeWidth={1.85} />
-                ) : (
-                  <TrendingUp size={14} strokeWidth={1.85} />
-                )}
-              </span>
-              <span>
-                <strong className="reel-bullet-label">{b.label}:</strong> {b.text}
-              </span>
-            </li>
-          ))}
-        </ul>
+      {/* 4. Compact Instagram-Style Caption & Keywords */}
+      <div className="deck-caption-block">
+        <p className="deck-caption-text">
+          <strong>{creatorName}</strong> {deck.gist}
+        </p>
 
         <div className="reel-footer-strip">
           <div className="reel-keyword-row">
@@ -472,20 +658,29 @@ export function FeedView({
   const [saveCollectionId, setSaveCollectionId] = useState<string>('');
 
   const cardRefs = useRef<Map<string, HTMLElement>>(new Map());
+  const slideSteppersRef = useRef<Map<string, (delta: number) => void>>(new Map());
 
-  const registerRef = (arxivId: string, el: HTMLElement | null) => {
+  const registerRef = useCallback((arxivId: string, el: HTMLElement | null) => {
     if (el) cardRefs.current.set(arxivId, el);
     else cardRefs.current.delete(arxivId);
-  };
+  }, []);
+
+  const registerSlideStepper = useCallback(
+    (arxivId: string, fn: ((delta: number) => void) | null) => {
+      if (fn) slideSteppersRef.current.set(arxivId, fn);
+      else slideSteppersRef.current.delete(arxivId);
+    },
+    [],
+  );
 
   const visibleItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
 
     let list = items.filter((item) => {
       if (mode === 'demos') {
-        const slides = buildOrderedMediaSlides(item);
-        const hasMedia = item.mediaUrls.length > 0 || slides[0]?.kind === 'video';
-        if (!hasMedia) return false;
+        const hasAuthorMedia = item.mediaUrls.length > 0;
+        const hasDeckVisual = item.deck?.slides.some((s) => s.type === 'visual') ?? false;
+        if (!hasAuthorMedia && !hasDeckVisual) return false;
       }
       if (mode === 'code' && !item.githubRepo) return false;
       if (topic !== 'All' && item.topic !== topic) return false;
@@ -496,14 +691,18 @@ export function FeedView({
         item.arxivId.toLowerCase().includes(q) ||
         (item.orgName?.toLowerCase().includes(q) ?? false) ||
         item.authors.some((a) => a.toLowerCase().includes(q)) ||
-        item.aiKeywords.some((k) => k.toLowerCase().includes(q))
+        item.aiKeywords.some((k) => k.toLowerCase().includes(q)) ||
+        getSearchableDeckText(item).includes(q)
       );
     });
 
     if (mode === 'latest') {
       list = [...list].sort((a, b) => b.publishedDate.localeCompare(a.publishedDate));
     } else {
-      list = [...list].sort((a, b) => b.upvotes - a.upvotes);
+      list = [...list].sort(
+        (a, b) =>
+          Number(Boolean(b.deck)) - Number(Boolean(a.deck)) || b.upvotes - a.upvotes,
+      );
     }
 
     return list;
@@ -581,7 +780,7 @@ export function FeedView({
     onNotify(`Copied BibTeX for arXiv:${item.arxivId}`);
   };
 
-  // Keyboard shortcuts inside Feed (j/k step, s save, l like, o open details)
+  // Keyboard shortcuts inside Feed (j/k step cards, ArrowLeft/Right step slides, s save, l like, o open details)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (isModalOpen) return;
@@ -606,7 +805,19 @@ export function FeedView({
         stepCard(-1);
       } else if (activeIdx >= 0 && activeIdx < visibleItems.length) {
         const current = visibleItems[activeIdx];
-        if (e.key === 's') {
+        if (e.key === 'ArrowRight') {
+          const stepper = slideSteppersRef.current.get(current.arxivId);
+          if (stepper) {
+            e.preventDefault();
+            stepper(1);
+          }
+        } else if (e.key === 'ArrowLeft') {
+          const stepper = slideSteppersRef.current.get(current.arxivId);
+          if (stepper) {
+            e.preventDefault();
+            stepper(-1);
+          }
+        } else if (e.key === 's') {
           e.preventDefault();
           handleSaveOrOpen(current);
         } else if (e.key === 'l') {
@@ -622,6 +833,26 @@ export function FeedView({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   });
+
+  const previewTakeaways = useMemo(() => {
+    if (!previewItem) return [];
+    if (previewItem.deck) {
+      const itemsList: Array<{ label: string; text: string }> = [];
+      for (const slide of previewItem.deck.slides) {
+        if (slide.type === 'bullets') {
+          for (const b of slide.bullets) {
+            itemsList.push({ label: b.lead, text: b.text });
+          }
+        } else if (slide.type === 'catch') {
+          for (const lim of slide.limitations) {
+            itemsList.push({ label: lim.lead, text: lim.text });
+          }
+        }
+      }
+      if (itemsList.length > 0) return itemsList;
+    }
+    return previewItem.bullets.map((b) => ({ label: b.label, text: b.text }));
+  }, [previewItem]);
 
   return (
     <div style={{ display: 'flex', height: '100%', minHeight: 0, width: '100%' }}>
@@ -645,7 +876,7 @@ export function FeedView({
                 onClick={() => setMode('demos')}
               >
                 <Play size={13} strokeWidth={1.85} />
-                <span>Demos</span>
+                <span>Figures &amp; Demos</span>
               </button>
               <button
                 type="button"
@@ -705,7 +936,6 @@ export function FeedView({
                   <div className="skeleton-box" />
                   <div className="skeleton-line" style={{ width: '85%', height: 20 }} />
                   <div className="skeleton-line" style={{ width: '74%', height: 14 }} />
-                  <div className="skeleton-line" style={{ width: '68%', height: 14 }} />
                 </div>
               ))}
             </div>
@@ -751,8 +981,10 @@ export function FeedView({
                   onSave={handleSaveOrOpen}
                   onOpenDetails={handleOpenDetails}
                   onShare={handleShare}
+                  onCopyBibtex={copyItemBibtex}
                   onFilterKeyword={(kw) => onSearchChange(kw)}
                   registerRef={registerRef}
+                  registerSlideStepper={registerSlideStepper}
                 />
               ))}
             </div>
@@ -909,8 +1141,8 @@ export function FeedView({
             <section>
               <h3 className="detail-section-title">Key Takeaways</h3>
               <ul className="reel-bullets">
-                {previewItem.bullets.map((b) => (
-                  <li key={b.kind} className="reel-bullet-item">
+                {previewTakeaways.map((b, bIdx) => (
+                  <li key={`${b.label}-${bIdx}`} className="reel-bullet-item">
                     <strong className="reel-bullet-label">{b.label}:</strong>
                     <span>{b.text}</span>
                   </li>

@@ -1,4 +1,5 @@
-import type { TrendingPaper } from '../types/paper';
+import type { PaperDeck, TrendingPaper } from '../types/paper';
+import { ALLOWED_DECK_TOPICS, parseDailyDecksResponse } from './deckBuilder';
 import { distillThreeBullets, inferTopic, stripLatex } from './paperSummary';
 
 const SUPPORTED_MEDIA_RE = /\.(mp4|webm|png|jpe?g|webp|gif)(\?.*)?$/i;
@@ -189,4 +190,39 @@ export async function fetchTrendingPapers(limit = 40): Promise<TrendingPaper[]> 
 
   const raw: unknown = await res.json();
   return normalizeDailyPapersResponse(raw);
+}
+
+const VALID_TOPICS = new Set<string>(ALLOWED_DECK_TOPICS);
+
+export async function fetchCuratedDecks(): Promise<Record<string, PaperDeck>> {
+  try {
+    const res = await fetch('/api/decks', {
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) return {};
+    const raw: unknown = await res.json();
+    return parseDailyDecksResponse(raw);
+  } catch {
+    return {};
+  }
+}
+
+export function mergeCuratedDecks(
+  items: TrendingPaper[],
+  decks: Record<string, PaperDeck>,
+): TrendingPaper[] {
+  const deckByLowerId = new Map<string, PaperDeck>();
+  for (const [key, deck] of Object.entries(decks)) {
+    deckByLowerId.set((deck.arxivId || key).trim().toLowerCase(), deck);
+  }
+
+  return items.map((item) => {
+    const match = deckByLowerId.get(item.arxivId.trim().toLowerCase());
+    if (!match) return item;
+    return {
+      ...item,
+      topic: VALID_TOPICS.has(match.topic) ? match.topic : item.topic,
+      deck: match,
+    };
+  });
 }

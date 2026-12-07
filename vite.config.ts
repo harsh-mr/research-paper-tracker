@@ -1,7 +1,31 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { extractMetadataFromHtml, validateExternalHttpsUrl } from './shared/metaParser.ts';
+
+function devDecksPlugin(): Plugin {
+  return {
+    name: 'offprint-dev-decks',
+    configureServer(server) {
+      server.middlewares.use('/api/decks', (_req, res) => {
+        res.statusCode = 200;
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        try {
+          const decksPath = path.resolve(process.cwd(), 'data/daily-decks.json');
+          if (fs.existsSync(decksPath)) {
+            res.end(fs.readFileSync(decksPath, 'utf8'));
+            return;
+          }
+        } catch {
+          // fall through to empty payload
+        }
+        res.end(JSON.stringify({ version: 1, updatedAt: '', decks: {} }));
+      });
+    },
+  };
+}
 
 function devFetchMetaPlugin(): Plugin {
   return {
@@ -59,7 +83,7 @@ function devFetchMetaPlugin(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), devFetchMetaPlugin()],
+  plugins: [react(), devDecksPlugin(), devFetchMetaPlugin()],
   server: {
     proxy: {
       '/api/arxiv': {

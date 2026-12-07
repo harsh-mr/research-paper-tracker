@@ -17,7 +17,7 @@ Self-hosted via Fontsource (`src/main.tsx`): `Source Sans 3 Variable` (`--font-s
 ## Layout
 
 - Fixed `248px` left rail collapsing to mobile drawer `<1024px`, plus 5-tab mobile bottom bar `<768px`.
-- Visual Paper Feed centered at `650px` (`16:10` hero media stage, carousels, 3-bullet summaries, desktop card stepper).
+- Dynamic Paper Deck Feed centered at `650px` (variable `cover` / `bullets` / `compare` / `visual` / `catch` slides, touch & pill navigation, desktop card stepper).
 - `.main-scroll` container query (`workspace`) reflows `<820px` alongside open `540px` `PaperDetailPane`.
 - **Signature Monospace Index Gutter**: `.index-gutter` (`124–132px`) aligns ID, category, and ISO date across Radar and Library rows.
 

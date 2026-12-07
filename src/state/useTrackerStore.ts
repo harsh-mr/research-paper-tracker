@@ -19,7 +19,11 @@ import type {
 import { createInitialWorkspaceState } from '../data/seedData';
 import { generateBibtexKey } from '../services/bibtex';
 import { fetchWatchEntries, type FetchedPaperDraft } from '../services/paperApis';
-import { fetchTrendingPapers } from '../services/trendingApi';
+import {
+  fetchCuratedDecks,
+  fetchTrendingPapers,
+  mergeCuratedDecks,
+} from '../services/trendingApi';
 import { loadWorkspace, saveWorkspace } from '../services/storage';
 
 export interface ToastMessage {
@@ -128,8 +132,8 @@ export function useTrackerStore() {
     setTrendingLoading(true);
     setTrendingError('');
     try {
-      const list = await fetchTrendingPapers(40);
-      setTrendingPapers(list);
+      const [list, decks] = await Promise.all([fetchTrendingPapers(40), fetchCuratedDecks()]);
+      setTrendingPapers(mergeCuratedDecks(list, decks));
     } catch (err) {
       setTrendingError(err instanceof Error ? err.message : 'Unable to fetch visual feed.');
     } finally {
@@ -466,11 +470,53 @@ export function useTrackerStore() {
         ...(options.tags ?? []),
       ];
 
-      const takeaways: Takeaway[] = item.bullets.map((b) => ({
-        id: makeId('tk'),
-        category: b.kind === 'what' ? 'method' : 'finding',
-        text: `${b.label}: ${b.text}`,
-      }));
+      let takeaways: Takeaway[];
+      if (item.deck) {
+        const extracted: Takeaway[] = [];
+        for (const slide of item.deck.slides) {
+          if (slide.type === 'bullets') {
+            for (const b of slide.bullets) {
+              extracted.push({
+                id: makeId('tk'),
+                category: 'finding',
+                text: `${b.lead}: ${b.text}`,
+              });
+            }
+          } else if (slide.type === 'compare') {
+            extracted.push({
+              id: makeId('tk'),
+              category: 'method',
+              text: `${slide.after.label}: ${slide.after.text}`,
+            });
+          } else if (slide.type === 'catch') {
+            for (const lim of slide.limitations) {
+              extracted.push({
+                id: makeId('tk'),
+                category: 'limitation',
+                text: `${lim.lead}: ${lim.text}`,
+              });
+            }
+            extracted.push({
+              id: makeId('tk'),
+              category: 'finding',
+              text: `Why it matters: ${slide.whyItMatters}`,
+            });
+          }
+        }
+        takeaways = extracted.length > 0
+          ? extracted
+          : item.bullets.map((b) => ({
+              id: makeId('tk'),
+              category: b.kind === 'what' ? 'method' : 'finding',
+              text: `${b.label}: ${b.text}`,
+            }));
+      } else {
+        takeaways = item.bullets.map((b) => ({
+          id: makeId('tk'),
+          category: b.kind === 'what' ? 'method' : 'finding',
+          text: `${b.label}: ${b.text}`,
+        }));
+      }
 
       const notes = item.githubRepo
         ? `## Code & Resources\n\n- GitHub repository: ${item.githubRepo}\n- arXiv PDF: ${item.pdfUrl}\n`
@@ -493,7 +539,7 @@ export function useTrackerStore() {
         {
           ...options,
           tags: autoTags,
-          summary: options.summary ?? item.aiSummary ?? item.bullets[0]?.text ?? '',
+          summary: options.summary ?? item.deck?.gist ?? item.aiSummary ?? item.bullets[0]?.text ?? '',
           takeaways: options.takeaways ?? takeaways,
           notes: options.notes ?? notes,
         },
