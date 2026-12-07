@@ -161,6 +161,15 @@ export function isValidPaperDeck(raw: unknown): raw is PaperDeck {
   ) {
     return false;
   }
+  if (d.builder !== undefined) {
+    if (!d.builder || typeof d.builder !== 'object' || Array.isArray(d.builder)) {
+      return false;
+    }
+    const b = d.builder as Record<string, unknown>;
+    for (const k of ['code', 'scope', 'baseline', 'catch']) {
+      if (b[k] !== undefined && typeof b[k] !== 'string') return false;
+    }
+  }
   if (!Array.isArray(d.slides) || d.slides.length < 2 || d.slides.length > 7) {
     return false;
   }
@@ -267,4 +276,172 @@ export function getSlidePillLabel(slide: DeckSlide, _index: number): string {
     default:
       return 'Slide';
   }
+}
+
+export interface PaperBriefing {
+  hookHeadline: string;
+  metric?: {
+    value: string;
+    label: string;
+  };
+  gist: string;
+  glanceBullets: Array<{
+    lead: string;
+    text: string;
+  }>;
+  compare?: {
+    heading: string;
+    before: { label: string; text: string };
+    after: { label: string; text: string };
+    takeaway?: string;
+  };
+  visuals: Array<{
+    tag: string;
+    heading: string;
+    mediaUrl: string;
+    mediaKind: 'image' | 'video';
+    caption: string;
+  }>;
+  limitations: Array<{
+    lead: string;
+    text: string;
+  }>;
+  whyItMatters: string;
+  builder: {
+    code: string;
+    scope: string;
+    baseline: string;
+    catch: string;
+  };
+}
+
+function formatCompactStars(n: number): string {
+  if (n >= 1000) return `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k`;
+  return String(n);
+}
+
+export function extractPaperBriefing(item: TrendingPaper): PaperBriefing {
+  const deck = item.deck ?? buildFallbackDeck(item);
+
+  const coverSlide = deck.slides.find(
+    (s): s is DeckCoverSlide => s.type === 'cover',
+  );
+  const bulletsSlide = deck.slides.find(
+    (s): s is DeckBulletsSlide => s.type === 'bullets',
+  );
+  const compareSlide = deck.slides.find(
+    (s): s is DeckCompareSlide => s.type === 'compare',
+  );
+  const catchSlide = deck.slides.find(
+    (s): s is DeckCatchSlide => s.type === 'catch',
+  );
+
+  const hookHeadline = coverSlide?.heading.trim() || item.title;
+  const metric = coverSlide?.metric;
+  const gist = deck.gist.trim() || item.aiSummary?.trim() || item.title;
+
+  let glanceBullets: Array<{ lead: string; text: string }> = [];
+  if (bulletsSlide && bulletsSlide.bullets.length > 0) {
+    glanceBullets = bulletsSlide.bullets.slice(0, 3);
+  } else if (compareSlide) {
+    glanceBullets = [
+      { lead: compareSlide.before.label, text: compareSlide.before.text },
+      { lead: compareSlide.after.label, text: compareSlide.after.text },
+    ];
+  } else {
+    glanceBullets = item.bullets.slice(0, 3).map((b) => ({
+      lead: b.label,
+      text: b.text,
+    }));
+  }
+
+  // Collect clean visuals from deck.slides + any unused author mediaUrls (videos first, NEVER thumbnailUrl)
+  const rawVisuals: DeckVisualSlide[] = [];
+  const seenUrls = new Set<string>();
+
+  for (const s of deck.slides) {
+    if (s.type === 'visual' && isCleanMediaUrl(s.mediaUrl) && s.mediaUrl !== item.thumbnailUrl) {
+      if (!seenUrls.has(s.mediaUrl)) {
+        seenUrls.add(s.mediaUrl);
+        rawVisuals.push(s);
+      }
+    }
+  }
+
+  for (const u of item.mediaUrls) {
+    if (isCleanMediaUrl(u) && u !== item.thumbnailUrl && !seenUrls.has(u)) {
+      seenUrls.add(u);
+      const isVid = isVideoMediaUrl(u);
+      rawVisuals.push({
+        type: 'visual',
+        tag: isVid ? 'Author Demo' : 'Paper Visual',
+        heading: isVid ? 'Demo clip from the authors' : 'Visual from the paper',
+        mediaUrl: u,
+        mediaKind: isVid ? 'video' : 'image',
+        caption: gist,
+      });
+    }
+  }
+
+  const orderedVisuals = [
+    ...rawVisuals.filter((v) => v.mediaKind === 'video'),
+    ...rawVisuals.filter((v) => v.mediaKind === 'image'),
+  ].map((v) => ({
+    tag: v.tag,
+    heading: v.heading,
+    mediaUrl: v.mediaUrl,
+    mediaKind: v.mediaKind,
+    caption: v.caption,
+  }));
+
+  const limitations = catchSlide?.limitations ?? [];
+  const whyItMatters = catchSlide?.whyItMatters || gist;
+
+  const customBuilder = item.deck?.builder;
+  const code =
+    customBuilder?.code?.trim() ||
+    (item.githubRepo
+      ? item.githubStars && item.githubStars > 0
+        ? `Open on GitHub (${formatCompactStars(item.githubStars)}★)`
+        : 'Open repo on GitHub'
+      : 'Paper only (no repo linked)');
+
+  const scope =
+    customBuilder?.scope?.trim() ||
+    (item.orgName ? `${item.orgName} · ${item.topic}` : item.topic);
+
+  const baseline =
+    customBuilder?.baseline?.trim() ||
+    (metric
+      ? `${metric.value} — ${metric.label}`
+      : compareSlide?.takeaway?.trim() || gist);
+
+  const mainCatch =
+    customBuilder?.catch?.trim() ||
+    limitations[0]?.lead ||
+    'Preprint — independent reproduction pending';
+
+  return {
+    hookHeadline,
+    metric,
+    gist,
+    glanceBullets,
+    compare: compareSlide
+      ? {
+          heading: compareSlide.heading,
+          before: compareSlide.before,
+          after: compareSlide.after,
+          takeaway: compareSlide.takeaway,
+        }
+      : undefined,
+    visuals: orderedVisuals,
+    limitations,
+    whyItMatters,
+    builder: {
+      code,
+      scope,
+      baseline,
+      catch: mainCatch,
+    },
+  };
 }

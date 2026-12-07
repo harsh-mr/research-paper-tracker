@@ -4,61 +4,78 @@ interface KeyboardHelpModalProps {
   onClose: () => void;
 }
 
-const SHORTCUTS: Array<{ keys: string; description: string }> = [
-  { keys: '/', description: 'Focus global search' },
-  { keys: 'i', description: 'Open Import Paper modal' },
-  { keys: 'j / k', description: 'Step next / previous card in Feed or Radar' },
-  { keys: '← / →', description: 'Step previous / next slide in active paper deck' },
-  { keys: 's', description: 'Save focused card to Library' },
-  { keys: 'l', description: 'Upvote / like focused paper in Feed' },
-  { keys: 'x', description: 'Dismiss or restore focused Radar entry' },
-  { keys: 'o / Enter', description: 'Open paper preview or detail pane' },
-  { keys: 'p', description: 'Open PDF of focused Radar entry' },
-  { keys: 'Esc', description: 'Close active modal or detail pane' },
-  { keys: '?', description: 'Toggle keyboard shortcuts help' },
+const SHORTCUTS = [
+  { keys: '/', desc: 'Focus global paper search' },
+  { keys: 'i', desc: 'Open Import Paper modal' },
+  { keys: 'j / k', desc: 'Scroll to next / previous briefing or Radar entry' },
+  { keys: 'o', desc: 'Open Go Deeper drawer (Builder specs, visuals, source)' },
+  { keys: 'c', desc: 'Stage paper for Side-by-Side SOTA Compare' },
+  { keys: 's', desc: 'Save focused paper to your Reading Queue' },
+  { keys: 'l', desc: 'Toggle like on focused paper' },
+  { keys: 'x', desc: 'Dismiss focused Radar entry (Radar view)' },
+  { keys: 'Esc', desc: 'Close lightbox, drawer, detail pane, or active modal' },
+  { keys: '?', desc: 'Toggle keyboard shortcuts dialog' },
 ];
 
 export function KeyboardHelpModal({ onClose }: KeyboardHelpModalProps) {
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="kbd-modal-title">
-      <div className="modal-card" style={{ maxWidth: 460 }}>
+    <div
+      className="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="kbd-modal-title"
+      onClick={onClose}
+    >
+      <div className="modal-card" style={{ maxWidth: 460 }} onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <h2 id="kbd-modal-title" className="modal-title">
             Keyboard Shortcuts
           </h2>
-          <button
-            type="button"
-            className="btn btn-icon btn-ghost"
-            onClick={onClose}
-            aria-label="Close shortcuts dialog"
-          >
-            <X size={17} strokeWidth={1.75} />
+          <button type="button" className="btn-icon" onClick={onClose} aria-label="Close">
+            <X size={16} />
           </button>
         </div>
 
-        <div className="modal-body" style={{ gap: 8 }}>
-          {SHORTCUTS.map((item) => (
-            <div
-              key={item.keys}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '7px 0',
-                borderBottom: '1px solid var(--border)',
-              }}
-            >
-              <span style={{ fontSize: '0.88rem', color: 'var(--ink)' }}>{item.description}</span>
-              <kbd className="kbd-hint" style={{ fontSize: '0.78rem', padding: '2px 7px' }}>
-                {item.keys}
-              </kbd>
-            </div>
-          ))}
+        <div className="modal-body">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {SHORTCUTS.map((item) => (
+              <div
+                key={item.keys}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 14,
+                  paddingBottom: 8,
+                  borderBottom: '1px solid var(--border)',
+                }}
+              >
+                <span style={{ fontSize: '0.88rem', color: 'var(--ink-secondary)' }}>
+                  {item.desc}
+                </span>
+                <kbd
+                  style={{
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: '0.78rem',
+                    fontWeight: 600,
+                    background: 'var(--surface-subtle)',
+                    border: '1px solid var(--border-strong)',
+                    borderRadius: 4,
+                    padding: '2px 7px',
+                    color: 'var(--ink)',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {item.keys}
+                </kbd>
+              </div>
+            ))}
+          </div>
         </div>
 
         <div className="modal-footer">
-          <button type="button" className="btn btn-primary" onClick={onClose}>
-            Close
+          <button type="button" className="btn btn-primary btn-sm" onClick={onClose}>
+            Done
           </button>
         </div>
       </div>

@@ -23,9 +23,10 @@ export function ToastStack({ toasts, onDismiss }: ToastStackProps) {
                 type="button"
                 className="btn btn-sm"
                 style={{
-                  background: 'rgba(255,255,255,0.14)',
-                  borderColor: 'rgba(255,255,255,0.28)',
-                  color: '#ffffff',
+                  background: 'transparent',
+                  borderColor: 'currentColor',
+                  color: 'inherit',
+                  opacity: 0.92,
                 }}
                 onClick={() => {
                   toast.onAction?.();
@@ -40,7 +41,7 @@ export function ToastStack({ toasts, onDismiss }: ToastStackProps) {
               className="rail-icon-btn"
               onClick={() => onDismiss(toast.id)}
               aria-label="Dismiss notification"
-              style={{ color: '#ebf1f4' }}
+              style={{ color: 'inherit' }}
             >
               <X size={14} strokeWidth={1.75} />
             </button>

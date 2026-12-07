@@ -622,7 +622,7 @@ export function PaperDetailPane({
                         refY="3.5"
                         orient="auto"
                       >
-                        <path d="M0,0 L7,3.5 L0,7 Z" fill="#0B707B" />
+                        <path d="M0,0 L7,3.5 L0,7 Z" fill="var(--accent)" />
                       </marker>
                     </defs>
 
@@ -635,12 +635,12 @@ export function PaperDetailPane({
                           <path
                             d={`M 122 ${y} C 155 ${y}, 160 95, 185 95`}
                             fill="none"
-                            stroke="#526673"
+                            stroke="var(--ink-muted)"
                             strokeWidth="1.5"
                             markerEnd="url(#mini-arrow)"
                           />
-                          <rect x="10" y={y - 13} width="112" height="26" rx="4" fill="#ffffff" stroke="#b4c4cd" />
-                          <text x="16" y={y + 4} fontSize="10.5" fill="#132028" fontFamily="var(--font-mono)">
+                          <rect x="10" y={y - 13} width="112" height="26" rx="4" fill="var(--surface)" stroke="var(--border-strong)" />
+                          <text x="16" y={y + 4} fontSize="10.5" fill="var(--ink)" fontFamily="var(--font-mono)">
                             {src.bibtexKey.slice(0, 14)}
                           </text>
                         </g>
@@ -656,26 +656,26 @@ export function PaperDetailPane({
                           <path
                             d={`M 275 95 C 300 95, 305 ${y}, 338 ${y}`}
                             fill="none"
-                            stroke="#0B707B"
+                            stroke="var(--accent)"
                             strokeWidth="1.5"
                             markerEnd="url(#mini-arrow)"
                           />
-                          <rect x="338" y={y - 13} width="112" height="26" rx="4" fill="#ffffff" stroke="#b4c4cd" />
-                          <text x="344" y={y + 4} fontSize="10.5" fill="#132028" fontFamily="var(--font-mono)">
+                          <rect x="338" y={y - 13} width="112" height="26" rx="4" fill="var(--surface)" stroke="var(--border-strong)" />
+                          <text x="344" y={y + 4} fontSize="10.5" fill="var(--ink)" fontFamily="var(--font-mono)">
                             {dst.bibtexKey.slice(0, 14)}
                           </text>
                         </g>
                       );
                     })}
 
-                    <rect x="185" y="76" width="90" height="38" rx="5" fill="#11222C" />
+                    <rect x="185" y="76" width="90" height="38" rx="5" fill="var(--rail-bg)" stroke="var(--rail-border)" />
                     <text
                       x="230"
                       y="99"
                       textAnchor="middle"
                       fontSize="11"
                       fontWeight="600"
-                      fill="#EBF1F4"
+                      fill="var(--rail-ink)"
                       fontFamily="var(--font-mono)"
                     >
                       {paper.bibtexKey.slice(0, 12)}

@@ -1,27 +1,26 @@
-# Design System — Offprint
+# Offprint — Design System (v2)
 
-**Archival Observatory / Visual Monograph** (Operate mode): mineral alabaster workspace paired with a Prussian slate rail, centered visual paper cards, and tabular index discipline.
+**Aesthetic:** *Archival Stone & Signal Vermilion* — paper-first editorial typography engineered for rapid 2-second vertical scanning (`GlanceCard`) paired with engineering depth (`Go Deeper` + `Side-by-Side SOTA Compare`).
 
-## Colors
+## Color Tokens (`src/styles/tokens.css`)
 
-Tokens in `src/styles/tokens.css`:
-- **Rail**: `--rail-bg: #11222c`, `--rail-surface: #182f3d`, `--rail-ink: #ebf1f4`, `--rail-muted: #9eb7c5`, `--rail-accent: #45c4d4`
-- **Workspace**: `--canvas: #f3f6f7`, `--surface: #ffffff`, `--surface-subtle: #edf2f4`, `--border: #d5dfe4`, `--ink: #132028`, `--ink-secondary: #3f5360`, `--ink-muted: #526673`
-- **Accent**: `--accent: #0b707b`, `--accent-hover: #085962`, `--accent-soft: #e2f3f5`
-- **Status**: `to_read` `#1b5391`/`#ebf3fc`, `reading` `#0a646e`/`#e2f4f6`, `skimmed` `#7d4f07`/`#fdf2dc`, `done` `#18603b`/`#e5f4ec`; like `#b03624`/`#fdece9`; `--star-gold: #c4831d`.
+| Role | Light (`[data-theme="light"]`) | Dark (`[data-theme="dark"]`) |
+| --- | --- | --- |
+| Canvas | `#f6f5f0` (Archival Stone) | `#0e0f11` (Matte Carbon) |
+| Surface | `#ffffff` | `#15171a` |
+| Subtle Surface / Hover | `#eeece4` / `#e5e2d7` | `#1d2025` / `#252930` |
+| Hairline Border | `#ddd9ce` / `#bdb8a9` | `#282b31` / `#3c414b` |
+| Primary Ink / Secondary / Muted | `#141413` / `#3f3e39` / `#65635b` | `#f3f2ec` / `#c8c6bc` / `#939188` |
+| Accent (`--accent`) | `#d64218` (Signal Vermilion) | `#ff6a3d` |
+| Dark Anchor (`--rail-bg`) | `#16171a` | `#0b0c0e` |
 
-## Typography
+- **Exhibition Plates (`.exhibition-plate`):** Always rendered on matte `#ffffff` regardless of theme so black-line arXiv architecture diagrams and plots stay legible in Dark Mode.
+- **No Raw Page-1 PDF PNGs:** `cdn-thumbnails.huggingface.co` thumbnails are strictly blocked across both the briefing extractor (`src/services/deckBuilder.ts`) and curator scripts.
 
-Self-hosted via Fontsource (`src/main.tsx`): `Source Sans 3 Variable` (`--font-sans`, `15px`), `Source Serif 4 Variable` (`--font-serif`, titles), `JetBrains Mono Variable` (`--font-mono`, `tabular-nums` IDs/dates/BibTeX). Measure capped at `65–72ch`.
+## Typography & Navigation
 
-## Layout
-
-- Fixed `248px` left rail collapsing to mobile drawer `<1024px`, plus 5-tab mobile bottom bar `<768px`.
-- Dynamic Paper Deck Feed centered at `650px` (variable `cover` / `bullets` / `compare` / `visual` / `catch` slides, touch & pill navigation, desktop card stepper).
-- `.main-scroll` container query (`workspace`) reflows `<820px` alongside open `540px` `PaperDetailPane`.
-- **Signature Monospace Index Gutter**: `.index-gutter` (`124–132px`) aligns ID, category, and ISO date across Radar and Library rows.
-
-## Components
-
-- `FeedView`, `Sidebar`, `TopBar`, `RadarView`, `WatchesView`, `LibraryView`, `PaperDetailPane`, `CitationGraphView`.
-- Branded `::selection`, `:focus-visible`, custom scrollbars; `lucide-react` icons; zero kickers, one-sided borders, or nested cards.
+- **Serif Display:** `Source Serif 4 Variable` — publication titles and 2-second hook headlines.
+- **UI Sans:** `Source Sans 3 Variable` — feed prose, navigation, forms, and action bars.
+- **Technical Mono:** `JetBrains Mono Variable` — arXiv IDs, metrics, indices (`01`..`03`), code stars, BibTeX keys.
+- **Feed-First Header:** Single `56px` sticky bar (`Feed` · `Radar` · `Saved`), global search (`/`), theme switcher, Data & Backup, Keyboard Shortcuts, and `+ Import`. Mobile (`<768px`) collapses primary tabs into a 3-button bottom navigation bar (`Feed`, `Radar`, `Saved`).
+- **Editorial Discipline:** Zero stacked eyebrow kickers above titles, zero nested rounded boxes inside feed cards, zero one-sided `border-left` accent stripes. Hairlines (`1px solid var(--border)`) create hierarchy cleanly.

@@ -1,17 +1,31 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Flame, GitFork, Radar, SlidersHorizontal } from 'lucide-react';
 import {
-  type AppView,
-  type LibraryDisplayMode,
-  type LibrarySortField,
-  type PaperDetailTab,
-  type Priority,
-  type ReadingStatus,
+  Bookmark,
+  Check,
+  Download,
+  Flame,
+  GitFork,
+  Kanban,
+  List,
+  Pencil,
+  Plus,
+  Radar,
+  RefreshCw,
+  SlidersHorizontal,
+  Trash2,
+  X,
+} from 'lucide-react';
+import type {
+  AppView,
+  LibraryDisplayMode,
+  LibrarySortField,
+  PaperDetailTab,
+  Priority,
+  ReadingStatus,
 } from './types/paper';
+import { useTrackerStore, type AddPaperOptions } from './state/useTrackerStore';
 import { papersToBibtex } from './services/bibtex';
-import { useTrackerStore } from './state/useTrackerStore';
-import { Sidebar } from './components/Sidebar';
-import { TopBar } from './components/TopBar';
+import { TopBar, type ThemeMode } from './components/TopBar';
 import { FeedView } from './components/FeedView';
 import { RadarView } from './components/RadarView';
 import { LibraryView } from './components/LibraryView';
@@ -23,147 +37,168 @@ import { DataSettingsModal } from './components/DataSettingsModal';
 import { KeyboardHelpModal } from './components/KeyboardHelpModal';
 import { ToastStack } from './components/Toast';
 
+const COLLECTION_COLORS = [
+  '#d64218',
+  '#1b4f8a',
+  '#185e3a',
+  '#7d4f07',
+  '#6d3b8e',
+  '#3f3e39',
+];
+
 const PRIORITY_RANK: Record<Priority, number> = {
   high: 3,
   medium: 2,
   low: 1,
 };
 
-function parseHashRoute(): { view?: AppView; paperId?: string; feedArxivId?: string } {
-  const hash = window.location.hash.replace(/^#/, '');
-  if (!hash) return {};
-  if (
-    hash === 'feed' ||
-    hash === 'radar' ||
-    hash === 'library' ||
-    hash === 'graph' ||
-    hash === 'watches'
-  ) {
-    return { view: hash };
+interface ParsedHash {
+  view: AppView;
+  focusedArxivId?: string;
+  selectedPaperId?: string;
+}
+
+function parseLocationHash(): ParsedHash {
+  const raw = window.location.hash.replace(/^#/, '').trim();
+  if (!raw || raw === 'feed') return { view: 'feed' };
+  if (raw.startsWith('feed/')) {
+    const id = decodeURIComponent(raw.slice('feed/'.length)).trim();
+    return { view: 'feed', focusedArxivId: id || undefined };
   }
-  if (hash.startsWith('feed/')) {
-    return { view: 'feed', feedArxivId: hash.slice('feed/'.length) };
+  if (raw === 'radar') return { view: 'radar' };
+  if (raw === 'library' || raw === 'saved') return { view: 'library' };
+  if (raw === 'graph') return { view: 'graph' };
+  if (raw === 'watches') return { view: 'watches' };
+  if (raw.startsWith('paper/')) {
+    const id = decodeURIComponent(raw.slice('paper/'.length)).trim();
+    return { view: 'library', selectedPaperId: id || undefined };
   }
-  if (hash.startsWith('paper/')) {
-    return { paperId: hash.slice('paper/'.length) };
-  }
-  return {};
+  return { view: 'feed' };
+}
+
+function formatRelativeTime(iso?: string): string {
+  if (!iso) return 'Never synced';
+  const diffMs = Date.now() - new Date(iso).getTime();
+  if (!Number.isFinite(diffMs) || diffMs < 60_000) return 'Just now';
+  const mins = Math.floor(diffMs / 60_000);
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  const days = Math.floor(hrs / 24);
+  return `${days}d ago`;
 }
 
 export function App() {
   const store = useTrackerStore();
   const { workspace } = store;
 
-  const initialRoute = useMemo(() => parseHashRoute(), []);
-  const [activeView, setActiveView] = useState<AppView>(initialRoute.view ?? 'feed');
+  const initialHash = useMemo(() => parseLocationHash(), []);
+  const [activeView, setActiveView] = useState<AppView>(initialHash.view);
   const [focusedFeedArxivId, setFocusedFeedArxivId] = useState<string | null>(
-    initialRoute.feedArxivId ?? null,
+    initialHash.focusedArxivId ?? null,
   );
-  const [selectedPaperId, setSelectedPaperId] = useState<string | null>(initialRoute.paperId ?? null);
+  const [selectedPaperId, setSelectedPaperId] = useState<string | null>(
+    initialHash.selectedPaperId ?? null,
+  );
   const [detailTab, setDetailTab] = useState<PaperDetailTab>('overview');
 
+  const [theme, setTheme] = useState<ThemeMode>(() =>
+    typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark'
+      ? 'dark'
+      : 'light',
+  );
+
+  // Library filters & mode
   const [searchQuery, setSearchQuery] = useState('');
-  const [libraryMode, setLibraryMode] = useState<LibraryDisplayMode>('list');
   const [statusFilter, setStatusFilter] = useState<ReadingStatus | 'all'>('all');
   const [priorityFilter, setPriorityFilter] = useState<Priority | 'all'>('all');
-  const [minRatingFilter, setMinRatingFilter] = useState<number>(0);
+  const [minRatingFilter, setMinRatingFilter] = useState(0);
   const [tagFilter, setTagFilter] = useState<string | 'all'>('all');
   const [collectionFilter, setCollectionFilter] = useState<string | 'all'>('all');
   const [onlyHasNotes, setOnlyHasNotes] = useState(false);
   const [sortBy, setSortBy] = useState<LibrarySortField>('updated');
+  const [libraryMode, setLibraryMode] = useState<LibraryDisplayMode>('list');
 
-  const [mobileRailOpen, setMobileRailOpen] = useState(false);
+  // Modals
   const [importOpen, setImportOpen] = useState(false);
   const [dataSettingsOpen, setDataSettingsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
+  // Inline collections CRUD inside Saved -> Library
+  const [newColOpen, setNewColOpen] = useState(false);
+  const [newColName, setNewColName] = useState('');
+  const [newColColor, setNewColColor] = useState(COLLECTION_COLORS[0]);
+  const [renamingColId, setRenamingColId] = useState<string | null>(null);
+  const [renamingColName, setRenamingColName] = useState('');
+
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
-  const selectedPaper = useMemo(
-    () => workspace.papers.find((p) => p.id === selectedPaperId) ?? null,
-    [workspace.papers, selectedPaperId],
-  );
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem('offprint_theme', theme);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [theme]);
 
-  // Lazy-load arXiv Radar only when user visits Radar view
+  // Lazy-load Radar when opened
   useEffect(() => {
     if (activeView === 'radar') {
-      store.ensureRadarLoaded();
+      void store.ensureRadarLoaded();
     }
-  }, [activeView, store]);
+  }, [activeView, store.ensureRadarLoaded]);
 
-  // Clear selection if paper no longer exists
-  useEffect(() => {
-    if (selectedPaperId && !selectedPaper) {
-      setSelectedPaperId(null);
-    }
-  }, [selectedPaperId, selectedPaper]);
-
-  // Sync URL hash
-  useEffect(() => {
-    const nextHash = selectedPaperId ? `#paper/${selectedPaperId}` : `#${activeView}`;
-    if (window.location.hash !== nextHash) {
-      window.history.replaceState(null, '', nextHash);
-    }
-  }, [activeView, selectedPaperId]);
-
-  // Listen to browser back/forward hash changes
+  // Listen to browser hashchange
   useEffect(() => {
     const onHashChange = () => {
-      const parsed = parseHashRoute();
-      if (parsed.view) {
-        setActiveView(parsed.view);
-        setSelectedPaperId(null);
-        setFocusedFeedArxivId(parsed.feedArxivId ?? null);
-      } else if (parsed.paperId) {
-        setSelectedPaperId(parsed.paperId);
+      const parsed = parseLocationHash();
+      setActiveView(parsed.view);
+      setFocusedFeedArxivId(parsed.focusedArxivId ?? null);
+      if (parsed.selectedPaperId) {
+        setSelectedPaperId(parsed.selectedPaperId);
       }
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
-  const isAnyModalOpen = importOpen || dataSettingsOpen || shortcutsOpen;
-
-  // Global keyboard shortcuts (/, i, ?, Esc)
+  // Sync URL hash to view state
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (importOpen) setImportOpen(false);
-        else if (dataSettingsOpen) setDataSettingsOpen(false);
-        else if (shortcutsOpen) setShortcutsOpen(false);
-        else if (selectedPaperId) setSelectedPaperId(null);
-        return;
-      }
+    let nextHash = '#feed';
+    if (activeView === 'feed') {
+      nextHash = focusedFeedArxivId
+        ? `#feed/${encodeURIComponent(focusedFeedArxivId)}`
+        : '#feed';
+    } else if (selectedPaperId && activeView === 'library') {
+      nextHash = `#paper/${encodeURIComponent(selectedPaperId)}`;
+    } else {
+      nextHash = `#${activeView}`;
+    }
 
-      const target = e.target as HTMLElement | null;
-      const inInput =
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable);
+    if (window.location.hash !== nextHash) {
+      window.history.replaceState(null, '', nextHash);
+    }
+  }, [activeView, focusedFeedArxivId, selectedPaperId]);
 
-      if (inInput || isAnyModalOpen) return;
-
-      if (e.key === '/') {
-        e.preventDefault();
-        searchInputRef.current?.focus();
-      } else if (e.key === 'i') {
-        e.preventDefault();
-        setImportOpen(true);
-      } else if (e.key === '?') {
-        e.preventDefault();
-        setShortcutsOpen((v) => !v);
-      }
-    };
-
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [importOpen, dataSettingsOpen, shortcutsOpen, selectedPaperId, isAnyModalOpen]);
-
-  const openPaperDetail = useCallback((paperId: string) => {
-    setSelectedPaperId(paperId);
+  const clearLibraryFilters = useCallback(() => {
+    setStatusFilter('all');
+    setPriorityFilter('all');
+    setMinRatingFilter(0);
+    setTagFilter('all');
+    setCollectionFilter('all');
+    setOnlyHasNotes(false);
   }, []);
+
+  const paperCountsByCollection = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const p of workspace.papers) {
+      for (const cid of p.collectionIds) {
+        counts[cid] = (counts[cid] ?? 0) + 1;
+      }
+    }
+    return counts;
+  }, [workspace.papers]);
 
   const filteredLibraryPapers = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -173,31 +208,49 @@ export function App() {
       if (minRatingFilter > 0 && p.rating < minRatingFilter) return false;
       if (tagFilter !== 'all' && !p.tags.includes(tagFilter)) return false;
       if (collectionFilter !== 'all' && !p.collectionIds.includes(collectionFilter)) return false;
-      if (onlyHasNotes && !p.notes.trim() && !p.summary.trim() && p.takeaways.length === 0) {
+      if (
+        onlyHasNotes &&
+        p.notes.trim().length === 0 &&
+        p.takeaways.length === 0 &&
+        p.summary.trim().length === 0
+      ) {
         return false;
       }
       if (!q) return true;
       return (
         p.title.toLowerCase().includes(q) ||
-        p.abstract.toLowerCase().includes(q) ||
-        p.summary.toLowerCase().includes(q) ||
-        p.notes.toLowerCase().includes(q) ||
-        p.venue.toLowerCase().includes(q) ||
-        (p.arxivId?.toLowerCase().includes(q) ?? false) ||
-        (p.doi?.toLowerCase().includes(q) ?? false) ||
-        p.bibtexKey.toLowerCase().includes(q) ||
         p.authors.some((a) => a.toLowerCase().includes(q)) ||
-        p.tags.some((t) => t.toLowerCase().includes(q))
+        p.venue.toLowerCase().includes(q) ||
+        p.tags.some((t) => t.toLowerCase().includes(q)) ||
+        (p.arxivId ?? '').toLowerCase().includes(q) ||
+        (p.doi ?? '').toLowerCase().includes(q) ||
+        p.bibtexKey.toLowerCase().includes(q) ||
+        p.abstract.toLowerCase().includes(q) ||
+        p.notes.toLowerCase().includes(q) ||
+        p.summary.toLowerCase().includes(q)
       );
     });
 
-    return list.sort((a, b) => {
-      if (sortBy === 'published') return b.publishedDate.localeCompare(a.publishedDate);
-      if (sortBy === 'priority') return PRIORITY_RANK[b.priority] - PRIORITY_RANK[a.priority];
-      if (sortBy === 'rating') return b.rating - a.rating || b.updatedAt.localeCompare(a.updatedAt);
+    list.sort((a, b) => {
       if (sortBy === 'title') return a.title.localeCompare(b.title);
+      if (sortBy === 'published') {
+        return (
+          (b.publishedDate || '').localeCompare(a.publishedDate || '') ||
+          b.year - a.year ||
+          b.updatedAt.localeCompare(a.updatedAt)
+        );
+      }
+      if (sortBy === 'rating') return b.rating - a.rating || b.updatedAt.localeCompare(a.updatedAt);
+      if (sortBy === 'priority') {
+        return (
+          PRIORITY_RANK[b.priority] - PRIORITY_RANK[a.priority] ||
+          b.updatedAt.localeCompare(a.updatedAt)
+        );
+      }
       return b.updatedAt.localeCompare(a.updatedAt);
     });
+
+    return list;
   }, [
     workspace.papers,
     searchQuery,
@@ -210,128 +263,441 @@ export function App() {
     sortBy,
   ]);
 
-  const paperCountsByCollection = useMemo(() => {
-    const counts: Record<string, number> = {};
-    for (const p of workspace.papers) {
-      for (const cid of p.collectionIds) {
-        counts[cid] = (counts[cid] ?? 0) + 1;
-      }
+  const selectedPaper = useMemo(
+    () => workspace.papers.find((p) => p.id === selectedPaperId) ?? null,
+    [workspace.papers, selectedPaperId],
+  );
+
+  const handleOpenPaper = useCallback((paperId: string) => {
+    setSelectedPaperId(paperId);
+    setActiveView('library');
+  }, []);
+
+  const handleExportFilteredBib = useCallback(() => {
+    const target = filteredLibraryPapers.length > 0 ? filteredLibraryPapers : workspace.papers;
+    if (target.length === 0) {
+      store.pushToast({ tone: 'info', message: 'No papers in your library to export.' });
+      return;
     }
-    return counts;
-  }, [workspace.papers]);
-
-  const clearLibraryFilters = () => {
-    setStatusFilter('all');
-    setPriorityFilter('all');
-    setMinRatingFilter(0);
-    setTagFilter('all');
-    setCollectionFilter('all');
-    setOnlyHasNotes(false);
-  };
-
-  const handleExportFilteredBib = () => {
-    const bib = papersToBibtex(filteredLibraryPapers);
+    const bib = papersToBibtex(target);
     const blob = new Blob([bib + '\n'], { type: 'application/x-bibtex;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `offprint-export-${new Date().toISOString().slice(0, 10)}.bib`;
+    a.download = `offprint-library-${new Date().toISOString().slice(0, 10)}.bib`;
     a.click();
     URL.revokeObjectURL(url);
     store.pushToast({
       tone: 'success',
-      message: `Exported ${filteredLibraryPapers.length} BibTeX entries.`,
+      message: `Exported ${target.length} paper${target.length === 1 ? '' : 's'} as BibTeX.`,
     });
+  }, [filteredLibraryPapers, workspace.papers, store]);
+
+  const isAnyModalOpen = importOpen || dataSettingsOpen || shortcutsOpen;
+
+  // Global keyboard shortcuts
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isTyping =
+        target?.tagName === 'INPUT' ||
+        target?.tagName === 'TEXTAREA' ||
+        target?.tagName === 'SELECT' ||
+        target?.isContentEditable;
+
+      if (e.key === 'Escape') {
+        if (importOpen) {
+          setImportOpen(false);
+          return;
+        }
+        if (dataSettingsOpen) {
+          setDataSettingsOpen(false);
+          return;
+        }
+        if (shortcutsOpen) {
+          setShortcutsOpen(false);
+          return;
+        }
+        if (selectedPaperId && activeView !== 'feed') {
+          setSelectedPaperId(null);
+          return;
+        }
+      }
+
+      if (isTyping || e.metaKey || e.ctrlKey || e.altKey) return;
+
+      if (e.key === '/') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      } else if (e.key === 'i') {
+        e.preventDefault();
+        setImportOpen(true);
+      } else if (e.key === '?') {
+        e.preventDefault();
+        setShortcutsOpen((prev) => !prev);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [importOpen, dataSettingsOpen, shortcutsOpen, selectedPaperId, activeView]);
+
+  const isSavedSection =
+    activeView === 'library' || activeView === 'graph' || activeView === 'watches';
+  const enabledWatchesCount = workspace.watches.filter((w) => w.enabled).length;
+
+  const submitNewCollection = () => {
+    const trimmed = newColName.trim();
+    if (!trimmed) return;
+    const created = store.createCollection(trimmed, newColColor);
+    if (created) {
+      setCollectionFilter(created.id);
+    }
+    setNewColName('');
+    setNewColOpen(false);
+  };
+
+  const submitRenameCollection = (id: string) => {
+    const trimmed = renamingColName.trim();
+    if (trimmed) {
+      store.renameCollection(id, trimmed);
+    }
+    setRenamingColId(null);
+    setRenamingColName('');
   };
 
   return (
     <div className="app-shell">
-      <Sidebar
+      <TopBar
         activeView={activeView}
-        statusFilter={statusFilter}
-        collectionFilter={collectionFilter}
-        trendingCount={store.trendingPapers.length}
-        unreadRadarCount={store.unreadRadarCount}
-        totalPapersCount={workspace.papers.length}
-        linkCount={workspace.links.length}
-        enabledWatchesCount={workspace.watches.filter((w) => w.enabled).length}
-        statusCounts={store.statusCounts}
-        collections={workspace.collections}
-        paperCountsByCollection={paperCountsByCollection}
-        mobileOpen={mobileRailOpen}
-        onCloseMobile={() => setMobileRailOpen(false)}
         onNavigateView={(view) => {
           setActiveView(view);
-          if (view === 'library') {
-            clearLibraryFilters();
+          if (view === 'feed') {
+            setSelectedPaperId(null);
           }
         }}
-        onSelectStatusFilter={(status) => {
-          setActiveView('library');
-          setStatusFilter(status);
-          setCollectionFilter('all');
-        }}
-        onSelectCollectionFilter={(colId) => {
-          setActiveView('library');
-          setCollectionFilter(colId);
-          setStatusFilter('all');
-        }}
-        onCreateCollection={(name, color) => store.createCollection(name, color)}
-        onRenameCollection={(id, name) => store.renameCollection(id, name)}
-        onDeleteCollection={(id) => {
-          store.deleteCollection(id);
-          if (collectionFilter === id) setCollectionFilter('all');
-        }}
+        unreadRadarCount={store.unreadRadarCount}
+        totalPapersCount={workspace.papers.length}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchInputRef={searchInputRef}
+        theme={theme}
+        onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
         onOpenDataSettings={() => setDataSettingsOpen(true)}
         onOpenShortcuts={() => setShortcutsOpen(true)}
+        onOpenImport={() => setImportOpen(true)}
       />
 
-      <div className="workspace-column">
-        <TopBar
-          activeView={activeView}
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          searchInputRef={searchInputRef}
-          libraryMode={libraryMode}
-          onChangeLibraryMode={setLibraryMode}
-          trendingLoading={store.trendingLoading}
-          onRefreshTrending={() => void store.refreshTrending()}
-          radarProgress={store.radarProgress}
-          lastRefreshIso={workspace.settings.lastRadarRefreshAt}
-          onRefreshRadar={() => void store.refreshRadar()}
-          onExportBibtex={handleExportFilteredBib}
-          onOpenImport={() => setImportOpen(true)}
-          onOpenMobileMenu={() => setMobileRailOpen(true)}
-        />
+      <div className="workspace-body">
+        {activeView === 'radar' && (
+          <div className="radar-subbar">
+            <div className="radar-subbar-inner">
+              <div className="radar-subbar-meta">
+                <strong>arXiv Radar</strong>
+                <span className="radar-subbar-sep">·</span>
+                <span>
+                  {enabledWatchesCount} active {enabledWatchesCount === 1 ? 'watch' : 'watches'}
+                </span>
+                <span className="radar-subbar-sep">·</span>
+                <span>Synced {formatRelativeTime(workspace.settings.lastRadarRefreshAt)}</span>
+                {store.radarProgress.running && store.radarProgress.currentWatchName && (
+                  <span className="radar-subbar-progress">
+                    Scanning {store.radarProgress.currentWatchName} ({store.radarProgress.completed}/
+                    {store.radarProgress.total})…
+                  </span>
+                )}
+              </div>
 
-        <main className="workspace-body">
-          {activeView === 'feed' && (
-            <FeedView
-              items={store.trendingPapers}
-              loading={store.trendingLoading}
-              error={store.trendingError}
-              papers={workspace.papers}
-              collections={workspace.collections}
-              savedArxivSet={store.savedArxivSet}
-              likedSet={store.likedSet}
-              searchQuery={searchQuery}
-              focusedArxivId={focusedFeedArxivId}
-              isModalOpen={isAnyModalOpen || Boolean(selectedPaper)}
-              onSearchChange={setSearchQuery}
-              onRefresh={() => void store.refreshTrending()}
-              onSaveItem={(item, opts) =>
-                store.saveTrendingPaperToLibrary(item, opts, openPaperDetail)
-              }
-              onToggleLike={store.toggleLikeArxiv}
-              onOpenPaper={openPaperDetail}
-              onOpenRadar={() => setActiveView('radar')}
-              onClearFocusedArxiv={() => setFocusedFeedArxivId(null)}
-              onNotify={(message) => store.pushToast({ tone: 'success', message })}
-            />
-          )}
+              <div className="radar-subbar-actions">
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setActiveView('watches')}
+                >
+                  <SlidersHorizontal size={14} />
+                  <span>Configure Watches</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  disabled={store.radarProgress.running}
+                  onClick={() => void store.refreshRadar()}
+                >
+                  <RefreshCw
+                    size={14}
+                    className={store.radarProgress.running ? 'spin-icon' : undefined}
+                  />
+                  <span>{store.radarProgress.running ? 'Refreshing…' : 'Refresh Radar'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
-          {activeView === 'radar' && (
-            <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', height: '100%' }}>
+        {isSavedSection && (
+          <div className="saved-subnav">
+            <div className="saved-subnav-inner">
+              <nav className="saved-tabs" aria-label="Saved workspace sections">
+                <button
+                  id="nav-library"
+                  type="button"
+                  className={`saved-tab ${activeView === 'library' ? 'active' : ''}`}
+                  onClick={() => setActiveView('library')}
+                >
+                  <Bookmark size={14} />
+                  <span>Library</span>
+                  <span className="saved-tab-count">{workspace.papers.length}</span>
+                </button>
+
+                <button
+                  id="nav-graph"
+                  type="button"
+                  className={`saved-tab ${activeView === 'graph' ? 'active' : ''}`}
+                  onClick={() => setActiveView('graph')}
+                >
+                  <GitFork size={14} />
+                  <span>Citation Graph</span>
+                  <span className="saved-tab-count">{workspace.links.length}</span>
+                </button>
+
+                <button
+                  id="nav-watches"
+                  type="button"
+                  className={`saved-tab ${activeView === 'watches' ? 'active' : ''}`}
+                  onClick={() => setActiveView('watches')}
+                >
+                  <Radar size={14} />
+                  <span>Radar Watches</span>
+                  <span className="saved-tab-count">{enabledWatchesCount}</span>
+                </button>
+              </nav>
+
+              {activeView === 'library' && (
+                <div className="saved-subnav-controls">
+                  <div className="segmented" role="group" aria-label="Library view mode">
+                    <button
+                      type="button"
+                      className={`segmented-btn ${libraryMode === 'list' ? 'active' : ''}`}
+                      onClick={() => setLibraryMode('list')}
+                    >
+                      <List size={14} />
+                      <span>List</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={`segmented-btn ${libraryMode === 'board' ? 'active' : ''}`}
+                      onClick={() => setLibraryMode('board')}
+                    >
+                      <Kanban size={14} />
+                      <span>Pipeline</span>
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={handleExportFilteredBib}
+                  >
+                    <Download size={14} />
+                    <span>Export .bib</span>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {activeView === 'library' && (
+              <div className="saved-collections-bar">
+                <div className="saved-collections-inner">
+                  <span className="saved-collections-label">Collections</span>
+                  <button
+                    type="button"
+                    className={`collection-pill ${collectionFilter === 'all' ? 'active' : ''}`}
+                    onClick={() => setCollectionFilter('all')}
+                  >
+                    All ({workspace.papers.length})
+                  </button>
+
+                  {workspace.collections.map((col) => {
+                    const count = paperCountsByCollection[col.id] ?? 0;
+                    const isSelected = collectionFilter === col.id;
+                    if (renamingColId === col.id) {
+                      return (
+                        <form
+                          key={col.id}
+                          className="collection-inline-form"
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            submitRenameCollection(col.id);
+                          }}
+                        >
+                          <input
+                            type="text"
+                            className="collection-inline-input"
+                            value={renamingColName}
+                            onChange={(e) => setRenamingColName(e.target.value)}
+                            aria-label="Rename collection"
+                            autoFocus
+                          />
+                          <button type="submit" className="btn-icon" aria-label="Save name">
+                            <Check size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-icon"
+                            aria-label="Cancel rename"
+                            onClick={() => setRenamingColId(null)}
+                          >
+                            <X size={13} />
+                          </button>
+                        </form>
+                      );
+                    }
+
+                    return (
+                      <div
+                        key={col.id}
+                        className={`collection-pill-group ${isSelected ? 'active' : ''}`}
+                      >
+                        <button
+                          type="button"
+                          className="collection-pill-btn"
+                          onClick={() =>
+                            setCollectionFilter(isSelected ? 'all' : col.id)
+                          }
+                        >
+                          <span
+                            className="collection-dot"
+                            style={{ background: col.color }}
+                            aria-hidden="true"
+                          />
+                          <span>{col.name}</span>
+                          <span className="collection-count">{count}</span>
+                        </button>
+                        {isSelected && (
+                          <span className="collection-pill-actions">
+                            <button
+                              type="button"
+                              className="collection-mini-btn"
+                              title="Rename collection"
+                              aria-label={`Rename ${col.name}`}
+                              onClick={() => {
+                                setRenamingColId(col.id);
+                                setRenamingColName(col.name);
+                              }}
+                            >
+                              <Pencil size={11} />
+                            </button>
+                            <button
+                              type="button"
+                              className="collection-mini-btn"
+                              title="Delete collection"
+                              aria-label={`Delete ${col.name}`}
+                              onClick={() => {
+                                store.deleteCollection(col.id);
+                                if (collectionFilter === col.id) {
+                                  setCollectionFilter('all');
+                                }
+                              }}
+                            >
+                              <Trash2 size={11} />
+                            </button>
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+
+                  {newColOpen ? (
+                    <form
+                      className="collection-inline-form"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        submitNewCollection();
+                      }}
+                    >
+                      <div className="collection-swatch-row">
+                        {COLLECTION_COLORS.map((hex) => (
+                          <button
+                            key={hex}
+                            type="button"
+                            className={`collection-swatch ${newColColor === hex ? 'active' : ''}`}
+                            style={{ background: hex }}
+                            aria-label={`Color ${hex}`}
+                            onClick={() => setNewColColor(hex)}
+                          />
+                        ))}
+                      </div>
+                      <input
+                        type="text"
+                        className="collection-inline-input"
+                        placeholder="Collection name…"
+                        value={newColName}
+                        onChange={(e) => setNewColName(e.target.value)}
+                        autoFocus
+                      />
+                      <button type="submit" className="btn btn-primary btn-sm">
+                        Create
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-icon"
+                        aria-label="Cancel new collection"
+                        onClick={() => {
+                          setNewColOpen(false);
+                          setNewColName('');
+                        }}
+                      >
+                        <X size={13} />
+                      </button>
+                    </form>
+                  ) : (
+                    <button
+                      type="button"
+                      className="collection-add-btn"
+                      onClick={() => setNewColOpen(true)}
+                    >
+                      <Plus size={12} />
+                      <span>Collection</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="workspace-split">
+          <div className="workspace-main">
+            {activeView === 'feed' && (
+              <FeedView
+                items={store.trendingPapers}
+                loading={store.trendingLoading}
+                error={store.trendingError}
+                papers={workspace.papers}
+                collections={workspace.collections}
+                savedArxivSet={store.savedArxivSet}
+                likedSet={store.likedSet}
+                unreadRadarCount={store.unreadRadarCount}
+                totalPapersCount={workspace.papers.length}
+                statusCounts={store.statusCounts}
+                searchQuery={searchQuery}
+                focusedArxivId={focusedFeedArxivId}
+                isModalOpen={isAnyModalOpen}
+                onSearchChange={setSearchQuery}
+                onRefresh={() => void store.refreshTrending()}
+                onSaveItem={(item, options?: AddPaperOptions) =>
+                  store.saveTrendingPaperToLibrary(item, options, handleOpenPaper)
+                }
+                onToggleLike={(arxivId) => store.toggleLikeArxiv(arxivId)}
+                onOpenPaper={handleOpenPaper}
+                onOpenRadar={() => setActiveView('radar')}
+                onOpenSaved={() => setActiveView('library')}
+                onClearFocusedArxiv={() => setFocusedFeedArxivId(null)}
+                onNotify={(message) => store.pushToast({ tone: 'info', message })}
+              />
+            )}
+
+            {activeView === 'radar' && (
               <RadarView
                 entries={workspace.radarEntries}
                 watches={workspace.watches}
@@ -342,85 +708,78 @@ export function App() {
                 searchQuery={searchQuery}
                 lastDigestSeenAt={workspace.settings.lastDigestSeenAt}
                 radarProgress={store.radarProgress}
-                isModalOpen={isAnyModalOpen || Boolean(selectedPaper)}
+                isModalOpen={isAnyModalOpen}
                 onRefreshRadar={(watchId) => void store.refreshRadar(watchId)}
-                onSaveEntry={(entry, opts) =>
-                  store.saveRadarEntryToLibrary(entry, opts, openPaperDetail)
+                onSaveEntry={(entry, options) =>
+                  store.saveRadarEntryToLibrary(entry, options, handleOpenPaper)
                 }
                 onDismissEntry={store.dismissRadarEntry}
                 onUndismissEntry={store.undismissRadarEntry}
-                onOpenPaper={openPaperDetail}
+                onOpenPaper={handleOpenPaper}
                 onOpenWatches={() => setActiveView('watches')}
                 onMarkDigestSeen={store.markDigestSeen}
-                onNotify={(message) => store.pushToast({ tone: 'success', message })}
+                onNotify={(message) => store.pushToast({ tone: 'info', message })}
               />
-            </div>
-          )}
+            )}
 
-          {activeView === 'library' && (
-            <LibraryView
-              papers={filteredLibraryPapers}
-              allPapersCount={workspace.papers.length}
-              collections={workspace.collections}
-              links={workspace.links}
-              allTags={store.allTags}
-              displayMode={libraryMode}
-              selectedPaperId={selectedPaperId}
-              statusFilter={statusFilter}
-              priorityFilter={priorityFilter}
-              minRatingFilter={minRatingFilter}
-              tagFilter={tagFilter}
-              collectionFilter={collectionFilter}
-              onlyHasNotes={onlyHasNotes}
-              sortBy={sortBy}
-              onChangeStatusFilter={setStatusFilter}
-              onChangePriorityFilter={setPriorityFilter}
-              onChangeMinRatingFilter={setMinRatingFilter}
-              onChangeTagFilter={setTagFilter}
-              onChangeCollectionFilter={setCollectionFilter}
-              onToggleOnlyHasNotes={() => setOnlyHasNotes((v) => !v)}
-              onChangeSortBy={setSortBy}
-              onClearFilters={clearLibraryFilters}
-              onSelectPaper={openPaperDetail}
-              onUpdatePaper={store.updatePaper}
-              onNotify={(message) => store.pushToast({ tone: 'success', message })}
-              onOpenImport={() => setImportOpen(true)}
-            />
-          )}
+            {activeView === 'library' && (
+              <LibraryView
+                papers={filteredLibraryPapers}
+                allPapersCount={workspace.papers.length}
+                collections={workspace.collections}
+                links={workspace.links}
+                allTags={store.allTags}
+                displayMode={libraryMode}
+                selectedPaperId={selectedPaperId}
+                statusFilter={statusFilter}
+                priorityFilter={priorityFilter}
+                minRatingFilter={minRatingFilter}
+                tagFilter={tagFilter}
+                collectionFilter={collectionFilter}
+                onlyHasNotes={onlyHasNotes}
+                sortBy={sortBy}
+                onChangeStatusFilter={setStatusFilter}
+                onChangePriorityFilter={setPriorityFilter}
+                onChangeMinRatingFilter={setMinRatingFilter}
+                onChangeTagFilter={setTagFilter}
+                onChangeCollectionFilter={setCollectionFilter}
+                onToggleOnlyHasNotes={() => setOnlyHasNotes((prev) => !prev)}
+                onChangeSortBy={setSortBy}
+                onClearFilters={clearLibraryFilters}
+                onSelectPaper={(id) => setSelectedPaperId(id)}
+                onUpdatePaper={store.updatePaper}
+                onNotify={(message) => store.pushToast({ tone: 'info', message })}
+                onOpenImport={() => setImportOpen(true)}
+              />
+            )}
 
-          {activeView === 'graph' && (
-            <CitationGraphView
-              papers={workspace.papers}
-              links={workspace.links}
-              collections={workspace.collections}
-              selectedPaperId={selectedPaperId}
-              onSelectPaper={openPaperDetail}
-            />
-          )}
+            {activeView === 'graph' && (
+              <CitationGraphView
+                papers={workspace.papers}
+                links={workspace.links}
+                collections={workspace.collections}
+                selectedPaperId={selectedPaperId}
+                onSelectPaper={(id) => setSelectedPaperId(id)}
+              />
+            )}
 
-          {activeView === 'watches' && (
-            <WatchesView
-              watches={workspace.watches}
-              settings={workspace.settings}
-              scanning={store.radarProgress.running}
-              onToggleWatch={store.toggleWatch}
-              onSaveWatch={store.saveWatch}
-              onDeleteWatch={store.deleteWatch}
-              onScanWatch={(id) => {
-                void store.refreshRadar(id);
-                setActiveView('radar');
-              }}
-              onScanAll={() => {
-                void store.refreshRadar();
-                setActiveView('radar');
-              }}
-              onUpdateSettings={store.updateSettings}
-            />
-          )}
+            {activeView === 'watches' && (
+              <WatchesView
+                watches={workspace.watches}
+                settings={workspace.settings}
+                scanning={store.radarProgress.running}
+                onToggleWatch={store.toggleWatch}
+                onSaveWatch={store.saveWatch}
+                onDeleteWatch={store.deleteWatch}
+                onScanWatch={(id) => void store.refreshRadar(id)}
+                onScanAll={() => void store.refreshRadar()}
+                onUpdateSettings={store.updateSettings}
+              />
+            )}
+          </div>
 
-          {selectedPaper && (
+          {selectedPaper && activeView !== 'feed' && (
             <PaperDetailPane
-              key={selectedPaper.id}
               paper={selectedPaper}
               allPapers={workspace.papers}
               collections={workspace.collections}
@@ -429,9 +788,12 @@ export function App() {
               activeTab={detailTab}
               onChangeTab={setDetailTab}
               onClose={() => setSelectedPaperId(null)}
-              onSelectPaper={openPaperDetail}
+              onSelectPaper={(id) => setSelectedPaperId(id)}
               onUpdatePaper={store.updatePaper}
-              onDeletePaper={store.deletePaper}
+              onDeletePaper={(id) => {
+                store.deletePaper(id);
+                if (selectedPaperId === id) setSelectedPaperId(null);
+              }}
               onAddTakeaway={store.addTakeaway}
               onDeleteTakeaway={store.deleteTakeaway}
               onAddCitationLink={store.addCitationLink}
@@ -440,51 +802,46 @@ export function App() {
               onNotify={(message) => store.pushToast({ tone: 'info', message })}
             />
           )}
-        </main>
-
-        <nav className="mobile-bottom-nav" aria-label="Mobile view switcher">
-          <button
-            type="button"
-            className={`mobile-bottom-btn ${activeView === 'feed' ? 'active' : ''}`}
-            onClick={() => setActiveView('feed')}
-          >
-            <Flame size={18} strokeWidth={1.85} />
-            <span>Feed</span>
-          </button>
-          <button
-            type="button"
-            className={`mobile-bottom-btn ${activeView === 'radar' ? 'active' : ''}`}
-            onClick={() => setActiveView('radar')}
-          >
-            <Radar size={18} strokeWidth={1.85} />
-            <span>Radar</span>
-          </button>
-          <button
-            type="button"
-            className={`mobile-bottom-btn ${activeView === 'library' ? 'active' : ''}`}
-            onClick={() => setActiveView('library')}
-          >
-            <BookOpen size={18} strokeWidth={1.85} />
-            <span>Library</span>
-          </button>
-          <button
-            type="button"
-            className={`mobile-bottom-btn ${activeView === 'graph' ? 'active' : ''}`}
-            onClick={() => setActiveView('graph')}
-          >
-            <GitFork size={18} strokeWidth={1.85} />
-            <span>Graph</span>
-          </button>
-          <button
-            type="button"
-            className={`mobile-bottom-btn ${activeView === 'watches' ? 'active' : ''}`}
-            onClick={() => setActiveView('watches')}
-          >
-            <SlidersHorizontal size={18} strokeWidth={1.85} />
-            <span>Watches</span>
-          </button>
-        </nav>
+        </div>
       </div>
+
+      <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
+        <button
+          id="nav-mobile-feed"
+          type="button"
+          className={`mobile-bottom-btn ${activeView === 'feed' ? 'active' : ''}`}
+          onClick={() => {
+            setActiveView('feed');
+            setSelectedPaperId(null);
+          }}
+        >
+          <Flame size={18} strokeWidth={1.85} />
+          <span>Feed</span>
+        </button>
+
+        <button
+          id="nav-mobile-radar"
+          type="button"
+          className={`mobile-bottom-btn ${activeView === 'radar' ? 'active' : ''}`}
+          onClick={() => setActiveView('radar')}
+        >
+          <Radar size={18} strokeWidth={1.85} />
+          <span>Radar</span>
+          {store.unreadRadarCount > 0 && (
+            <span className="mobile-bottom-badge">{store.unreadRadarCount}</span>
+          )}
+        </button>
+
+        <button
+          id="nav-mobile-saved"
+          type="button"
+          className={`mobile-bottom-btn ${isSavedSection ? 'active' : ''}`}
+          onClick={() => setActiveView('library')}
+        >
+          <Bookmark size={18} strokeWidth={1.85} />
+          <span>Saved</span>
+        </button>
+      </nav>
 
       {importOpen && (
         <ImportModal
@@ -493,8 +850,8 @@ export function App() {
           onAddPaper={store.addPaper}
           findDuplicate={store.findDuplicatePaper}
           onOpenExisting={(id) => {
-            setSelectedPaperId(id);
-            setActiveView('library');
+            setImportOpen(false);
+            handleOpenPaper(id);
           }}
           onNotify={(message) => store.pushToast({ tone: 'success', message })}
         />

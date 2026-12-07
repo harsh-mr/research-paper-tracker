@@ -1,213 +1,185 @@
+import React from 'react';
 import {
-  Download,
-  Kanban,
-  List,
-  Menu,
+  Database,
+  HelpCircle,
+  Moon,
   Plus,
-  RefreshCw,
   Search,
+  Sun,
   X,
 } from 'lucide-react';
-import type { AppView, LibraryDisplayMode, RadarRefreshProgress } from '../types/paper';
+import { AppView } from '../types/paper';
+
+export type ThemeMode = 'light' | 'dark';
 
 interface TopBarProps {
   activeView: AppView;
+  onNavigateView: (view: AppView) => void;
+  unreadRadarCount: number;
+  totalPapersCount: number;
   searchQuery: string;
   onSearchChange: (value: string) => void;
   searchInputRef: React.RefObject<HTMLInputElement | null>;
-  libraryMode: LibraryDisplayMode;
-  onChangeLibraryMode: (mode: LibraryDisplayMode) => void;
-  trendingLoading: boolean;
-  onRefreshTrending: () => void;
-  radarProgress: RadarRefreshProgress;
-  lastRefreshIso?: string;
-  onRefreshRadar: () => void;
-  onExportBibtex: () => void;
+  theme: ThemeMode;
+  onToggleTheme: () => void;
+  onOpenDataSettings: () => void;
+  onOpenShortcuts: () => void;
   onOpenImport: () => void;
-  onOpenMobileMenu: () => void;
-}
-
-const VIEW_TITLES: Record<AppView, string> = {
-  feed: 'Paper Feed',
-  radar: 'arXiv Radar',
-  library: 'Library',
-  graph: 'Citation Graph',
-  watches: 'Radar Watches',
-};
-
-function formatRelativeTime(iso?: string): string {
-  if (!iso) return 'Not synced yet';
-  const diffMs = Date.now() - new Date(iso).getTime();
-  const mins = Math.floor(diffMs / 60_000);
-  if (mins < 1) return 'Synced just now';
-  if (mins < 60) return `Synced ${mins}m ago`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `Synced ${hrs}h ago`;
-  return `Synced ${new Date(iso).toISOString().slice(0, 10)}`;
 }
 
 export function TopBar({
   activeView,
+  onNavigateView,
+  unreadRadarCount,
+  totalPapersCount,
   searchQuery,
   onSearchChange,
   searchInputRef,
-  libraryMode,
-  onChangeLibraryMode,
-  trendingLoading,
-  onRefreshTrending,
-  radarProgress,
-  lastRefreshIso,
-  onRefreshRadar,
-  onExportBibtex,
+  theme,
+  onToggleTheme,
+  onOpenDataSettings,
+  onOpenShortcuts,
   onOpenImport,
-  onOpenMobileMenu,
 }: TopBarProps) {
+  const isSavedActive =
+    activeView === 'library' || activeView === 'graph' || activeView === 'watches';
+
   return (
     <header className="topbar">
-      <div className="topbar-left">
-        <button
-          type="button"
-          className="btn btn-icon mobile-menu-btn"
-          onClick={onOpenMobileMenu}
-          aria-label="Open navigation menu"
-        >
-          <Menu size={17} strokeWidth={1.75} />
-        </button>
-        <h1 className="topbar-title">{VIEW_TITLES[activeView]}</h1>
-        {activeView === 'feed' && (
-          <span className="topbar-meta">Visual demos, figures &amp; 3-line takeaways</span>
-        )}
-        {activeView === 'radar' && (
-          <span className="topbar-meta tabular-nums">
-            {radarProgress.running
-              ? `Scanning ${radarProgress.currentWatchName} (${radarProgress.completed}/${radarProgress.total})`
-              : formatRelativeTime(lastRefreshIso)}
-          </span>
-        )}
-      </div>
+      <div className="topbar-inner">
+        <div className="topbar-left">
+          <button
+            type="button"
+            className="topbar-brand"
+            onClick={() => onNavigateView('feed')}
+            aria-label="Offprint home"
+          >
+            <span className="topbar-brand-mark" aria-hidden="true" />
+            <span className="topbar-brand-wordmark">Offprint</span>
+          </button>
 
-      <div className="topbar-right">
-        <div className="search-box">
-          <Search size={15} strokeWidth={1.75} className="search-box-icon" />
-          <input
-            ref={searchInputRef}
-            id="global-search-input"
-            type="search"
-            className="search-input"
-            placeholder={
-              activeView === 'feed'
-                ? 'Filter papers, labs, topics...'
-                : 'Search title, author, tag, arXiv ID...'
-            }
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            aria-label="Search papers"
-          />
-          <span className="search-shortcut">
+          <nav className="topbar-nav" aria-label="Primary navigation">
+            <button
+              id="nav-feed"
+              type="button"
+              className={`topbar-nav-tab ${activeView === 'feed' ? 'active' : ''}`}
+              aria-current={activeView === 'feed' ? 'page' : undefined}
+              onClick={() => onNavigateView('feed')}
+            >
+              <span>Feed</span>
+            </button>
+
+            <button
+              id="nav-radar"
+              type="button"
+              className={`topbar-nav-tab ${activeView === 'radar' ? 'active' : ''}`}
+              aria-current={activeView === 'radar' ? 'page' : undefined}
+              onClick={() => onNavigateView('radar')}
+            >
+              <span>Radar</span>
+              {unreadRadarCount > 0 && (
+                <span className="topbar-tab-badge" aria-label={`${unreadRadarCount} unread`}>
+                  {unreadRadarCount}
+                </span>
+              )}
+            </button>
+
+            <button
+              id="nav-saved"
+              type="button"
+              className={`topbar-nav-tab ${isSavedActive ? 'active' : ''}`}
+              aria-current={isSavedActive ? 'page' : undefined}
+              onClick={() => onNavigateView('library')}
+            >
+              <span>Saved</span>
+              {totalPapersCount > 0 && (
+                <span className="topbar-tab-count">{totalPapersCount}</span>
+              )}
+            </button>
+          </nav>
+        </div>
+
+        <div className="topbar-right">
+          <div className="search-wrap topbar-search">
+            <Search size={14} className="search-icon" aria-hidden="true" />
+            <input
+              ref={searchInputRef}
+              id="global-search-input"
+              type="search"
+              className="search-input"
+              placeholder="Search papers, topics, arXiv…"
+              aria-label="Search papers"
+              value={searchQuery}
+              onChange={(e) => onSearchChange(e.target.value)}
+            />
             {searchQuery ? (
               <button
                 type="button"
-                className="btn-ghost"
-                style={{ border: 0, background: 'transparent', padding: 2, display: 'inline-flex' }}
+                className="search-clear"
                 onClick={() => onSearchChange('')}
                 aria-label="Clear search"
               >
-                <X size={13} strokeWidth={1.75} />
+                <X size={13} />
               </button>
             ) : (
-              <kbd className="kbd-hint">/</kbd>
+              <kbd className="search-kbd" aria-hidden="true">
+                /
+              </kbd>
             )}
-          </span>
-        </div>
+          </div>
 
-        {activeView === 'feed' && (
-          <button
-            type="button"
-            id="btn-refresh-feed"
-            className="btn"
-            onClick={onRefreshTrending}
-            disabled={trendingLoading}
-            title="Refresh visual paper feed"
-          >
-            <RefreshCw
-              size={15}
-              strokeWidth={1.75}
-              style={trendingLoading ? { animation: 'spin 1s linear infinite' } : undefined}
-            />
-            <span className="topbar-actions-label">
-              {trendingLoading ? 'Loading...' : 'Refresh'}
-            </span>
-          </button>
-        )}
-
-        {activeView === 'radar' && (
-          <button
-            type="button"
-            id="btn-refresh-radar"
-            className="btn"
-            onClick={onRefreshRadar}
-            disabled={radarProgress.running}
-          >
-            <RefreshCw
-              size={15}
-              strokeWidth={1.75}
-              style={
-                radarProgress.running
-                  ? { animation: 'spin 1s linear infinite' }
-                  : undefined
-              }
-            />
-            <span className="topbar-actions-label">
-              {radarProgress.running ? 'Scanning...' : 'Refresh Radar'}
-            </span>
-          </button>
-        )}
-
-        {activeView === 'library' && (
-          <>
-            <div className="segmented" role="group" aria-label="Library view mode">
-              <button
-                type="button"
-                id="btn-mode-list"
-                className={`segmented-btn ${libraryMode === 'list' ? 'active' : ''}`}
-                onClick={() => onChangeLibraryMode('list')}
-              >
-                <List size={14} strokeWidth={1.75} />
-                <span>List</span>
-              </button>
-              <button
-                type="button"
-                id="btn-mode-board"
-                className={`segmented-btn ${libraryMode === 'board' ? 'active' : ''}`}
-                onClick={() => onChangeLibraryMode('board')}
-              >
-                <Kanban size={14} strokeWidth={1.75} />
-                <span>Pipeline</span>
-              </button>
-            </div>
+          <div className="topbar-actions">
             <button
+              id="btn-theme-toggle"
               type="button"
-              id="btn-export-filtered-bib"
-              className="btn"
-              onClick={onExportBibtex}
-              title="Export filtered library as .bib"
+              className="btn-icon topbar-icon-btn"
+              onClick={onToggleTheme}
+              aria-label={
+                theme === 'dark' ? 'Switch to Light (Desk) mode' : 'Switch to Dark (Night) mode'
+              }
+              title={
+                theme === 'dark' ? 'Switch to Light (Desk) mode' : 'Switch to Dark (Night) mode'
+              }
             >
-              <Download size={15} strokeWidth={1.75} />
-              <span className="topbar-actions-label">Export .bib</span>
+              {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
             </button>
-          </>
-        )}
 
-        <button
-          type="button"
-          id="open-import-btn"
-          className="btn btn-primary"
-          onClick={onOpenImport}
-        >
-          <Plus size={16} strokeWidth={2} />
-          <span className="topbar-actions-label">Import Paper</span>
-        </button>
+            <button
+              id="btn-data-settings"
+              type="button"
+              className="btn-icon topbar-icon-btn"
+              onClick={onOpenDataSettings}
+              aria-label="Data and Backup"
+              title="Data & Backup"
+            >
+              <Database size={16} />
+            </button>
+
+            <button
+              id="btn-shortcuts"
+              type="button"
+              className="btn-icon topbar-icon-btn topbar-hide-mobile"
+              onClick={onOpenShortcuts}
+              aria-label="Keyboard shortcuts"
+              title="Keyboard shortcuts (?)"
+            >
+              <HelpCircle size={16} />
+            </button>
+
+            <button
+              id="open-import-btn"
+              type="button"
+              className="btn btn-primary btn-sm topbar-import-btn"
+              onClick={onOpenImport}
+            >
+              <Plus size={15} strokeWidth={2.2} />
+              <span className="topbar-import-label">Import</span>
+            </button>
+          </div>
+        </div>
       </div>
     </header>
   );
 }
+
+export default TopBar;

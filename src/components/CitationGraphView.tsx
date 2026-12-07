@@ -18,10 +18,26 @@ interface CitationGraphViewProps {
 }
 
 const STATUS_NODE_COLORS: Record<ReadingStatus, { fill: string; stroke: string; text: string }> = {
-  to_read: { fill: '#EBF3FC', stroke: '#1B5391', text: '#1B5391' },
-  reading: { fill: '#E2F4F6', stroke: '#0B707B', text: '#0A646E' },
-  skimmed: { fill: '#FDF2DC', stroke: '#8E5B08', text: '#7D4F07' },
-  done: { fill: '#E5F4EC', stroke: '#18603B', text: '#18603B' },
+  to_read: {
+    fill: 'var(--status-to-read-bg)',
+    stroke: 'var(--status-to-read-ink)',
+    text: 'var(--status-to-read-ink)',
+  },
+  reading: {
+    fill: 'var(--status-reading-bg)',
+    stroke: 'var(--status-reading-ink)',
+    text: 'var(--status-reading-ink)',
+  },
+  skimmed: {
+    fill: 'var(--status-skimmed-bg)',
+    stroke: 'var(--status-skimmed-ink)',
+    text: 'var(--status-skimmed-ink)',
+  },
+  done: {
+    fill: 'var(--status-done-bg)',
+    stroke: 'var(--status-done-ink)',
+    text: 'var(--status-done-ink)',
+  },
 };
 
 function wrapTwoLines(text: string, maxChars: number): [string, string] {
@@ -235,7 +251,7 @@ export function CitationGraphView({
                 refY="4"
                 orient="auto"
               >
-                <path d="M0,0 L8,4 L0,8 Z" fill="#0B707B" />
+                <path d="M0,0 L8,4 L0,8 Z" fill="var(--accent)" />
               </marker>
               <marker
                 id="graph-arrow-muted"
@@ -245,7 +261,7 @@ export function CitationGraphView({
                 refY="4"
                 orient="auto"
               >
-                <path d="M0,0 L8,4 L0,8 Z" fill="#8A9CA8" />
+                <path d="M0,0 L8,4 L0,8 Z" fill="var(--ink-muted)" />
               </marker>
             </defs>
 
@@ -262,7 +278,7 @@ export function CitationGraphView({
                     y1={36}
                     x2={x}
                     y2={layout.height - 20}
-                    stroke="#E6EDF0"
+                    stroke="var(--border)"
                     strokeDasharray="3 4"
                   />
                   <text
@@ -271,7 +287,7 @@ export function CitationGraphView({
                     textAnchor="middle"
                     fontSize="12"
                     fontWeight="600"
-                    fill="#526673"
+                    fill="var(--ink-muted)"
                     fontFamily="var(--font-mono)"
                   >
                     {yr}
@@ -316,7 +332,7 @@ export function CitationGraphView({
                   <path
                     d={pathD}
                     fill="none"
-                    stroke={isHighlighted ? '#0B707B' : '#9EB0BA'}
+                    stroke={isHighlighted ? 'var(--accent)' : 'var(--border-strong)'}
                     strokeWidth={isHighlighted ? 1.8 : 1.2}
                     strokeDasharray={strokeDasharray}
                     markerEnd={
@@ -329,15 +345,15 @@ export function CitationGraphView({
                     width="56"
                     height="18"
                     rx="9"
-                    fill="#FFFFFF"
-                    stroke="#D5DFE4"
+                    fill="var(--surface)"
+                    stroke="var(--border)"
                   />
                   <text
                     x={midX}
                     y={midY + 4}
                     textAnchor="middle"
                     fontSize="9.5"
-                    fill="#3F5360"
+                    fill="var(--ink-secondary)"
                     fontFamily="var(--font-mono)"
                   >
                     {CITATION_RELATION_LABELS[link.relation].split(' ')[0].toLowerCase()}
@@ -369,8 +385,8 @@ export function CitationGraphView({
                     width={CARD_W}
                     height={CARD_H}
                     rx="6"
-                    fill={isSelected ? '#11222C' : palette.fill}
-                    stroke={isSelected ? '#2EA8B8' : palette.stroke}
+                    fill={isSelected ? 'var(--rail-bg)' : palette.fill}
+                    stroke={isSelected ? 'var(--accent)' : palette.stroke}
                     strokeWidth={isSelected ? 2.2 : 1.4}
                   />
                   <text
@@ -378,7 +394,7 @@ export function CitationGraphView({
                     y="19"
                     fontSize="10"
                     fontWeight="600"
-                    fill={isSelected ? '#45C4D4' : palette.text}
+                    fill={isSelected ? 'var(--accent)' : palette.text}
                     fontFamily="var(--font-mono)"
                   >
                     {paper.bibtexKey.slice(0, 21)}
@@ -388,7 +404,7 @@ export function CitationGraphView({
                     y="37"
                     fontSize="11.5"
                     fontWeight="600"
-                    fill={isSelected ? '#FFFFFF' : '#132028'}
+                    fill={isSelected ? 'var(--rail-ink)' : 'var(--ink)'}
                     fontFamily="var(--font-serif)"
                   >
                     {line1}
@@ -398,7 +414,7 @@ export function CitationGraphView({
                       x="10"
                       y="53"
                       fontSize="11.2"
-                      fill={isSelected ? '#D5DFE4' : '#3F5360'}
+                      fill={isSelected ? 'var(--rail-muted)' : 'var(--ink-secondary)'}
                       fontFamily="var(--font-serif)"
                     >
                       {line2}

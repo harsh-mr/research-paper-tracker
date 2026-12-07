@@ -168,6 +168,12 @@ export interface PaperDeck {
   generatedAt: string;
   topic: string;
   gist: string;
+  builder?: {
+    code?: string;
+    scope?: string;
+    baseline?: string;
+    catch?: string;
+  };
   slides: DeckSlide[];
 }
 

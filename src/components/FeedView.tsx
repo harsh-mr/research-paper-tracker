@@ -1,22 +1,18 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertCircle,
-  AlertTriangle,
-  ArrowDown,
-  ArrowUp,
-  Bookmark,
+  ArrowLeftRight,
+  ArrowUpRight,
   BookmarkCheck,
-  BookOpen,
+  BookmarkPlus,
   ChevronLeft,
   ChevronRight,
   Code2,
-  Copy,
   ExternalLink,
   FileText,
   Flame,
   Heart,
-  Pause,
-  Play,
+  Layers,
+  Radar,
   RefreshCw,
   Share2,
   Sparkles,
@@ -27,16 +23,14 @@ import {
 import {
   STATUS_LABELS,
   type Collection,
-  type DeckSlide,
   type Paper,
   type ReadingStatus,
   type TrendingPaper,
 } from '../types/paper';
-import { generateBibtexKey, paperToBibtex } from '../services/bibtex';
-import { buildFallbackDeck, getSlidePillLabel } from '../services/deckBuilder';
 import type { AddPaperOptions } from '../state/useTrackerStore';
+import { extractPaperBriefing, type PaperBriefing } from '../services/deckBuilder';
 
-interface FeedViewProps {
+export interface FeedViewProps {
   items: TrendingPaper[];
   loading: boolean;
   error: string;
@@ -44,589 +38,106 @@ interface FeedViewProps {
   collections: Collection[];
   savedArxivSet: Set<string>;
   likedSet: Set<string>;
+  unreadRadarCount?: number;
+  totalPapersCount?: number;
+  statusCounts?: Record<ReadingStatus, number>;
   searchQuery: string;
-  focusedArxivId: string | null;
+  focusedArxivId?: string | null;
   isModalOpen: boolean;
-  onSearchChange: (q: string) => void;
+  onSearchChange: (value: string) => void;
   onRefresh: () => void;
-  onSaveItem: (item: TrendingPaper, options?: AddPaperOptions) => void;
+  onSaveItem: (
+    item: TrendingPaper,
+    options?: AddPaperOptions,
+  ) => { paper: Paper; duplicate: boolean };
   onToggleLike: (arxivId: string) => void;
   onOpenPaper: (paperId: string) => void;
   onOpenRadar: () => void;
-  onClearFocusedArxiv: () => void;
+  onOpenSaved?: () => void;
+  onClearFocusedArxiv?: () => void;
   onNotify: (message: string) => void;
 }
 
 type FeedMode = 'trending' | 'demos' | 'code' | 'latest';
+type DeeperTab = 'builder' | 'visuals' | 'source';
 
-const TOPICS = ['All', 'Agents', 'Video & 3D', 'LLMs', 'Vision', 'Systems', 'Robotics'];
+const TRACK_ORDER = [
+  'All',
+  'Agents',
+  'Systems',
+  'Video & 3D',
+  'Robotics',
+  'Vision',
+  'LLMs',
+  'AI Research',
+] as const;
 
-function formatShortDate(dateStr: string): string {
-  const dt = new Date(`${dateStr.slice(0, 10)}T00:00:00Z`);
-  if (Number.isNaN(dt.getTime())) return dateStr;
-  return dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-}
-
-function formatStars(n: number): string {
+function formatCompactStars(n: number): string {
   if (n >= 1000) return `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k`;
   return String(n);
 }
 
-function getInitials(name: string): string {
-  const parts = name.trim().split(/[\s-]+/).filter(Boolean);
-  if (parts.length === 0) return 'AR';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+function formatShortDate(dateStr: string): string {
+  if (!dateStr) return 'Recent';
+  const dt = new Date(`${dateStr.slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(dt.getTime())) return dateStr.slice(0, 10);
+  return dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 }
 
-function getSearchableDeckText(item: TrendingPaper): string {
-  if (!item.deck) return '';
-  const parts: string[] = [item.deck.gist];
-  for (const s of item.deck.slides) {
-    parts.push(s.heading);
-    if (s.type === 'bullets') {
-      for (const b of s.bullets) parts.push(`${b.lead} ${b.text}`);
-    } else if (s.type === 'compare') {
-      parts.push(s.before.text, s.after.text);
-    } else if (s.type === 'catch') {
-      parts.push(s.whyItMatters);
-    }
-  }
-  return parts.join(' ').toLowerCase();
+interface GlanceVideoProps {
+  src: string;
+  label: string;
 }
 
-interface ReelCardProps {
-  item: TrendingPaper;
-  index: number;
-  isActiveCard: boolean;
-  isSaved: boolean;
-  isLiked: boolean;
-  onVisible: (arxivId: string) => void;
-  onToggleLike: (arxivId: string) => void;
-  onSave: (item: TrendingPaper) => void;
-  onOpenDetails: (item: TrendingPaper) => void;
-  onShare: (item: TrendingPaper) => void;
-  onCopyBibtex: (item: TrendingPaper) => void;
-  onFilterKeyword: (kw: string) => void;
-  registerRef: (arxivId: string, el: HTMLElement | null) => void;
-  registerSlideStepper: (arxivId: string, fn: ((delta: number) => void) | null) => void;
-}
-
-function ReelCard({
-  item,
-  index,
-  isActiveCard,
-  isSaved,
-  isLiked,
-  onVisible,
-  onToggleLike,
-  onSave,
-  onOpenDetails,
-  onShare,
-  onCopyBibtex,
-  onFilterKeyword,
-  registerRef,
-  registerSlideStepper,
-}: ReelCardProps) {
-  const deck = useMemo(() => item.deck ?? buildFallbackDeck(item), [item]);
-  const slides = deck.slides;
-  const [slideIdx, setSlideIdx] = useState(0);
-  const [muted, setMuted] = useState(true);
-  const [playing, setPlaying] = useState(true);
-  const [avatarFailed, setAvatarFailed] = useState(false);
-  const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
-
-  const cardRef = useRef<HTMLElement | null>(null);
+function GlanceVideo({ src, label }: GlanceVideoProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
-
-  const safeSlideIdx = slideIdx < slides.length ? slideIdx : 0;
-  const activeSlide: DeckSlide | undefined = slides[safeSlideIdx];
-
-  const stepSlide = useCallback(
-    (delta: number) => {
-      if (slides.length <= 1) return;
-      setSlideIdx((prev) => {
-        const current = prev < slides.length ? prev : 0;
-        return (current + delta + slides.length) % slides.length;
-      });
-    },
-    [slides.length],
-  );
+  const [muted, setMuted] = useState(true);
 
   useEffect(() => {
-    registerSlideStepper(item.arxivId, stepSlide);
-    return () => registerSlideStepper(item.arxivId, null);
-  }, [item.arxivId, registerSlideStepper, stepSlide]);
-
-  // Observe card visibility for video auto-play/pause & active stepper index
-  useEffect(() => {
-    const el = cardRef.current;
+    const el = videoRef.current;
     if (!el || typeof IntersectionObserver === 'undefined') return;
-
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          if (entry.isIntersecting && entry.intersectionRatio >= 0.5) {
-            onVisible(item.arxivId);
-            if (videoRef.current && playing) {
-              void videoRef.current.play().catch(() => {});
-            }
-          } else if (videoRef.current && !videoRef.current.paused) {
-            videoRef.current.pause();
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.4) {
+            el.play().catch(() => {});
+          } else {
+            el.pause();
           }
         }
       },
-      { threshold: [0.2, 0.5] },
+      { threshold: [0.2, 0.45] },
     );
-
     observer.observe(el);
     return () => observer.disconnect();
-  }, [item.arxivId, onVisible, playing, safeSlideIdx]);
-
-  useEffect(() => {
-    const vid = videoRef.current;
-    if (!vid) return;
-    vid.muted = muted;
-  }, [muted, safeSlideIdx]);
-
-  const togglePlay = () => {
-    const vid = videoRef.current;
-    if (!vid) return;
-    if (vid.paused) {
-      setPlaying(true);
-      void vid.play().catch(() => {});
-    } else {
-      setPlaying(false);
-      vid.pause();
-    }
-  };
-
-  const creatorName = item.orgName || item.authors[0] || 'arXiv Preprint';
-  const totalLikes = item.upvotes + (isLiked ? 1 : 0);
-  const isVideoSlide = activeSlide?.type === 'visual' && activeSlide.mediaKind === 'video';
+  }, []);
 
   return (
-    <article
-      ref={(node) => {
-        cardRef.current = node;
-        registerRef(item.arxivId, node);
-      }}
-      data-arxiv-id={item.arxivId}
-      data-card-index={index}
-      className={`reel-card ${isActiveCard ? 'active-card' : ''}`}
-    >
-      {/* 1. Creator / Lab Header */}
-      <div className="reel-header">
-        <div className="reel-author-lockup">
-          {item.orgAvatar && !avatarFailed ? (
-            <img
-              src={item.orgAvatar}
-              alt={creatorName}
-              className="reel-avatar"
-              onError={() => setAvatarFailed(true)}
-            />
-          ) : (
-            <span className="reel-avatar-fallback" aria-hidden="true">
-              {getInitials(creatorName)}
-            </span>
-          )}
-          <div className="reel-author-meta">
-            <span className="reel-creator-name">{creatorName}</span>
-            <span className="reel-subline tabular-nums">
-              {formatShortDate(item.publishedDate)} · {deck.topic} ·{' '}
-              <span className="mono">{item.arxivId}</span>
-            </span>
-          </div>
-        </div>
-
-        <div className="reel-header-badges">
-          {slides.length > 1 && (
-            <span className="deck-count-badge mono tabular-nums" title="Slides in this deck">
-              {slides.length} slides
-            </span>
-          )}
-          {item.githubRepo && (
-            <a
-              href={item.githubRepo}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="reel-code-pill"
-              title="Open GitHub repository"
-            >
-              <Code2 size={13} strokeWidth={1.8} />
-              <span>Code</span>
-              {typeof item.githubStars === 'number' && item.githubStars > 0 && (
-                <span className="mono">{formatStars(item.githubStars)}</span>
-              )}
-            </a>
-          )}
-          <a
-            href={item.pdfUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn btn-sm btn-icon"
-            title="Open PDF"
-            aria-label={`Open PDF for ${item.title}`}
-          >
-            <FileText size={14} strokeWidth={1.75} />
-          </a>
-        </div>
-      </div>
-
-      {/* 2. Dynamic Multi-Slide Visual Deck Stage */}
-      <div
-        className={`deck-stage ${isVideoSlide ? 'is-video-slide' : ''}`}
-        onTouchStart={(e) => {
-          const touch = e.changedTouches[0];
-          touchStartRef.current = { x: touch.clientX, y: touch.clientY };
-        }}
-        onTouchEnd={(e) => {
-          if (!touchStartRef.current || slides.length <= 1) return;
-          const touch = e.changedTouches[0];
-          const dx = touch.clientX - touchStartRef.current.x;
-          const dy = touch.clientY - touchStartRef.current.y;
-          touchStartRef.current = null;
-          if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
-            stepSlide(dx < 0 ? 1 : -1);
-          }
-        }}
-      >
-        {slides.length > 1 && (
-          <span className="deck-slide-counter mono tabular-nums">
-            {safeSlideIdx + 1}/{slides.length}
-          </span>
-        )}
-
-        <div className="deck-slide-body">
-          {activeSlide?.type === 'cover' && (
-            <div className="deck-cover-wrap">
-              <div className="deck-slide-meta-row">
-                <span className="mono-chip">{activeSlide.tag}</span>
-                {activeSlide.readTime && (
-                  <span className="mono deck-meta-note">{activeSlide.readTime} read</span>
-                )}
-              </div>
-
-              <h2 className="deck-cover-heading">{activeSlide.heading}</h2>
-
-              {activeSlide.metric && (
-                <div className="deck-metric-band">
-                  <span className="deck-metric-value mono tabular-nums">
-                    {activeSlide.metric.value}
-                  </span>
-                  <span className="deck-metric-label">{activeSlide.metric.label}</span>
-                </div>
-              )}
-
-              <button
-                type="button"
-                className="deck-official-title"
-                onClick={() => onOpenDetails(item)}
-                title="Open paper details and abstract"
-              >
-                {item.title}
-              </button>
-            </div>
-          )}
-
-          {activeSlide?.type === 'bullets' && (
-            <div className="deck-bullets-wrap">
-              <div className="deck-slide-meta-row">
-                <span className="mono-chip">{activeSlide.tag}</span>
-              </div>
-
-              <h2 className="deck-slide-heading">{activeSlide.heading}</h2>
-
-              <ol className="deck-bullet-list">
-                {activeSlide.bullets.map((b, bIdx) => (
-                  <li key={`${b.lead}-${bIdx}`} className="deck-bullet-item">
-                    <span className="deck-bullet-num mono tabular-nums" aria-hidden="true">
-                      {bIdx + 1}
-                    </span>
-                    <div className="deck-bullet-copy">
-                      <strong className="deck-bullet-lead">{b.lead}:</strong>{' '}
-                      <span>{b.text}</span>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            </div>
-          )}
-
-          {activeSlide?.type === 'compare' && (
-            <div className="deck-compare-wrap">
-              <div className="deck-slide-meta-row">
-                <span className="mono-chip">{activeSlide.tag}</span>
-              </div>
-
-              <h2 className="deck-slide-heading">{activeSlide.heading}</h2>
-
-              <div className="deck-compare-grid">
-                <div className="deck-compare-col is-before">
-                  <span className="deck-compare-label">{activeSlide.before.label}</span>
-                  <p className="deck-compare-text">{activeSlide.before.text}</p>
-                </div>
-                <div className="deck-compare-col is-after">
-                  <span className="deck-compare-label">{activeSlide.after.label}</span>
-                  <p className="deck-compare-text">{activeSlide.after.text}</p>
-                </div>
-              </div>
-
-              {activeSlide.takeaway && (
-                <p className="deck-punchline">{activeSlide.takeaway}</p>
-              )}
-            </div>
-          )}
-
-          {activeSlide?.type === 'visual' && (
-            <div className="deck-visual-wrap">
-              <div className="deck-slide-meta-row">
-                <span className="mono-chip">{activeSlide.tag}</span>
-              </div>
-
-              <h2 className="deck-slide-heading">{activeSlide.heading}</h2>
-
-              <div className="deck-visual-frame">
-                {activeSlide.mediaKind === 'video' ? (
-                  <>
-                    <video
-                      ref={videoRef}
-                      key={activeSlide.mediaUrl}
-                      src={activeSlide.mediaUrl}
-                      className="reel-video"
-                      playsInline
-                      muted={muted}
-                      loop
-                      autoPlay={index === 0 && isActiveCard}
-                      preload={isActiveCard || index === 0 ? 'auto' : 'none'}
-                      onClick={togglePlay}
-                    />
-                    <span className="reel-media-badge">DEMO</span>
-                    <div className="reel-video-controls">
-                      <button
-                        type="button"
-                        className="reel-overlay-btn"
-                        onClick={togglePlay}
-                        aria-label={playing ? 'Pause demo video' : 'Play demo video'}
-                      >
-                        {playing ? <Pause size={14} strokeWidth={2} /> : <Play size={14} strokeWidth={2} />}
-                      </button>
-                      <button
-                        type="button"
-                        className="reel-overlay-btn"
-                        onClick={() => setMuted((m) => !m)}
-                        aria-label={muted ? 'Unmute video' : 'Mute video'}
-                      >
-                        {muted ? (
-                          <VolumeX size={14} strokeWidth={2} />
-                        ) : (
-                          <Volume2 size={14} strokeWidth={2} />
-                        )}
-                      </button>
-                    </div>
-                  </>
-                ) : !brokenImages[activeSlide.mediaUrl] ? (
-                  <img
-                    src={activeSlide.mediaUrl}
-                    alt={activeSlide.caption || activeSlide.heading}
-                    className="deck-visual-img"
-                    loading={index < 2 ? 'eager' : 'lazy'}
-                    onError={() =>
-                      setBrokenImages((prev) => ({
-                        ...prev,
-                        [activeSlide.mediaUrl]: true,
-                      }))
-                    }
-                  />
-                ) : (
-                  <div className="deck-visual-fallback">
-                    <span className="mono-chip">{deck.topic}</span>
-                    <div className="deck-visual-fallback-title">{item.title}</div>
-                    <span className="mono deck-meta-note">arXiv:{item.arxivId}</span>
-                  </div>
-                )}
-              </div>
-
-              <p className="deck-visual-caption">{activeSlide.caption}</p>
-            </div>
-          )}
-
-          {activeSlide?.type === 'catch' && (
-            <div className="deck-catch-wrap">
-              <div className="deck-slide-meta-row">
-                <span className="deck-catch-chip">
-                  <AlertTriangle size={12} strokeWidth={2} />
-                  <span>{activeSlide.tag}</span>
-                </span>
-              </div>
-
-              <h2 className="deck-slide-heading">{activeSlide.heading}</h2>
-
-              <ul className="deck-catch-list">
-                {activeSlide.limitations.map((lim, lIdx) => (
-                  <li key={`${lim.lead}-${lIdx}`} className="deck-catch-item">
-                    <strong className="deck-bullet-lead">{lim.lead}:</strong>{' '}
-                    <span>{lim.text}</span>
-                  </li>
-                ))}
-              </ul>
-
-              <div className="deck-why-box">
-                <strong>Why it matters:</strong> {activeSlide.whyItMatters}
-              </div>
-
-              <div className="deck-catch-actions">
-                <a
-                  href={item.pdfUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn btn-sm"
-                >
-                  <FileText size={13} strokeWidth={1.75} />
-                  <span>Read PDF</span>
-                </a>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => onCopyBibtex(item)}
-                >
-                  <Copy size={13} strokeWidth={1.75} />
-                  <span>Copy BibTeX</span>
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {slides.length > 1 && (
-          <div className="deck-nav">
-            <button
-              type="button"
-              className="deck-nav-arrow"
-              onClick={() => stepSlide(-1)}
-              aria-label="Previous slide"
-              title="Previous slide (Left arrow)"
-            >
-              <ChevronLeft size={16} strokeWidth={2} />
-            </button>
-
-            <div className="deck-pill-strip" role="tablist" aria-label="Paper deck slides">
-              {slides.map((s, idx) => (
-                <button
-                  key={`${s.type}-${idx}`}
-                  type="button"
-                  role="tab"
-                  aria-selected={idx === safeSlideIdx}
-                  className={`deck-pill ${idx === safeSlideIdx ? 'active' : ''}`}
-                  onClick={() => setSlideIdx(idx)}
-                >
-                  <span className="mono tabular-nums">{idx + 1}</span>
-                  <span>{getSlidePillLabel(s, idx)}</span>
-                </button>
-              ))}
-            </div>
-
-            <button
-              type="button"
-              className="deck-nav-arrow"
-              onClick={() => stepSlide(1)}
-              aria-label="Next slide"
-              title="Next slide (Right arrow)"
-            >
-              <ChevronRight size={16} strokeWidth={2} />
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* 3. Engagement / Action Bar */}
-      <div className="reel-actions">
-        <div className="reel-actions-left">
-          <button
-            type="button"
-            className={`reel-action-btn ${isLiked ? 'liked' : ''}`}
-            onClick={() => onToggleLike(item.arxivId)}
-            aria-label={isLiked ? 'Remove upvote' : 'Upvote paper'}
-          >
-            <Heart
-              size={18}
-              strokeWidth={1.85}
-              fill={isLiked ? 'currentColor' : 'none'}
-            />
-            <span className="mono tabular-nums">{totalLikes}</span>
-          </button>
-
-          <button
-            type="button"
-            className="reel-action-btn"
-            onClick={() => onOpenDetails(item)}
-            title="Read full abstract, BibTeX & notes"
-          >
-            <BookOpen size={17} strokeWidth={1.8} />
-            <span>Details</span>
-          </button>
-
-          <button
-            type="button"
-            className="reel-action-btn"
-            onClick={() => onShare(item)}
-            title="Copy share link"
-          >
-            <Share2 size={16} strokeWidth={1.8} />
-            <span>Share</span>
-          </button>
-        </div>
-
+    <div className="exhibition-plate exhibition-plate--video">
+      <video
+        ref={videoRef}
+        src={src}
+        muted={muted}
+        loop
+        playsInline
+        preload="metadata"
+        aria-label={label}
+      />
+      <div className="exhibition-video-bar">
+        <span className="exhibition-plate-tag">{label}</span>
         <button
           type="button"
-          className={`btn btn-sm ${isSaved ? 'reel-saved-btn' : 'btn-primary'}`}
-          onClick={() => onSave(item)}
+          className="exhibition-mute-btn"
+          onClick={(e) => {
+            e.stopPropagation();
+            setMuted((m) => !m);
+          }}
+          aria-label={muted ? 'Unmute demo clip' : 'Mute demo clip'}
         >
-          {isSaved ? (
-            <>
-              <BookmarkCheck size={15} strokeWidth={1.85} />
-              <span>Saved</span>
-            </>
-          ) : (
-            <>
-              <Bookmark size={15} strokeWidth={1.85} />
-              <span>Save</span>
-            </>
-          )}
+          {muted ? <VolumeX size={13} /> : <Volume2 size={13} />}
         </button>
       </div>
-
-      {/* 4. Compact Instagram-Style Caption & Keywords */}
-      <div className="deck-caption-block">
-        <p className="deck-caption-text">
-          <strong>{creatorName}</strong> {deck.gist}
-        </p>
-
-        <div className="reel-footer-strip">
-          <div className="reel-keyword-row">
-            {item.aiKeywords.slice(0, 3).map((kw) => (
-              <button
-                key={kw}
-                type="button"
-                className="tag-chip"
-                onClick={() => onFilterKeyword(kw)}
-                title={`Filter feed by ${kw}`}
-              >
-                #{kw}
-              </button>
-            ))}
-          </div>
-          <button
-            type="button"
-            className="reel-more-link"
-            onClick={() => onOpenDetails(item)}
-          >
-            Abstract &amp; BibTeX
-          </button>
-        </div>
-      </div>
-    </article>
+    </div>
   );
 }
 
@@ -638,6 +149,9 @@ export function FeedView({
   collections,
   savedArxivSet,
   likedSet,
+  unreadRadarCount = 0,
+  totalPapersCount = papers.length,
+  statusCounts,
   searchQuery,
   focusedArxivId,
   isModalOpen,
@@ -647,516 +161,1488 @@ export function FeedView({
   onToggleLike,
   onOpenPaper,
   onOpenRadar,
+  onOpenSaved,
   onClearFocusedArxiv,
   onNotify,
 }: FeedViewProps) {
-  const [mode, setMode] = useState<FeedMode>('trending');
-  const [topic, setTopic] = useState<string>('All');
-  const [activeArxivId, setActiveArxivId] = useState<string | null>(null);
-  const [previewItem, setPreviewItem] = useState<TrendingPaper | null>(null);
+  const [activeTrack, setActiveTrack] = useState<string>('All');
+  const [feedMode, setFeedMode] = useState<FeedMode>('trending');
+  const [focusedIndex, setFocusedIndex] = useState<number>(0);
+
+  // Compare two papers side-by-side
+  const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [compareModalOpen, setCompareModalOpen] = useState(false);
+
+  // Go Deeper slide-over drawer
+  const [deeperArxivId, setDeeperArxivId] = useState<string | null>(null);
+  const [deeperTab, setDeeperTab] = useState<DeeperTab>('builder');
   const [saveStatus, setSaveStatus] = useState<ReadingStatus>('to_read');
   const [saveCollectionId, setSaveCollectionId] = useState<string>('');
+  const [saveNote, setSaveNote] = useState('');
+
+  // Figure lightbox
+  const [lightboxState, setLightboxState] = useState<{
+    arxivId: string;
+    visualIndex: number;
+  } | null>(null);
+
+  // Broken image URLs cleanly hidden without broken icon chrome
+  const [brokenImages, setBrokenImages] = useState<Set<string>>(() => new Set());
 
   const cardRefs = useRef<Map<string, HTMLElement>>(new Map());
-  const slideSteppersRef = useRef<Map<string, (delta: number) => void>>(new Map());
 
-  const registerRef = useCallback((arxivId: string, el: HTMLElement | null) => {
-    if (el) cardRefs.current.set(arxivId, el);
-    else cardRefs.current.delete(arxivId);
-  }, []);
+  const savedPaperByArxiv = useMemo(() => {
+    const map = new Map<string, Paper>();
+    for (const p of papers) {
+      if (p.arxivId) {
+        map.set(p.arxivId.toLowerCase().trim(), p);
+      }
+    }
+    return map;
+  }, [papers]);
 
-  const registerSlideStepper = useCallback(
-    (arxivId: string, fn: ((delta: number) => void) | null) => {
-      if (fn) slideSteppersRef.current.set(arxivId, fn);
-      else slideSteppersRef.current.delete(arxivId);
-    },
-    [],
+  const briefingsById = useMemo(() => {
+    const map = new Map<string, PaperBriefing>();
+    for (const item of items) {
+      map.set(item.arxivId, extractPaperBriefing(item));
+    }
+    return map;
+  }, [items]);
+
+  const itemById = useMemo(() => {
+    const map = new Map<string, TrendingPaper>();
+    for (const item of items) {
+      map.set(item.arxivId, item);
+    }
+    return map;
+  }, [items]);
+
+  // Topic counts across items (pre-filter so users see frontier breakdown)
+  const trackCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    counts.set('All', items.length);
+    for (const item of items) {
+      counts.set(item.topic, (counts.get(item.topic) ?? 0) + 1);
+    }
+    return counts;
+  }, [items]);
+
+  const visibleTracks = useMemo(
+    () =>
+      TRACK_ORDER.filter(
+        (t) => t === 'All' || (t !== 'AI Research' && (trackCounts.get(t) ?? 0) > 0) || (t === 'AI Research' && (trackCounts.get(t) ?? 0) > 0),
+      ),
+    [trackCounts],
   );
 
   const visibleItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
 
+    if (focusedArxivId) {
+      const target = items.filter(
+        (i) => i.arxivId.toLowerCase() === focusedArxivId.toLowerCase(),
+      );
+      if (target.length > 0) return target;
+    }
+
     let list = items.filter((item) => {
-      if (mode === 'demos') {
-        const hasAuthorMedia = item.mediaUrls.length > 0;
-        const hasDeckVisual = item.deck?.slides.some((s) => s.type === 'visual') ?? false;
-        if (!hasAuthorMedia && !hasDeckVisual) return false;
+      if (activeTrack !== 'All' && item.topic !== activeTrack) return false;
+      const briefing = briefingsById.get(item.arxivId);
+      if (feedMode === 'demos' && (!briefing || briefing.visuals.length === 0)) {
+        return false;
       }
-      if (mode === 'code' && !item.githubRepo) return false;
-      if (topic !== 'All' && item.topic !== topic) return false;
+      if (feedMode === 'code' && !item.githubRepo) {
+        return false;
+      }
       if (!q) return true;
       return (
         item.title.toLowerCase().includes(q) ||
-        item.abstract.toLowerCase().includes(q) ||
+        item.topic.toLowerCase().includes(q) ||
         item.arxivId.toLowerCase().includes(q) ||
-        (item.orgName?.toLowerCase().includes(q) ?? false) ||
+        (item.orgName ?? '').toLowerCase().includes(q) ||
         item.authors.some((a) => a.toLowerCase().includes(q)) ||
         item.aiKeywords.some((k) => k.toLowerCase().includes(q)) ||
-        getSearchableDeckText(item).includes(q)
+        (briefing?.hookHeadline.toLowerCase().includes(q) ?? false) ||
+        (briefing?.gist.toLowerCase().includes(q) ?? false)
       );
     });
 
-    if (mode === 'latest') {
-      list = [...list].sort((a, b) => b.publishedDate.localeCompare(a.publishedDate));
-    } else {
+    if (feedMode === 'latest') {
       list = [...list].sort(
-        (a, b) =>
-          Number(Boolean(b.deck)) - Number(Boolean(a.deck)) || b.upvotes - a.upvotes,
+        (a, b) => b.publishedDate.localeCompare(a.publishedDate) || b.upvotes - a.upvotes,
       );
     }
 
     return list;
-  }, [items, mode, topic, searchQuery]);
+  }, [items, briefingsById, activeTrack, feedMode, searchQuery, focusedArxivId]);
 
-  // Handle #feed/<arxivId> deep link scroll/open
   useEffect(() => {
-    if (!focusedArxivId || items.length === 0) return;
-    const match = items.find((i) => i.arxivId === focusedArxivId);
-    if (match) {
-      setActiveArxivId(match.arxivId);
-      setPreviewItem(match);
-      const node = cardRefs.current.get(match.arxivId);
-      node?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      onClearFocusedArxiv();
+    setFocusedIndex((idx) =>
+      visibleItems.length === 0 ? 0 : Math.min(idx, visibleItems.length - 1),
+    );
+  }, [visibleItems.length]);
+
+  // Curated SOTA Head-to-Head matchups built automatically from loaded feed
+  const smartMatchups = useMemo(() => {
+    const byTopic = new Map<string, TrendingPaper[]>();
+    for (const item of items) {
+      const arr = byTopic.get(item.topic) ?? [];
+      arr.push(item);
+      byTopic.set(item.topic, arr);
     }
-  }, [focusedArxivId, items, onClearFocusedArxiv]);
+    const pairs: Array<{ topic: string; a: TrendingPaper; b: TrendingPaper }> = [];
+    for (const [topic, group] of byTopic.entries()) {
+      if (group.length >= 2) {
+        pairs.push({ topic, a: group[0], b: group[1] });
+      }
+      if (pairs.length >= 3) break;
+    }
+    if (pairs.length === 0 && items.length >= 2) {
+      pairs.push({ topic: 'Top Ranked', a: items[0], b: items[1] });
+    }
+    return pairs;
+  }, [items]);
 
-  const activeIdx = useMemo(() => {
-    if (visibleItems.length === 0) return -1;
-    const found = visibleItems.findIndex((i) => i.arxivId === activeArxivId);
-    return found >= 0 ? found : 0;
-  }, [visibleItems, activeArxivId]);
+  const deeperItem = deeperArxivId ? itemById.get(deeperArxivId) ?? null : null;
+  const deeperBriefing = deeperItem ? briefingsById.get(deeperItem.arxivId) ?? null : null;
+  const deeperSavedPaper = deeperItem
+    ? savedPaperByArxiv.get(deeperItem.arxivId.toLowerCase()) ?? null
+    : null;
 
-  const stepCard = (delta: number) => {
-    if (visibleItems.length === 0) return;
-    const nextIdx = Math.min(Math.max(activeIdx + delta, 0), visibleItems.length - 1);
-    const nextItem = visibleItems[nextIdx];
-    if (!nextItem) return;
-    setActiveArxivId(nextItem.arxivId);
-    cardRefs.current.get(nextItem.arxivId)?.scrollIntoView({
-      behavior: 'smooth',
-      block: 'center',
+  const compareItemA = compareIds[0] ? itemById.get(compareIds[0]) ?? null : null;
+  const compareItemB = compareIds[1] ? itemById.get(compareIds[1]) ?? null : null;
+  const compareBriefA = compareItemA ? briefingsById.get(compareItemA.arxivId) ?? null : null;
+  const compareBriefB = compareItemB ? briefingsById.get(compareItemB.arxivId) ?? null : null;
+
+  const toggleCompare = (arxivId: string) => {
+    setCompareIds((prev) => {
+      if (prev.includes(arxivId)) {
+        const next = prev.filter((id) => id !== arxivId);
+        if (next.length < 2) setCompareModalOpen(false);
+        return next;
+      }
+      if (prev.length >= 2) {
+        const next = [prev[1], arxivId];
+        setCompareModalOpen(true);
+        return next;
+      }
+      const next = [...prev, arxivId];
+      if (next.length === 2) {
+        setCompareModalOpen(true);
+      }
+      return next;
     });
   };
 
-  const handleOpenDetails = (item: TrendingPaper) => {
-    const saved = papers.find((p) => p.arxivId?.toLowerCase() === item.arxivId.toLowerCase());
-    if (saved) {
-      setPreviewItem(null);
-      onOpenPaper(saved.id);
-    } else {
-      setPreviewItem(item);
+  const openQuickPair = (baseId: string) => {
+    const baseItem = itemById.get(baseId);
+    if (!baseItem) return;
+    const candidate =
+      visibleItems.find((i) => i.arxivId !== baseId && i.topic === baseItem.topic) ||
+      visibleItems.find((i) => i.arxivId !== baseId) ||
+      items.find((i) => i.arxivId !== baseId);
+    if (!candidate) {
+      onNotify('Load another paper to compare side-by-side.');
+      return;
+    }
+    setCompareIds([baseId, candidate.arxivId]);
+    setCompareModalOpen(true);
+  };
+
+  const openDeeperDrawer = (arxivId: string, initialTab: DeeperTab = 'builder') => {
+    setDeeperArxivId(arxivId);
+    setDeeperTab(initialTab);
+    setSaveNote('');
+    setSaveCollectionId('');
+    setSaveStatus('to_read');
+  };
+
+  const handleSharePaper = async (item: TrendingPaper) => {
+    const shareUrl = `${window.location.origin}${window.location.pathname}#feed/${encodeURIComponent(item.arxivId)}`;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      onNotify(`Copied feed link for arXiv:${item.arxivId}`);
+    } catch {
+      onNotify(`Share link: ${shareUrl}`);
     }
   };
 
-  const handleSaveOrOpen = (item: TrendingPaper) => {
-    const saved = papers.find((p) => p.arxivId?.toLowerCase() === item.arxivId.toLowerCase());
-    if (saved) {
-      onOpenPaper(saved.id);
-    } else {
-      onSaveItem(item);
-    }
-  };
-
-  const handleShare = async (item: TrendingPaper) => {
-    const shareUrl = `${window.location.origin}/#feed/${item.arxivId}`;
-    await navigator.clipboard.writeText(shareUrl);
-    onNotify(`Copied share link for arXiv:${item.arxivId}`);
-  };
-
-  const copyItemBibtex = async (item: TrendingPaper) => {
-    const year = Number.parseInt(item.publishedDate.slice(0, 4), 10) || new Date().getFullYear();
-    const bib = paperToBibtex({
-      title: item.title,
-      authors: item.authors,
-      year,
-      venue: item.orgName ? `arXiv (${item.orgName})` : 'arXiv preprint',
-      arxivId: item.arxivId,
-      doi: `10.48550/arXiv.${item.arxivId}`,
-      url: item.url,
-      bibtexKey: generateBibtexKey(item.authors, year, item.title),
-    });
-    await navigator.clipboard.writeText(bib);
-    onNotify(`Copied BibTeX for arXiv:${item.arxivId}`);
-  };
-
-  // Keyboard shortcuts inside Feed (j/k step cards, ArrowLeft/Right step slides, s save, l like, o open details)
+  // Feed-specific keyboard navigation: j/k move, o deeper, c compare, s save, l like, Esc close
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (isModalOpen) return;
       const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable)
-      ) {
-        return;
+      const isTyping =
+        target?.tagName === 'INPUT' ||
+        target?.tagName === 'TEXTAREA' ||
+        target?.tagName === 'SELECT' ||
+        target?.isContentEditable;
+
+      if (e.key === 'Escape') {
+        if (lightboxState) {
+          setLightboxState(null);
+          return;
+        }
+        if (compareModalOpen) {
+          setCompareModalOpen(false);
+          return;
+        }
+        if (deeperArxivId) {
+          setDeeperArxivId(null);
+          return;
+        }
       }
 
+      if (isModalOpen || isTyping || e.metaKey || e.ctrlKey || e.altKey) return;
       if (visibleItems.length === 0) return;
+
+      const current = visibleItems[focusedIndex] ?? visibleItems[0];
 
       if (e.key === 'j') {
         e.preventDefault();
-        stepCard(1);
+        const nextIdx = Math.min(focusedIndex + 1, visibleItems.length - 1);
+        setFocusedIndex(nextIdx);
+        const nextItem = visibleItems[nextIdx];
+        if (nextItem) {
+          cardRefs.current
+            .get(nextItem.arxivId)
+            ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
       } else if (e.key === 'k') {
         e.preventDefault();
-        stepCard(-1);
-      } else if (activeIdx >= 0 && activeIdx < visibleItems.length) {
-        const current = visibleItems[activeIdx];
-        if (e.key === 'ArrowRight') {
-          const stepper = slideSteppersRef.current.get(current.arxivId);
-          if (stepper) {
-            e.preventDefault();
-            stepper(1);
-          }
-        } else if (e.key === 'ArrowLeft') {
-          const stepper = slideSteppersRef.current.get(current.arxivId);
-          if (stepper) {
-            e.preventDefault();
-            stepper(-1);
-          }
-        } else if (e.key === 's') {
-          e.preventDefault();
-          handleSaveOrOpen(current);
-        } else if (e.key === 'l') {
-          e.preventDefault();
-          onToggleLike(current.arxivId);
-        } else if (e.key === 'o') {
-          e.preventDefault();
-          handleOpenDetails(current);
+        const prevIdx = Math.max(focusedIndex - 1, 0);
+        setFocusedIndex(prevIdx);
+        const prevItem = visibleItems[prevIdx];
+        if (prevItem) {
+          cardRefs.current
+            .get(prevItem.arxivId)
+            ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
+      } else if (e.key === 'o' && current) {
+        e.preventDefault();
+        setDeeperArxivId((prev) => (prev === current.arxivId ? null : current.arxivId));
+      } else if (e.key === 'c' && current) {
+        e.preventDefault();
+        toggleCompare(current.arxivId);
+      } else if (e.key === 's' && current) {
+        e.preventDefault();
+        const existing = savedPaperByArxiv.get(current.arxivId.toLowerCase());
+        if (existing) {
+          onOpenPaper(existing.id);
+        } else {
+          onSaveItem(current);
+        }
+      } else if (e.key === 'l' && current) {
+        e.preventDefault();
+        onToggleLike(current.arxivId);
       }
     };
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  });
+  }, [
+    isModalOpen,
+    visibleItems,
+    focusedIndex,
+    lightboxState,
+    compareModalOpen,
+    deeperArxivId,
+    savedPaperByArxiv,
+    onOpenPaper,
+    onSaveItem,
+    onToggleLike,
+  ]);
 
-  const previewTakeaways = useMemo(() => {
-    if (!previewItem) return [];
-    if (previewItem.deck) {
-      const itemsList: Array<{ label: string; text: string }> = [];
-      for (const slide of previewItem.deck.slides) {
-        if (slide.type === 'bullets') {
-          for (const b of slide.bullets) {
-            itemsList.push({ label: b.lead, text: b.text });
-          }
-        } else if (slide.type === 'catch') {
-          for (const lim of slide.limitations) {
-            itemsList.push({ label: lim.lead, text: lim.text });
-          }
-        }
-      }
-      if (itemsList.length > 0) return itemsList;
-    }
-    return previewItem.bullets.map((b) => ({ label: b.label, text: b.text }));
-  }, [previewItem]);
+  const lightboxItem = lightboxState ? itemById.get(lightboxState.arxivId) ?? null : null;
+  const lightboxBriefing = lightboxItem ? briefingsById.get(lightboxItem.arxivId) ?? null : null;
+  const lightboxVisuals = lightboxBriefing
+    ? lightboxBriefing.visuals.filter((v) => v.mediaKind === 'image')
+    : [];
+  const activeLightboxVisual =
+    lightboxState && lightboxVisuals[lightboxState.visualIndex]
+      ? lightboxVisuals[lightboxState.visualIndex]
+      : null;
 
   return (
-    <div style={{ display: 'flex', height: '100%', minHeight: 0, width: '100%' }}>
-      <div className="main-scroll">
-        <div className="feed-shell">
-          <div className="feed-controls">
-            <div className="segmented" role="group" aria-label="Feed sort and filter mode">
+    <div className="feed-shell">
+      {/* Frontier Track & Mode Strip */}
+      <div className="feed-controls-bar">
+        <div className="feed-controls-inner">
+          <div className="frontier-tracks" role="tablist" aria-label="Frontier tracks">
+            {visibleTracks.map((track) => {
+              const count = trackCounts.get(track) ?? 0;
+              return (
+                <button
+                  key={track}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTrack === track}
+                  className={`frontier-track-tab ${activeTrack === track ? 'active' : ''}`}
+                  onClick={() => setActiveTrack(track)}
+                >
+                  <span>{track}</span>
+                  <span className="frontier-track-count">{count}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="feed-sort-bar">
+            <div className="feed-mode-switch" role="group" aria-label="Feed mode">
               <button
-                type="button"
                 id="feed-mode-trending"
-                className={`segmented-btn ${mode === 'trending' ? 'active' : ''}`}
-                onClick={() => setMode('trending')}
+                type="button"
+                className={`feed-mode-btn ${feedMode === 'trending' ? 'active' : ''}`}
+                onClick={() => setFeedMode('trending')}
               >
-                <Flame size={13} strokeWidth={1.85} />
-                <span>Trending</span>
+                Trending
               </button>
               <button
-                type="button"
                 id="feed-mode-demos"
-                className={`segmented-btn ${mode === 'demos' ? 'active' : ''}`}
-                onClick={() => setMode('demos')}
+                type="button"
+                className={`feed-mode-btn ${feedMode === 'demos' ? 'active' : ''}`}
+                onClick={() => setFeedMode('demos')}
               >
-                <Play size={13} strokeWidth={1.85} />
-                <span>Figures &amp; Demos</span>
+                Visuals
               </button>
               <button
-                type="button"
                 id="feed-mode-code"
-                className={`segmented-btn ${mode === 'code' ? 'active' : ''}`}
-                onClick={() => setMode('code')}
+                type="button"
+                className={`feed-mode-btn ${feedMode === 'code' ? 'active' : ''}`}
+                onClick={() => setFeedMode('code')}
               >
-                <Code2 size={13} strokeWidth={1.85} />
-                <span>With Code</span>
+                Code
               </button>
               <button
-                type="button"
                 id="feed-mode-latest"
-                className={`segmented-btn ${mode === 'latest' ? 'active' : ''}`}
-                onClick={() => setMode('latest')}
+                type="button"
+                className={`feed-mode-btn ${feedMode === 'latest' ? 'active' : ''}`}
+                onClick={() => setFeedMode('latest')}
               >
-                <span>Latest</span>
+                Latest
               </button>
             </div>
 
-            <div className="feed-topic-strip" role="group" aria-label="Filter by topic">
-              {TOPICS.map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  className={`filter-pill ${topic === t ? 'active' : ''}`}
-                  onClick={() => setTopic(t)}
-                >
-                  {t}
-                </button>
-              ))}
-            </div>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm feed-refresh-btn"
+              onClick={onRefresh}
+              disabled={loading}
+              title="Refresh trending papers"
+            >
+              <RefreshCw size={13} className={loading ? 'spin-icon' : undefined} />
+              <span>Refresh</span>
+            </button>
           </div>
-
-          {error && !loading && (
-            <div className="status-banner error-banner" role="alert">
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <AlertCircle size={16} strokeWidth={1.75} />
-                <span>{error}</span>
-              </div>
-              <div style={{ display: 'flex', gap: 6 }}>
-                <button type="button" className="btn btn-sm" onClick={onRefresh}>
-                  Retry
-                </button>
-                <button type="button" className="btn btn-sm" onClick={onOpenRadar}>
-                  Open arXiv Radar
-                </button>
-              </div>
-            </div>
-          )}
-
-          {loading && items.length === 0 ? (
-            <div className="reel-stream">
-              {[0, 1].map((skeleton) => (
-                <div key={skeleton} className="reel-card reel-skeleton" aria-hidden="true">
-                  <div className="skeleton-line" style={{ width: '42%', height: 18 }} />
-                  <div className="skeleton-box" />
-                  <div className="skeleton-line" style={{ width: '85%', height: 20 }} />
-                  <div className="skeleton-line" style={{ width: '74%', height: 14 }} />
-                </div>
-              ))}
-            </div>
-          ) : visibleItems.length === 0 ? (
-            <div className="empty-state">
-              <Sparkles size={28} strokeWidth={1.6} style={{ color: 'var(--accent)' }} />
-              <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.12rem' }}>
-                No matching visual papers
-              </h2>
-              <p style={{ maxWidth: '44ch', fontSize: '0.9rem' }}>
-                Try switching back to Trending or clearing your topic/search filter, or browse live arXiv watches.
-              </p>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => {
-                    setMode('trending');
-                    setTopic('All');
-                    onSearchChange('');
-                  }}
-                >
-                  Show All Trending
-                </button>
-                <button type="button" className="btn" onClick={onRefresh}>
-                  <RefreshCw size={14} strokeWidth={1.75} />
-                  <span>Reload Feed</span>
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="reel-stream">
-              {visibleItems.map((item, idx) => (
-                <ReelCard
-                  key={item.arxivId}
-                  item={item}
-                  index={idx}
-                  isActiveCard={idx === activeIdx}
-                  isSaved={savedArxivSet.has(item.arxivId.toLowerCase())}
-                  isLiked={likedSet.has(item.arxivId)}
-                  onVisible={(id) => setActiveArxivId(id)}
-                  onToggleLike={onToggleLike}
-                  onSave={handleSaveOrOpen}
-                  onOpenDetails={handleOpenDetails}
-                  onShare={handleShare}
-                  onCopyBibtex={copyItemBibtex}
-                  onFilterKeyword={(kw) => onSearchChange(kw)}
-                  registerRef={registerRef}
-                  registerSlideStepper={registerSlideStepper}
-                />
-              ))}
-            </div>
-          )}
         </div>
-
-        {visibleItems.length > 1 && !previewItem && !isModalOpen && (
-          <div className="reel-stepper" aria-label="Scroll cards">
-            <button
-              type="button"
-              className="btn btn-icon"
-              onClick={() => stepCard(-1)}
-              disabled={activeIdx <= 0}
-              aria-label="Previous paper card"
-              title="Previous card (k)"
-            >
-              <ArrowUp size={15} strokeWidth={1.8} />
-            </button>
-            <span className="mono tabular-nums" style={{ fontSize: '0.73rem', color: 'var(--ink-muted)' }}>
-              {activeIdx + 1}/{visibleItems.length}
-            </span>
-            <button
-              type="button"
-              className="btn btn-icon"
-              onClick={() => stepCard(1)}
-              disabled={activeIdx >= visibleItems.length - 1}
-              aria-label="Next paper card"
-              title="Next card (j)"
-            >
-              <ArrowDown size={15} strokeWidth={1.8} />
-            </button>
-          </div>
-        )}
       </div>
 
-      {previewItem && (
-        <aside id="feed-preview-pane" className="detail-pane" aria-label="Paper abstract and BibTeX">
-          <div className="detail-header">
-            <div className="detail-header-top">
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                  <span className="mono-chip">arXiv:{previewItem.arxivId}</span>
-                  <span className="mono-chip">{previewItem.topic}</span>
-                  <span className="mono-chip">{previewItem.publishedDate}</span>
+      <div className="feed-layout">
+        {/* Scrollable Primary Briefing Stream */}
+        <section className="feed-stream" aria-label="Paper briefings stream">
+          {focusedArxivId && (
+            <div className="feed-focus-banner">
+              <span>
+                Focused shared paper <code>arXiv:{focusedArxivId}</code>
+              </span>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => onClearFocusedArxiv?.()}
+              >
+                Show full feed
+              </button>
+            </div>
+          )}
+
+          {error && (
+            <div className="feed-error-banner">
+              <span>{error}</span>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={onRefresh}>
+                Retry
+              </button>
+            </div>
+          )}
+
+          {loading && items.length === 0 && (
+            <div className="feed-skeleton-list" aria-busy="true">
+              {[0, 1, 2].map((idx) => (
+                <div key={idx} className="feed-sheet feed-sheet--skeleton">
+                  <div className="skel skel-meta" />
+                  <div className="skel skel-title" />
+                  <div className="skel skel-plate" />
+                  <div className="skel skel-line" />
+                  <div className="skel skel-line" />
                 </div>
-                <h2 className="detail-title">{previewItem.title}</h2>
+              ))}
+            </div>
+          )}
+
+          {!loading && visibleItems.length === 0 && (
+            <div className="empty-state">
+              <Flame size={28} />
+              <h3>No matching briefings</h3>
+              <p>
+                {searchQuery.trim()
+                  ? `Nothing matched "${searchQuery.trim()}" in the current track.`
+                  : 'Try switching back to All tracks or Trending mode.'}
+              </p>
+              <div style={{ display: 'flex', gap: 8 }}>
+                {searchQuery.trim() && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => onSearchChange('')}
+                  >
+                    Clear search
+                  </button>
+                )}
+                {(activeTrack !== 'All' || feedMode !== 'trending') && (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => {
+                      setActiveTrack('All');
+                      setFeedMode('trending');
+                    }}
+                  >
+                    Reset filters
+                  </button>
+                )}
               </div>
-              <button
-                type="button"
-                className="btn btn-icon btn-ghost"
-                onClick={() => setPreviewItem(null)}
-                aria-label="Close paper preview"
-              >
-                <X size={16} strokeWidth={1.75} />
-              </button>
             </div>
+          )}
 
-            <div style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)' }}>
-              {previewItem.authors.length > 0 ? previewItem.authors.join(', ') : 'Unknown authors'}
+          {visibleItems.map((item, idx) => {
+            const briefing = briefingsById.get(item.arxivId)!;
+            const savedPaper = savedPaperByArxiv.get(item.arxivId.toLowerCase());
+            const isSaved =
+              Boolean(savedPaper) || savedArxivSet.has(item.arxivId.toLowerCase());
+            const isLiked = likedSet.has(item.arxivId);
+            const isCompared = compareIds.includes(item.arxivId);
+            const isFocused = idx === focusedIndex;
+
+            const creator = item.orgName || item.authors[0] || 'arXiv preprint';
+            const heroVisual = briefing.visuals.find(
+              (v) => v.mediaKind === 'video' || !brokenImages.has(v.mediaUrl),
+            );
+            const extraVisualCount = Math.max(
+              0,
+              briefing.visuals.length - (heroVisual ? 1 : 0),
+            );
+
+            return (
+              <article
+                key={item.arxivId}
+                ref={(el) => {
+                  if (el) cardRefs.current.set(item.arxivId, el);
+                  else cardRefs.current.delete(item.arxivId);
+                }}
+                className={`feed-sheet ${isFocused ? 'focused' : ''}`}
+                onClick={() => setFocusedIndex(idx)}
+              >
+                {/* Single-line clean editorial masthead */}
+                <header className="glance-masthead">
+                  <div className="glance-meta-line">
+                    <span className="glance-creator">{creator}</span>
+                    <span className="glance-sep">·</span>
+                    <span className="glance-topic">{item.topic}</span>
+                    <span className="glance-sep">·</span>
+                    <span>{formatShortDate(item.publishedDate)}</span>
+                    <span className="glance-sep">·</span>
+                    <span className="glance-arxiv">arXiv:{item.arxivId}</span>
+                  </div>
+
+                  <div className="glance-top-actions">
+                    {item.githubRepo && (
+                      <a
+                        href={item.githubRepo}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="glance-code-link"
+                        onClick={(e) => e.stopPropagation()}
+                        title="Open GitHub repository"
+                      >
+                        <Code2 size={13} />
+                        <span>
+                          {item.githubStars && item.githubStars > 0
+                            ? `${formatCompactStars(item.githubStars)}★`
+                            : 'Code'}
+                        </span>
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      className={`glance-compare-btn ${isCompared ? 'active' : ''}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleCompare(item.arxivId);
+                      }}
+                    >
+                      <ArrowLeftRight size={12} />
+                      <span>{isCompared ? 'Comparing' : 'Compare'}</span>
+                    </button>
+                  </div>
+                </header>
+
+                {/* Bold hook headline (no stacked uppercase eyebrow above it) */}
+                <h2 className="glance-headline">
+                  <button
+                    type="button"
+                    className="glance-headline-btn"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openDeeperDrawer(item.arxivId, 'builder');
+                    }}
+                  >
+                    {briefing.hookHeadline}
+                  </button>
+                </h2>
+
+                {/* Naked benchmark / claim line */}
+                {briefing.metric ? (
+                  <p className="glance-metric">
+                    <strong className="glance-metric-value">{briefing.metric.value}</strong>
+                    <span className="glance-metric-label">{briefing.metric.label}</span>
+                  </p>
+                ) : (
+                  <p className="glance-gist">{briefing.gist}</p>
+                )}
+
+                {/* Exhibition-grade hero visual (videos play in view; SVG/images sit on matte white plate) */}
+                {heroVisual && (
+                  <div className="glance-visual-wrap">
+                    {heroVisual.mediaKind === 'video' ? (
+                      <GlanceVideo src={heroVisual.mediaUrl} label={heroVisual.tag} />
+                    ) : (
+                      <button
+                        type="button"
+                        className="exhibition-plate exhibition-plate--clickable"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const imageIdx = briefing.visuals
+                            .filter((v) => v.mediaKind === 'image')
+                            .findIndex((v) => v.mediaUrl === heroVisual.mediaUrl);
+                          setLightboxState({
+                            arxivId: item.arxivId,
+                            visualIndex: Math.max(0, imageIdx),
+                          });
+                        }}
+                        aria-label={`Inspect figure: ${heroVisual.caption || briefing.hookHeadline}`}
+                      >
+                        <img
+                          src={heroVisual.mediaUrl}
+                          alt={heroVisual.caption || briefing.hookHeadline}
+                          loading="lazy"
+                          onError={() =>
+                            setBrokenImages((prev) => new Set(prev).add(heroVisual.mediaUrl))
+                          }
+                        />
+                        <span className="exhibition-zoom-hint">{heroVisual.tag}</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {/* 2-3 Unboxed Hairline Bullets */}
+                <ul className="glance-bullets">
+                  {briefing.glanceBullets.slice(0, 3).map((b, bIdx) => (
+                    <li key={bIdx} className="glance-bullet-row">
+                      <span className="glance-bullet-num">0{bIdx + 1}</span>
+                      <div className="glance-bullet-copy">
+                        <strong>{b.lead}</strong> <span>{b.text}</span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+
+                {/* Single-line Builder Reality & extra visual indicator */}
+                <div className="glance-builder-line">
+                  <span className="glance-builder-text">
+                    {briefing.builder.code} · {briefing.builder.catch}
+                  </span>
+                  {extraVisualCount > 0 && (
+                    <button
+                      type="button"
+                      className="glance-more-visuals"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openDeeperDrawer(item.arxivId, 'visuals');
+                      }}
+                    >
+                      +{extraVisualCount} {extraVisualCount === 1 ? 'visual' : 'visuals'}
+                    </button>
+                  )}
+                </div>
+
+                {/* Bottom Action Bar */}
+                <footer className="glance-actions">
+                  <div className="glance-actions-left">
+                    <button
+                      type="button"
+                      className={`glance-action-btn ${isLiked ? 'liked' : ''}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onToggleLike(item.arxivId);
+                      }}
+                      aria-label={`Like ${item.title}`}
+                    >
+                      <Heart
+                        size={15}
+                        fill={isLiked ? 'currentColor' : 'none'}
+                        strokeWidth={1.9}
+                      />
+                      <span>{item.upvotes + (isLiked ? 1 : 0)}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className="glance-action-btn glance-deeper-btn"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openDeeperDrawer(item.arxivId, 'builder');
+                      }}
+                    >
+                      <span>Go Deeper</span>
+                      <ArrowUpRight size={14} />
+                    </button>
+
+                    <button
+                      type="button"
+                      className="glance-action-btn"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void handleSharePaper(item);
+                      }}
+                      aria-label={`Copy share link for ${item.title}`}
+                      title="Copy share link"
+                    >
+                      <Share2 size={14} />
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${isSaved ? 'btn-secondary saved-btn' : 'btn-primary'}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (savedPaper) {
+                        onOpenPaper(savedPaper.id);
+                      } else {
+                        onSaveItem(item);
+                      }
+                    }}
+                  >
+                    {isSaved ? <BookmarkCheck size={14} /> : <BookmarkPlus size={14} />}
+                    <span>{isSaved ? 'Saved' : 'Save'}</span>
+                  </button>
+                </footer>
+              </article>
+            );
+          })}
+        </section>
+
+        {/* Desktop Frontier Rail (>=1120px) */}
+        <aside className="frontier-rail" aria-label="Frontier tools and reading queue">
+          <div className="rail-section">
+            <div className="rail-section-head">
+              <ArrowLeftRight size={14} />
+              <h3>SOTA Head-to-Head</h3>
             </div>
-
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>
-              <a
-                href={previewItem.pdfUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn btn-sm"
-              >
-                <FileText size={13} strokeWidth={1.75} />
-                <span>Open PDF</span>
-              </a>
-              <a
-                href={previewItem.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn btn-sm"
-              >
-                <ExternalLink size={13} strokeWidth={1.75} />
-                <span>arXiv</span>
-              </a>
-              {previewItem.githubRepo && (
-                <a
-                  href={previewItem.githubRepo}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn btn-sm"
+            <p className="rail-section-desc">
+              Compare benchmarks, mechanisms, and failure modes across two papers in one table.
+            </p>
+            <div className="rail-matchup-list">
+              {smartMatchups.map((pair, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  className="rail-matchup-btn"
+                  onClick={() => {
+                    setCompareIds([pair.a.arxivId, pair.b.arxivId]);
+                    setCompareModalOpen(true);
+                  }}
                 >
-                  <Code2 size={13} strokeWidth={1.75} />
-                  <span>GitHub Code</span>
-                </a>
-              )}
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => copyItemBibtex(previewItem)}
-              >
-                <span>Copy BibTeX</span>
-              </button>
+                  <span className="rail-matchup-topic">{pair.topic}</span>
+                  <span className="rail-matchup-titles">
+                    {(briefingsById.get(pair.a.arxivId)?.hookHeadline ?? pair.a.title).slice(0, 42)}
+                    {' vs '}
+                    {(briefingsById.get(pair.b.arxivId)?.hookHeadline ?? pair.b.title).slice(0, 42)}
+                  </span>
+                </button>
+              ))}
             </div>
           </div>
 
-          <div className="detail-controls-grid">
-            <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.82rem' }}>
-              <span>Queue as</span>
-              <select
-                className="select-inline"
-                value={saveStatus}
-                onChange={(e) => setSaveStatus(e.target.value as ReadingStatus)}
+          <div className="rail-section">
+            <div className="rail-section-head">
+              <Layers size={14} />
+              <h3>Your Workspace</h3>
+            </div>
+            <div className="rail-stat-rows">
+              <div className="rail-stat-row">
+                <span>Saved Library</span>
+                <strong>{totalPapersCount}</strong>
+              </div>
+              {statusCounts && (
+                <div className="rail-stat-row">
+                  <span>To Read Queue</span>
+                  <strong>{statusCounts.to_read}</strong>
+                </div>
+              )}
+              <div className="rail-stat-row">
+                <span>Unread arXiv Radar</span>
+                <strong>{unreadRadarCount}</strong>
+              </div>
+            </div>
+            <div className="rail-jump-links">
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={onOpenRadar}
               >
-                {(Object.keys(STATUS_LABELS) as ReadingStatus[]).map((s) => (
-                  <option key={s} value={s}>
-                    {STATUS_LABELS[s]}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            {collections.length > 0 && (
-              <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.82rem' }}>
-                <span>Collection</span>
-                <select
-                  className="select-inline"
-                  value={saveCollectionId}
-                  onChange={(e) => setSaveCollectionId(e.target.value)}
+                <Radar size={13} />
+                <span>arXiv Radar</span>
+              </button>
+              {onOpenSaved && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={onOpenSaved}
                 >
-                  <option value="">None</option>
-                  {collections.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
+                  <span>Open Saved</span>
+                </button>
+              )}
+            </div>
+          </div>
 
+          <div className="rail-section rail-section--quiet">
+            <div className="rail-section-head">
+              <Sparkles size={14} />
+              <h3>Scroll Keys</h3>
+            </div>
+            <div className="rail-kbd-grid">
+              <span><kbd>j</kbd> / <kbd>k</kbd> next / prev</span>
+              <span><kbd>o</kbd> go deeper</span>
+              <span><kbd>c</kbd> compare</span>
+              <span><kbd>s</kbd> save paper</span>
+              <span><kbd>l</kbd> like</span>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      {/* Floating Compare Dock when 1 paper is staged */}
+      {compareIds.length === 1 && compareItemA && !compareModalOpen && (
+        <div className="compare-dock" role="region" aria-label="Compare queue">
+          <div className="compare-dock-info">
+            <ArrowLeftRight size={15} />
+            <span>
+              <strong>1/2 staged:</strong>{' '}
+              {(compareBriefA?.hookHeadline ?? compareItemA.title).slice(0, 64)}
+            </span>
+          </div>
+          <div className="compare-dock-actions">
             <button
               type="button"
               className="btn btn-primary btn-sm"
-              style={{ marginLeft: 'auto' }}
-              onClick={() => {
-                onSaveItem(previewItem, {
-                  status: saveStatus,
-                  collectionIds: saveCollectionId ? [saveCollectionId] : [],
-                });
-                setPreviewItem(null);
-              }}
+              onClick={() => openQuickPair(compareItemA.arxivId)}
             >
-              <Bookmark size={14} strokeWidth={1.75} />
-              <span>Save &amp; Take Notes</span>
+              Quick Pair
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => setCompareIds([])}
+            >
+              Clear
             </button>
           </div>
+        </div>
+      )}
 
-          <div className="detail-scroll">
-            <section>
-              <h3 className="detail-section-title">Key Takeaways</h3>
-              <ul className="reel-bullets">
-                {previewTakeaways.map((b, bIdx) => (
-                  <li key={`${b.label}-${bIdx}`} className="reel-bullet-item">
-                    <strong className="reel-bullet-label">{b.label}:</strong>
-                    <span>{b.text}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
+      {/* Side-by-Side SOTA Compare Modal */}
+      {compareModalOpen && compareItemA && compareItemB && compareBriefA && compareBriefB && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="compare-modal-title"
+          onClick={() => setCompareModalOpen(false)}
+        >
+          <div
+            id="compare-modal"
+            className="modal-card compare-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="modal-header">
+              <h2 id="compare-modal-title" className="modal-title">
+                Side-by-Side Compare
+              </h2>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setCompareIds([compareItemB.arxivId, compareItemA.arxivId])}
+                >
+                  <ArrowLeftRight size={13} />
+                  <span>Swap</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn-icon"
+                  onClick={() => setCompareModalOpen(false)}
+                  aria-label="Close compare modal"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+            </div>
 
-            <section>
-              <h3 className="detail-section-title">Full Abstract</h3>
-              <p className="reading-prose">{previewItem.abstract}</p>
-            </section>
+            <div className="compare-table-wrap">
+              <table className="compare-table">
+                <thead>
+                  <tr>
+                    <th>Dimension</th>
+                    <th>
+                      <div className="compare-paper-head">
+                        <span className="compare-paper-meta">
+                          {compareItemA.topic} · arXiv:{compareItemA.arxivId}
+                        </span>
+                        <strong>{compareBriefA.hookHeadline}</strong>
+                      </div>
+                    </th>
+                    <th>
+                      <div className="compare-paper-head">
+                        <span className="compare-paper-meta">
+                          {compareItemB.topic} · arXiv:{compareItemB.arxivId}
+                        </span>
+                        <strong>{compareBriefB.hookHeadline}</strong>
+                      </div>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <th>Headline Metric</th>
+                    <td>
+                      {compareBriefA.metric ? (
+                        <>
+                          <strong>{compareBriefA.metric.value}</strong> — {compareBriefA.metric.label}
+                        </>
+                      ) : (
+                        compareBriefA.gist
+                      )}
+                    </td>
+                    <td>
+                      {compareBriefB.metric ? (
+                        <>
+                          <strong>{compareBriefB.metric.value}</strong> — {compareBriefB.metric.label}
+                        </>
+                      ) : (
+                        compareBriefB.gist
+                      )}
+                    </td>
+                  </tr>
+                  <tr>
+                    <th>Approach</th>
+                    <td>
+                      {compareBriefA.compare
+                        ? `${compareBriefA.compare.after.label}: ${compareBriefA.compare.after.text}`
+                        : compareBriefA.glanceBullets[0]
+                          ? `${compareBriefA.glanceBullets[0].lead}: ${compareBriefA.glanceBullets[0].text}`
+                          : compareBriefA.gist}
+                    </td>
+                    <td>
+                      {compareBriefB.compare
+                        ? `${compareBriefB.compare.after.label}: ${compareBriefB.compare.after.text}`
+                        : compareBriefB.glanceBullets[0]
+                          ? `${compareBriefB.glanceBullets[0].lead}: ${compareBriefB.glanceBullets[0].text}`
+                          : compareBriefB.gist}
+                    </td>
+                  </tr>
+                  <tr>
+                    <th>Prior Baseline</th>
+                    <td>
+                      {compareBriefA.compare
+                        ? `${compareBriefA.compare.before.label}: ${compareBriefA.compare.before.text}`
+                        : compareBriefA.builder.baseline}
+                    </td>
+                    <td>
+                      {compareBriefB.compare
+                        ? `${compareBriefB.compare.before.label}: ${compareBriefB.compare.before.text}`
+                        : compareBriefB.builder.baseline}
+                    </td>
+                  </tr>
+                  <tr>
+                    <th>Code & Scope</th>
+                    <td>
+                      <div>{compareBriefA.builder.code}</div>
+                      <div className="compare-muted">{compareBriefA.builder.scope}</div>
+                    </td>
+                    <td>
+                      <div>{compareBriefB.builder.code}</div>
+                      <div className="compare-muted">{compareBriefB.builder.scope}</div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <th>Catch / Risk</th>
+                    <td>{compareBriefA.builder.catch}</td>
+                    <td>{compareBriefB.builder.catch}</td>
+                  </tr>
+                  <tr>
+                    <th>Actions</th>
+                    <td>
+                      <div className="compare-cell-actions">
+                        <a
+                          href={compareItemA.pdfUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="btn btn-secondary btn-sm"
+                        >
+                          <FileText size={13} />
+                          <span>PDF</span>
+                        </a>
+                        {compareItemA.githubRepo && (
+                          <a
+                            href={compareItemA.githubRepo}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="btn btn-secondary btn-sm"
+                          >
+                            <Code2 size={13} />
+                            <span>Repo</span>
+                          </a>
+                        )}
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          onClick={() => {
+                            const existing = savedPaperByArxiv.get(
+                              compareItemA.arxivId.toLowerCase(),
+                            );
+                            if (existing) onOpenPaper(existing.id);
+                            else onSaveItem(compareItemA);
+                          }}
+                        >
+                          {savedPaperByArxiv.has(compareItemA.arxivId.toLowerCase())
+                            ? 'Open Saved'
+                            : 'Save'}
+                        </button>
+                      </div>
+                    </td>
+                    <td>
+                      <div className="compare-cell-actions">
+                        <a
+                          href={compareItemB.pdfUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="btn btn-secondary btn-sm"
+                        >
+                          <FileText size={13} />
+                          <span>PDF</span>
+                        </a>
+                        {compareItemB.githubRepo && (
+                          <a
+                            href={compareItemB.githubRepo}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="btn btn-secondary btn-sm"
+                          >
+                            <Code2 size={13} />
+                            <span>Repo</span>
+                          </a>
+                        )}
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          onClick={() => {
+                            const existing = savedPaperByArxiv.get(
+                              compareItemB.arxivId.toLowerCase(),
+                            );
+                            if (existing) onOpenPaper(existing.id);
+                            else onSaveItem(compareItemB);
+                          }}
+                        >
+                          {savedPaperByArxiv.has(compareItemB.arxivId.toLowerCase())
+                            ? 'Open Saved'
+                            : 'Save'}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div className="modal-footer">
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => {
+                  setCompareIds([]);
+                  setCompareModalOpen(false);
+                }}
+              >
+                Clear Pair
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => setCompareModalOpen(false)}
+              >
+                Done
+              </button>
+            </div>
           </div>
-        </aside>
+        </div>
+      )}
+
+      {/* Go Deeper Slide-Over Drawer */}
+      {deeperItem && deeperBriefing && (
+        <div
+          className="deeper-backdrop"
+          onClick={() => setDeeperArxivId(null)}
+        >
+          <aside
+            id="feed-preview-pane"
+            className="deeper-drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Go Deeper paper details"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="deeper-drawer-header">
+              <div className="deeper-drawer-meta">
+                <span>{deeperItem.topic}</span>
+                <span>·</span>
+                <span>arXiv:{deeperItem.arxivId}</span>
+                <span>·</span>
+                <span>{formatShortDate(deeperItem.publishedDate)}</span>
+              </div>
+              <button
+                type="button"
+                className="btn-icon"
+                onClick={() => setDeeperArxivId(null)}
+                aria-label="Close drawer"
+              >
+                <X size={17} />
+              </button>
+            </div>
+
+            <div className="deeper-drawer-title-block">
+              <h2>{deeperItem.title}</h2>
+              <p className="deeper-drawer-hook">{deeperBriefing.hookHeadline}</p>
+
+              <div className="deeper-quick-links">
+                <a
+                  href={deeperItem.pdfUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn btn-secondary btn-sm"
+                >
+                  <FileText size={13} />
+                  <span>PDF</span>
+                </a>
+                {deeperItem.githubRepo && (
+                  <a
+                    href={deeperItem.githubRepo}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn btn-secondary btn-sm"
+                  >
+                    <Code2 size={13} />
+                    <span>GitHub</span>
+                  </a>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => toggleCompare(deeperItem.arxivId)}
+                >
+                  <ArrowLeftRight size={13} />
+                  <span>
+                    {compareIds.includes(deeperItem.arxivId) ? 'Comparing' : 'Compare'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => {
+                    if (deeperSavedPaper) {
+                      setDeeperArxivId(null);
+                      onOpenPaper(deeperSavedPaper.id);
+                    } else {
+                      onSaveItem(deeperItem);
+                    }
+                  }}
+                >
+                  {deeperSavedPaper ? <BookmarkCheck size={13} /> : <BookmarkPlus size={13} />}
+                  <span>{deeperSavedPaper ? 'Open in Library' : 'Save'}</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="deeper-tabs" role="tablist" aria-label="Deep inspection tabs">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={deeperTab === 'builder'}
+                className={`deeper-tab ${deeperTab === 'builder' ? 'active' : ''}`}
+                onClick={() => setDeeperTab('builder')}
+              >
+                Builder
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={deeperTab === 'visuals'}
+                className={`deeper-tab ${deeperTab === 'visuals' ? 'active' : ''}`}
+                onClick={() => setDeeperTab('visuals')}
+              >
+                Visuals ({deeperBriefing.visuals.length})
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={deeperTab === 'source'}
+                className={`deeper-tab ${deeperTab === 'source' ? 'active' : ''}`}
+                onClick={() => setDeeperTab('source')}
+              >
+                Source & Save
+              </button>
+            </div>
+
+            <div className="deeper-body">
+              {deeperTab === 'builder' && (
+                <div className="deeper-section-stack">
+                  <div className="builder-spec-grid">
+                    <div className="builder-spec-row">
+                      <span className="builder-spec-label">Code & Artifacts</span>
+                      <span className="builder-spec-val">{deeperBriefing.builder.code}</span>
+                    </div>
+                    <div className="builder-spec-row">
+                      <span className="builder-spec-label">Eval Scope</span>
+                      <span className="builder-spec-val">{deeperBriefing.builder.scope}</span>
+                    </div>
+                    <div className="builder-spec-row">
+                      <span className="builder-spec-label">Claim vs Baseline</span>
+                      <span className="builder-spec-val">{deeperBriefing.builder.baseline}</span>
+                    </div>
+                    <div className="builder-spec-row">
+                      <span className="builder-spec-label">Primary Catch</span>
+                      <span className="builder-spec-val">{deeperBriefing.builder.catch}</span>
+                    </div>
+                  </div>
+
+                  {deeperBriefing.compare && (
+                    <section className="deeper-block">
+                      <h3>{deeperBriefing.compare.heading}</h3>
+                      <div className="builder-delta-grid">
+                        <div className="builder-delta-col">
+                          <span className="builder-delta-label">
+                            {deeperBriefing.compare.before.label}
+                          </span>
+                          <p>{deeperBriefing.compare.before.text}</p>
+                        </div>
+                        <div className="builder-delta-col builder-delta-col--after">
+                          <span className="builder-delta-label">
+                            {deeperBriefing.compare.after.label}
+                          </span>
+                          <p>{deeperBriefing.compare.after.text}</p>
+                        </div>
+                      </div>
+                      {deeperBriefing.compare.takeaway && (
+                        <p className="deeper-takeaway">{deeperBriefing.compare.takeaway}</p>
+                      )}
+                    </section>
+                  )}
+
+                  {deeperBriefing.limitations.length > 0 && (
+                    <section className="deeper-block">
+                      <h3>Limitations & Caveats</h3>
+                      <ul className="glance-bullets">
+                        {deeperBriefing.limitations.map((lim, i) => (
+                          <li key={i} className="glance-bullet-row">
+                            <span className="glance-bullet-num">0{i + 1}</span>
+                            <div className="glance-bullet-copy">
+                              <strong>{lim.lead}</strong> <span>{lim.text}</span>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  )}
+
+                  <section className="deeper-block">
+                    <h3>Why It Matters</h3>
+                    <p className="deeper-prose">{deeperBriefing.whyItMatters}</p>
+                  </section>
+                </div>
+              )}
+
+              {deeperTab === 'visuals' && (
+                <div className="deeper-visuals-list">
+                  {deeperBriefing.visuals.length === 0 ? (
+                    <div className="empty-state">
+                      <FileText size={24} />
+                      <h4>No author visuals attached</h4>
+                      <p>
+                        This paper has no curated HTML figures or demo videos yet. Open the PDF to
+                        inspect plots and tables.
+                      </p>
+                      <a
+                        href={deeperItem.pdfUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="btn btn-primary btn-sm"
+                      >
+                        Open PDF
+                      </a>
+                    </div>
+                  ) : (
+                    deeperBriefing.visuals.map((v, vIdx) => (
+                      <figure key={vIdx} className="deeper-visual-figure">
+                        {v.mediaKind === 'video' ? (
+                          <GlanceVideo src={v.mediaUrl} label={v.tag} />
+                        ) : (
+                          <button
+                            type="button"
+                            className="exhibition-plate exhibition-plate--clickable"
+                            onClick={() => {
+                              const imgIdx = deeperBriefing.visuals
+                                .filter((item) => item.mediaKind === 'image')
+                                .findIndex((item) => item.mediaUrl === v.mediaUrl);
+                              setLightboxState({
+                                arxivId: deeperItem.arxivId,
+                                visualIndex: Math.max(0, imgIdx),
+                              });
+                            }}
+                          >
+                            <img src={v.mediaUrl} alt={v.caption || v.heading} loading="lazy" />
+                            <span className="exhibition-zoom-hint">{v.tag}</span>
+                          </button>
+                        )}
+                        <figcaption>
+                          <strong>{v.heading}</strong>
+                          {v.caption && <span>{v.caption}</span>}
+                        </figcaption>
+                      </figure>
+                    ))
+                  )}
+                </div>
+              )}
+
+              {deeperTab === 'source' && (
+                <div className="deeper-section-stack">
+                  <section className="deeper-block">
+                    <h3>Authors</h3>
+                    <p className="deeper-prose">
+                      {deeperItem.authors.length > 0
+                        ? deeperItem.authors.join(', ')
+                        : 'Authors unlisted'}
+                    </p>
+                  </section>
+
+                  <section className="deeper-block">
+                    <h3>Abstract</h3>
+                    <p className="deeper-prose">{deeperItem.abstract}</p>
+                  </section>
+
+                  <section className="deeper-block">
+                    <h3>External Links</h3>
+                    <div className="deeper-quick-links">
+                      <a
+                        href={deeperItem.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="btn btn-secondary btn-sm"
+                      >
+                        <ExternalLink size={13} />
+                        <span>arXiv Page</span>
+                      </a>
+                      <a
+                        href={`https://huggingface.co/papers/${deeperItem.arxivId}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="btn btn-secondary btn-sm"
+                      >
+                        <ExternalLink size={13} />
+                        <span>HF Discussion</span>
+                      </a>
+                    </div>
+                  </section>
+
+                  <section className="deeper-block">
+                    <h3>Save to Library</h3>
+                    {deeperSavedPaper ? (
+                      <div className="deeper-saved-row">
+                        <span>
+                          Already saved under{' '}
+                          <strong>{STATUS_LABELS[deeperSavedPaper.status]}</strong>.
+                        </span>
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          onClick={() => {
+                            setDeeperArxivId(null);
+                            onOpenPaper(deeperSavedPaper.id);
+                          }}
+                        >
+                          Edit Notes & Links
+                        </button>
+                      </div>
+                    ) : (
+                      <form
+                        className="deeper-save-form"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          onSaveItem(deeperItem, {
+                            status: saveStatus,
+                            collectionIds: saveCollectionId ? [saveCollectionId] : [],
+                            notes: saveNote.trim(),
+                          });
+                        }}
+                      >
+                        <div className="deeper-save-row">
+                          <label>
+                            <span>Reading Status</span>
+                            <select
+                              className="select"
+                              value={saveStatus}
+                              onChange={(e) => setSaveStatus(e.target.value as ReadingStatus)}
+                            >
+                              {Object.entries(STATUS_LABELS).map(([k, lbl]) => (
+                                <option key={k} value={k}>
+                                  {lbl}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+
+                          <label>
+                            <span>Collection</span>
+                            <select
+                              className="select"
+                              value={saveCollectionId}
+                              onChange={(e) => setSaveCollectionId(e.target.value)}
+                            >
+                              <option value="">None</option>
+                              {collections.map((c) => (
+                                <option key={c.id} value={c.id}>
+                                  {c.name}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        </div>
+
+                        <label>
+                          <span>Quick Note</span>
+                          <textarea
+                            rows={3}
+                            className="textarea"
+                            placeholder="Why is this relevant to your work?"
+                            value={saveNote}
+                            onChange={(e) => setSaveNote(e.target.value)}
+                          />
+                        </label>
+
+                        <button type="submit" className="btn btn-primary btn-sm">
+                          <BookmarkPlus size={14} />
+                          <span>Save with Note</span>
+                        </button>
+                      </form>
+                    )}
+                  </section>
+                </div>
+              )}
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {/* Full Figure Lightbox */}
+      {lightboxState && activeLightboxVisual && (
+        <div
+          className="figure-lightbox-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Inspect figure"
+          onClick={() => setLightboxState(null)}
+        >
+          <div className="figure-lightbox" onClick={(e) => e.stopPropagation()}>
+            <div className="figure-lightbox-bar">
+              <span>{activeLightboxVisual.heading}</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                {lightboxVisuals.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      className="btn-icon"
+                      aria-label="Previous visual"
+                      onClick={() =>
+                        setLightboxState((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                visualIndex:
+                                  (prev.visualIndex - 1 + lightboxVisuals.length) %
+                                  lightboxVisuals.length,
+                              }
+                            : null,
+                        )
+                      }
+                    >
+                      <ChevronLeft size={16} />
+                    </button>
+                    <span className="figure-lightbox-count">
+                      {lightboxState.visualIndex + 1} / {lightboxVisuals.length}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn-icon"
+                      aria-label="Next visual"
+                      onClick={() =>
+                        setLightboxState((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                visualIndex: (prev.visualIndex + 1) % lightboxVisuals.length,
+                              }
+                            : null,
+                        )
+                      }
+                    >
+                      <ChevronRight size={16} />
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  className="btn-icon"
+                  aria-label="Close figure zoom"
+                  onClick={() => setLightboxState(null)}
+                >
+                  <X size={17} />
+                </button>
+              </div>
+            </div>
+
+            <div className="figure-lightbox-stage">
+              <img
+                src={activeLightboxVisual.mediaUrl}
+                alt={activeLightboxVisual.caption || activeLightboxVisual.heading}
+              />
+            </div>
+
+            {activeLightboxVisual.caption && (
+              <p className="figure-lightbox-caption">{activeLightboxVisual.caption}</p>
+            )}
+          </div>
+        </div>
       )}
     </div>
   );
 }
+
+export default FeedView;

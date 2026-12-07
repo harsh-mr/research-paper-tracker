@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { TrendingPaper } from '../../types/paper';
 import {
   buildFallbackDeck,
+  extractPaperBriefing,
   getSlidePillLabel,
   parseDailyDecksResponse,
 } from '../deckBuilder';
@@ -161,5 +162,28 @@ describe('deckBuilder', () => {
       mediaUrl: 'https://cdn-uploads.huggingface.co/fig1.png',
     });
     expect(JSON.stringify(fallback)).not.toContain('cdn-thumbnails.huggingface.co');
+  });
+
+  it('extracts unified PaperBriefing with Builder signals, videos first, and zero PDF thumbnails', () => {
+    const curatedDeck = parseDailyDecksResponse(SAMPLE_CURATED)['2612.04464'];
+    const briefing = extractPaperBriefing(
+      makeTrendingStub({
+        arxivId: '2612.04464',
+        orgName: 'SecondAct',
+        githubRepo: 'https://github.com/SecondAct-AI/ORGWorld',
+        githubStars: 1200,
+        mediaUrls: ['https://cdn-uploads.huggingface.co/demo.mp4'],
+        deck: curatedDeck,
+      }),
+    );
+
+    expect(briefing.hookHeadline).toContain('full company workday');
+    expect(briefing.metric?.value).toBe('69.6%');
+    expect(briefing.glanceBullets).toHaveLength(2);
+    expect(briefing.visuals[0].mediaKind).toBe('video');
+    expect(briefing.visuals[1].mediaKind).toBe('image');
+    expect(briefing.builder.code).toBe('Open on GitHub (1.2k★)');
+    expect(briefing.builder.catch).toBe('Scripted colleagues');
+    expect(JSON.stringify(briefing)).not.toContain('cdn-thumbnails.huggingface.co');
   });
 });

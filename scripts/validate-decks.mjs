@@ -70,6 +70,18 @@ function validateDeck(deck, idHint) {
     errors.push(`${label}: gist exceeds 280 chars (${deck.gist.trim().length})`);
   }
 
+  if (deck.builder !== undefined) {
+    if (!deck.builder || typeof deck.builder !== 'object' || Array.isArray(deck.builder)) {
+      errors.push(`${label}: builder must be an object when present`);
+    } else {
+      for (const k of ['code', 'scope', 'baseline', 'catch']) {
+        if (deck.builder[k] !== undefined && typeof deck.builder[k] !== 'string') {
+          errors.push(`${label}.builder.${k}: must be a string`);
+        }
+      }
+    }
+  }
+
   if (!Array.isArray(deck.slides) || deck.slides.length < 2 || deck.slides.length > 7) {
     errors.push(`${label}: slides must be an array of 2..7 items`);
     return errors;

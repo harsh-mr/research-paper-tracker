@@ -3,12 +3,28 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Offprint — Research Paper Radar &amp; Library</title>
+    <title>Offprint — Frontier Research Feed, Radar &amp; Library</title>
     <meta
       name="description"
-      content="Automated arXiv research paper radar, reading pipeline, Markdown synthesis notes, citation graph, and BibTeX library."
+      content="Fast-scanning visual research briefing feed, builder reality specs, side-by-side SOTA comparisons, automated arXiv radar, Markdown notes, and citation graph."
     />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('offprint_theme');
+          var theme =
+            saved === 'dark' || saved === 'light'
+              ? saved
+              : window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+                ? 'dark'
+                : 'light';
+          document.documentElement.dataset.theme = theme;
+        } catch (e) {
+          document.documentElement.dataset.theme = 'light';
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
