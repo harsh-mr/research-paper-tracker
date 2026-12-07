@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { buildOrderedMediaSlides, normalizeDailyPapersResponse } from '../trendingApi';
+import type { PaperDeck } from '../../types/paper';
+import {
+  buildFallbackTrendingFromDecks,
+  buildOrderedMediaSlides,
+  normalizeDailyPapersResponse,
+} from '../trendingApi';
 
 const SAMPLE_RESPONSE = [
   {
@@ -61,5 +66,57 @@ describe('trendingApi', () => {
     expect(slides.map((s) => s.kind)).toEqual(['video', 'image', 'image']);
     expect(slides[0].url).toContain('demo.mp4');
     expect(slides[2].url).toContain('2612.05419.png');
+  });
+
+  it('builds fallback TrendingPaper entries from curated decks with repo, media, and pdfUrl', () => {
+    const sampleDeck: PaperDeck = {
+      arxivId: '2612.04464',
+      generatedAt: '2026-12-07T14:55:00Z',
+      topic: 'Agents',
+      gist: 'ORGWorld tests AI agents across 56 simulated nine-hour workdays.',
+      builder: {
+        code: 'Open on GitHub (SecondAct-AI/ORGWorld)',
+        scope: '56 simulated workdays',
+        baseline: '69.6% pass rate',
+        catch: 'Synthetic sandbox',
+      },
+      slides: [
+        {
+          type: 'cover',
+          tag: 'Workplace Agents',
+          heading: 'Can an AI agent finish a full company workday?',
+        },
+        {
+          type: 'bullets',
+          tag: 'How it works',
+          heading: 'Three mechanics',
+          bullets: [
+            { lead: 'Discover duties', text: 'Infer tasks from handbooks.' },
+            { lead: 'Coordinate', text: 'Balance handoffs with coworkers.' },
+          ],
+        },
+        {
+          type: 'visual',
+          tag: 'Architecture',
+          heading: 'ORGWorld Figure',
+          mediaUrl: 'https://example.com/fig1.png',
+          mediaKind: 'image',
+          caption: 'Simulation loop',
+        },
+      ],
+    };
+
+    const fallback = buildFallbackTrendingFromDecks({ '2612.04464': sampleDeck });
+    expect(fallback).toHaveLength(1);
+    expect(fallback[0]).toMatchObject({
+      arxivId: '2612.04464',
+      title: 'Can an AI agent finish a full company workday?',
+      topic: 'Agents',
+      githubRepo: 'https://github.com/SecondAct-AI/ORGWorld',
+      pdfUrl: 'https://arxiv.org/pdf/2612.04464',
+      mediaUrls: ['https://example.com/fig1.png'],
+      deck: sampleDeck,
+    });
+    expect(fallback[0].bullets).toHaveLength(2);
   });
 });

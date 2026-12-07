@@ -3386,6 +3386,31 @@
     gap: 6px;
   }
 
+  .feed-modes-row {
+    gap: 8px;
+  }
+
+  .feed-mode-tabs {
+    gap: 11px;
+  }
+
+  .feed-mode-tab {
+    font-size: 13px;
+    padding: 9px 1px;
+  }
+
+  .feed-tune-btn {
+    height: 26px;
+    padding: 0 7px;
+    font-size: 12px;
+    gap: 4px;
+  }
+
+  .feed-refresh-icon-btn {
+    width: 26px;
+    height: 26px;
+  }
+
   .feed-layout {
     grid-template-columns: 1fr;
     padding: 0 0 76px;
@@ -3454,5 +3479,11 @@
   .builder-spec-row {
     grid-template-columns: 1fr;
     gap: 4px;
+  }
+}
+
+@media (max-width: 420px) {
+  .feed-tune-badge {
+    display: none;
   }
 }

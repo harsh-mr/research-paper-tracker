@@ -23,9 +23,12 @@ import { generateBibtexKey } from '../services/bibtex';
 import { fetchWatchEntries, type FetchedPaperDraft } from '../services/paperApis';
 import { applyTasteSignal, recordPapersSeen } from '../services/feedRanker';
 import {
+  buildFallbackTrendingFromDecks,
   fetchCuratedDecks,
   fetchTrendingPapers,
   mergeCuratedDecks,
+  readCachedTrendingPapers,
+  writeCachedTrendingPapers,
 } from '../services/trendingApi';
 import { loadWorkspace, saveWorkspace } from '../services/storage';
 
@@ -135,8 +138,32 @@ export function useTrackerStore() {
     setTrendingLoading(true);
     setTrendingError('');
     try {
-      const [list, decks] = await Promise.all([fetchTrendingPapers(60), fetchCuratedDecks()]);
-      setTrendingPapers(mergeCuratedDecks(list, decks));
+      const [trendingRes, decksRes] = await Promise.allSettled([
+        fetchTrendingPapers(60),
+        fetchCuratedDecks(),
+      ]);
+      const decks = decksRes.status === 'fulfilled' ? decksRes.value : {};
+
+      if (trendingRes.status === 'fulfilled') {
+        const merged = mergeCuratedDecks(trendingRes.value, decks);
+        writeCachedTrendingPapers(merged);
+        setTrendingPapers(merged);
+        return;
+      }
+
+      const cached = readCachedTrendingPapers();
+      if (cached.length > 0) {
+        setTrendingPapers(mergeCuratedDecks(cached, decks));
+        return;
+      }
+
+      const deckFallback = buildFallbackTrendingFromDecks(decks);
+      if (deckFallback.length > 0) {
+        setTrendingPapers(deckFallback);
+        return;
+      }
+
+      throw trendingRes.reason;
     } catch (err) {
       setTrendingError(err instanceof Error ? err.message : 'Unable to fetch visual feed.');
     } finally {

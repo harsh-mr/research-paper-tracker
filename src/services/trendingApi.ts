@@ -226,3 +226,104 @@ export function mergeCuratedDecks(
     };
   });
 }
+
+const TRENDING_CACHE_KEY = 'offprint_trending_cache_v1';
+const DECK_GITHUB_RE = /\(([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)\)/;
+
+export function buildFallbackTrendingFromDecks(
+  decks: Record<string, PaperDeck>,
+): TrendingPaper[] {
+  const kinds: Array<'what' | 'how' | 'signal'> = ['what', 'how', 'signal'];
+  const items: TrendingPaper[] = [];
+
+  for (const deck of Object.values(decks)) {
+    const arxivId = deck.arxivId?.trim();
+    if (!arxivId) continue;
+
+    const cover = deck.slides.find(
+      (s): s is Extract<PaperDeck['slides'][number], { type: 'cover' }> =>
+        s.type === 'cover',
+    );
+    const bulletSlides = deck.slides.filter(
+      (s): s is Extract<PaperDeck['slides'][number], { type: 'bullets' }> =>
+        s.type === 'bullets',
+    );
+    const visualSlides = deck.slides.filter(
+      (s): s is Extract<PaperDeck['slides'][number], { type: 'visual' }> =>
+        s.type === 'visual',
+    );
+
+    const codeMatch = deck.builder?.code?.match(DECK_GITHUB_RE);
+    const githubRepo = codeMatch ? `https://github.com/${codeMatch[1]}` : undefined;
+
+    const rawBullets = bulletSlides.flatMap((s) => s.bullets).slice(0, 3);
+    const bullets =
+      rawBullets.length > 0
+        ? rawBullets.map((b, idx) => ({
+            kind: kinds[idx] ?? 'how',
+            label: b.lead,
+            text: b.text,
+          }))
+        : [
+            {
+              kind: 'what' as const,
+              label: 'Core idea',
+              text: deck.gist,
+            },
+          ];
+
+    items.push({
+      arxivId,
+      title: cover?.heading || `arXiv:${arxivId}`,
+      abstract: deck.gist,
+      aiKeywords: Array.from(
+        new Set(
+          [deck.topic, cover?.tag].filter(
+            (v): v is string => typeof v === 'string' && v.trim().length > 0,
+          ),
+        ),
+      ),
+      authors: [],
+      publishedDate: (deck.generatedAt || new Date().toISOString()).slice(0, 10),
+      upvotes: 0,
+      numComments: 0,
+      thumbnailUrl: '',
+      mediaUrls: visualSlides.map((v) => v.mediaUrl),
+      githubRepo,
+      url: `https://arxiv.org/abs/${arxivId}`,
+      pdfUrl: `https://arxiv.org/pdf/${arxivId}`,
+      topic: VALID_TOPICS.has(deck.topic) ? deck.topic : 'AI Research',
+      bullets,
+      deck,
+    });
+  }
+
+  return items;
+}
+
+export function readCachedTrendingPapers(): TrendingPaper[] {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return [];
+    const raw = window.localStorage.getItem(TRENDING_CACHE_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as TrendingPaper[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function writeCachedTrendingPapers(items: TrendingPaper[]): void {
+  try {
+    if (
+      typeof window === 'undefined' ||
+      !window.localStorage ||
+      items.length === 0
+    ) {
+      return;
+    }
+    window.localStorage.setItem(TRENDING_CACHE_KEY, JSON.stringify(items));
+  } catch {
+    // ignore storage quota errors
+  }
+}
