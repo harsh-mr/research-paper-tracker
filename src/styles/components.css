@@ -1123,8 +1123,20 @@
   user-select: none;
 }
 
+.graph-canvas-wrap--portrait {
+  max-height: none;
+  overflow-y: visible;
+  overflow-x: auto;
+  cursor: default;
+}
+
 .graph-svg {
   display: block;
+}
+
+.graph-svg--portrait {
+  width: 100%;
+  height: auto;
 }
 
 .graph-edge-bar {
@@ -3983,6 +3995,22 @@
 
   .saved-collections-inner {
     padding: 8px 12px;
+  }
+
+  .saved-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    width: 100%;
+  }
+
+  .saved-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .saved-tab {
+    flex-shrink: 0;
+    white-space: nowrap;
   }
 
   .compare-dock {

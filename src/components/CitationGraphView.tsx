@@ -170,6 +170,32 @@ const COL_GAP = 272;
 const ROW_GAP = 26;
 const PAD_X = 28;
 
+const P_PAD_X = 10;
+const P_TOP_PAD = 14;
+const P_BOTTOM_PAD = 16;
+const P_CARD_W = 236;
+const P_CARD_H = 84;
+const P_ROW_GAP = 16;
+const P_CARD_RIGHT = P_PAD_X + P_CARD_W;
+const P_BASE_LANE_X = P_CARD_RIGHT + 30;
+const P_LANE_STEP = 30;
+
+interface SimpleRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+function rectsOverlap(a: SimpleRect, b: SimpleRect, pad = 3): boolean {
+  return !(
+    a.x + a.width + pad <= b.x ||
+    b.x + b.width + pad <= a.x ||
+    a.y + a.height + pad <= b.y ||
+    b.y + b.height + pad <= a.y
+  );
+}
+
 export function CitationGraphView({
   papers,
   links,
@@ -180,11 +206,10 @@ export function CitationGraphView({
   onRemoveLink,
   onNotify,
 }: CitationGraphViewProps) {
-  const [viewMode, setViewMode] = useState<'map' | 'lineage'>(() =>
-    typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches
-      ? 'lineage'
-      : 'map',
+  const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 767px)').matches : false,
   );
+  const [viewMode, setViewMode] = useState<'map' | 'lineage'>('map');
   const [collectionFilter, setCollectionFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<ReadingStatus | 'all'>('all');
   const [hoveredId, setHoveredId] = useState<string | null>(null);
@@ -208,6 +233,21 @@ export function CitationGraphView({
     scrollLeft: number;
     scrollTop: number;
   } | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mql = window.matchMedia('(max-width: 767px)');
+    const handleChange = (e: MediaQueryListEvent) => {
+      setIsMobileViewport(e.matches);
+      if (e.matches) {
+        setZoom(1);
+        hasAutoFitRef.current = false;
+      }
+    };
+    setIsMobileViewport(mql.matches);
+    mql.addEventListener('change', handleChange);
+    return () => mql.removeEventListener('change', handleChange);
+  }, []);
 
   const visiblePapers = useMemo(() => {
     return papers.filter((p) => {
@@ -465,7 +505,7 @@ export function CitationGraphView({
   }, [visiblePapers, visibleLinks, paperMap]);
 
   useEffect(() => {
-    if (hasAutoFitRef.current || viewMode !== 'map') return;
+    if (isMobileViewport || hasAutoFitRef.current || viewMode !== 'map') return;
     const wrapWidth = canvasWrapRef.current?.clientWidth ?? 0;
     if (wrapWidth >= 768 && layout.width > wrapWidth) {
       hasAutoFitRef.current = true;
@@ -477,7 +517,209 @@ export function CitationGraphView({
     } else if (wrapWidth > 0) {
       hasAutoFitRef.current = true;
     }
-  }, [viewMode, layout.width]);
+  }, [isMobileViewport, viewMode, layout.width]);
+
+  const portraitLayout = useMemo(() => {
+    const sortedPapers = [...visiblePapers].sort(
+      (a, b) =>
+        b.year - a.year ||
+        b.publishedDate.localeCompare(a.publishedDate) ||
+        a.title.localeCompare(b.title),
+    );
+
+    const rowIndexById = new Map<string, number>();
+    const positions = new Map<string, { x: number; y: number; rowIdx: number }>();
+    const cardRects: SimpleRect[] = [];
+
+    sortedPapers.forEach((p, idx) => {
+      const centerY = P_TOP_PAD + idx * (P_CARD_H + P_ROW_GAP) + P_CARD_H / 2;
+      const centerX = P_PAD_X + P_CARD_W / 2;
+      rowIndexById.set(p.id, idx);
+      positions.set(p.id, { x: centerX, y: centerY, rowIdx: idx });
+      cardRects.push({
+        x: P_PAD_X,
+        y: centerY - P_CARD_H / 2,
+        width: P_CARD_W,
+        height: P_CARD_H,
+      });
+    });
+
+    const linkItems: Array<{
+      link: CitationLink;
+      fromRow: number;
+      toRow: number;
+      minRow: number;
+      maxRow: number;
+      span: number;
+    }> = [];
+
+    for (const link of visibleLinks) {
+      const fromRow = rowIndexById.get(link.fromPaperId);
+      const toRow = rowIndexById.get(link.toPaperId);
+      if (fromRow === undefined || toRow === undefined || fromRow === toRow) continue;
+      linkItems.push({
+        link,
+        fromRow,
+        toRow,
+        minRow: Math.min(fromRow, toRow),
+        maxRow: Math.max(fromRow, toRow),
+        span: Math.abs(toRow - fromRow),
+      });
+    }
+
+    linkItems.sort((a, b) => a.span - b.span || a.minRow - b.minRow);
+
+    const laneIntervals: Array<Array<{ min: number; max: number }>> = [];
+    const laneByLinkId = new Map<string, number>();
+
+    for (const item of linkItems) {
+      let assignedLane = -1;
+      for (let l = 0; l < laneIntervals.length; l += 1) {
+        const busy = laneIntervals[l].some(
+          (occ) => occ.min < item.maxRow && item.minRow < occ.max,
+        );
+        if (!busy) {
+          assignedLane = l;
+          break;
+        }
+      }
+      if (assignedLane === -1) {
+        assignedLane = laneIntervals.length;
+        laneIntervals.push([]);
+      }
+      laneIntervals[assignedLane].push({ min: item.minRow, max: item.maxRow });
+      laneByLinkId.set(item.link.id, assignedLane);
+    }
+
+    const maxLane = laneIntervals.length > 0 ? laneIntervals.length - 1 : 0;
+    const width = Math.max(364, P_BASE_LANE_X + maxLane * P_LANE_STEP + 28);
+    const height = Math.max(
+      200,
+      P_TOP_PAD +
+        sortedPapers.length * P_CARD_H +
+        Math.max(0, sortedPapers.length - 1) * P_ROW_GAP +
+        P_BOTTOM_PAD,
+    );
+
+    const portsByRow = new Map<
+      number,
+      Array<{ linkId: string; role: 'from' | 'to'; otherRow: number; laneIdx: number }>
+    >();
+    for (const item of linkItems) {
+      const laneIdx = laneByLinkId.get(item.link.id) ?? 0;
+      const fromList = portsByRow.get(item.fromRow) ?? [];
+      fromList.push({ linkId: item.link.id, role: 'from', otherRow: item.toRow, laneIdx });
+      portsByRow.set(item.fromRow, fromList);
+
+      const toList = portsByRow.get(item.toRow) ?? [];
+      toList.push({ linkId: item.link.id, role: 'to', otherRow: item.fromRow, laneIdx });
+      portsByRow.set(item.toRow, toList);
+    }
+
+    const portY = new Map<string, number>();
+    for (const [row, list] of portsByRow.entries()) {
+      list.sort((a, b) => {
+        const dirA = a.otherRow > row ? 1 : -1;
+        const dirB = b.otherRow > row ? 1 : -1;
+        const keyA = dirA > 0 ? 1000 - a.laneIdx : -(1000 - a.laneIdx);
+        const keyB = dirB > 0 ? 1000 - b.laneIdx : -(1000 - b.laneIdx);
+        if (keyA !== keyB) return keyA - keyB;
+        return a.otherRow - b.otherRow;
+      });
+      const centerY = P_TOP_PAD + row * (P_CARD_H + P_ROW_GAP) + P_CARD_H / 2;
+      if (list.length === 1) {
+        portY.set(`${list[0].linkId}:${list[0].role}`, centerY);
+      } else {
+        const spanHalf = Math.min(22, (list.length - 1) * 9);
+        list.forEach((entry, idx) => {
+          const offset = -spanHalf + (idx / (list.length - 1)) * (spanHalf * 2);
+          portY.set(`${entry.linkId}:${entry.role}`, centerY + offset);
+        });
+      }
+    }
+
+    const tCandidates = [0.5, 0.4, 0.6, 0.32, 0.68, 0.24, 0.76, 0.18, 0.82];
+    const placedPillRects: SimpleRect[] = [];
+    const routedEdges: RoutedEdge[] = [];
+
+    for (const item of linkItems) {
+      const laneIdx = laneByLinkId.get(item.link.id) ?? 0;
+      const startY = portY.get(`${item.link.id}:from`) ?? positions.get(item.link.fromPaperId)!.y;
+      const endY = portY.get(`${item.link.id}:to`) ?? positions.get(item.link.toPaperId)!.y;
+      const laneX = P_BASE_LANE_X + laneIdx * P_LANE_STEP;
+      const ctrlX = P_CARD_RIGHT + (laneX - P_CARD_RIGHT) / 0.75;
+      const pathD = `M ${P_CARD_RIGHT} ${startY} C ${ctrlX} ${startY}, ${ctrlX} ${endY}, ${P_CARD_RIGHT} ${endY}`;
+
+      const label = RELATION_STYLE[item.link.relation].shortLabel;
+      const pillWidth = Math.max(42, Math.round(label.length * 5.6 + 12));
+      const pillHeight = 17;
+
+      let chosenX = laneX;
+      let chosenY = (startY + endY) / 2;
+      let foundSpot = false;
+
+      for (const padTry of [3, 1]) {
+        if (foundSpot) break;
+        for (const t of tCandidates) {
+          const mt = 1 - t;
+          const bx =
+            mt * mt * mt * P_CARD_RIGHT +
+            3 * mt * mt * t * ctrlX +
+            3 * mt * t * t * ctrlX +
+            t * t * t * P_CARD_RIGHT;
+          const by =
+            mt * mt * mt * startY +
+            3 * mt * mt * t * startY +
+            3 * mt * t * t * endY +
+            t * t * t * endY;
+          const px = Math.max(
+            P_CARD_RIGHT + 4 + pillWidth / 2,
+            Math.min(width - 4 - pillWidth / 2, bx),
+          );
+          const candidate: SimpleRect = {
+            x: px - pillWidth / 2,
+            y: by - pillHeight / 2,
+            width: pillWidth,
+            height: pillHeight,
+          };
+          const overlapsCard = cardRects.some((r) => rectsOverlap(candidate, r, padTry));
+          const overlapsPill = placedPillRects.some((r) => rectsOverlap(candidate, r, padTry));
+          if (!overlapsCard && !overlapsPill) {
+            chosenX = px;
+            chosenY = by;
+            placedPillRects.push(candidate);
+            foundSpot = true;
+            break;
+          }
+        }
+      }
+
+      if (!foundSpot) {
+        chosenX = Math.max(
+          P_CARD_RIGHT + 4 + pillWidth / 2,
+          Math.min(width - 4 - pillWidth / 2, laneX),
+        );
+        chosenY = (startY + endY) / 2;
+        placedPillRects.push({
+          x: chosenX - pillWidth / 2,
+          y: chosenY - pillHeight / 2,
+          width: pillWidth,
+          height: pillHeight,
+        });
+      }
+
+      routedEdges.push({
+        link: item.link,
+        pathD,
+        midX: chosenX,
+        midY: chosenY,
+        label,
+        pillWidth,
+      });
+    }
+
+    return { width, height, sortedPapers, positions, routedEdges };
+  }, [visiblePapers, visibleLinks]);
 
   const connectedToHovered = useMemo(() => {
     if (!hoveredId) return null;
@@ -692,7 +934,7 @@ export function CitationGraphView({
             </select>
           </div>
 
-          {viewMode === 'map' && (
+          {viewMode === 'map' && !isMobileViewport && (
             <div className="graph-zoom-group" role="group" aria-label="Canvas zoom controls">
               <button
                 type="button"
@@ -826,11 +1068,13 @@ export function CitationGraphView({
         <>
           <div
             ref={canvasWrapRef}
-            className={`graph-canvas-wrap ${isPanning ? 'is-panning' : ''}`}
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerEnd}
-            onPointerCancel={handlePointerEnd}
+            className={`graph-canvas-wrap ${
+              isMobileViewport ? 'graph-canvas-wrap--portrait' : isPanning ? 'is-panning' : ''
+            }`}
+            onPointerDown={isMobileViewport ? undefined : handlePointerDown}
+            onPointerMove={isMobileViewport ? undefined : handlePointerMove}
+            onPointerUp={isMobileViewport ? undefined : handlePointerEnd}
+            onPointerCancel={isMobileViewport ? undefined : handlePointerEnd}
             onClick={(e) => {
               const target = e.target as HTMLElement | null;
               if (!target?.closest('[data-graph-interactive="true"]')) {
@@ -838,248 +1082,475 @@ export function CitationGraphView({
               }
             }}
           >
-            <svg
-              className="graph-svg"
-              width={Math.round(layout.width * zoom)}
-              height={Math.round(layout.height * zoom)}
-              viewBox={`0 0 ${layout.width} ${layout.height}`}
-              preserveAspectRatio="xMidYMid meet"
-              role="img"
-              aria-label="Chronological citation relationship graph"
-            >
-              <defs>
-                <filter id="graph-card-shadow" x="-6%" y="-8%" width="112%" height="122%">
-                  <feDropShadow dx="0" dy="2" stdDeviation="3" floodColor="#141413" floodOpacity="0.06" />
-                </filter>
-                <marker
-                  id="graph-arrow-cites"
-                  markerWidth="8"
-                  markerHeight="8"
-                  refX="7"
-                  refY="4"
-                  orient="auto"
-                >
-                  <path d="M0,0 L8,4 L0,8 Z" fill="var(--accent)" />
-                </marker>
-                <marker
-                  id="graph-arrow-extends"
-                  markerWidth="8"
-                  markerHeight="8"
-                  refX="7"
-                  refY="4"
-                  orient="auto"
-                >
-                  <path d="M0,0 L8,4 L0,8 Z" fill="var(--status-done-ink)" />
-                </marker>
-                <marker
-                  id="graph-arrow-contrasts"
-                  markerWidth="8"
-                  markerHeight="8"
-                  refX="7"
-                  refY="4"
-                  orient="auto"
-                >
-                  <path d="M0,0 L8,4 L0,8 Z" fill="var(--status-skimmed-ink)" />
-                </marker>
-                <marker
-                  id="graph-arrow-related"
-                  markerWidth="8"
-                  markerHeight="8"
-                  refX="7"
-                  refY="4"
-                  orient="auto"
-                >
-                  <path d="M0,0 L8,4 L0,8 Z" fill="var(--ink-muted)" />
-                </marker>
-                <marker
-                  id="graph-arrow-muted"
-                  markerWidth="8"
-                  markerHeight="8"
-                  refX="7"
-                  refY="4"
-                  orient="auto"
-                >
-                  <path d="M0,0 L8,4 L0,8 Z" fill="var(--border-strong)" />
-                </marker>
-              </defs>
-
-              {/* Year axis baseline guides */}
-              {layout.years.map((yr, idx) => {
-                const x = layout.getColX(idx);
-                return (
-                  <g key={yr}>
-                    <line
-                      x1={x}
-                      y1={34}
-                      x2={x}
-                      y2={layout.height - 14}
-                      stroke="var(--border)"
-                      strokeDasharray="3 4"
-                    />
-                    <text
-                      x={x}
-                      y={22}
-                      textAnchor="middle"
-                      fontSize="11.5"
-                      fontWeight="600"
-                      fill="var(--ink-muted)"
-                      fontFamily="var(--font-mono)"
-                    >
-                      {yr}
-                    </text>
-                  </g>
-                );
-              })}
-
-              {/* Citation Edges */}
-              {layout.routedEdges.map(({ link, pathD, midX, midY, label, pillWidth }) => {
-                const rel = RELATION_STYLE[link.relation];
-                const isSelectedEdge = selectedLinkId === link.id;
-                const isHighlighted =
-                  isSelectedEdge ||
-                  !connectedToHovered ||
-                  (connectedToHovered.has(link.fromPaperId) &&
-                    connectedToHovered.has(link.toPaperId));
-
-                return (
-                  <g
-                    key={link.id}
-                    data-graph-interactive="true"
-                    opacity={isHighlighted ? 1 : 0.22}
-                    style={{ cursor: 'pointer' }}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setSelectedLinkId((prev) => (prev === link.id ? null : link.id));
-                    }}
+            {isMobileViewport ? (
+              <svg
+                className={
+                  portraitLayout.width <= 364 ? 'graph-svg graph-svg--portrait' : 'graph-svg'
+                }
+                width={portraitLayout.width <= 364 ? undefined : portraitLayout.width}
+                height={portraitLayout.width <= 364 ? undefined : portraitLayout.height}
+                viewBox={`0 0 ${portraitLayout.width} ${portraitLayout.height}`}
+                preserveAspectRatio="xMinYMin meet"
+                role="img"
+                aria-label="Vertical chronological citation relationship graph"
+              >
+                <defs>
+                  <filter id="graph-card-shadow" x="-6%" y="-8%" width="112%" height="122%">
+                    <feDropShadow dx="0" dy="2" stdDeviation="3" floodColor="#141413" floodOpacity="0.06" />
+                  </filter>
+                  <marker
+                    id="graph-arrow-cites"
+                    markerWidth="8"
+                    markerHeight="8"
+                    refX="7"
+                    refY="4"
+                    orient="auto"
                   >
-                    <path d={pathD} fill="none" stroke="transparent" strokeWidth={14} />
-                    <path
-                      d={pathD}
-                      fill="none"
-                      stroke={isHighlighted ? rel.color : 'var(--border-strong)'}
-                      strokeWidth={isSelectedEdge ? 2.4 : isHighlighted ? 1.7 : 1.2}
-                      strokeDasharray={rel.dash}
-                      markerEnd={isHighlighted ? `url(#${rel.markerId})` : 'url(#graph-arrow-muted)'}
-                    />
-                    <rect
-                      x={midX - pillWidth / 2}
-                      y={midY - 10}
-                      width={pillWidth}
-                      height="20"
-                      rx="10"
-                      fill={isSelectedEdge ? 'var(--accent-soft)' : 'var(--surface)'}
-                      stroke={isSelectedEdge ? 'var(--accent)' : 'var(--border)'}
-                      strokeWidth={isSelectedEdge ? 1.4 : 1}
-                    />
-                    <text
-                      x={midX}
-                      y={midY + 3.5}
-                      textAnchor="middle"
-                      fontSize="9.5"
-                      fontWeight={isSelectedEdge ? '650' : '550'}
-                      fill={isSelectedEdge ? 'var(--accent)' : rel.color}
-                      fontFamily="var(--font-mono)"
-                    >
-                      {label}
-                    </text>
-                  </g>
-                );
-              })}
-
-              {/* Paper Nodes */}
-              {visiblePapers.map((paper) => {
-                const pos = layout.positions.get(paper.id);
-                if (!pos) return null;
-                const palette = STATUS_NODE_COLORS[paper.status];
-                const isSelected = selectedPaperId === paper.id;
-                const isDimmed = Boolean(connectedToHovered && !connectedToHovered.has(paper.id));
-                const [line1, line2] = wrapTwoLines(paper.title, 26);
-                const count = linkCountsByPaper.get(paper.id) ?? 0;
-
-                return (
-                  <g
-                    key={paper.id}
-                    data-graph-interactive="true"
-                    transform={`translate(${pos.x - CARD_W / 2}, ${pos.y - CARD_H / 2})`}
-                    opacity={isDimmed ? 0.28 : 1}
-                    style={{ cursor: 'pointer' }}
-                    onMouseEnter={() => setHoveredId(paper.id)}
-                    onMouseLeave={() => setHoveredId(null)}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onSelectPaper(paper.id);
-                    }}
+                    <path d="M0,0 L8,4 L0,8 Z" fill="var(--accent)" />
+                  </marker>
+                  <marker
+                    id="graph-arrow-extends"
+                    markerWidth="8"
+                    markerHeight="8"
+                    refX="7"
+                    refY="4"
+                    orient="auto"
                   >
-                    <rect
-                      width={CARD_W}
-                      height={CARD_H}
-                      rx="4"
-                      filter="url(#graph-card-shadow)"
-                      fill={isSelected ? 'var(--accent-soft)' : 'var(--surface)'}
-                      stroke={isSelected ? 'var(--accent)' : 'var(--border-strong)'}
-                      strokeWidth={isSelected ? 2 : 1.15}
-                    />
-                    <circle cx="15" cy="16" r="4" fill={palette.stroke} />
-                    <text
-                      x="25"
-                      y="19.5"
-                      fontSize="10"
-                      fontWeight="600"
-                      fill={isSelected ? 'var(--accent)' : 'var(--ink-muted)'}
-                      fontFamily="var(--font-mono)"
+                    <path d="M0,0 L8,4 L0,8 Z" fill="var(--status-done-ink)" />
+                  </marker>
+                  <marker
+                    id="graph-arrow-contrasts"
+                    markerWidth="8"
+                    markerHeight="8"
+                    refX="7"
+                    refY="4"
+                    orient="auto"
+                  >
+                    <path d="M0,0 L8,4 L0,8 Z" fill="var(--status-skimmed-ink)" />
+                  </marker>
+                  <marker
+                    id="graph-arrow-related"
+                    markerWidth="8"
+                    markerHeight="8"
+                    refX="7"
+                    refY="4"
+                    orient="auto"
+                  >
+                    <path d="M0,0 L8,4 L0,8 Z" fill="var(--ink-muted)" />
+                  </marker>
+                  <marker
+                    id="graph-arrow-muted"
+                    markerWidth="8"
+                    markerHeight="8"
+                    refX="7"
+                    refY="4"
+                    orient="auto"
+                  >
+                    <path d="M0,0 L8,4 L0,8 Z" fill="var(--border-strong)" />
+                  </marker>
+                </defs>
+
+                {/* Portrait Citation Edges */}
+                {portraitLayout.routedEdges.map(({ link, pathD, midX, midY, label, pillWidth }) => {
+                  const rel = RELATION_STYLE[link.relation];
+                  const isSelectedEdge = selectedLinkId === link.id;
+                  const isHighlighted =
+                    isSelectedEdge ||
+                    !connectedToHovered ||
+                    (connectedToHovered.has(link.fromPaperId) &&
+                      connectedToHovered.has(link.toPaperId));
+
+                  return (
+                    <g
+                      key={link.id}
+                      data-graph-interactive="true"
+                      opacity={isHighlighted ? 1 : 0.22}
+                      style={{ cursor: 'pointer' }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedLinkId((prev) => (prev === link.id ? null : link.id));
+                      }}
                     >
-                      {paper.bibtexKey.length > 18
-                        ? `${paper.bibtexKey.slice(0, 17)}…`
-                        : paper.bibtexKey}
-                    </text>
-                    {count > 0 && (
+                      <path d={pathD} fill="none" stroke="transparent" strokeWidth={14} />
+                      <path
+                        d={pathD}
+                        fill="none"
+                        stroke={isHighlighted ? rel.color : 'var(--border-strong)'}
+                        strokeWidth={isSelectedEdge ? 2.4 : isHighlighted ? 1.7 : 1.2}
+                        strokeDasharray={rel.dash}
+                        markerEnd={isHighlighted ? `url(#${rel.markerId})` : 'url(#graph-arrow-muted)'}
+                      />
+                      <rect
+                        x={midX - pillWidth / 2}
+                        y={midY - 8.5}
+                        width={pillWidth}
+                        height="17"
+                        rx="8.5"
+                        fill={isSelectedEdge ? 'var(--accent-soft)' : 'var(--surface)'}
+                        stroke={isSelectedEdge ? 'var(--accent)' : 'var(--border)'}
+                        strokeWidth={isSelectedEdge ? 1.4 : 1}
+                      />
                       <text
-                        x={CARD_W - 11}
-                        y="19.5"
-                        textAnchor="end"
-                        fontSize="9.5"
-                        fontWeight="550"
-                        fill="var(--ink-muted)"
+                        x={midX}
+                        y={midY + 3.2}
+                        textAnchor="middle"
+                        fontSize="9"
+                        fontWeight={isSelectedEdge ? '650' : '550'}
+                        fill={isSelectedEdge ? 'var(--accent)' : rel.color}
                         fontFamily="var(--font-mono)"
                       >
-                        {count} {count === 1 ? 'link' : 'links'}
+                        {label}
                       </text>
-                    )}
-                    <text
-                      x="12"
-                      y="38"
-                      fontSize="12.2"
-                      fontWeight="600"
-                      fill="var(--ink)"
-                      fontFamily="var(--font-serif)"
+                    </g>
+                  );
+                })}
+
+                {/* Portrait Paper Nodes */}
+                {portraitLayout.sortedPapers.map((paper) => {
+                  const pos = portraitLayout.positions.get(paper.id);
+                  if (!pos) return null;
+                  const palette = STATUS_NODE_COLORS[paper.status];
+                  const isSelected = selectedPaperId === paper.id;
+                  const isDimmed = Boolean(connectedToHovered && !connectedToHovered.has(paper.id));
+                  const [line1, line2] = wrapTwoLines(paper.title, 30);
+                  const count = linkCountsByPaper.get(paper.id) ?? 0;
+
+                  return (
+                    <g
+                      key={paper.id}
+                      data-graph-interactive="true"
+                      transform={`translate(${P_PAD_X}, ${pos.y - P_CARD_H / 2})`}
+                      opacity={isDimmed ? 0.28 : 1}
+                      style={{ cursor: 'pointer' }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onSelectPaper(paper.id);
+                      }}
                     >
-                      {line1}
-                    </text>
-                    {line2 && (
+                      <rect
+                        width={P_CARD_W}
+                        height={P_CARD_H}
+                        rx="4"
+                        filter="url(#graph-card-shadow)"
+                        fill={isSelected ? 'var(--accent-soft)' : 'var(--surface)'}
+                        stroke={isSelected ? 'var(--accent)' : 'var(--border-strong)'}
+                        strokeWidth={isSelected ? 2 : 1.15}
+                      />
+                      <circle cx="14" cy="14.5" r="3.5" fill={palette.stroke} />
+                      <text
+                        x="23"
+                        y="18"
+                        fontSize="10.5"
+                        fontWeight="700"
+                        fill="var(--ink)"
+                        fontFamily="var(--font-mono)"
+                      >
+                        {paper.year}
+                      </text>
+                      <text
+                        x="56"
+                        y="18"
+                        fontSize="9.8"
+                        fontWeight="600"
+                        fill={isSelected ? 'var(--accent)' : 'var(--ink-muted)'}
+                        fontFamily="var(--font-mono)"
+                      >
+                        {paper.bibtexKey.length > 16
+                          ? `${paper.bibtexKey.slice(0, 15)}…`
+                          : paper.bibtexKey}
+                      </text>
+                      {count > 0 && (
+                        <text
+                          x={P_CARD_W - 10}
+                          y="18"
+                          textAnchor="end"
+                          fontSize="9.2"
+                          fontWeight="550"
+                          fill="var(--ink-muted)"
+                          fontFamily="var(--font-mono)"
+                        >
+                          {count} {count === 1 ? 'link' : 'links'}
+                        </text>
+                      )}
                       <text
                         x="12"
-                        y="54"
-                        fontSize="12"
+                        y="37"
+                        fontSize="12.2"
                         fontWeight="600"
                         fill="var(--ink)"
                         fontFamily="var(--font-serif)"
                       >
-                        {line2}
+                        {line1}
                       </text>
-                    )}
-                    <text
-                      x="12"
-                      y="73"
-                      fontSize="10.2"
-                      fill="var(--ink-muted)"
-                      fontFamily="var(--font-sans)"
+                      {line2 && (
+                        <text
+                          x="12"
+                          y="53"
+                          fontSize="12"
+                          fontWeight="600"
+                          fill="var(--ink)"
+                          fontFamily="var(--font-serif)"
+                        >
+                          {line2}
+                        </text>
+                      )}
+                      <text
+                        x="12"
+                        y="72"
+                        fontSize="10.2"
+                        fill="var(--ink-muted)"
+                        fontFamily="var(--font-sans)"
+                      >
+                        {formatCardFooter(paper)}
+                      </text>
+                    </g>
+                  );
+                })}
+              </svg>
+            ) : (
+              <svg
+                className="graph-svg"
+                width={Math.round(layout.width * zoom)}
+                height={Math.round(layout.height * zoom)}
+                viewBox={`0 0 ${layout.width} ${layout.height}`}
+                preserveAspectRatio="xMidYMid meet"
+                role="img"
+                aria-label="Chronological citation relationship graph"
+              >
+                <defs>
+                  <filter id="graph-card-shadow" x="-6%" y="-8%" width="112%" height="122%">
+                    <feDropShadow dx="0" dy="2" stdDeviation="3" floodColor="#141413" floodOpacity="0.06" />
+                  </filter>
+                  <marker
+                    id="graph-arrow-cites"
+                    markerWidth="8"
+                    markerHeight="8"
+                    refX="7"
+                    refY="4"
+                    orient="auto"
+                  >
+                    <path d="M0,0 L8,4 L0,8 Z" fill="var(--accent)" />
+                  </marker>
+                  <marker
+                    id="graph-arrow-extends"
+                    markerWidth="8"
+                    markerHeight="8"
+                    refX="7"
+                    refY="4"
+                    orient="auto"
+                  >
+                    <path d="M0,0 L8,4 L0,8 Z" fill="var(--status-done-ink)" />
+                  </marker>
+                  <marker
+                    id="graph-arrow-contrasts"
+                    markerWidth="8"
+                    markerHeight="8"
+                    refX="7"
+                    refY="4"
+                    orient="auto"
+                  >
+                    <path d="M0,0 L8,4 L0,8 Z" fill="var(--status-skimmed-ink)" />
+                  </marker>
+                  <marker
+                    id="graph-arrow-related"
+                    markerWidth="8"
+                    markerHeight="8"
+                    refX="7"
+                    refY="4"
+                    orient="auto"
+                  >
+                    <path d="M0,0 L8,4 L0,8 Z" fill="var(--ink-muted)" />
+                  </marker>
+                  <marker
+                    id="graph-arrow-muted"
+                    markerWidth="8"
+                    markerHeight="8"
+                    refX="7"
+                    refY="4"
+                    orient="auto"
+                  >
+                    <path d="M0,0 L8,4 L0,8 Z" fill="var(--border-strong)" />
+                  </marker>
+                </defs>
+
+                {/* Year axis baseline guides */}
+                {layout.years.map((yr, idx) => {
+                  const x = layout.getColX(idx);
+                  return (
+                    <g key={yr}>
+                      <line
+                        x1={x}
+                        y1={34}
+                        x2={x}
+                        y2={layout.height - 14}
+                        stroke="var(--border)"
+                        strokeDasharray="3 4"
+                      />
+                      <text
+                        x={x}
+                        y={22}
+                        textAnchor="middle"
+                        fontSize="11.5"
+                        fontWeight="600"
+                        fill="var(--ink-muted)"
+                        fontFamily="var(--font-mono)"
+                      >
+                        {yr}
+                      </text>
+                    </g>
+                  );
+                })}
+
+                {/* Citation Edges */}
+                {layout.routedEdges.map(({ link, pathD, midX, midY, label, pillWidth }) => {
+                  const rel = RELATION_STYLE[link.relation];
+                  const isSelectedEdge = selectedLinkId === link.id;
+                  const isHighlighted =
+                    isSelectedEdge ||
+                    !connectedToHovered ||
+                    (connectedToHovered.has(link.fromPaperId) &&
+                      connectedToHovered.has(link.toPaperId));
+
+                  return (
+                    <g
+                      key={link.id}
+                      data-graph-interactive="true"
+                      opacity={isHighlighted ? 1 : 0.22}
+                      style={{ cursor: 'pointer' }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedLinkId((prev) => (prev === link.id ? null : link.id));
+                      }}
                     >
-                      {formatCardFooter(paper)}
-                    </text>
-                  </g>
-                );
-              })}
-            </svg>
+                      <path d={pathD} fill="none" stroke="transparent" strokeWidth={14} />
+                      <path
+                        d={pathD}
+                        fill="none"
+                        stroke={isHighlighted ? rel.color : 'var(--border-strong)'}
+                        strokeWidth={isSelectedEdge ? 2.4 : isHighlighted ? 1.7 : 1.2}
+                        strokeDasharray={rel.dash}
+                        markerEnd={isHighlighted ? `url(#${rel.markerId})` : 'url(#graph-arrow-muted)'}
+                      />
+                      <rect
+                        x={midX - pillWidth / 2}
+                        y={midY - 10}
+                        width={pillWidth}
+                        height="20"
+                        rx="10"
+                        fill={isSelectedEdge ? 'var(--accent-soft)' : 'var(--surface)'}
+                        stroke={isSelectedEdge ? 'var(--accent)' : 'var(--border)'}
+                        strokeWidth={isSelectedEdge ? 1.4 : 1}
+                      />
+                      <text
+                        x={midX}
+                        y={midY + 3.5}
+                        textAnchor="middle"
+                        fontSize="9.5"
+                        fontWeight={isSelectedEdge ? '650' : '550'}
+                        fill={isSelectedEdge ? 'var(--accent)' : rel.color}
+                        fontFamily="var(--font-mono)"
+                      >
+                        {label}
+                      </text>
+                    </g>
+                  );
+                })}
+
+                {/* Paper Nodes */}
+                {visiblePapers.map((paper) => {
+                  const pos = layout.positions.get(paper.id);
+                  if (!pos) return null;
+                  const palette = STATUS_NODE_COLORS[paper.status];
+                  const isSelected = selectedPaperId === paper.id;
+                  const isDimmed = Boolean(connectedToHovered && !connectedToHovered.has(paper.id));
+                  const [line1, line2] = wrapTwoLines(paper.title, 26);
+                  const count = linkCountsByPaper.get(paper.id) ?? 0;
+
+                  return (
+                    <g
+                      key={paper.id}
+                      data-graph-interactive="true"
+                      transform={`translate(${pos.x - CARD_W / 2}, ${pos.y - CARD_H / 2})`}
+                      opacity={isDimmed ? 0.28 : 1}
+                      style={{ cursor: 'pointer' }}
+                      onMouseEnter={() => setHoveredId(paper.id)}
+                      onMouseLeave={() => setHoveredId(null)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onSelectPaper(paper.id);
+                      }}
+                    >
+                      <rect
+                        width={CARD_W}
+                        height={CARD_H}
+                        rx="4"
+                        filter="url(#graph-card-shadow)"
+                        fill={isSelected ? 'var(--accent-soft)' : 'var(--surface)'}
+                        stroke={isSelected ? 'var(--accent)' : 'var(--border-strong)'}
+                        strokeWidth={isSelected ? 2 : 1.15}
+                      />
+                      <circle cx="15" cy="16" r="4" fill={palette.stroke} />
+                      <text
+                        x="25"
+                        y="19.5"
+                        fontSize="10"
+                        fontWeight="600"
+                        fill={isSelected ? 'var(--accent)' : 'var(--ink-muted)'}
+                        fontFamily="var(--font-mono)"
+                      >
+                        {paper.bibtexKey.length > 18
+                          ? `${paper.bibtexKey.slice(0, 17)}…`
+                          : paper.bibtexKey}
+                      </text>
+                      {count > 0 && (
+                        <text
+                          x={CARD_W - 11}
+                          y="19.5"
+                          textAnchor="end"
+                          fontSize="9.5"
+                          fontWeight="550"
+                          fill="var(--ink-muted)"
+                          fontFamily="var(--font-mono)"
+                        >
+                          {count} {count === 1 ? 'link' : 'links'}
+                        </text>
+                      )}
+                      <text
+                        x="12"
+                        y="38"
+                        fontSize="12.2"
+                        fontWeight="600"
+                        fill="var(--ink)"
+                        fontFamily="var(--font-serif)"
+                      >
+                        {line1}
+                      </text>
+                      {line2 && (
+                        <text
+                          x="12"
+                          y="54"
+                          fontSize="12"
+                          fontWeight="600"
+                          fill="var(--ink)"
+                          fontFamily="var(--font-serif)"
+                        >
+                          {line2}
+                        </text>
+                      )}
+                      <text
+                        x="12"
+                        y="73"
+                        fontSize="10.2"
+                        fill="var(--ink-muted)"
+                        fontFamily="var(--font-sans)"
+                      >
+                        {formatCardFooter(paper)}
+                      </text>
+                    </g>
+                  );
+                })}
+              </svg>
+            )}
           </div>
 
           {activeSelectedLink && (
