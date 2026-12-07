@@ -242,8 +242,8 @@ function ReelCard({
               playsInline
               muted={muted}
               loop
-              autoPlay
-              preload="metadata"
+              autoPlay={index === 0}
+              preload={isActiveCard || index === 0 ? 'auto' : 'none'}
               onClick={togglePlay}
             />
             <span className="reel-media-badge">DEMO</span>

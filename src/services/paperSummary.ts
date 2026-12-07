@@ -29,13 +29,38 @@ export function stripLatex(raw: string): string {
   return text;
 }
 
-function truncateSentence(text: string, maxLen = 122): string {
+const DANGLING_STOPWORDS = new Set([
+  'a',
+  'an',
+  'the',
+  'and',
+  'or',
+  'of',
+  'to',
+  'for',
+  'with',
+  'whose',
+  'around',
+  'only',
+  'by',
+  'in',
+  'on',
+  'that',
+  'which',
+]);
+
+function truncateSentence(text: string, maxLen = 145): string {
   const clean = text.replace(/\s+/g, ' ').trim();
   if (clean.length <= maxLen) return clean;
   const slice = clean.slice(0, maxLen - 1);
   const lastSpace = slice.lastIndexOf(' ');
-  const trimmed = lastSpace > 48 ? slice.slice(0, lastSpace) : slice;
-  return `${trimmed.replace(/[,:;.\s]+$/, '')}…`;
+  let trimmed = (lastSpace > 48 ? slice.slice(0, lastSpace) : slice).replace(/[,:;.\s]+$/, '');
+  const words = trimmed.split(' ');
+  while (words.length > 5 && DANGLING_STOPWORDS.has(words[words.length - 1].toLowerCase())) {
+    words.pop();
+  }
+  trimmed = words.join(' ').replace(/[,:;.\s]+$/, '');
+  return `${trimmed}…`;
 }
 
 function splitSentences(text: string): string[] {
@@ -100,7 +125,7 @@ export function distillThreeBullets(input: BulletDistillInput): PaperBullet[] {
     abstractSentences.find((s) => introPattern.test(s)) ??
     abstractSentences[0] ??
     stripLatex(input.title);
-  const whatText = truncateSentence(whatCandidate, 122);
+  const whatText = truncateSentence(whatCandidate, 145);
 
   // Bullet 2: How — concrete mechanism or benchmark outcome distinct from bullet 1
   const normalizedWhat = whatCandidate.slice(0, 40).toLowerCase();
@@ -138,7 +163,7 @@ export function distillThreeBullets(input: BulletDistillInput): PaperBullet[] {
     (input.aiKeywords && input.aiKeywords.length > 0
       ? `Built around ${input.aiKeywords.slice(0, 3).join(', ')}.`
       : 'Evaluated on standard domain benchmarks against baseline models.');
-  const howText = truncateSentence(howCandidate, 122);
+  const howText = truncateSentence(howCandidate, 145);
 
   // Bullet 3: Signal — code/stars/lab/demo/result cue
   const signalParts: string[] = [];
@@ -161,11 +186,11 @@ export function distillThreeBullets(input: BulletDistillInput): PaperBullet[] {
 
   let signalText = '';
   if (signalParts.length > 0) {
-    signalText = truncateSentence(signalParts.join(' · '), 120);
+    signalText = truncateSentence(signalParts.join(' · '), 145);
   } else {
     const resultCandidate = remaining.find((s) => s !== howCandidate);
     signalText = resultCandidate
-      ? truncateSentence(resultCandidate, 120)
+      ? truncateSentence(resultCandidate, 145)
       : 'Fresh arXiv release ready for quick preview or PDF deep-dive.';
   }
 
