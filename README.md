@@ -1,6 +1,6 @@
 # Offprint — Research Paper Radar & Library
 
-**Live App:** https://research-paper-tracker.pages.dev/
+**Live App:** https://papers.quantafeed.com/ (Cloudflare Pages: https://research-paper-tracker.pages.dev/)
 
 **Offprint** is a static, Cloudflare Pages–deployed research paper radar and personal library tracker built with React, TypeScript, Vite, Vanilla CSS, and Cloudflare Pages Functions.
 
