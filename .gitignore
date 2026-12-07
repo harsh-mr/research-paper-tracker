@@ -11,3 +11,4 @@ dist/
 .impeccable/mocks/
 .impeccable/questions/
 .impeccable/config.local.json
+.gemini/

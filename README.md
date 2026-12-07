@@ -1,6 +1,8 @@
 # Offprint — Research Paper Radar & Library
 
-**Offprint** is a static, Cloudflare Pages–ready research paper radar and personal library tracker built with React, TypeScript, Vite, Vanilla CSS, and Cloudflare Pages Functions.
+**Live App:** https://research-paper-tracker.pages.dev/
+
+**Offprint** is a static, Cloudflare Pages–deployed research paper radar and personal library tracker built with React, TypeScript, Vite, Vanilla CSS, and Cloudflare Pages Functions.
 
 It combines an automated arXiv release digest (pre-configured for **AI, LLMs & Agents** and **Systems, Distributed Computing & Security**) with full-text search, reading pipeline management, structured takeaways, sanitized Markdown notes, typed citation graphs, and BibTeX/JSON portability.
 
