@@ -169,7 +169,8 @@ export function distillThreeBullets(input: BulletDistillInput): PaperBullet[] {
   const signalParts: string[] = [];
   if (input.githubRepo) {
     if (input.githubStars && input.githubStars > 0) {
-      signalParts.push(`Open-source code (${formatCompactCount(input.githubStars)} GitHub stars)`);
+      const starWord = input.githubStars === 1 ? 'star' : 'stars';
+      signalParts.push(`Open-source code (${formatCompactCount(input.githubStars)} GitHub ${starWord})`);
     } else {
       signalParts.push('Open-source code available on GitHub');
     }

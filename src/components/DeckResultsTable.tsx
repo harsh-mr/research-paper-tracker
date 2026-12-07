@@ -1,0 +1,128 @@
+import { parseNumericCell } from '../services/deckBuilder';
+
+interface DeckResultsTableProps {
+  columns: Array<{ label: string; better?: 'higher' | 'lower' }>;
+  rows: Array<{
+    method: string;
+    values: string[];
+    highlight?: boolean;
+    badge?: string;
+  }>;
+  footnote?: string;
+  source?: string;
+  variant?: 'slide' | 'drawer';
+}
+
+export function DeckResultsTable({
+  columns,
+  rows,
+  footnote,
+  source,
+  variant = 'slide',
+}: DeckResultsTableProps) {
+  // Compute min/max per column for spark-bar scaling
+  const colRanges = columns.map((col, cIdx) => {
+    const nums = rows
+      .map((r) => parseNumericCell(r.values[cIdx] ?? ''))
+      .filter((v): v is number => v !== null);
+    if (nums.length < 2) return null;
+    const min = Math.min(...nums);
+    const max = Math.max(...nums);
+    if (max <= 0 && min >= 0) return null;
+    return { min, max, better: col.better };
+  });
+
+  const getBarWidth = (raw: string, cIdx: number): number | null => {
+    const range = colRanges[cIdx];
+    if (!range) return null;
+    const val = parseNumericCell(raw);
+    if (val === null) return null;
+    if (range.max === range.min) return 60;
+    // Scale cleanly between 14% and 100%
+    if (range.better === 'lower') {
+      // Lower is better -> smaller bar visually shows lower cost/error (like InstaXiv's TPU-days bar)
+      const ratio = range.max > 0 ? Math.max(0, val) / range.max : 0;
+      return Math.max(10, Math.min(100, Math.round(ratio * 100)));
+    }
+    const ratio = range.max > 0 ? Math.max(0, val) / range.max : 0;
+    return Math.max(12, Math.min(100, Math.round(ratio * 100)));
+  };
+
+  return (
+    <div className={`deck-results-wrap deck-results-wrap--${variant}`}>
+      <div className="deck-results-table" role="table">
+        <div
+          className="deck-results-head"
+          role="row"
+          style={{
+            gridTemplateColumns: `minmax(0, 1.55fr) repeat(${columns.length}, minmax(0, 1fr))`,
+          }}
+        >
+          <span role="columnheader" className="deck-results-th deck-results-th--method">
+            Method
+          </span>
+          {columns.map((col, cIdx) => (
+            <span key={cIdx} role="columnheader" className="deck-results-th deck-results-th--num">
+              {col.label}
+              {col.better === 'higher' && (
+                <span className="deck-results-dir" aria-label="higher is better">
+                  {' '}
+                  ↑
+                </span>
+              )}
+              {col.better === 'lower' && (
+                <span className="deck-results-dir" aria-label="lower is better">
+                  {' '}
+                  ↓
+                </span>
+              )}
+            </span>
+          ))}
+        </div>
+
+        <div className="deck-results-body" role="rowgroup">
+          {rows.map((row, rIdx) => (
+            <div
+              key={rIdx}
+              role="row"
+              className={`deck-results-row ${row.highlight ? 'deck-results-row--highlight' : ''}`}
+              style={{
+                gridTemplateColumns: `minmax(0, 1.55fr) repeat(${columns.length}, minmax(0, 1fr))`,
+              }}
+            >
+              <div role="cell" className="deck-results-method">
+                <span className="deck-results-method-name">{row.method}</span>
+                {row.badge && <span className="deck-results-badge">{row.badge}</span>}
+              </div>
+
+              {row.values.map((val, cIdx) => {
+                const widthPct = getBarWidth(val, cIdx);
+                return (
+                  <div key={cIdx} role="cell" className="deck-results-cell">
+                    <span className="deck-results-val">{val}</span>
+                    {widthPct !== null && (
+                      <span className="deck-results-bar-track" aria-hidden="true">
+                        <span
+                          className="deck-results-bar-fill"
+                          style={{ width: `${widthPct}%` }}
+                        />
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {(footnote || source) && (
+        <p className="deck-results-footnote">
+          {footnote}
+          {footnote && source ? ' · ' : ''}
+          {source && <span className="deck-results-source">{source}</span>}
+        </p>
+      )}
+    </div>
+  );
+}

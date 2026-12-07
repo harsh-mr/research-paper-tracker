@@ -306,7 +306,7 @@ describe('deckBuilder', () => {
     const textSlides = buildCarouselSlides(textOnlyBriefing);
     expect(textSlides.map((s) => s.kind)).toEqual(['cover', 'bullets', 'outro']);
 
-    // Dense paper with compare + 4 bullets + 1 visual expands dynamically (Cover + Compare + 2 Bullet slides + Visual + Outro = 6)
+    // Dense v1 paper with compare + 4 bullets + 1 visual keeps all 4 bullets on one portrait slide
     const denseSlides = buildCarouselSlides({
       ...visualBriefing,
       allBullets: [
@@ -326,12 +326,147 @@ describe('deckBuilder', () => {
       'cover',
       'compare',
       'bullets',
-      'bullets',
       'visual',
       'outro',
     ]);
     expect(denseSlides[0]).toMatchObject({ swipeCta: 'Swipe for the breakdown' });
-    expect(denseSlides[3]).toMatchObject({ kind: 'bullets', startIndex: 2 });
+    expect(denseSlides[2]).toMatchObject({ kind: 'bullets', startIndex: 0 });
     expect(JSON.stringify(denseSlides)).not.toContain('cdn-thumbnails.huggingface.co');
+  });
+
+  it('validates v2 decks, preserves authored slide order, computes read time, and generates deterministic palettes', async () => {
+    const { computeReadTime, getDeckPalette, parseNumericCell } = await import('../deckBuilder');
+
+    const v2Raw = {
+      version: 2,
+      updatedAt: '2026-12-07T18:00:00Z',
+      decks: {
+        '2612.12345': {
+          arxivId: '2612.12345',
+          generatedAt: '2026-12-07T18:00:00Z',
+          topic: 'Systems',
+          paperTitle: 'TestSys: Fast Sparse Attention',
+          kind: 'system',
+          gist: 'TestSys overlaps block indexing with attention to lift throughput.',
+          builder: {
+            code: 'Paper only',
+            scope: 'FP8 long-context attention',
+            baseline: '4.0× kernel throughput vs BaselineA',
+            catch: 'Requires custom sparse CUDA kernels',
+          },
+          slides: [
+            {
+              type: 'cover',
+              tag: 'Long-Context Systems',
+              heading: 'Can 2-layer lookahead hide sparse indexing latency?',
+              metric: { value: '4.0×', label: 'Sparse kernel TFLOP/s', baseline: 'vs BaselineA' },
+            },
+            {
+              type: 'compare',
+              tag: 'Before & After',
+              heading: 'Indexing no longer sits on the decode critical path',
+              before: { label: 'BaselineA', text: 'Blocks decode while scoring keys.' },
+              after: { label: 'TestSys', text: 'Pre-fetches blocks two layers ahead.' },
+              takeaway: 'Hiding latency matters as much as cutting FLOPs.',
+            },
+            {
+              type: 'steps',
+              tag: 'How it works',
+              heading: 'Three stages inside each transformer block',
+              steps: [
+                { title: 'Compress keys', text: 'Pool 128-token blocks with learned weights.' },
+                { title: 'Score ahead', text: 'Compute top-k indices two layers early.' },
+                { title: 'Overlap fetch', text: 'Stream selected KV blocks while earlier layers run.' },
+              ],
+            },
+            {
+              type: 'equation',
+              tag: 'The equation',
+              heading: 'Block score uses compressed keys',
+              latex: 's_{i,b} = \\max_{j \\in B_b} q_i^\\top k_j',
+              meaning: 'Each query scores a block by its highest-dot-product key.',
+              symbols: [
+                { symbol: 's_{i,b}', text: 'Relevance score for query i and block b' },
+                { symbol: 'B_b', text: 'Token indices belonging to block b' },
+              ],
+            },
+            {
+              type: 'results',
+              tag: 'Results',
+              heading: 'Higher throughput at lower KV footprint',
+              columns: [
+                { label: 'TFLOP/s', better: 'higher' },
+                { label: 'KV / token', better: 'lower' },
+              ],
+              rows: [
+                { method: 'BaselineA', values: ['120', '4.0 KB'] },
+                { method: 'TestSys', values: ['480', '1.0 KB'], highlight: true, badge: '4× faster' },
+              ],
+              footnote: 'Measured on H100 FP8 decode.',
+              source: 'Table 2',
+            },
+            {
+              type: 'catch',
+              tag: 'The catch',
+              heading: 'What adopting TestSys requires',
+              limitations: [
+                { lead: 'Custom kernels', text: 'Needs fused sparse Top-k CUDA kernels.' },
+              ],
+              bestUsedWhen: 'Best used when serving contexts above 128k tokens.',
+            },
+            {
+              type: 'outro',
+              tag: 'Takeaways',
+              heading: 'Why it matters',
+              points: [
+                'Memory bandwidth bottlenecks long-context decoding before FLOPs do.',
+                'Lookahead prefetching decouples sparse routing from execution.',
+              ],
+            },
+          ],
+        },
+      },
+    };
+
+    const parsed = parseDailyDecksResponse(v2Raw);
+    expect(Object.keys(parsed)).toEqual(['2612.12345']);
+    const deck = parsed['2612.12345'];
+    expect(deck.slides.map((s, idx) => getSlidePillLabel(s, idx))).toEqual([
+      'Cover',
+      'Compare',
+      'Steps',
+      'Equation',
+      'Results',
+      'Catch',
+      'Outro',
+    ]);
+
+    const briefing = extractPaperBriefing(
+      makeTrendingStub({ arxivId: '2612.12345', topic: 'Systems', deck }),
+    );
+    expect(briefing.isV2).toBe(true);
+    expect(briefing.results?.rows).toHaveLength(2);
+    expect(briefing.bestUsedWhen).toContain('128k');
+    const slides = buildCarouselSlides(briefing);
+    expect(slides.map((s) => s.kind)).toEqual([
+      'cover',
+      'compare',
+      'steps',
+      'equation',
+      'results',
+      'catch',
+      'outro',
+    ]);
+
+    expect(computeReadTime(8)).toBe('2 min');
+    expect(computeReadTime(10)).toBe('3 min');
+    expect(computeReadTime(14)).toBe('4 min');
+
+    expect(getDeckPalette('Systems', '2612.12345')).toEqual(
+      getDeckPalette('Systems', '2612.12345'),
+    );
+    expect(parseNumericCell('88.55%')).toBe(88.55);
+    expect(parseNumericCell('2.5k')).toBe(2500);
+    expect(parseNumericCell('N/A')).toBeNull();
   });
 });

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   ArrowLeftRight,
   ArrowUp,
@@ -10,10 +10,12 @@ import {
   ChevronLeft,
   ChevronRight,
   Code2,
+  Copy,
   ExternalLink,
   FileText,
   Flame,
   Layers,
+  Play,
   Radar,
   RefreshCw,
   Send,
@@ -22,6 +24,7 @@ import {
   Volume2,
   VolumeX,
   X,
+  ZoomIn,
 } from 'lucide-react';
 import {
   STATUS_LABELS,
@@ -39,15 +42,23 @@ import { createDefaultTasteProfile } from '../data/seedData';
 import {
   buildCarouselSlides,
   computeFeedSignalScore,
+  computeReadTime,
   extractPaperBriefing,
+  getDeckPalette,
   getTopicSlug,
+  trimAtWordBoundary,
   type CarouselSlide,
   type PaperBriefing,
 } from '../services/deckBuilder';
+import { generateBibtexKey } from '../services/bibtex';
+import { stripLatex } from '../services/paperSummary';
 import {
   getTopLearnedInterests,
   rankForYouFeed,
 } from '../services/feedRanker';
+import { DeckCoverArt } from './DeckCoverArt';
+import { DeckResultsTable } from './DeckResultsTable';
+import { EquationMath } from './EquationMath';
 
 const POSITIVE_TASTE_SIGNALS = new Set<TasteSignalKind>([
   'save',
@@ -145,6 +156,7 @@ function getMonogram(name: string): string {
 interface CarouselVideoProps {
   src: string;
   label: string;
+  posterUrl?: string;
   isActiveSlide?: boolean;
   variant?: 'slide' | 'drawer';
 }
@@ -152,12 +164,14 @@ interface CarouselVideoProps {
 function CarouselVideo({
   src,
   label,
+  posterUrl,
   isActiveSlide = true,
   variant = 'slide',
 }: CarouselVideoProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [muted, setMuted] = useState(true);
   const [inView, setInView] = useState(false);
+  const [playing, setPlaying] = useState(false);
   const [hasActivated, setHasActivated] = useState(isActiveSlide);
 
   useEffect(() => {
@@ -167,7 +181,6 @@ function CarouselVideo({
   }, [isActiveSlide]);
 
   useEffect(() => {
-    if (!hasActivated) return;
     const el = videoRef.current;
     if (!el || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(
@@ -192,6 +205,8 @@ function CarouselVideo({
     }
   }, [inView, isActiveSlide]);
 
+  const effectiveSrc = !posterUrl && !src.includes('#') ? `${src}#t=0.1` : src;
+
   return (
     <div
       className={
@@ -199,17 +214,33 @@ function CarouselVideo({
           ? 'exhibition-plate exhibition-plate--video'
           : 'post-video-stage'
       }
+      onClick={(e) => {
+        e.stopPropagation();
+        const el = videoRef.current;
+        if (!el) return;
+        if (el.paused) {
+          el.play().catch(() => {});
+        } else {
+          el.pause();
+        }
+      }}
     >
-      {hasActivated && (
-        <video
-          ref={videoRef}
-          src={src}
-          muted={muted}
-          loop
-          playsInline
-          preload="auto"
-          aria-label={label}
-        />
+      <video
+        ref={videoRef}
+        src={effectiveSrc}
+        poster={posterUrl}
+        muted={muted}
+        loop
+        playsInline
+        preload={hasActivated ? 'auto' : 'metadata'}
+        aria-label={label}
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+      />
+      {!playing && (
+        <span className="post-video-play-indicator" aria-hidden="true">
+          <Play size={18} fill="currentColor" />
+        </span>
       )}
       <button
         type="button"
@@ -222,7 +253,7 @@ function CarouselVideo({
       >
         {muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
       </button>
-      <span className="post-video-badge">Demo</span>
+      <span className="post-video-badge">{label}</span>
     </div>
   );
 }
@@ -570,6 +601,16 @@ export function FeedView({
       );
     };
 
+    const partitionCuratedFirst = (arr: TrendingPaper[]) => {
+      const curated: TrendingPaper[] = [];
+      const rest: TrendingPaper[] = [];
+      for (const item of arr) {
+        if (briefingsById.get(item.arxivId)?.isCurated) curated.push(item);
+        else rest.push(item);
+      }
+      return [...curated, ...rest];
+    };
+
     if (feedMode === 'trending') {
       const ranked = rankForYouFeed({
         items,
@@ -588,7 +629,7 @@ export function FeedView({
           reasons.set(entry.item.arxivId, entry.reason);
         }
       }
-      return { visibleItems: filtered, reasonById: reasons };
+      return { visibleItems: partitionCuratedFirst(filtered), reasonById: reasons };
     }
 
     const list = items.filter(
@@ -601,7 +642,7 @@ export function FeedView({
       const sorted = [...list].sort(
         (a, b) => b.publishedDate.localeCompare(a.publishedDate) || b.upvotes - a.upvotes,
       );
-      return { visibleItems: sorted, reasonById: reasons };
+      return { visibleItems: partitionCuratedFirst(sorted), reasonById: reasons };
     }
 
     const sorted = [...list].sort((a, b) => {
@@ -613,7 +654,7 @@ export function FeedView({
         b.publishedDate.localeCompare(a.publishedDate)
       );
     });
-    return { visibleItems: sorted, reasonById: reasons };
+    return { visibleItems: partitionCuratedFirst(sorted), reasonById: reasons };
   }, [
     items,
     briefingsById,
@@ -855,6 +896,29 @@ export function FeedView({
       onNotify(`Copied feed link for arXiv:${item.arxivId}`);
     } catch {
       onNotify(`Share link: ${shareUrl}`);
+    }
+  };
+
+  const handleCopyBibtex = async (item: TrendingPaper, paperTitle?: string) => {
+    interactedSessionRef.current.add(item.arxivId);
+    const title = paperTitle || stripLatex(item.title);
+    const year = Number((item.publishedDate || '').slice(0, 4)) || new Date().getFullYear();
+    const key = generateBibtexKey(item.authors, year, title);
+    const authorsLine = item.authors.length > 0 ? item.authors.join(' and ') : 'Unknown';
+    const bib = [
+      `@article{${key},`,
+      `  title={${title}},`,
+      `  author={${authorsLine}},`,
+      `  journal={arXiv preprint arXiv:${item.arxivId}},`,
+      `  year={${year}},`,
+      `  url={${item.url}}`,
+      `}`,
+    ].join('\n');
+    try {
+      await navigator.clipboard.writeText(bib);
+      onNotify(`Copied BibTeX for arXiv:${item.arxivId}`);
+    } catch {
+      onNotify('Unable to copy BibTeX to clipboard.');
     }
   };
 
@@ -1303,8 +1367,151 @@ export function FeedView({
             const isBriefOpen = expandedBriefIds.has(item.arxivId);
             const reason =
               feedMode === 'trending' ? reasonById.get(item.arxivId) : undefined;
-
+            const displayTitle = briefing.paperTitle || stripLatex(item.title);
             const creator = item.orgName || item.authors[0] || 'arXiv preprint';
+            const prevItem = idx > 0 ? visibleItems[idx - 1] : undefined;
+            const isFirstAlsoTrending =
+              !briefing.isCurated &&
+              (idx === 0 || Boolean(prevItem && briefingsById.get(prevItem.arxivId)?.isCurated));
+
+            // Uncurated papers render as clean, compact editorial rows under "Also trending"
+            if (!briefing.isCurated) {
+              const uncuratedCount = visibleItems.reduce(
+                (acc, it) => acc + (briefingsById.get(it.arxivId)?.isCurated ? 0 : 1),
+                0,
+              );
+              const rawSummary = stripLatex(
+                item.aiSummary?.trim() || item.abstract?.trim() || '',
+              );
+              const cleanSummary =
+                rawSummary &&
+                rawSummary.toLowerCase() !== displayTitle.toLowerCase()
+                  ? trimAtWordBoundary(rawSummary, 165)
+                  : '';
+
+              return (
+                <div key={item.arxivId} className="also-trending-entry-wrap">
+                  {isFirstAlsoTrending && (
+                    <div className="also-trending-divider" role="heading" aria-level={2}>
+                      <div className="also-trending-divider-head">
+                        <span className="also-trending-title">Also trending</span>
+                        <span className="also-trending-count">
+                          {uncuratedCount} {uncuratedCount === 1 ? 'paper' : 'papers'}
+                        </span>
+                      </div>
+                      <p className="also-trending-sub">
+                        Not yet authored into full slide decks — open PDF, code, or Go Deeper to inspect.
+                      </p>
+                    </div>
+                  )}
+
+                  <article
+                    data-arxiv-id={item.arxivId}
+                    data-topic={topicSlug}
+                    ref={(el) => {
+                      if (el) cardRefs.current.set(item.arxivId, el);
+                      else cardRefs.current.delete(item.arxivId);
+                    }}
+                    className={`also-trending-row ${isFocused ? 'focused' : ''}`}
+                    onClick={() => setFocusedIndex(idx)}
+                  >
+                    <div className="also-trending-meta">
+                      <span className="also-trending-topic" data-topic={topicSlug}>
+                        <span className="topic-dot" aria-hidden="true" />
+                        {item.topic}
+                      </span>
+                      <span className="also-trending-dot" aria-hidden="true">·</span>
+                      <span className="also-trending-creator">{creator}</span>
+                      <span className="also-trending-dot" aria-hidden="true">·</span>
+                      <span className="also-trending-arxiv">arXiv:{item.arxivId}</span>
+                      <span className="also-trending-dot" aria-hidden="true">·</span>
+                      <span className="also-trending-age">{formatRelativeAge(item.publishedDate)}</span>
+                    </div>
+
+                    <button
+                      type="button"
+                      className="also-trending-headline"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openDeeperDrawer(item.arxivId, 'builder');
+                      }}
+                    >
+                      {displayTitle}
+                    </button>
+
+                    {cleanSummary && (
+                      <p className="also-trending-summary">{cleanSummary}</p>
+                    )}
+
+                    <div className="also-trending-actions">
+                      <div className="also-trending-actions-left">
+                        <a
+                          href={item.pdfUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="also-trending-link"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            fireSignal(item, 'open_pdf');
+                          }}
+                        >
+                          <FileText size={13} />
+                          <span>PDF</span>
+                        </a>
+                        {item.githubRepo && (
+                          <a
+                            href={item.githubRepo}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="also-trending-link"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              fireSignal(item, 'open_code');
+                            }}
+                          >
+                            <Code2 size={13} />
+                            <span>
+                              {item.githubStars && item.githubStars > 0
+                                ? `${formatCompactStars(item.githubStars)}★`
+                                : 'Code'}
+                            </span>
+                          </a>
+                        )}
+                        <button
+                          type="button"
+                          className="also-trending-link"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openDeeperDrawer(item.arxivId, 'builder');
+                          }}
+                        >
+                          <span>Go Deeper</span>
+                          <ArrowUpRight size={13} />
+                        </button>
+                      </div>
+
+                      <button
+                        type="button"
+                        className={`post-bookmark-btn ${isSaved ? 'saved' : ''}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (savedPaper) {
+                            onOpenPaper(savedPaper.id);
+                          } else {
+                            fireSignal(item, 'save');
+                            onSaveItem(item);
+                          }
+                        }}
+                        aria-label={isSaved ? 'Open saved paper' : 'Save paper to library'}
+                      >
+                        {isSaved ? <BookmarkCheck size={15} /> : <Bookmark size={15} />}
+                      </button>
+                    </div>
+                  </article>
+                </div>
+              );
+            }
+
             const showAvatarImage = Boolean(
               item.orgAvatar &&
                 !item.orgAvatar.includes('gravatar.com') &&
@@ -1320,12 +1527,38 @@ export function FeedView({
               activeSlideById[item.arxivId] ?? 0,
               Math.max(0, slides.length - 1),
             );
+            const computedReadTime = computeReadTime(slides.length);
+            const palette = getDeckPalette(item.topic, item.arxivId);
+            const deckStyle = {
+              '--deck-deep': palette.deep,
+              '--deck-deep-soft': palette.deepSoft,
+              '--deck-paper': palette.paper,
+              '--deck-paper-alt': palette.paperAlt,
+              '--deck-ink': palette.ink,
+              '--deck-ink-soft': palette.inkSoft,
+              '--deck-glow': palette.glow,
+              '--deck-mark': palette.mark,
+              '--deck-hairline': palette.hairline,
+            } as CSSProperties;
+
+            const activeSlideObj = slides[activeSlide];
+            const isDarkActiveSlide =
+              activeSlideObj?.kind === 'cover' ||
+              activeSlideObj?.kind === 'equation' ||
+              (activeSlideObj?.kind === 'outro' && Boolean(activeSlideObj.points?.length)) ||
+              (activeSlideObj?.kind === 'visual' && activeSlideObj.mediaKind === 'video');
+
+            const authorLine =
+              item.authors.length > 0
+                ? `${item.authors[0]}${item.authors.length > 1 ? ' et al.' : ''}`
+                : creator;
 
             return (
               <article
                 key={item.arxivId}
                 data-arxiv-id={item.arxivId}
                 data-topic={topicSlug}
+                style={deckStyle}
                 ref={(el) => {
                   if (el) cardRefs.current.set(item.arxivId, el);
                   else cardRefs.current.delete(item.arxivId);
@@ -1333,7 +1566,7 @@ export function FeedView({
                 className={`feed-post ${isFocused ? 'focused' : ''}`}
                 onClick={() => setFocusedIndex(idx)}
               >
-                {/* Compact Header: Org Avatar + Creator + Age/Brief Time/Reason + Soft Topic Pill */}
+                {/* Header: Org Avatar + Creator + Age/Slides/Read-time/arXiv ID + Topic Pill */}
                 <header className="post-header">
                   <div className="post-creator">
                     {showAvatarImage && item.orgAvatar ? (
@@ -1347,14 +1580,19 @@ export function FeedView({
                         }
                       />
                     ) : (
-                      <span className="post-avatar post-avatar-monogram" aria-hidden="true">
+                      <span
+                        className="post-avatar post-avatar-monogram post-avatar-monogram--deck"
+                        aria-hidden="true"
+                      >
                         {getMonogram(creator)}
                       </span>
                     )}
                     <div className="post-creator-meta">
                       <span className="post-creator-name">{creator}</span>
                       <span className="post-creator-sub">
-                        {formatRelativeAge(item.publishedDate)}, {briefing.readTime} brief
+                        {formatRelativeAge(item.publishedDate)} · {slides.length} slides,{' '}
+                        {computedReadTime} ·{' '}
+                        <span className="post-arxiv-tag">arXiv:{item.arxivId}</span>
                         {reason && <span className="post-reason-tag"> · {reason}</span>}
                       </span>
                     </div>
@@ -1375,11 +1613,29 @@ export function FeedView({
                   </button>
                 </header>
 
-                {/* Horizontal Swipeable Poster / Explanation / Visual Proof / Outro Stage */}
-                <div className="post-stage">
+                {/* 4:5 Portrait Editorial Carousel Stage */}
+                <div className={`post-stage ${isDarkActiveSlide ? 'post-stage--dark' : 'post-stage--light'}`}>
+                  {/* Segmented top progress bar */}
+                  {slides.length > 1 && (
+                    <div className="post-progress-bar" aria-hidden="true">
+                      {slides.map((_, sIdx) => (
+                        <span
+                          key={sIdx}
+                          className={`post-progress-seg ${
+                            sIdx < activeSlide
+                              ? 'is-done'
+                              : sIdx === activeSlide
+                                ? 'is-active'
+                                : ''
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  )}
+
                   {slides.length > 1 && (
                     <span className="post-slide-counter" aria-live="polite">
-                      {activeSlide + 1}/{slides.length}
+                      {activeSlide + 1} / {slides.length}
                     </span>
                   )}
 
@@ -1438,40 +1694,70 @@ export function FeedView({
                       if (slide.kind === 'cover') {
                         return (
                           <div key={sIdx} className="post-slide post-slide--cover">
+                            <DeckCoverArt
+                              motif={palette.motif}
+                              seedKey={`${item.arxivId}-${sIdx}`}
+                            />
+
+                            <div className="post-cover-top">
+                              {slide.tag && (
+                                <span className="post-cover-kicker">{slide.tag}</span>
+                              )}
+                              {slide.paperKind === 'vision' && (
+                                <span className="post-cover-kind-pill">Position / Vision</span>
+                              )}
+                            </div>
+
                             <div className="post-cover-main">
                               <h2 className="post-cover-headline">{slide.heading}</h2>
+
                               {slide.metric ? (
                                 <div className="post-cover-metric">
                                   <strong className="post-cover-metric-val">
                                     {slide.metric.value}
                                   </strong>
-                                  <span className="post-cover-metric-label">
-                                    {slide.metric.label}
-                                  </span>
+                                  <div className="post-cover-metric-meta">
+                                    <span className="post-cover-metric-label">
+                                      {slide.metric.label}
+                                    </span>
+                                    {slide.metric.baseline && (
+                                      <span className="post-cover-metric-baseline">
+                                        {slide.metric.baseline}
+                                      </span>
+                                    )}
+                                  </div>
                                 </div>
                               ) : (
                                 <p className="post-cover-gist">
                                   {slide.overview || briefing.gist}
                                 </p>
                               )}
-                              {slide.metric && slide.overview && (
-                                <p className="post-cover-overview">{slide.overview}</p>
-                              )}
                             </div>
 
-                            {slides.length > 1 && (
-                              <button
-                                type="button"
-                                className="post-cover-cta"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  scrollToCardSlide(item.arxivId, 1);
-                                }}
-                              >
-                                <span>{slide.swipeCta}</span>
-                                <ChevronRight size={15} />
-                              </button>
-                            )}
+                            <div className="post-cover-bottom">
+                              <div className="post-cover-paper-meta">
+                                <p className="post-cover-paper-title">{displayTitle}</p>
+                                <p className="post-cover-paper-byline">
+                                  {authorLine} · {slides.length} slides, {computedReadTime}
+                                </p>
+                              </div>
+                              <div className="post-cover-folio">
+                                <span>Offprint · arXiv:{item.arxivId}</span>
+                                {slides.length > 1 && (
+                                  <button
+                                    type="button"
+                                    className="post-cover-cta"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      scrollToCardSlide(item.arxivId, 1);
+                                    }}
+                                  >
+                                    <span>{slide.swipeCta}</span>
+                                    <ChevronRight size={14} />
+                                  </button>
+                                )}
+                              </div>
+                            </div>
                           </div>
                         );
                       }
@@ -1481,7 +1767,7 @@ export function FeedView({
                           <div key={sIdx} className="post-slide post-slide--compare">
                             <div className="post-slide-head">
                               <span className="post-slide-kicker">{slide.tag}</span>
-                              <h3 className="post-bullets-heading">{slide.heading}</h3>
+                              <h3 className="post-slide-heading">{slide.heading}</h3>
                             </div>
                             <div className="post-compare-rows">
                               <div className="post-compare-row post-compare-row--before">
@@ -1494,8 +1780,85 @@ export function FeedView({
                               </div>
                             </div>
                             {slide.takeaway && (
-                              <p className="post-bullets-takeaway">{slide.takeaway}</p>
+                              <p className="post-compare-takeaway">{slide.takeaway}</p>
                             )}
+                            <span className="post-slide-folio">arXiv:{item.arxivId}</span>
+                          </div>
+                        );
+                      }
+
+                      if (slide.kind === 'steps') {
+                        return (
+                          <div key={sIdx} className="post-slide post-slide--steps">
+                            <div className="post-slide-head">
+                              <span className="post-slide-kicker">{slide.tag}</span>
+                              <h3 className="post-slide-heading">{slide.heading}</h3>
+                            </div>
+                            <ol className="post-steps-list">
+                              {slide.steps.map((st, stIdx) => (
+                                <li key={stIdx} className="post-step-item">
+                                  <span className="post-step-num" aria-hidden="true">
+                                    {stIdx + 1}
+                                  </span>
+                                  <div className="post-step-body">
+                                    <strong className="post-step-title">{st.title}</strong>
+                                    <p className="post-step-text">{st.text}</p>
+                                  </div>
+                                </li>
+                              ))}
+                            </ol>
+                            <span className="post-slide-folio">arXiv:{item.arxivId}</span>
+                          </div>
+                        );
+                      }
+
+                      if (slide.kind === 'results') {
+                        return (
+                          <div key={sIdx} className="post-slide post-slide--results">
+                            <div className="post-slide-head">
+                              <span className="post-slide-kicker">{slide.tag}</span>
+                              <h3 className="post-slide-heading">{slide.heading}</h3>
+                            </div>
+                            <DeckResultsTable
+                              columns={slide.columns}
+                              rows={slide.rows}
+                              footnote={slide.footnote}
+                              source={slide.source}
+                              variant="slide"
+                            />
+                            <span className="post-slide-folio">arXiv:{item.arxivId}</span>
+                          </div>
+                        );
+                      }
+
+                      if (slide.kind === 'equation') {
+                        return (
+                          <div key={sIdx} className="post-slide post-slide--equation">
+                            <div className="post-slide-head post-slide-head--dark">
+                              <span className="post-slide-kicker">{slide.tag}</span>
+                              <h3 className="post-slide-heading">{slide.heading}</h3>
+                            </div>
+                            <div className="post-eq-box">
+                              <EquationMath
+                                latex={slide.latex}
+                                displayMode
+                                className="post-eq-formula"
+                              />
+                            </div>
+                            <p className="post-eq-meaning">{slide.meaning}</p>
+                            <dl className="post-eq-glossary">
+                              {slide.symbols.map((sym, symIdx) => (
+                                <div key={symIdx} className="post-eq-glossary-row">
+                                  <dt className="post-eq-sym">
+                                    <EquationMath latex={sym.symbol} />
+                                  </dt>
+                                  <dd className="post-eq-def">{sym.text}</dd>
+                                </div>
+                              ))}
+                            </dl>
+                            <span className="post-slide-folio post-slide-folio--dark">
+                              arXiv:{item.arxivId}
+                            </span>
                           </div>
                         );
                       }
@@ -1505,23 +1868,24 @@ export function FeedView({
                           <div key={sIdx} className="post-slide post-slide--bullets">
                             <div className="post-slide-head">
                               {slide.tag && <span className="post-slide-kicker">{slide.tag}</span>}
-                              <h3 className="post-bullets-heading">{slide.heading}</h3>
+                              <h3 className="post-slide-heading">{slide.heading}</h3>
                               {slide.overview && (
                                 <p className="post-slide-overview">{slide.overview}</p>
                               )}
                             </div>
-                            <ul className="glance-bullets">
+                            <ul className="post-bullets-list">
                               {slide.bullets.map((b, bIdx) => (
-                                <li key={bIdx} className="glance-bullet-row">
-                                  <span className="glance-bullet-num">
+                                <li key={bIdx} className="post-bullet-row">
+                                  <span className="post-bullet-num">
                                     {String(slide.startIndex + bIdx + 1).padStart(2, '0')}
                                   </span>
-                                  <div className="glance-bullet-copy">
+                                  <div className="post-bullet-copy">
                                     <strong>{b.lead}</strong> <span>{b.text}</span>
                                   </div>
                                 </li>
                               ))}
                             </ul>
+                            <span className="post-slide-folio">arXiv:{item.arxivId}</span>
                           </div>
                         );
                       }
@@ -1529,32 +1893,46 @@ export function FeedView({
                       if (slide.kind === 'visual') {
                         return slide.mediaKind === 'video' ? (
                           <div key={sIdx} className="post-slide post-slide--video">
-                            <CarouselVideo
-                              src={slide.mediaUrl}
-                              label={slide.tag}
-                              isActiveSlide={activeSlide === sIdx}
-                              variant="slide"
-                            />
+                            <div className="post-video-media-wrap">
+                              <CarouselVideo
+                                src={slide.mediaUrl}
+                                posterUrl={slide.posterUrl}
+                                label={slide.tag}
+                                isActiveSlide={activeSlide === sIdx}
+                                variant="slide"
+                              />
+                            </div>
+                            <div className="post-video-caption-bar">
+                              <strong className="post-video-heading">{slide.heading}</strong>
+                              <p className="post-video-caption">
+                                {slide.lookAt || slide.caption}
+                              </p>
+                            </div>
                           </div>
                         ) : (
-                          <button
-                            key={sIdx}
-                            type="button"
-                            className="post-slide post-slide--figure"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              interactedSessionRef.current.add(item.arxivId);
-                              const imgIdx = safeVisuals
-                                .filter((v) => v.mediaKind === 'image')
-                                .findIndex((v) => v.mediaUrl === slide.mediaUrl);
-                              setLightboxState({
-                                arxivId: item.arxivId,
-                                visualIndex: Math.max(0, imgIdx),
-                              });
-                            }}
-                            aria-label={`Zoom figure: ${slide.heading}`}
-                          >
-                            <div className="post-figure-img-wrap">
+                          <div key={sIdx} className="post-slide post-slide--figure">
+                            <div className="post-slide-head">
+                              <span className="post-slide-kicker">{slide.tag}</span>
+                              <h3 className="post-slide-heading post-slide-heading--sm">
+                                {slide.heading}
+                              </h3>
+                            </div>
+                            <button
+                              type="button"
+                              className="post-figure-plate"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                interactedSessionRef.current.add(item.arxivId);
+                                const imgIdx = safeVisuals
+                                  .filter((v) => v.mediaKind === 'image')
+                                  .findIndex((v) => v.mediaUrl === slide.mediaUrl);
+                                setLightboxState({
+                                  arxivId: item.arxivId,
+                                  visualIndex: Math.max(0, imgIdx),
+                                });
+                              }}
+                              aria-label={`Zoom figure: ${slide.heading}`}
+                            >
                               <img
                                 src={slide.mediaUrl}
                                 alt={slide.caption || slide.heading}
@@ -1563,109 +1941,175 @@ export function FeedView({
                                   setBrokenImages((prev) => new Set(prev).add(slide.mediaUrl))
                                 }
                               />
-                            </div>
-                            <span className="post-figure-caption">
-                              <strong>{slide.tag}:</strong> {slide.heading}
-                            </span>
-                          </button>
+                              <span className="post-figure-zoom-badge" aria-hidden="true">
+                                <ZoomIn size={14} />
+                              </span>
+                            </button>
+                            <p className="post-figure-lookat">
+                              {slide.lookAt || slide.caption}
+                            </p>
+                          </div>
                         );
                       }
 
-                      return (
-                        <div key={sIdx} className="post-slide post-slide--outro">
-                          <div className="post-slide-head">
-                            <span className="post-slide-kicker">Catch &amp; Links</span>
-                            <h3 className="post-bullets-heading">Before you adopt it</h3>
-                          </div>
-
-                          <p className="post-outro-catch">
-                            <strong>Primary catch:</strong> {slide.catchText}
-                          </p>
-
-                          {slide.limitations.length > 0 && (
-                            <ul className="post-outro-limits">
-                              {slide.limitations.slice(0, 2).map((lim, lIdx) => (
-                                <li key={lIdx}>
-                                  <strong>{lim.lead}:</strong> {lim.text}
+                      if (slide.kind === 'catch') {
+                        return (
+                          <div key={sIdx} className="post-slide post-slide--catch">
+                            <div className="post-slide-head">
+                              <span className="post-slide-kicker">{slide.tag}</span>
+                              <h3 className="post-slide-heading">{slide.heading}</h3>
+                            </div>
+                            <ul className="post-catch-list">
+                              {slide.limitations.map((lim, lIdx) => (
+                                <li key={lIdx} className="post-catch-item">
+                                  <span className="post-catch-diamond" aria-hidden="true">◇</span>
+                                  <div>
+                                    <strong className="post-catch-lead">{lim.lead}</strong>
+                                    <p className="post-catch-text">{lim.text}</p>
+                                  </div>
                                 </li>
                               ))}
                             </ul>
-                          )}
-
-                          <div className="post-outro-meta">
-                            <span>
-                              <strong>Code:</strong> {slide.code}
-                            </span>
-                            <span>
-                              <strong>Scope:</strong> {slide.scope}
-                            </span>
+                            {slide.bestUsedWhen ? (
+                              <div className="post-best-used">
+                                <span className="post-best-used-label">Best used when</span>
+                                <p className="post-best-used-text">
+                                  {slide.bestUsedWhen.replace(/^Best used when\s*/i, '')}
+                                </p>
+                              </div>
+                            ) : (
+                              slide.whyItMatters && (
+                                <div className="post-best-used">
+                                  <span className="post-best-used-label">Why it matters</span>
+                                  <p className="post-best-used-text">{slide.whyItMatters}</p>
+                                </div>
+                              )
+                            )}
+                            <span className="post-slide-folio">arXiv:{item.arxivId}</span>
                           </div>
+                        );
+                      }
 
-                          {slide.whyItMatters && slide.limitations.length === 0 && (
-                            <p className="post-outro-why">{slide.whyItMatters}</p>
-                          )}
-
-                          <div
-                            className="post-outro-actions"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            <a
-                              href={item.pdfUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="btn btn-primary btn-sm"
-                              onClick={() => fireSignal(item, 'open_pdf')}
+                      // Outro slide (v2 dark "Why it matters" takeaways OR v1 combined catch + whyItMatters)
+                      const isV2Outro = Boolean(slide.points && slide.points.length > 0);
+                      if (isV2Outro) {
+                        return (
+                          <div key={sIdx} className="post-slide post-slide--outro-v2">
+                            <div className="post-slide-head post-slide-head--dark">
+                              <span className="post-slide-kicker">
+                                {slide.tag || 'Takeaways'}
+                              </span>
+                              <h3 className="post-slide-heading">
+                                {slide.heading || 'Why it matters'}
+                              </h3>
+                            </div>
+                            <ul className="post-outro-points">
+                              {slide.points!.map((pt, pIdx) => (
+                                <li key={pIdx} className="post-outro-point">
+                                  <span className="post-outro-dash" aria-hidden="true">—</span>
+                                  <span>{pt}</span>
+                                </li>
+                              ))}
+                            </ul>
+                            <div
+                              className="post-outro-pills"
+                              onClick={(e) => e.stopPropagation()}
                             >
-                              <FileText size={13} />
-                              <span>Read PDF</span>
-                            </a>
-                            {item.githubRepo && (
                               <a
-                                href={item.githubRepo}
+                                href={item.pdfUrl}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="btn btn-secondary btn-sm"
-                                onClick={() => fireSignal(item, 'open_code')}
+                                className="post-pill post-pill--primary"
+                                onClick={() => fireSignal(item, 'open_pdf')}
                               >
-                                <Code2 size={13} />
-                                <span>Open Code</span>
+                                <FileText size={13} />
+                                <span>Read PDF</span>
                               </a>
-                            )}
-                            <button
-                              type="button"
-                              className={`btn btn-sm ${isSaved ? 'btn-primary' : 'btn-secondary'}`}
-                              onClick={() => {
-                                if (savedPaper) {
-                                  onOpenPaper(savedPaper.id);
-                                } else {
-                                  fireSignal(item, 'save');
-                                  onSaveItem(item);
-                                }
-                              }}
-                            >
-                              {isSaved ? <BookmarkCheck size={13} /> : <Bookmark size={13} />}
-                              <span>{isSaved ? 'Saved' : 'Save'}</span>
-                            </button>
-                            <button
-                              type="button"
-                              className={`btn btn-sm ${isCompared ? 'btn-primary' : 'btn-secondary'}`}
-                              onClick={() => toggleCompare(item.arxivId)}
-                            >
-                              <ArrowLeftRight size={13} />
-                              <span>{isCompared ? 'Comparing' : 'Compare'}</span>
-                            </button>
-                            <button
-                              type="button"
-                              className="post-outro-mute-btn"
-                              onClick={() => {
-                                fireSignal(item, 'mute');
-                                onNotify(`Showing fewer papers like ${briefing.shortTitle}`);
-                              }}
-                              title="Show fewer papers like this"
-                            >
-                              Less like this
-                            </button>
+                              {item.githubRepo && (
+                                <a
+                                  href={item.githubRepo}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="post-pill"
+                                  onClick={() => fireSignal(item, 'open_code')}
+                                >
+                                  <Code2 size={13} />
+                                  <span>Code</span>
+                                </a>
+                              )}
+                              <a
+                                href={item.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="post-pill"
+                              >
+                                <ExternalLink size={13} />
+                                <span>arXiv</span>
+                              </a>
+                              <button
+                                type="button"
+                                className="post-pill"
+                                onClick={() => void handleCopyBibtex(item, displayTitle)}
+                              >
+                                <Copy size={13} />
+                                <span>Copy BibTeX</span>
+                              </button>
+                              <button
+                                type="button"
+                                className="post-pill"
+                                onClick={() => toggleCompare(item.arxivId)}
+                              >
+                                <ArrowLeftRight size={13} />
+                                <span>{isCompared ? 'Comparing' : 'Compare'}</span>
+                              </button>
+                            </div>
+                            <span className="post-slide-folio post-slide-folio--dark">
+                              Offprint · arXiv:{item.arxivId}
+                            </span>
                           </div>
+                        );
+                      }
+
+                      // v1 outro fallback — ALWAYS show whyItMatters even when limitations exist
+                      return (
+                        <div key={sIdx} className="post-slide post-slide--catch">
+                          <div className="post-slide-head">
+                            <span className="post-slide-kicker">{slide.tag || 'The Catch'}</span>
+                            <h3 className="post-slide-heading">
+                              {slide.heading || 'Before you adopt it'}
+                            </h3>
+                          </div>
+
+                          <ul className="post-catch-list">
+                            {slide.limitations.length > 0 ? (
+                              slide.limitations.slice(0, 3).map((lim, lIdx) => (
+                                <li key={lIdx} className="post-catch-item">
+                                  <span className="post-catch-diamond" aria-hidden="true">◇</span>
+                                  <div>
+                                    <strong className="post-catch-lead">{lim.lead}</strong>
+                                    <p className="post-catch-text">{lim.text}</p>
+                                  </div>
+                                </li>
+                              ))
+                            ) : (
+                              <li className="post-catch-item">
+                                <span className="post-catch-diamond" aria-hidden="true">◇</span>
+                                <div>
+                                  <strong className="post-catch-lead">Primary catch</strong>
+                                  <p className="post-catch-text">{slide.catchText}</p>
+                                </div>
+                              </li>
+                            )}
+                          </ul>
+
+                          {slide.whyItMatters && (
+                            <div className="post-best-used">
+                              <span className="post-best-used-label">Why it matters</span>
+                              <p className="post-best-used-text">{slide.whyItMatters}</p>
+                            </div>
+                          )}
+
+                          <span className="post-slide-folio">arXiv:{item.arxivId}</span>
                         </div>
                       );
                     })}
@@ -1701,7 +2145,7 @@ export function FeedView({
                       openDeeperDrawer(item.arxivId, 'builder');
                     }}
                   >
-                    {item.title}
+                    {displayTitle}
                   </button>
 
                   <footer className="post-actions">
@@ -1714,7 +2158,7 @@ export function FeedView({
                           if (!isLiked) fireSignal(item, 'upvote');
                           onToggleLike(item.arxivId);
                         }}
-                        aria-label={`Upvote ${item.title}`}
+                        aria-label={`Upvote ${displayTitle}`}
                         aria-pressed={isLiked}
                       >
                         <ArrowUp size={15} strokeWidth={2.2} />
@@ -1780,7 +2224,7 @@ export function FeedView({
                           e.stopPropagation();
                           void handleSharePaper(item);
                         }}
-                        aria-label={`Copy share link for ${item.title}`}
+                        aria-label={`Copy share link for ${displayTitle}`}
                         title="Share link"
                       >
                         <Send size={14} />
@@ -1810,18 +2254,7 @@ export function FeedView({
                 {/* Expandable Inline Brief & Builder Reality Panel */}
                 {isBriefOpen && (
                   <div className="post-brief-panel">
-                    {briefing.allBullets.length > 0 && (
-                      <ul className="glance-bullets">
-                        {briefing.allBullets.slice(0, 3).map((b, bIdx) => (
-                          <li key={bIdx} className="glance-bullet-row">
-                            <span className="glance-bullet-num">0{bIdx + 1}</span>
-                            <div className="glance-bullet-copy">
-                              <strong>{b.lead}</strong> <span>{b.text}</span>
-                            </div>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
+                    <p className="post-brief-gist">{briefing.gist}</p>
 
                     <div className="post-brief-specs">
                       <div className="post-brief-spec">
@@ -1864,6 +2297,17 @@ export function FeedView({
                       >
                         <ArrowLeftRight size={13} />
                         <span>{isCompared ? 'Comparing' : 'Compare'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="post-outro-mute-btn"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          fireSignal(item, 'mute');
+                          onNotify(`Showing fewer papers like ${briefing.shortTitle}`);
+                        }}
+                      >
+                        Less like this
                       </button>
                     </div>
                   </div>
@@ -2386,19 +2830,58 @@ export function FeedView({
                     </div>
                   </div>
 
-                  {deeperBriefing.allBullets.length > 0 && (
+                  {deeperBriefing.results && (
                     <section className="deeper-block">
-                      <h3>Key Takeaways</h3>
+                      <h3>{deeperBriefing.results.heading}</h3>
+                      <DeckResultsTable
+                        columns={deeperBriefing.results.columns}
+                        rows={deeperBriefing.results.rows}
+                        footnote={deeperBriefing.results.footnote}
+                        source={deeperBriefing.results.source}
+                        variant="drawer"
+                      />
+                    </section>
+                  )}
+
+                  {deeperBriefing.steps ? (
+                    <section className="deeper-block">
+                      <h3>{deeperBriefing.steps.heading}</h3>
                       <ul className="glance-bullets">
-                        {deeperBriefing.allBullets.map((b, i) => (
+                        {deeperBriefing.steps.steps.map((st, i) => (
                           <li key={i} className="glance-bullet-row">
                             <span className="glance-bullet-num">0{i + 1}</span>
                             <div className="glance-bullet-copy">
-                              <strong>{b.lead}</strong> <span>{b.text}</span>
+                              <strong>{st.title}</strong> <span>{st.text}</span>
                             </div>
                           </li>
                         ))}
                       </ul>
+                    </section>
+                  ) : (
+                    deeperBriefing.allBullets.length > 0 && (
+                      <section className="deeper-block">
+                        <h3>Key Takeaways</h3>
+                        <ul className="glance-bullets">
+                          {deeperBriefing.allBullets.map((b, i) => (
+                            <li key={i} className="glance-bullet-row">
+                              <span className="glance-bullet-num">0{i + 1}</span>
+                              <div className="glance-bullet-copy">
+                                <strong>{b.lead}</strong> <span>{b.text}</span>
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
+                    )
+                  )}
+
+                  {deeperBriefing.equation && (
+                    <section className="deeper-block">
+                      <h3>{deeperBriefing.equation.heading}</h3>
+                      <div className="deeper-eq-box">
+                        <EquationMath latex={deeperBriefing.equation.latex} displayMode />
+                      </div>
+                      <p className="deeper-prose">{deeperBriefing.equation.meaning}</p>
                     </section>
                   )}
 
@@ -2438,17 +2921,36 @@ export function FeedView({
                           </li>
                         ))}
                       </ul>
+                      {deeperBriefing.bestUsedWhen && (
+                        <p className="deeper-takeaway">{deeperBriefing.bestUsedWhen}</p>
+                      )}
                     </section>
                   )}
 
-                  {deeperBriefing.whyItMatters &&
+                  {deeperBriefing.outroPoints && deeperBriefing.outroPoints.length > 0 ? (
+                    <section className="deeper-block">
+                      <h3>Why It Matters</h3>
+                      <ul className="glance-bullets">
+                        {deeperBriefing.outroPoints.map((pt, i) => (
+                          <li key={i} className="glance-bullet-row">
+                            <span className="glance-bullet-num">—</span>
+                            <div className="glance-bullet-copy">
+                              <span>{pt}</span>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  ) : (
+                    deeperBriefing.whyItMatters &&
                     deeperBriefing.whyItMatters.trim().toLowerCase() !==
                       deeperBriefing.builder.baseline.trim().toLowerCase() && (
                       <section className="deeper-block">
                         <h3>Why It Matters</h3>
                         <p className="deeper-prose">{deeperBriefing.whyItMatters}</p>
                       </section>
-                    )}
+                    )
+                  )}
                 </div>
               )}
 

@@ -100,6 +100,17 @@ export interface PaperBullet {
   text: string;
 }
 
+/*
+ * Deck schema v2 (Dec 2026).
+ *
+ * Slide grammar (recommended order for an empirical paper):
+ *   cover → compare (problem/before-after) → visual (overview figure, `lookAt`) →
+ *   steps (method) → [equation] → results (table) → [visual (result plot)] →
+ *   [bullets (extra findings)] → catch (limits + bestUsedWhen) → outro (why it matters)
+ *
+ * v1 decks (cover/bullets/compare/visual/catch only) remain valid and render unchanged.
+ */
+
 export interface DeckCoverSlide {
   type: 'cover';
   tag: string;
@@ -107,6 +118,8 @@ export interface DeckCoverSlide {
   metric?: {
     value: string;
     label: string;
+    /** v2: explicit comparison point, e.g. "vs 79.7% for GENMO". */
+    baseline?: string;
   };
   readTime?: string;
 }
@@ -143,6 +156,10 @@ export interface DeckVisualSlide {
   mediaUrl: string;
   mediaKind: 'image' | 'video';
   caption: string;
+  /** v2: guided-gaze sentence telling the reader where to look ("In panel (b), …"). */
+  lookAt?: string;
+  /** v2: poster frame for videos so the slide never renders as a black box. */
+  posterUrl?: string;
 }
 
 export interface DeckCatchSlide {
@@ -153,7 +170,68 @@ export interface DeckCatchSlide {
     lead: string;
     text: string;
   }>;
-  whyItMatters: string;
+  /** Required for v1 decks; v2 decks move "why it matters" into the `outro` slide. */
+  whyItMatters?: string;
+  /** v2: practical rule of thumb, e.g. "Best used when you have >100M training images." */
+  bestUsedWhen?: string;
+}
+
+/** v2: numbered method walkthrough (2–4 steps). */
+export interface DeckStepsSlide {
+  type: 'steps';
+  tag: string;
+  heading: string;
+  steps: Array<{
+    title: string;
+    text: string;
+  }>;
+}
+
+/** v2: benchmark table with named baselines. Values are display strings copied from the paper. */
+export interface DeckResultsSlide {
+  type: 'results';
+  tag: string;
+  heading: string;
+  columns: Array<{
+    label: string;
+    /** Direction of improvement, rendered as ↑ / ↓ and used to scale spark-bars. */
+    better?: 'higher' | 'lower';
+  }>;
+  rows: Array<{
+    method: string;
+    values: string[];
+    /** The paper's own method / best configuration. */
+    highlight?: boolean;
+    /** Short pill on the highlighted row, e.g. "4× less compute". */
+    badge?: string;
+  }>;
+  /** Setup / dataset / hardware context, e.g. "Qwen3-8B, 8 tasks, mean of 3 seeds". */
+  footnote?: string;
+  /** Where the numbers come from, e.g. "Table 2". */
+  source?: string;
+}
+
+/** v2: one display equation with a plain-English meaning and symbol glossary. */
+export interface DeckEquationSlide {
+  type: 'equation';
+  tag: string;
+  heading: string;
+  /** KaTeX-compatible LaTeX (display mode). */
+  latex: string;
+  meaning: string;
+  symbols: Array<{
+    /** KaTeX-compatible LaTeX for the symbol. */
+    symbol: string;
+    text: string;
+  }>;
+}
+
+/** v2: closing slide, "why it matters" in 2–3 lines. */
+export interface DeckOutroSlide {
+  type: 'outro';
+  tag: string;
+  heading: string;
+  points: string[];
 }
 
 export type DeckSlide =
@@ -161,13 +239,23 @@ export type DeckSlide =
   | DeckBulletsSlide
   | DeckCompareSlide
   | DeckVisualSlide
-  | DeckCatchSlide;
+  | DeckCatchSlide
+  | DeckStepsSlide
+  | DeckResultsSlide
+  | DeckEquationSlide
+  | DeckOutroSlide;
+
+export type PaperKind = 'empirical' | 'benchmark' | 'system' | 'vision' | 'survey' | 'theory';
 
 export interface PaperDeck {
   arxivId: string;
   generatedAt: string;
   topic: string;
   gist: string;
+  /** v2: exact current arXiv title (searchable name). */
+  paperTitle?: string;
+  /** v2: vision/survey/theory decks may omit a results slide. */
+  kind?: PaperKind;
   builder?: {
     code?: string;
     scope?: string;
@@ -178,7 +266,7 @@ export interface PaperDeck {
 }
 
 export interface DailyDecksFile {
-  version: 1;
+  version: 1 | 2;
   updatedAt: string;
   decks: Record<string, PaperDeck>;
 }
