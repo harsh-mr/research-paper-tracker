@@ -273,6 +273,12 @@ export function App() {
     setActiveView('library');
   }, []);
 
+  useEffect(() => {
+    if (activeView !== 'library' && activeView !== 'graph') {
+      setSelectedPaperId(null);
+    }
+  }, [activeView]);
+
   const handleExportFilteredBib = useCallback(() => {
     const target = filteredLibraryPapers.length > 0 ? filteredLibraryPapers : workspace.papers;
     if (target.length === 0) {
@@ -318,7 +324,7 @@ export function App() {
           setShortcutsOpen(false);
           return;
         }
-        if (selectedPaperId && activeView !== 'feed') {
+        if (selectedPaperId && (activeView === 'library' || activeView === 'graph')) {
           setSelectedPaperId(null);
           return;
         }
@@ -767,6 +773,9 @@ export function App() {
                 collections={workspace.collections}
                 selectedPaperId={selectedPaperId}
                 onSelectPaper={(id) => setSelectedPaperId(id)}
+                onAddLink={store.addCitationLink}
+                onRemoveLink={store.removeCitationLink}
+                onNotify={(message) => store.pushToast({ tone: 'info', message })}
               />
             )}
 
@@ -785,7 +794,7 @@ export function App() {
             )}
           </div>
 
-          {selectedPaper && activeView !== 'feed' && (
+          {selectedPaper && (activeView === 'library' || activeView === 'graph') && (
             <PaperDetailPane
               paper={selectedPaper}
               allPapers={workspace.papers}

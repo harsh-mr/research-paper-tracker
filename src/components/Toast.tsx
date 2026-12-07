@@ -38,10 +38,9 @@ export function ToastStack({ toasts, onDismiss }: ToastStackProps) {
             )}
             <button
               type="button"
-              className="rail-icon-btn"
+              className="toast-close-btn"
               onClick={() => onDismiss(toast.id)}
               aria-label="Dismiss notification"
-              style={{ color: 'inherit' }}
             >
               <X size={14} strokeWidth={1.75} />
             </button>
