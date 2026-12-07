@@ -9,6 +9,7 @@ Offprint (`https://papers.quantafeed.com`) turns daily AI research drops into fa
    - Filter by frontier track (`All`, `Agents`, `Systems`, `Video & 3D`, `Robotics`, `Vision`, `LLMs`), mode (`Trending`, `Visuals`, `Code`, `Latest`), or global search (`/`).
    - **Go Deeper Drawer (`o` / `#feed-preview-pane`):** Instant 3-tab inspection (`Builder` reality specs + before/after delta + honest limitations, `Visuals` gallery, and `Source & Save` form).
    - **Side-by-Side SOTA Compare (`c` / `#compare-modal`):** Stage any two papers or launch curated head-to-head matchups from the desktop rail to compare headline metrics, mechanisms, baselines replaced, code availability, and primary caveats row-for-row.
+   - **Swipe Triage (`Scroll | Swipe`):** The same ranked list as a card stack. Batches of 15. Drag right saves to To Read, drag left passes, the star button (or `↑`) saves as a high-priority must-read, tapping the card's sides steps through slides. Every swipe trains the on-device taste profile, re-ranking the rest of the stack (every 4 swipes) and the For you scroll feed; Undo takes the signal back too.
    - Zero runtime LLM API keys: daily curated briefings live in [`data/daily-decks.json`](data/daily-decks.json) via Cloudflare Pages `/api/decks` (`scripts/fetch-papers-for-decks.mjs`, `scripts/validate-decks.mjs`, `update-paper-decks` skill).
 
 2. **arXiv Radar (`#radar`)**

@@ -218,6 +218,8 @@ export type TasteSignalKind =
   | 'brief'
   | 'visual_swipe'
   | 'fast_skip'
+  | 'swipe_pass'
+  | 'must_read'
   | 'mute';
 
 export interface TasteProfile {

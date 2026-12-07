@@ -695,11 +695,13 @@ export function App() {
                 isModalOpen={isAnyModalOpen}
                 onSearchChange={setSearchQuery}
                 onRefresh={() => void store.refreshTrending()}
-                onSaveItem={(item, options?: AddPaperOptions) =>
-                  store.saveTrendingPaperToLibrary(item, options, handleOpenPaper)
+                onSaveItem={(item, options?: AddPaperOptions, behavior?: { silent?: boolean }) =>
+                  store.saveTrendingPaperToLibrary(item, options, handleOpenPaper, behavior)
                 }
+                onRemoveSavedPaper={(paperId) => store.deletePaper(paperId, { silent: true })}
                 onToggleLike={(arxivId) => store.toggleLikeArxiv(arxivId)}
                 onTasteSignal={store.recordTasteSignal}
+                onRestoreTaste={store.restoreTasteProfile}
                 onMarkFeedSeen={store.markFeedPaperSeen}
                 onSetTastePreset={store.setTastePreset}
                 onResetTaste={store.resetTasteProfile}

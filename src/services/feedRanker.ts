@@ -74,8 +74,24 @@ const SIGNAL_WEIGHTS: Record<TasteSignalKind, number> = {
   brief: 3,
   visual_swipe: 2,
   fast_skip: -0.4,
+  // Deliberate left swipe in triage: clearly "not for me", but softer than a mute.
+  swipe_pass: -1.5,
+  // One explicit "must read" in triage: a save plus an upvote, counted as one interaction.
+  must_read: 6.5,
   mute: -4,
 };
+
+/**
+ * How a signal's delta spreads over the profile, as multipliers of SIGNAL_WEIGHTS.
+ * A swipe pass is about this paper, not the whole track: it barely touches the broad
+ * topic (-0.5) and lands on the paper's own keywords and creator (-1.5 each).
+ */
+const SIGNAL_SPREAD: Partial<
+  Record<TasteSignalKind, { topic: number; keyword: number; creator: number }>
+> = {
+  swipe_pass: { topic: 1 / 3, keyword: 1, creator: 1 },
+};
+const DEFAULT_SPREAD = { topic: 1, keyword: 0.5, creator: 0.6 };
 
 function clamp(val: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, val));
@@ -134,21 +150,26 @@ export function applyTasteSignal(
   nowIso = new Date().toISOString(),
 ): TasteProfile {
   const delta = SIGNAL_WEIGHTS[signal];
+  const spread = SIGNAL_SPREAD[signal] ?? DEFAULT_SPREAD;
 
   const topicWeights = { ...profile.topicWeights };
-  topicWeights[item.topic] = clamp((topicWeights[item.topic] ?? 0) + delta, -15, 30);
+  topicWeights[item.topic] = clamp(
+    (topicWeights[item.topic] ?? 0) + delta * spread.topic,
+    -15,
+    30,
+  );
 
   const keywordWeights = { ...profile.keywordWeights };
   const tokens = extractPaperTokens(item).slice(0, 6);
   for (const tok of tokens) {
-    keywordWeights[tok] = clamp((keywordWeights[tok] ?? 0) + delta * 0.5, -12, 24);
+    keywordWeights[tok] = clamp((keywordWeights[tok] ?? 0) + delta * spread.keyword, -12, 24);
   }
 
   const creatorWeights = { ...profile.creatorWeights };
   const creatorKey = (item.orgName || item.authors[0] || '').trim().toLowerCase();
   if (creatorKey) {
     creatorWeights[creatorKey] = clamp(
-      (creatorWeights[creatorKey] ?? 0) + delta * 0.6,
+      (creatorWeights[creatorKey] ?? 0) + delta * spread.creator,
       -10,
       20,
     );

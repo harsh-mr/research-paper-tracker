@@ -13,6 +13,10 @@ const SHORTCUTS = [
   { keys: 's', desc: 'Save focused paper to your Reading Queue' },
   { keys: 'l', desc: 'Toggle like on focused paper' },
   { keys: 'x', desc: 'Dismiss focused Radar entry (Radar view)' },
+  { keys: '← / →', desc: 'Swipe mode: pass / save the top card' },
+  { keys: '↑', desc: 'Swipe mode: save as high-priority must-read' },
+  { keys: 'Space', desc: 'Swipe mode: next slide (Shift for back)' },
+  { keys: 'z', desc: 'Swipe mode: undo the last swipe, including what the feed learned' },
   { keys: 'Esc', desc: 'Close lightbox, drawer, detail pane, or active modal' },
   { keys: '?', desc: 'Toggle keyboard shortcuts dialog' },
 ];
