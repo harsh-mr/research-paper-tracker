@@ -338,7 +338,8 @@
   }
 
   .search-kbd,
-  .topbar-hide-mobile {
+  .topbar-hide-mobile,
+  .topbar-icon-btn.topbar-hide-mobile {
     display: none;
   }
 
@@ -392,8 +393,8 @@
 
   .mobile-bottom-badge {
     position: absolute;
-    top: 6px;
-    right: calc(50% - 18px);
+    top: 4px;
+    right: calc(50% - 26px);
     min-width: 16px;
     height: 16px;
     padding: 0 4px;
