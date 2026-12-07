@@ -41,6 +41,14 @@ export const SWIPE_BATCH_SIZE = 15;
 export const SWIPE_RERANK_NOTICE_MIN_LEFT = 3;
 
 /**
+ * Interactive descendants inside a swipe card that own their own clicks/taps.
+ * Inline demo `<video>` slides have no native controls (mute is a separate `<button>`),
+ * so only `<video controls>` opts out — tapping/dragging a demo clip still flips slides or swipes.
+ */
+export const SWIPE_IGNORE_TARGET_SELECTOR =
+  'button, a, input, textarea, select, video[controls], [data-no-drag]';
+
+/**
  * The part of the deck that belongs to the current batch.
  * `batchEnd` is the decision count at which the batch ends (15, 30, ...).
  */

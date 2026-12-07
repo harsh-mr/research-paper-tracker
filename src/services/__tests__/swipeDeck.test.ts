@@ -4,6 +4,7 @@ import type { TrendingPaper } from '../../types/paper';
 import { applyTasteSignal } from '../feedRanker';
 import {
   SWIPE_BATCH_SIZE,
+  SWIPE_IGNORE_TARGET_SELECTOR,
   buildSwipeDeck,
   loadFeedViewMode,
   loadPassedIds,
@@ -183,5 +184,26 @@ describe('swipe taste signals', () => {
     const must = applyTasteSignal(base, item, 'must_read');
     expect(must.topicWeights.Agents).toBeCloseTo(6.5, 5);
     expect(must.interactionCount).toBe(base.interactionCount + 1);
+  });
+});
+
+describe('SWIPE_IGNORE_TARGET_SELECTOR', () => {
+  it('allows tapping and dragging on inline demo videos without native controls', () => {
+    const stage = document.createElement('div');
+    const demoVideo = document.createElement('video');
+    const muteBtn = document.createElement('button');
+    const controlledVideo = document.createElement('video');
+    controlledVideo.controls = true;
+    const link = document.createElement('a');
+    const hint = document.createElement('div');
+    hint.setAttribute('data-no-drag', '');
+
+    stage.append(demoVideo, muteBtn, controlledVideo, link, hint);
+
+    expect(demoVideo.closest(SWIPE_IGNORE_TARGET_SELECTOR)).toBeNull();
+    expect(muteBtn.closest(SWIPE_IGNORE_TARGET_SELECTOR)).toBe(muteBtn);
+    expect(controlledVideo.closest(SWIPE_IGNORE_TARGET_SELECTOR)).toBe(controlledVideo);
+    expect(link.closest(SWIPE_IGNORE_TARGET_SELECTOR)).toBe(link);
+    expect(hint.closest(SWIPE_IGNORE_TARGET_SELECTOR)).toBe(hint);
   });
 });

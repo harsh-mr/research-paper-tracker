@@ -23,6 +23,7 @@ import {
   type PaperBriefing,
 } from '../services/deckBuilder';
 import {
+  SWIPE_IGNORE_TARGET_SELECTOR,
   resolveSwipeIntent,
   swipeIntentStrength,
   type SwipeDecisionKind,
@@ -206,6 +207,7 @@ export function SwipeDeck({
         el.style.setProperty(`--stamp-${kind === 'must_read' ? 'must' : kind}`, '1');
       }
       setIntentVars(deckRootRef.current, 0, 0, width);
+      dragRef.current = null;
       setDragging(false);
       setExiting({ id: top.arxivId, kind });
 
@@ -233,7 +235,7 @@ export function SwipeDeck({
     if (!top || exiting) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     const target = e.target as HTMLElement;
-    if (target.closest('button, a, input, textarea, select, video, [data-no-drag]')) return;
+    if (target.closest(SWIPE_IGNORE_TARGET_SELECTOR)) return;
     // Leave screen-edge touches to the browser (iOS Safari's swipe-back).
     if (
       e.pointerType === 'touch' &&
