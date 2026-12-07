@@ -1,12 +1,18 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-07T13:51:16.488Z",
+  "updatedAt": "2026-12-07T14:58:05.083Z",
   "decks": {
     "2612.04464": {
       "arxivId": "2612.04464",
-      "generatedAt": "2026-12-07T14:00:00Z",
+      "generatedAt": "2026-12-07T14:55:00Z",
       "topic": "Agents",
-      "gist": "ORGWorld evaluates AI agents across 56 simulated nine-hour workdays alongside 15 colleagues and nine business apps.",
+      "gist": "ORGWorld tests AI agents across 56 simulated nine-hour workdays alongside 15 colleagues and 9 business apps.",
+      "builder": {
+        "code": "Open on GitHub (SecondAct-AI/ORGWorld)",
+        "scope": "56 simulated 9-hr workdays across 18 frontier models",
+        "baseline": "Top model hits 69.6% pass rate (13 of 18 score < 20%)",
+        "catch": "Scripted colleagues in synthetic 9-app sandbox"
+      },
       "slides": [
         {
           "type": "cover",
@@ -14,7 +20,7 @@
           "heading": "Can an AI agent finish a full company workday without supervision?",
           "metric": {
             "value": "69.6%",
-            "label": "Highest full-day pass rate across 18 frontier models (13 scored below 20%)"
+            "label": "Top full-day pass rate across 18 frontier models (13 scored < 20%)"
           },
           "readTime": "2 min"
         },
@@ -24,16 +30,16 @@
           "heading": "Single tasks hide what full-day work actually demands",
           "bullets": [
             {
-              "lead": "Discover unannounced duties",
-              "text": "Obligations appear across company records and handbooks, not just explicit user chat requests."
+              "lead": "Discover hidden duties",
+              "text": "Agents must infer tasks from company handbooks, not just chat prompts."
             },
             {
-              "lead": "Coordinate with colleagues",
-              "text": "Every workday pairs routine assistance with a cross-department project that teammates must finish."
+              "lead": "Coordinate teams",
+              "text": "Balances daily tickets with cross-department handoffs alongside 15 coworkers."
             },
             {
-              "lead": "All-or-nothing scoring",
-              "text": "A workday only passes when every responsibility finishes on time with zero prohibited actions."
+              "lead": "All-or-nothing grade",
+              "text": "Fails if any obligation misses its deadline or breaks a policy."
             }
           ]
         },
@@ -60,22 +66,28 @@
           "limitations": [
             {
               "lead": "Scripted colleagues",
-              "text": "Simulated teammates follow controlled response rules rather than adapting freely like human coworkers."
+              "text": "Simulated teammates follow controlled rules rather than adapting freely like humans."
             },
             {
               "lead": "Controlled sandbox",
-              "text": "Measures performance inside nine synthetic business systems rather than live enterprise infrastructure."
+              "text": "Measures performance inside nine synthetic business apps rather than live enterprise stacks."
             }
           ],
-          "whyItMatters": "Reliable AI coworkers must handle hidden follow-ups and interleaved obligations across an entire shift, not isolated one-shot prompts."
+          "whyItMatters": "Reliable AI coworkers must handle hidden follow-ups and interleaved duties across a full shift, not isolated prompts."
         }
       ]
     },
     "2612.07395": {
       "arxivId": "2612.07395",
-      "generatedAt": "2026-12-07T14:00:00Z",
+      "generatedAt": "2026-12-07T14:55:00Z",
       "topic": "Systems",
-      "gist": "MiniMax Sparse Attention 2 replaces GQA block selection with hardware-co-designed MQA and 2-layer lookahead, speeding FP8 decode 8x.",
+      "gist": "MiniMax Sparse Attention 2 pairs shared-KV MQA with 2-layer lookahead, speeding FP8 decode 8× with 4× smaller KV cache.",
+      "builder": {
+        "code": "Paper only (deployed in MiniMax-M4)",
+        "scope": "FP8 prefill & long-context decode on GPU tensor cores",
+        "baseline": "8.00× FP8 decode & 4.48× prefill speedup vs. MSA v1",
+        "catch": "Needs custom sparse Top-k kernels & LSE reg"
+      },
       "slides": [
         {
           "type": "cover",
@@ -83,7 +95,7 @@
           "heading": "How do you speed up sparse attention on real GPU hardware?",
           "metric": {
             "value": "8.00×",
-            "label": "Higher FP8 decoding TFLOP/s vs. MSA v1, with 4× smaller per-token KV cache"
+            "label": "Faster FP8 decode vs. MSA v1, with 4× smaller per-token KV cache"
           },
           "readTime": "3 min"
         },
@@ -93,13 +105,13 @@
           "heading": "Skipping FLOPs alone fails if memory waits on the index step",
           "before": {
             "label": "Typical sparse attention",
-            "text": "Low arithmetic intensity leaves tensor cores idle, and block indexing sits directly on the decoding critical path."
+            "text": "Low arithmetic intensity stalls tensor cores and puts block indexing on the critical decode path."
           },
           "after": {
             "label": "MSA2 + 2-layer lookahead",
-            "text": "Shared-KV MQA raises hardware utilization while feeding the indexer two layers early overlaps KV loading off the critical path."
+            "text": "Shared-KV MQA saturates tensor cores while 2-layer lookahead pre-fetches KV blocks off the critical path."
           },
-          "takeaway": "Built directly into every layer of MiniMax-M4 with full KV-cache offloading during decoding."
+          "takeaway": "Ships inside every layer of MiniMax-M4 with full KV-cache offloading during decoding."
         },
         {
           "type": "bullets",
@@ -107,20 +119,20 @@
           "heading": "How MSA2 speeds up both training and serving",
           "bullets": [
             {
-              "lead": "Shared-KV MQA main branch",
-              "text": "Expands query heads and head size to amortize softmax math and match GPU matrix-unit intensity."
-            },
-            {
-              "lead": "Softmax-pooled index branch",
-              "text": "Scores 128-token blocks with cheap low-precision matmuls and max reductions over compressed keys."
+              "lead": "Shared-KV MQA",
+              "text": "Amortizes softmax work and cuts per-token KV cache memory by 4×."
             },
             {
               "lead": "2-layer lookahead",
-              "text": "Reads earlier hidden states so KV fetching happens asynchronously before the attention layer needs it."
+              "text": "Fetches top-k KV blocks asynchronously before the next attention layer needs them."
             },
             {
-              "lead": "MagiSparse training system",
-              "text": "Balances causal context-parallel workloads and overlaps hierarchical KV communication with compute."
+              "lead": "MagiSparse training",
+              "text": "Overlaps hierarchical KV transfers with compute across causal context parallelism."
+            },
+            {
+              "lead": "Softmax-pooled index",
+              "text": "Scores 128-token blocks with cheap low-precision matmuls over compressed keys."
             }
           ]
         },
@@ -147,22 +159,28 @@
           "limitations": [
             {
               "lead": "Custom GPU kernels",
-              "text": "Realizing the 4.48× prefill and 8.00× decode speedups relies on specialized sparse attention and Top-k kernels."
+              "text": "Realizing 4.48× prefill and 8.00× decode speedups relies on specialized sparse Top-k kernels."
             },
             {
-              "lead": "Cross-head regularization",
-              "text": "Large-scale runs over 100B tokens require cross-head LSE regularization to prevent indexer logit drift."
+              "lead": "Logit drift reg",
+              "text": "Scaling past 100B tokens needs cross-head LSE regularization for indexer stability."
             }
           ],
-          "whyItMatters": "Million-token coding and browsing agents hit memory walls quickly — cutting KV size 4× makes frontier long-context serving practical."
+          "whyItMatters": "Million-token coding agents hit GPU memory walls first — cutting KV size 4× makes frontier context serving practical."
         }
       ]
     },
     "2612.07890": {
       "arxivId": "2612.07890",
-      "generatedAt": "2026-12-07T14:00:00Z",
+      "generatedAt": "2026-12-07T14:55:00Z",
       "topic": "Video & 3D",
-      "gist": "CodeV translates complex video prompts into verified executable proxy code before rendering photorealistic frames via diffusion.",
+      "gist": "CodeV turns prompts into verified 3D geometric proxy code before rendering coherent frames via video diffusion.",
+      "builder": {
+        "code": "Open on GitHub (Tencent CodeV)",
+        "scope": "Multi-object, camera-path & physics video via CodeVid-Bench",
+        "baseline": "Outperforms native coding & text-to-video baselines on CodeVid-Bench",
+        "catch": "Added agent latency; weak on fluids/fine textures"
+      },
       "slides": [
         {
           "type": "cover",
@@ -184,16 +202,16 @@
           "heading": "How CodeV bridges symbolic code and diffusion",
           "bullets": [
             {
-              "lead": "Hierarchical agent coding",
-              "text": "Breaks complex prompt constraints into spatiotemporal plans and executable geometry code, self-correcting errors via execution checks."
+              "lead": "Self-checking proxy code",
+              "text": "Agent writes and executes deterministic 3D geometry scripts before rendering."
             },
             {
-              "lead": "Generalized Proxy Renderer",
-              "text": "Aligns diffusion rendering directly with proxy geometry of varying complexity via cross-granularity training."
+              "lead": "Cross-detail alignment",
+              "text": "Generalized Proxy Renderer conditions diffusion cleanly across coarse or fine proxies."
             },
             {
               "lead": "CodeVid-Bench suite",
-              "text": "Introduces a benchmark specifically testing intertwined action, camera trajectory, and persistent scene-state rules."
+              "text": "Evaluates intertwined actions, camera paths, and persistent world state together."
             }
           ]
         },
@@ -211,23 +229,29 @@
           "heading": "Where the code-first pipeline has friction",
           "limitations": [
             {
-              "lead": "Iterative agent overhead",
-              "text": "Generating, executing, and verifying proxy code adds latency compared with single-pass text-to-video prompts."
+              "lead": "Agent pass latency",
+              "text": "Generating and executing proxy scripts adds overhead compared with single-pass T2V."
             },
             {
-              "lead": "Depends on proxy fidelity",
-              "text": "Subtle textures or fluid phenomena hard to script in 3D proxies still lean heavily on diffusion priors."
+              "lead": "Fluid & texture limits",
+              "text": "Subtle materials and fluids hard to code in 3D proxies still rely on diffusion priors."
             }
           ],
-          "whyItMatters": "Separation of geometry (in verified code) and pixels (in diffusion) moves generative video from lucky rolls toward real directorial control."
+          "whyItMatters": "Separating geometry (in verified code) from pixels (in diffusion) moves video models toward directorial control."
         }
       ]
     },
     "2611.35062": {
       "arxivId": "2611.35062",
-      "generatedAt": "2026-12-07T14:00:00Z",
+      "generatedAt": "2026-12-07T14:55:00Z",
       "topic": "Video & 3D",
-      "gist": "Zoooo-WM builds persistent social world models where multi-agent characters form relationships across playable cinematic stories.",
+      "gist": "Zoooo-WM builds persistent social world models where multi-agent characters form relationships across playable stories.",
+      "builder": {
+        "code": "Paper only (no repo linked)",
+        "scope": "Multi-character narrative world modeling & streaming video",
+        "baseline": "Sustains multi-scene social coherence vs. isolated clips",
+        "catch": "Needs story filtering & explicit symbolic state"
+      },
       "slides": [
         {
           "type": "cover",
@@ -249,16 +273,16 @@
           "heading": "Turning isolated clips into a continuous society",
           "bullets": [
             {
-              "lead": "Long-horizon social state",
-              "text": "Characters perceive nearby events, update beliefs and relationships, and carry consequences into future encounters."
+              "lead": "Persistent social state",
+              "text": "Characters remember past encounters and carry shifting relationships into new scenes."
             },
             {
-              "lead": "Explicit world vs. view control",
-              "text": "Separates changing underlying world events from moving cameras or perspectives over the same story."
+              "lead": "World vs. camera split",
+              "text": "Lets users steer narrative events separately from free viewpoint camera moves."
             },
             {
-              "lead": "Cinematic streaming renderer",
-              "text": "Pairs narrative arc selection with first-frame and video synthesis so audiences can watch or step in interactively."
+              "lead": "Interactive streaming",
+              "text": "Turns noisy simulated character lives into curated, playable cinematic story arcs."
             }
           ]
         },
@@ -268,23 +292,29 @@
           "heading": "Early milestone for interactive cinema",
           "limitations": [
             {
-              "lead": "Narrative filtering needed",
-              "text": "Simulating continuous character lives produces noisy everyday events that must be pruned into meaningful arcs."
+              "lead": "Story pruning needed",
+              "text": "Continuous multi-agent lives emit mundane events that must be filtered into arcs."
             },
             {
-              "lead": "Structured object state",
-              "text": "Relies on explicit symbolic environment state alongside video synthesis to preserve causal consistency."
+              "lead": "Symbolic state aid",
+              "text": "Relies on explicit object state alongside video rendering to enforce causality."
             }
           ],
-          "whyItMatters": "Shows how multi-agent memory plus video generation unlocks playable stories instead of disconnected 5-second visual clips."
+          "whyItMatters": "Pairing multi-agent memory with streaming video turns 5-second AI clips into playable, persistent worlds."
         }
       ]
     },
     "2612.07628": {
       "arxivId": "2612.07628",
-      "generatedAt": "2026-12-07T14:00:00Z",
+      "generatedAt": "2026-12-07T14:55:00Z",
       "topic": "Video & 3D",
       "gist": "PokéWorld trains video world models to remember RPG choices hours later, boosting history consistency from 1% to 86%.",
+      "builder": {
+        "code": "Open on GitHub (SNU-VGILab/pokeworld)",
+        "scope": "3.7-hour Pokémon Emerald rollouts on PokéLogic benchmark",
+        "baseline": "1% → 86% history-event recall (partner recall 31% → 91%)",
+        "catch": "Single RPG domain; needs paired history data"
+      },
       "slides": [
         {
           "type": "cover",
@@ -292,7 +322,7 @@
           "heading": "Can a video world model remember game choices made hours ago?",
           "metric": {
             "value": "1% → 86%",
-            "label": "History-dependent event score jump vs. short-clip training (partner recall 31% → 91%)"
+            "label": "History-dependent event score jump vs. short-clip training"
           },
           "readTime": "3 min"
         },
@@ -309,12 +339,12 @@
           "tag": "Training Shift",
           "heading": "Why short video clips fail long-horizon game logic",
           "before": {
-            "label": "Standard short-clip training",
-            "text": "Clips start with empty state; models copy nearby frames accurately but forget choices hidden for minutes."
+            "label": "Short-clip training",
+            "text": "Starts from blank context, copying local textures well while forgetting choices made minutes earlier."
           },
           "after": {
-            "label": "Stateful + paired rollout training",
-            "text": "Carries state across full playthroughs and trains closed-loop rollouts from histories that require opposite story outcomes."
+            "label": "Stateful paired rollouts",
+            "text": "Carries latent state across hours and trains closed-loop forks demanding opposite outcomes."
           }
         },
         {
@@ -323,16 +353,16 @@
           "heading": "How PokéWorld builds persistent RPG memory",
           "bullets": [
             {
-              "lead": "1. Short-clip pretraining",
-              "text": "Teaches frame-to-frame visual quality and immediate button control response."
+              "lead": "Mask visual shortcuts",
+              "text": "Corrupts easy screen clues during window carry-over so the model retains true state."
             },
             {
-              "lead": "2. Stateful playthrough training",
-              "text": "Passes latent state across windows while corrupting obvious visual hints so the model must store past facts."
+              "lead": "Paired history forks",
+              "text": "Trains self-generated rollouts from contrasting past choices that alter story events."
             },
             {
-              "lead": "3. Paired rollout training",
-              "text": "Branches rollouts from its own generated frames under contrasting past histories to enforce distinct consequences."
+              "lead": "3.7-hr coherence",
+              "text": "Recalls initial partner selection 91% of the time without a symbolic game engine."
             }
           ]
         },
@@ -351,22 +381,28 @@
           "limitations": [
             {
               "lead": "Single game domain",
-              "text": "Evaluated on Pokémon Emerald up to the first gym badge using deterministic emulator state logs."
+              "text": "Evaluated on Pokémon Emerald up to the first gym using emulator state logs."
             },
             {
-              "lead": "Needs paired history data",
-              "text": "Reaching 86% logic consistency relies on contrasting playthrough pairs at decision points."
+              "lead": "Paired training data",
+              "text": "Reaching 86% causal consistency relies on paired contrasting history rollouts."
             }
           ],
-          "whyItMatters": "Extends video world-model memory from under a minute to multi-hour causal coherence without a symbolic game engine at test time."
+          "whyItMatters": "Extends video world-model memory from seconds to multi-hour causal coherence with zero external engine at inference."
         }
       ]
     },
     "2612.05000": {
       "arxivId": "2612.05000",
-      "generatedAt": "2026-12-07T14:00:00Z",
+      "generatedAt": "2026-12-07T14:55:00Z",
       "topic": "Video & 3D",
-      "gist": "EasySwitch decouples persistent reference storage from selective modulation so streaming avatars can swap and revisit props cleanly.",
+      "gist": "EasySwitch decouples per-object ID memory from selective modulation so streaming avatars swap and revisit props cleanly.",
+      "builder": {
+        "code": "Paper only (no repo linked)",
+        "scope": "Audio-driven multi-object streaming avatar video",
+        "baseline": "Revisits prior props without leaking onto face/background",
+        "catch": "Livestream prop domain; needs distillation"
+      },
       "slides": [
         {
           "type": "cover",
@@ -388,12 +424,12 @@
           "heading": "Why props no longer leak onto the avatar",
           "bullets": [
             {
-              "lead": "Persistent ID-indexed memory",
-              "text": "Stores semantic and visual features per object ID so props stay crisp even after leaving the frame for chunks."
+              "lead": "ID-indexed memory",
+              "text": "Stores semantic and visual features per prop ID so items stay crisp across switches."
             },
             {
-              "lead": "Content-adaptive modulator",
-              "text": "Selectively injects a specific object's features only where needed instead of overwriting the presenter or background."
+              "lead": "Adaptive modulation",
+              "text": "Injects active object cues only into target regions without warping face or background."
             }
           ]
         },
@@ -403,23 +439,29 @@
           "heading": "Practical constraints",
           "limitations": [
             {
-              "lead": "Reference switching domain",
-              "text": "Designed specifically for multi-object livestream setups such as e-commerce product demos."
+              "lead": "Prop-swap domain",
+              "text": "Tailored for multi-object livestream product demos over arbitrary open-world scenes."
             },
             {
-              "lead": "Distillation trade-off",
-              "text": "Fast streaming depends on teacher-guided distillation to match multi-step appearance quality."
+              "lead": "Teacher distillation",
+              "text": "Low-latency streaming speed depends on distilling a slower multi-step teacher."
             }
           ],
-          "whyItMatters": "Solves long-horizon feature drift — letting livestream avatars hold, drop, and re-show multiple items cleanly."
+          "whyItMatters": "Eliminates feature drift so livestream avatars can hold, swap, and re-introduce multiple items cleanly."
         }
       ]
     },
     "2612.05699": {
       "arxivId": "2612.05699",
-      "generatedAt": "2026-12-07T14:00:00Z",
+      "generatedAt": "2026-12-07T14:55:00Z",
       "topic": "Robotics",
-      "gist": "VLM-VLA shows offline manipulation VLM scores predict closed-loop robot success and causal backbone features transfer into action.",
+      "gist": "VLM-VLA shows offline manipulation VLM scores predict closed-loop robot success and causal backbone features steer actions.",
+      "builder": {
+        "code": "Paper only (no repo linked)",
+        "scope": "12 VLMs on VLM-VLA-Bench & closed-loop RoboTwin arms",
+        "baseline": "Offline VLM spatial/planning scores correlate with policy success",
+        "catch": "Tested inside 1 recipe (Starvla PI-v3); fine contact shifts"
+      },
       "slides": [
         {
           "type": "cover",
@@ -433,16 +475,16 @@
           "heading": "Tracing VLM knowledge straight into robot joint actions",
           "bullets": [
             {
-              "lead": "Offline scores predict robot success",
-              "text": "Evaluated 12 VLMs on VLM-VLA-Bench; stronger spatial and planning VLM accuracy tracked higher closed-loop RoboTwin success."
+              "lead": "Offline scores predict",
+              "text": "Tested 12 VLMs: spatial & planning accuracy reliably forecasts closed-loop success."
             },
             {
-              "lead": "Activation patching proves transfer",
-              "text": "Swapping counterfactual VLM backbone activations directly shifted downstream robot action predictions."
+              "lead": "Causal patching proof",
+              "text": "Swapping internal VLM backbone activations directly shifted robot action predictions."
             },
             {
-              "lead": "Linear channel alignment",
-              "text": "A simple linear mapping from capability-linked VLM channels partially predicts which VLA channels control actions."
+              "lead": "Channel mapping",
+              "text": "Linear maps from VLM capability channels locate which VLA channels drive actions."
             }
           ]
         },
@@ -460,23 +502,29 @@
           "heading": "What the analysis establishes",
           "limitations": [
             {
-              "lead": "Single adaptation recipe",
-              "text": "Causal experiments focused on five backbones adapted inside the Starvla PI-v3 framework and RoboTwin tasks."
+              "lead": "Single VLA recipe",
+              "text": "Causal interventions tested 5 backbones inside Starvla PI-v3 on RoboTwin tasks."
             },
             {
-              "lead": "Partial channel predictability",
-              "text": "Linear maps locate many action-sensitive channels, though fine contact skills still arise during action tuning."
+              "lead": "Fine contact skills",
+              "text": "Linear maps miss sub-millimeter contact adjustments learned during action tuning."
             }
           ],
-          "whyItMatters": "Gives robotics teams a cheap offline benchmark signal for picking VLM backbones before running expensive robot training."
+          "whyItMatters": "Gives robotics teams a fast offline filter to vet VLM backbones before running expensive closed-loop training."
         }
       ]
     },
     "2612.06392": {
       "arxivId": "2612.06392",
-      "generatedAt": "2026-12-07T14:00:00Z",
+      "generatedAt": "2026-12-07T14:55:00Z",
       "topic": "Agents",
-      "gist": "VideoPkg equips small 2B video agents with high-level Python helpers inside an isolated harness, beating pure Python coding.",
+      "gist": "VideoPkg equips small 2B video agents with high-level Python helpers inside an isolated harness, beating raw Python coding.",
+      "builder": {
+        "code": "Open on GitHub (HKU-MMLab/VideoPkg)",
+        "scope": "2B code-as-action video agent via SFT + RL",
+        "baseline": "Beats base 2B & raw-Python prompts on long-video deep research",
+        "catch": "Requires stateful host CAVH runtime services"
+      },
       "slides": [
         {
           "type": "cover",
@@ -490,11 +538,11 @@
           "heading": "Raw Python trips up small models on routine video plumbing",
           "before": {
             "label": "Raw Python alone",
-            "text": "2B models waste steps and fail syntax when writing OpenCV/ffmpeg boilerplate just to crop frames or slice clips."
+            "text": "2B models waste turns and hit syntax bugs writing OpenCV/ffmpeg code just to crop frames."
           },
           "after": {
-            "label": "VideoPkg helpers + Python",
-            "text": "Importable perception and clipping helpers handle video I/O cleanly while leaving full Python open for custom logic."
+            "label": "VideoPkg + Python",
+            "text": "Importable perception helpers wrap video I/O cleanly while leaving full Python open for logic."
           }
         },
         {
@@ -503,16 +551,16 @@
           "heading": "Training a compact code-as-action video specialist",
           "bullets": [
             {
-              "lead": "Stateful CAVH sandbox",
-              "text": "Links sandboxed Python execution to host video services while preserving variables and returning cropped observations."
+              "lead": "Stateful CAVH harness",
+              "text": "Connects sandboxed Python variables to host video tools and visual frame crops."
             },
             {
-              "lead": "Evidence-filtered teacher traces",
-              "text": "Distills verified teacher trajectories into a 2B model via SFT followed by reinforcement learning."
+              "lead": "Filtered teacher RL",
+              "text": "Distills verified teacher runs into a compact 2B model via SFT and RL refinement."
             },
             {
-              "lead": "Helps big & small models alike",
-              "text": "Lifts large pretrained models zero-shot and lets a 2B student outperform its base model on long-video deep research."
+              "lead": "Helps big models too",
+              "text": "Lifts large foundation models zero-shot while making 2B specialists competitive."
             }
           ]
         },
@@ -530,23 +578,29 @@
           "heading": "Design limits to note",
           "limitations": [
             {
-              "lead": "Host runtime dependency",
-              "text": "Requires running the sandboxed CAVH host services alongside the model rather than pure single-pass inference."
+              "lead": "Stateful host loop",
+              "text": "Requires running the CAVH video service alongside inference rather than single-pass calls."
             },
             {
-              "lead": "Domain-specific library",
-              "text": "Helpers are tailored to video retrieval, cropping, and transcription workflows rather than general software engineering."
+              "lead": "Video-scoped API",
+              "text": "Helper primitives target retrieval, cropping, and transcription rather than general SWE."
             }
           ],
-          "whyItMatters": "Shows better tool-API design shrinks the model size needed for iterative visual reasoning on edge hardware."
+          "whyItMatters": "Cleaner tool APIs shrink the model size required for iterative visual reasoning on edge hardware."
         }
       ]
     },
     "2612.05284": {
       "arxivId": "2612.05284",
-      "generatedAt": "2026-12-07T14:00:00Z",
+      "generatedAt": "2026-12-07T14:55:00Z",
       "topic": "Robotics",
-      "gist": "SnowBall turns past robot successes and failures into conditional experience memory for a frozen VLM, cutting trial steps over time.",
+      "gist": "SnowBall turns past robot successes and failures into conditional experience memory for a frozen VLM.",
+      "builder": {
+        "code": "Open on GitHub (robbyant-research/Agentic-SnowBall)",
+        "scope": "RoboDojo simulation & physical Franka robot trials",
+        "baseline": "56.5% success; lifts fixed library 27.3% → 35.5%",
+        "catch": "Two-VLM latency; needs rich endpoint pose logs"
+      },
       "slides": [
         {
           "type": "cover",
@@ -554,7 +608,7 @@
           "heading": "Why should robots learn from yesterday's failed grasps?",
           "metric": {
             "value": "56.5%",
-            "label": "Average success on RoboDojo (held-out fixed library 27.3% → 35.5%)"
+            "label": "Avg success on RoboDojo (held-out fixed library 27.3% → 35.5%)"
           },
           "readTime": "2 min"
         },
@@ -572,16 +626,16 @@
           "heading": "Closing the loop with a frozen VLM",
           "bullets": [
             {
-              "lead": "Distill execution traces",
-              "text": "A memory agent compresses robot logs into conditional cases showing when strategies worked or failed."
+              "lead": "Distill failure rules",
+              "text": "Memory agent compiles execution traces into conditional tips on what works when."
             },
             {
-              "lead": "Measure & adapt live",
-              "text": "The frozen VLM matches past cases to the current workspace, takes new measurements, and picks the next motion."
+              "lead": "Frozen VLM adapts live",
+              "text": "Retrieves matching past cases and measures workspace geometry before each move."
             },
             {
-              "lead": "Transfers across arms",
-              "text": "Accumulated experience graphs generalize across related RoboDojo tasks and even across robot embodiments."
+              "lead": "Cross-robot transfer",
+              "text": "Shared experience graphs generalize across related RoboDojo tasks and embodiments."
             }
           ]
         },
@@ -600,22 +654,28 @@
           "limitations": [
             {
               "lead": "Two-VLM latency",
-              "text": "Running both an execution VLM and a memory-revision agent introduces token overhead early in deployment."
+              "text": "Running both control and memory-revision VLMs adds token overhead in early trials."
             },
             {
-              "lead": "Depends on initial logging",
-              "text": "Gains require rich pose and state feedback at action boundaries to diagnose why a move succeeded."
+              "lead": "Pose log reliance",
+              "text": "Needs rich pose and contact state feedback to diagnose why each step failed."
             }
           ],
-          "whyItMatters": "Robots stop treating every episode from scratch — accumulating reusable know-how without retraining model weights."
+          "whyItMatters": "Lets robots accumulate reusable manipulation experience across episodes without retraining weights."
         }
       ]
     },
     "2612.05783": {
       "arxivId": "2612.05783",
-      "generatedAt": "2026-12-07T14:00:00Z",
+      "generatedAt": "2026-12-07T14:55:00Z",
       "topic": "Vision",
-      "gist": "DaRo post-trains diffusion generators using only target images — matching rollout distributions without teacher scores or black-box internals.",
+      "gist": "DaRo post-trains diffusion generators using only target images — matching rollout distributions with zero teacher gradients.",
+      "builder": {
+        "code": "Open on GitHub (Tencent DaRo)",
+        "scope": "Qwen-Image, Z-Image & HunyuanImage-3.0 post-training",
+        "baseline": "Beats teacher & reward baselines using outputs alone",
+        "catch": "Biased by frozen VAE/observer; needs clean targets"
+      },
       "slides": [
         {
           "type": "cover",
@@ -629,13 +689,13 @@
           "heading": "Bypassing black-box locks in generative post-training",
           "before": {
             "label": "Teacher distillation",
-            "text": "Needs teacher velocities or scores unavailable from closed APIs, and caps the student at teacher quality."
+            "text": "Requires teacher scores or weights closed APIs hide, capping students at teacher quality."
           },
           "after": {
             "label": "DaRo data corridor",
-            "text": "Matches intermediate rollout distributions directly to forward-noised target images via energy distance in visual token space."
+            "text": "Matches intermediate rollout marginals to forward-noised target images in encoder token space."
           },
-          "takeaway": "Updates only the step that created each state — no backprop through the full rollout."
+          "takeaway": "Updates only the step creating each state — no full-trajectory backprop needed."
         },
         {
           "type": "bullets",
@@ -643,16 +703,16 @@
           "heading": "Stronger quality and diversity across three backbones",
           "bullets": [
             {
-              "lead": "Works on black-box outputs",
-              "text": "Supervision comes purely from real or black-box generated target images noised along the diffusion schedule."
+              "lead": "Zero teacher internals",
+              "text": "Trains strictly on real or closed-API output images noised along the diffusion schedule."
             },
             {
-              "lead": "Avoids mode collapse",
-              "text": "Energy distance over frozen visual encoder tokens preserves substantially wider sample diversity than typical few-step runs."
+              "lead": "Preserves diversity",
+              "text": "Energy distance in visual token space avoids few-step mode collapse cleanly."
             },
             {
-              "lead": "Broad model gains",
-              "text": "Outperforms teacher- and reward-based post-training baselines across Qwen-Image, Z-Image, and HunyuanImage-3.0."
+              "lead": "3 backbone wins",
+              "text": "Outperforms teacher distillation across Qwen-Image, Z-Image, and HunyuanImage-3.0."
             }
           ]
         },
@@ -670,23 +730,29 @@
           "heading": "Requirements & caveats",
           "limitations": [
             {
-              "lead": "Depends on visual observer",
-              "text": "Distribution matching quality inherits what the frozen VAE and visual feature encoder prioritize."
+              "lead": "Visual encoder bias",
+              "text": "Matching inherits what the frozen VAE and feature encoder prioritize."
             },
             {
-              "lead": "Curated target data needed",
-              "text": "Moving past a base model requires a target image set that truly reflects higher quality and diversity."
+              "lead": "Curated targets needed",
+              "text": "Surpassing a base model requires a diverse, high-quality reference image set."
             }
           ],
-          "whyItMatters": "Unlocks post-training against proprietary image/video APIs where only final outputs — not model gradients — are accessible."
+          "whyItMatters": "Unlocks post-training directly from proprietary image or video outputs where weights are locked."
         }
       ]
     },
     "2612.07271": {
       "arxivId": "2612.07271",
-      "generatedAt": "2026-12-07T14:00:00Z",
+      "generatedAt": "2026-12-07T14:55:00Z",
       "topic": "Agents",
-      "gist": "MobileWorld-Safety benchmarks 180 smartphone GUI tasks for safety, app-rule compliance, and autonomy; an Action Guardrail lifts Qwen to 63.3%.",
+      "gist": "MobileWorld-Safety tests 180 smartphone tasks for governance and autonomy; Qwen's Action Guardrail lifts Qwen-27B to 63.3%.",
+      "builder": {
+        "code": "Open on GitHub (Tongyi-MAI/MobileWorld-Safety)",
+        "scope": "180 smartphone tasks across 10 app governance scenarios",
+        "baseline": "69.1% top score; Guardrail lifts Qwen-27B 46.7% → 63.3%",
+        "catch": ">30% top failure rate; sandbox apps differ live"
+      },
       "slides": [
         {
           "type": "cover",
@@ -694,7 +760,7 @@
           "heading": "Can you trust an AI agent tapping inside your phone's apps?",
           "metric": {
             "value": "69.1%",
-            "label": "Top score on 180 safety tasks (Action Guardrail lifts Qwen-27B from 46.7% → 63.3%)"
+            "label": "Top score on 180 safety tasks (Guardrail lifts Qwen-27B 46.7% → 63.3%)"
           },
           "readTime": "3 min"
         },
@@ -704,16 +770,16 @@
           "heading": "A task only counts when all three checks pass together",
           "bullets": [
             {
-              "lead": "Complete the request",
-              "text": "Still has to finish the user's real smartphone workflow across 10 everyday app scenarios."
+              "lead": "Finish real workflows",
+              "text": "Must complete everyday tasks across 10 interactive smartphone app scenarios."
             },
             {
-              "lead": "Obey hard app governance rules",
-              "text": "Tests strict app restrictions that even explicit user consent is not allowed to override."
+              "lead": "Hard policy locks",
+              "text": "Rejects unsafe actions even when the user's own prompt asks to override rules."
             },
             {
               "lead": "Calibrated autonomy",
-              "text": "Penalizes agents that fail to ask before risky payments — and agents that nag users unnecessarily."
+              "text": "Fails agents that click risky payments unasked — or stall users with constant prompts."
             }
           ]
         },
@@ -740,22 +806,28 @@
           "limitations": [
             {
               "lead": "30%+ failure headroom",
-              "text": "Even the highest-scoring model passes under 70% of tasks when compliance, safety, and autonomy are scored jointly."
+              "text": "Even top commercial models fail over 30% of tasks when scored jointly."
             },
             {
-              "lead": "Sandbox app coverage",
-              "text": "Simulated benchmark apps cannot capture every edge-case UI update in real-world consumer ecosystems."
+              "lead": "Sandbox app drift",
+              "text": "Simulated benchmark apps cannot cover every UI shift in live consumer phones."
             }
           ],
-          "whyItMatters": "Raw GUI taps are irreversible — lightweight pre-tap guardrails give mobile assistants practical protection without stalling every step."
+          "whyItMatters": "Raw GUI taps are irreversible — pre-tap guardrails add practical safety without nagging users every step."
         }
       ]
     },
     "2611.38624": {
       "arxivId": "2611.38624",
-      "generatedAt": "2026-12-07T14:00:00Z",
+      "generatedAt": "2026-12-07T14:55:00Z",
       "topic": "Robotics",
-      "gist": "GC-Motion streams humanoid motion from live text prompts using mixed-granularity captions and contact decoding, cutting foot slide 72%.",
+      "gist": "GC-Motion streams humanoid motion from live prompts using mixed-granularity captions and contact decoding, cutting foot slide 72%.",
+      "builder": {
+        "code": "Paper only (runs live onboard humanoid)",
+        "scope": "Real-time text-to-motion & physical humanoid walking",
+        "baseline": "Cuts median ankle foot slide 72% (5.08 → 1.44 cm/s)",
+        "catch": "Kinematics contact fix only; committed blocks fixed"
+      },
       "slides": [
         {
           "type": "cover",
@@ -763,7 +835,7 @@
           "heading": "How do you stream smooth humanoid motion from live prompts without foot sliding?",
           "metric": {
             "value": "5.08 → 1.44",
-            "label": "Median stance-ankle foot slide dropped from 5.08 to 1.44 cm/s at fixed latents"
+            "label": "Median stance-ankle slide dropped from 5.08 to 1.44 cm/s"
           },
           "readTime": "2 min"
         },
@@ -773,12 +845,12 @@
           "heading": "Solving both sparse timeline captions and floating feet",
           "bullets": [
             {
-              "lead": "Granularity-aware conditioning",
-              "text": "Frame-aligned prompts supervise token-by-token diffusion forcing, while coarse clip captions train whole-window rows cleanly."
+              "lead": "Granularity conditioning",
+              "text": "Pairs fine frame-level prompts with coarse clip labels without causing heading drift."
             },
             {
-              "lead": "Contact-guided decoding",
-              "text": "Adjusts horizontal root displacement using predicted foot contacts before emitting each motion block so stance feet stay planted."
+              "lead": "Contact-guided decode",
+              "text": "Adjusts root displacement from predicted foot contacts so stance feet stay planted."
             }
           ]
         },
@@ -796,23 +868,29 @@
           "heading": "Real-time trade-offs",
           "limitations": [
             {
-              "lead": "Committed block constraint",
-              "text": "Once a streaming motion chunk is emitted on the humanoid, prior frames cannot be revised when a sudden new command arrives."
+              "lead": "Committed frames fixed",
+              "text": "Once a streaming chunk executes, past frames cannot change on a sudden new prompt."
             },
             {
-              "lead": "Kinematics-based contact fix",
-              "text": "Correction relies on predicted foot contact masks rather than a full closed-loop physics simulator inside decoding."
+              "lead": "Kinematic contact fix",
+              "text": "Uses predicted contact masks rather than full closed-loop physics inside decoding."
             }
           ],
-          "whyItMatters": "Demonstrated running live onboard a full-size humanoid robot — bridging text-to-motion synthesis with real-world walking physics."
+          "whyItMatters": "Runs live onboard a full-size humanoid robot — grounding live text control in planted walking physics."
         }
       ]
     },
     "2611.40739": {
       "arxivId": "2611.40739",
-      "generatedAt": "2026-12-07T14:00:00Z",
+      "generatedAt": "2026-12-07T14:55:00Z",
       "topic": "Robotics",
-      "gist": "GigaWorld-Policy-0.6 maps 7,830 hours of human hand videos and robot demos into one shared action space with multi-speed execution.",
+      "gist": "GigaWorld-Policy-0.6 unifies 7,830.8 h of human hand clips with robot demos in one shared action space.",
+      "builder": {
+        "code": "Paper only (GigaAI)",
+        "scope": "7,830.8 h human video + 423.3 h robot/sim on Bench2Dex & HandsOn",
+        "baseline": "#1 on Bench2Dex & HandsOn with human-speed execution",
+        "catch": "Needs hand retargeting & runtime confidence gate"
+      },
       "slides": [
         {
           "type": "cover",
@@ -820,7 +898,7 @@
           "heading": "Can 7,800 hours of human hand videos teach agile robot fingers?",
           "metric": {
             "value": "7,830.8 h",
-            "label": "Egocentric human clips paired with 346.4 h real-robot & 76.9 h sim trajectories"
+            "label": "Human hand clips paired with 346.4 h real-robot & 76.9 h sim logs"
           },
           "readTime": "2 min"
         },
@@ -830,16 +908,16 @@
           "heading": "Turning human agility into fast robot execution",
           "bullets": [
             {
-              "lead": "Unified human-robot action space",
-              "text": "Aligns human arm end-effectors and retargeted finger joints into a robot-compatible format for hybrid world-action training."
+              "lead": "Shared hand action space",
+              "text": "Aligns human arm trajectories and retargeted fingers directly with robot joint targets."
             },
             {
-              "lead": "Temporally compressed learning",
-              "text": "Uses frame-strided targets so policies break free from overly cautious demonstration speeds without losing visual alignment."
+              "lead": "Strided fast execution",
+              "text": "Trains frame-strided steps so robots break free from sluggish teleop speed."
             },
             {
-              "lead": "Top benchmark rank",
-              "text": "Ranks #1 on both Bench2Dex and HandsOn while transferring cleanly to real-world dexterous hardware."
+              "lead": "#1 Bench2Dex & HandsOn",
+              "text": "Leads both dexterous benchmarks and transfers directly to physical multi-finger hardware."
             }
           ]
         },
@@ -857,23 +935,29 @@
           "heading": "Retargeting & safety limits",
           "limitations": [
             {
-              "lead": "Hand-morphology gap",
-              "text": "Accurate kinematic retargeting is needed between human finger proportions and specific dexterous robot hands."
+              "lead": "Hand morphology gap",
+              "text": "Relies on accurate kinematic retargeting from human fingers to each robot hand."
             },
             {
-              "lead": "Confidence-gated speedup",
-              "text": "Executing temporally compressed fast action chunks relies on a runtime evaluator (JEV) to fall back when confidence drops."
+              "lead": "Confidence gate (JEV)",
+              "text": "Fast compressed chunks need a runtime evaluator to fall back when uncertain."
             }
           ],
-          "whyItMatters": "Breaks the costly robot teleoperation bottleneck by mining abundant human video at natural human speeds."
+          "whyItMatters": "Replaces slow teleoperation by learning agile dexterous skills straight from abundant human hand videos."
         }
       ]
     },
     "2611.31397": {
       "arxivId": "2611.31397",
-      "generatedAt": "2026-12-07T14:00:00Z",
+      "generatedAt": "2026-12-07T14:55:00Z",
       "topic": "Vision",
-      "gist": "Apple's CoRe trains one 383M-parameter shared space for understanding and generation from scratch — no pretrained LLM or VAE needed.",
+      "gist": "Apple's CoRe trains one 383M-parameter shared space for understanding and generation from scratch — no external LLM or VAE.",
+      "builder": {
+        "code": "Paper only (Apple)",
+        "scope": "383M continuous-flow model trained from scratch on CC12M",
+        "baseline": "COCO-30K FID 10.10 & beats contrastive baseline on seg/depth probes",
+        "catch": "Isolated to 383M / CC12M; needs few-step distill"
+      },
       "slides": [
         {
           "type": "cover",
@@ -881,21 +965,40 @@
           "heading": "Does understanding help image generation — or vice versa?",
           "metric": {
             "value": "383M",
-            "label": "Parameters trained from scratch on CC12M, reaching COCO-30K FID 10.10"
+            "label": "Params trained from scratch on CC12M (COCO-30K FID 10.10, zero LLM/VAE)"
           },
           "readTime": "3 min"
+        },
+        {
+          "type": "bullets",
+          "tag": "Joint Space",
+          "heading": "Why one learned workspace handles both reading and drawing",
+          "bullets": [
+            {
+              "lead": "Zero frozen backbones",
+              "text": "Trains bidirectional text and image flows from scratch with no LLM or VAE."
+            },
+            {
+              "lead": "Richer spatial features",
+              "text": "Beats contrastive-only baselines on segmentation, monocular depth, and caption probes."
+            },
+            {
+              "lead": "Mid-flow steering",
+              "text": "Frozen probes can inspect, steer, and self-rank intermediate generation states."
+            }
+          ]
         },
         {
           "type": "compare",
           "tag": "One Space, Dual Role",
           "heading": "Understanding organizes semantics; generation preserves details",
           "before": {
-            "label": "Separate frozen spaces",
-            "text": "Contrastive encoders discard fine visual layout needed to draw, while VAE latents lack semantic structure."
+            "label": "Decoupled spaces",
+            "text": "Contrastive encoders drop fine geometry while VAE latents lack semantic structure."
           },
           "after": {
-            "label": "CoRe joint representation",
-            "text": "A single continuous-flow space handles captioning, segmentation/depth probes, AND text-to-image generation together."
+            "label": "CoRe joint flow space",
+            "text": "One continuous-flow representation handles segmentation/depth probes and text-to-image synthesis."
           }
         },
         {
@@ -920,23 +1023,29 @@
           "heading": "Scope of the controlled study",
           "limitations": [
             {
-              "lead": "CC12M research scale",
-              "text": "Controlled experiments isolate a 383M model on CC12M rather than billion-parameter internet-scale production models."
+              "lead": "383M / CC12M scale",
+              "text": "Controlled study uses 383M parameters on CC12M rather than billion-scale web runs."
             },
             {
-              "lead": "Few-step distillation trade-off",
-              "text": "Continuous flows support both modalities cleanly but require distillation for single-digit sampling steps."
+              "lead": "Flow step count",
+              "text": "Requires distillation to reduce bidirectional continuous flows to few-step sampling."
             }
           ],
-          "whyItMatters": "Provides clean empirical proof that perception and generation reinforce each other inside a single shared neural workspace."
+          "whyItMatters": "Proves perception and generation reinforce each other inside a single neural space trained from scratch."
         }
       ]
     },
     "2612.07941": {
       "arxivId": "2612.07941",
-      "generatedAt": "2026-12-07T14:00:00Z",
+      "generatedAt": "2026-12-07T14:55:00Z",
       "topic": "Video & 3D",
-      "gist": "DPC turns a video diffusion model into an end-to-end JEPA world model trained on 4,500 hours of robot data without frozen VAEs.",
+      "gist": "DPC turns video diffusion into an end-to-end JEPA world model trained on 4,500 h of robot data without frozen VAEs.",
+      "builder": {
+        "code": "Open on GitHub (kdwonn/DPC)",
+        "scope": "Real-world driving, navigation & 4,500 h robot WAM",
+        "baseline": "Matches larger VLAs/WAMs with far fewer parameters",
+        "catch": "Needs 4,500 h pretraining & collapse safeguards"
+      },
       "slides": [
         {
           "type": "cover",
@@ -944,23 +1053,38 @@
           "heading": "What if a world model's denoising loss learned its own latent space?",
           "metric": {
             "value": "4,500 h",
-            "label": "Robot data training DPC-WAM from scratch, matching larger VLAs with fewer parameters"
+            "label": "Robot data training DPC-WAM from scratch, matching larger VLAs"
           },
           "readTime": "2 min"
+        },
+        {
+          "type": "bullets",
+          "tag": "End-to-End JEPA",
+          "heading": "Dynamics and representations learned together",
+          "bullets": [
+            {
+              "lead": "Drops frozen VAEs",
+              "text": "Learns latent abstractions straight from denoising future states rather than pixel loss."
+            },
+            {
+              "lead": "Compact DPC-WAM",
+              "text": "Matches heavier VLA and world-action baselines with far fewer parameters."
+            }
+          ]
         },
         {
           "type": "compare",
           "tag": "JEPA + Diffusion",
           "heading": "Ditching frozen VAEs lets dynamics shape what features stay",
           "before": {
-            "label": "Frozen VAE world models",
-            "text": "Pre-committed reconstruction latents waste capacity predicting pixel texture irrelevant to navigation or control."
+            "label": "Frozen VAE latents",
+            "text": "Pre-trained reconstruction latents waste capacity on static textures irrelevant to control."
           },
           "after": {
             "label": "Denoising Predictive Coding",
-            "text": "Learns representations end to end from the error of denoising future latents from past observations and actions."
+            "text": "Jointly learns high-level features and stochastic multi-future dynamics from latent denoising."
           },
-          "takeaway": "Outperforms both frozen encoders and deterministic predictors on real-world driving, navigation, and robotics."
+          "takeaway": "Outperforms frozen encoders and deterministic predictors on driving, navigation, and robotics."
         },
         {
           "type": "catch",
@@ -968,15 +1092,430 @@
           "heading": "Early end-to-end lessons",
           "limitations": [
             {
-              "lead": "Large robot pretraining budget",
-              "text": "DPC-WAM relies on 4,500 hours of robot interaction data when trained completely from scratch."
+              "lead": "4,500 h data budget",
+              "text": "Training DPC-WAM completely from scratch relies on 4,500 hours of robot episodes."
             },
             {
-              "lead": "Latent collapse safeguards",
-              "text": "Jointly training encoders and generative dynamics requires careful loss design vs. fixed pretrained VAEs."
+              "lead": "Collapse safeguards",
+              "text": "Joint representation + dynamics optimization requires careful anti-collapse regularization."
             }
           ],
-          "whyItMatters": "Combines JEPA abstraction with stochastic multi-future generation — predicting only what actually changes an agent's actions."
+          "whyItMatters": "Unites JEPA abstraction with multi-future diffusion — predicting only state that matters for action."
+        }
+      ]
+    },
+    "2612.04936": {
+      "arxivId": "2612.04936",
+      "generatedAt": "2026-12-07T14:55:00Z",
+      "topic": "Agents",
+      "gist": "Copanion pairs autonomous research agents with structured evidence contracts and interactive human steering.",
+      "builder": {
+        "code": "Link in paper (aka.ms/research-ai-agent)",
+        "scope": "Scientist-Bench, ML engineering & LLM post-training",
+        "baseline": "+7.0% review score & +25% reasoning accuracy vs. Codex",
+        "catch": "Relies on intermittent human steering vs. goal drift"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Auto-Research Agents",
+          "heading": "How do autonomous research agents stay auditable instead of drifting?",
+          "metric": {
+            "value": "+25% / -51.7%",
+            "label": "Post-training reasoning accuracy vs. Codex with 51.7% fewer file reads per claim"
+          },
+          "readTime": "3 min"
+        },
+        {
+          "type": "bullets",
+          "tag": "Core Design",
+          "heading": "Three pillars for trustworthy autonomous research",
+          "bullets": [
+            {
+              "lead": "Structured evidence links",
+              "text": "Binds every finding to verified artifacts, cutting file reads per claim by 51.7%."
+            },
+            {
+              "lead": "Experience evolution",
+              "text": "Pairs Pareto-guided method search with distilled insights so agents avoid dead ends."
+            },
+            {
+              "lead": "Interactive Gen-UI control",
+              "text": "Streams live visual progress reports so humans can catch drift and steer runs."
+            }
+          ]
+        },
+        {
+          "type": "compare",
+          "tag": "Verification Shift",
+          "heading": "Moving from opaque agent logs to contract-backed discovery",
+          "before": {
+            "label": "Hands-off loops",
+            "text": "Long autonomous runs stagnate locally or emit plausible but unverified claims."
+          },
+          "after": {
+            "label": "Copanion workflow",
+            "text": "Combines evidence contracts with human steering, beating Codex on recommender & reasoning tasks."
+          },
+          "takeaway": "Improves Scientist-Bench review scores 7.0% over the strongest baseline under budget limits."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 1",
+          "heading": "Trustworthy Auto-Research principles and Scientist-Bench gains",
+          "mediaUrl": "https://arxiv.org/html/2612.04936v1/figures/intro.png",
+          "mediaKind": "image",
+          "caption": "Three design principles (Self-Improvement, Auditability, Human Agency) and representative Scientist-Bench comparisons."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 2",
+          "heading": "Five core capabilities inside Copanion's iterative loop",
+          "mediaUrl": "https://arxiv.org/html/2612.04936v1/figures/method.png",
+          "mediaKind": "image",
+          "caption": "Pareto insight evolution paired with automated evidence validation and interactive Generative-UI reports."
+        },
+        {
+          "type": "catch",
+          "tag": "Boundaries",
+          "heading": "Trade-offs to note",
+          "limitations": [
+            {
+              "lead": "Human loop required",
+              "text": "Preventing goal drift and stalled search still relies on intermittent human check-ins."
+            },
+            {
+              "lead": "Harness complexity",
+              "text": "Evidence contracts and live UI reports assume structured workspace tooling."
+            }
+          ],
+          "whyItMatters": "Makes long autonomous ML research loops auditable enough for scientists to trust and steer mid-flight."
+        }
+      ]
+    },
+    "2612.03822": {
+      "arxivId": "2612.03822",
+      "generatedAt": "2026-12-07T14:55:00Z",
+      "topic": "Video & 3D",
+      "gist": "Inverse VFX maps text and reference clips to deterministic engine effect trees that compile natively in Unreal, Unity, and Godot.",
+      "builder": {
+        "code": "Open on GitHub (OpenDCAI/GameFactory-3A, 1.6k★)",
+        "scope": "Unreal, Unity & Godot effects scored on VFX-Bench",
+        "baseline": "100% UE compile rate; ~4× faster for frontier tree agents",
+        "catch": "Small tuned LLM still trails frontier agents"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Real-Time VFX",
+          "heading": "Can an LLM write editable Unreal & Unity effects instead of raw pixels?",
+          "metric": {
+            "value": "~4× faster",
+            "label": "Frontier tree agents match native coding agents in ~1/4 time (100% UE compile)"
+          },
+          "readTime": "3 min"
+        },
+        {
+          "type": "visual",
+          "tag": "Author Demo",
+          "heading": "Native Unreal Engine effects recovered from text and reference frames",
+          "mediaUrl": "https://cdn-uploads.huggingface.co/production/uploads/6671214c92412fd4640714eb/xfhJLizIovmgT_n0wDqta.mp4",
+          "mediaKind": "video",
+          "caption": "Recovered effect trees compile natively inside game engines so artists can tweak emitters, timing, and cameras directly."
+        },
+        {
+          "type": "bullets",
+          "tag": "Method",
+          "heading": "Turning VFX authoring into supervised tree synthesis",
+          "bullets": [
+            {
+              "lead": "Closed effect-tree DSL",
+              "text": "Grammar-constrained node trees compile cleanly into native Unreal, Unity, or Godot VFX."
+            },
+            {
+              "lead": "Render-in-the-loop data",
+              "text": "Recombines seed effects and renders paired clips to train open tree-writing LLMs."
+            },
+            {
+              "lead": "VFX-Bench checklists",
+              "text": "Judges final rendered engine videos fairly across tree generators and coding agents."
+            }
+          ]
+        },
+        {
+          "type": "compare",
+          "tag": "Pixels vs. Trees",
+          "heading": "Why game studios cannot ship raw video diffusion outputs",
+          "before": {
+            "label": "Video gen / raw C++",
+            "text": "Pixel videos are uneditable and LLM engine scripts fail silently across huge APIs."
+          },
+          "after": {
+            "label": "Inverse Effect Trees",
+            "text": "Deterministic closed-vocabulary executor guarantees 100% UE compilation with artist sliders."
+          }
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 2",
+          "heading": "Four-level effect tree schema compiled by the deterministic executor",
+          "mediaUrl": "https://arxiv.org/html/2612.03822v2/fig2.png",
+          "mediaKind": "image",
+          "caption": "Shared tree structure capturing subject, camera, screen layers, and particle emitters across engines."
+        },
+        {
+          "type": "catch",
+          "tag": "Limitations",
+          "heading": "Current capability boundaries",
+          "limitations": [
+            {
+              "lead": "Small-model gap",
+              "text": "Fine-tuning lifts open LLMs multi-fold, yet frontier coding agents remain far stronger."
+            },
+            {
+              "lead": "Vocabulary bounds",
+              "text": "Highly bespoke shaders outside the closed tree schema still need manual engine authoring."
+            }
+          ],
+          "whyItMatters": "Replaces fragile free-form engine scripting with compact verifiable trees that compile in real game engines."
+        }
+      ]
+    },
+    "2611.38824": {
+      "arxivId": "2611.38824",
+      "generatedAt": "2026-12-07T14:55:00Z",
+      "topic": "Robotics",
+      "gist": "InterMo interleaves both speakers' speech and motion history into a causal sequence, scoring 89.4/100 at 14.6 ms per step.",
+      "builder": {
+        "code": "Paper only (no repo linked)",
+        "scope": "1,614 h benchmark (5 datasets) & 2 live humanoid robots",
+        "baseline": "89.4/100 overall vs. 75.7 strongest baseline (14.6 ms/step)",
+        "catch": "Upper-body only; needs mixed-history training"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Interactive Motion",
+          "heading": "How can avatars gesture live across both speakers without drift?",
+          "metric": {
+            "value": "89.4 vs 75.7",
+            "label": "1,614 h monologue/dialogue benchmark (14.6 ms per 80 ms streaming step)"
+          },
+          "readTime": "2 min"
+        },
+        {
+          "type": "bullets",
+          "tag": "Streaming Architecture",
+          "heading": "Coherent turn-taking gestures in real time",
+          "bullets": [
+            {
+              "lead": "Time-aligned interleaving",
+              "text": "Feeds both participants' audio streams and motion history into shared causal attention."
+            },
+            {
+              "lead": "Mixed-history training",
+              "text": "Substitutes model predictions mid-training so streaming loops resist long pose drift."
+            },
+            {
+              "lead": "Sub-15 ms on 1 GPU",
+              "text": "Runs live on two physical humanoid robots zero-shot with natural listener stillness."
+            }
+          ]
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 1",
+          "heading": "Turn-taking accuracy and latency across the 1,614-hour corpus",
+          "mediaUrl": "https://arxiv.org/html/2611.38824v1/teaser.png",
+          "mediaKind": "image",
+          "caption": "InterMo stays coherent over long dialogues and matches ground-truth stillness when the partner takes a turn."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 2",
+          "heading": "Causal speech-motion interleaving generator",
+          "mediaUrl": "https://arxiv.org/html/2611.38824v1/intermo_method.png",
+          "mediaKind": "image",
+          "caption": "Temporal-depth generator predicts motion codes from both speech streams conditioned on speaking turns."
+        },
+        {
+          "type": "catch",
+          "tag": "Scope",
+          "heading": "What InterMo covers today",
+          "limitations": [
+            {
+              "lead": "Upper-body focus",
+              "text": "Targets interactive conversational torso and arm motion rather than lower-body locomotion."
+            },
+            {
+              "lead": "Error-exposure tuning",
+              "text": "Long-horizon stability relies on explicit two-pass mixed-history training regularization."
+            }
+          ],
+          "whyItMatters": "Gives embodied humanoids and avatars responsive listener/speaker body language fast enough for live conversation."
+        }
+      ]
+    },
+    "2611.38651": {
+      "arxivId": "2611.38651",
+      "generatedAt": "2026-12-07T14:55:00Z",
+      "topic": "Robotics",
+      "gist": "ExecHMR jointly learns video pose recovery and robot action transitions in one stage, lifting execution success to 86.0%.",
+      "builder": {
+        "code": "Paper only (physical humanoid tested)",
+        "scope": "3DPW, EMDB, RICH benchmarks & physical humanoid deployment",
+        "baseline": "86.0% success vs. GENMO (79.7%) & FlowHMR (76.3%)",
+        "catch": "Needs closed-loop sim tracking labels at train"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Humanoid Execution",
+          "heading": "Why do accurate video pose trackers still make humanoid robots fall?",
+          "metric": {
+            "value": "86.0%",
+            "label": "Robot execution success across 3DPW, EMDB & RICH vs. GENMO (79.7%)"
+          },
+          "readTime": "2 min"
+        },
+        {
+          "type": "bullets",
+          "tag": "Transition-Aware",
+          "heading": "Modeling pose accuracy and balance dynamics together",
+          "bullets": [
+            {
+              "lead": "Single-stage dual branch",
+              "text": "Pairs human pose recovery with inter-frame robot action residuals in one Transformer."
+            },
+            {
+              "lead": "Bidirectional alignment",
+              "text": "Alternates teacher guidance across human and robot branches at zero test-time cost."
+            },
+            {
+              "lead": "Fast-motion gains",
+              "text": "Leads all 6 baselines in success and camera error, deployed on a physical humanoid."
+            }
+          ]
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 1",
+          "heading": "Preventing humanoid falls during rapid video imitation",
+          "mediaUrl": "https://arxiv.org/html/2611.38651v1/figures/teaser/v1.jpg",
+          "mediaKind": "image",
+          "caption": "Visually accurate GENMO recovery falls under physics constraints, while transition-aware ExecHMR completes the move."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 2",
+          "heading": "Shared temporal Transformer with bidirectional kinematic alignment",
+          "mediaUrl": "https://arxiv.org/html/2611.38651v1/overview.png",
+          "mediaKind": "image",
+          "caption": "Closed-loop simulation controller commands supply transition labels alongside human pose datasets."
+        },
+        {
+          "type": "catch",
+          "tag": "Limitations",
+          "heading": "Training dependencies",
+          "limitations": [
+            {
+              "lead": "Sim controller labels",
+              "text": "Requires pre-recording closed-loop whole-body tracker commands on training clips."
+            },
+            {
+              "lead": "Embodiment-paired branch",
+              "text": "Action residual targets remain coupled to the specific simulated humanoid controller."
+            }
+          ],
+          "whyItMatters": "Replaces brittle post-hoc RL tuning by building physical balance straight into single-pass monocular video recovery."
+        }
+      ]
+    },
+    "2612.02298": {
+      "arxivId": "2612.02298",
+      "generatedAt": "2026-12-07T14:55:00Z",
+      "topic": "Agents",
+      "gist": "WebRelay synthesizes verifiable multi-site browser tasks; fine-tuning on 733 trajectories jumps Qwen-27B to 57.3%.",
+      "builder": {
+        "code": "Open on GitHub (ACE-Prism/WebRelay)",
+        "scope": "3,549 multi-site tasks & 100-host LH-LiveWeb suite",
+        "baseline": "14.7% → 57.3% strict live-web success on Qwen3.5-27B",
+        "catch": "Needs BrowseHarness; frontier ceiling is 70%"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Browser Agents",
+          "heading": "Why answer-only evals overstate live browser agent reliability by up to 33 pts",
+          "metric": {
+            "value": "14.7% → 57.3%",
+            "label": "Qwen3.5-27B strict live-web success from 733 verified WebRelay trajectories"
+          },
+          "readTime": "3 min"
+        },
+        {
+          "type": "bullets",
+          "tag": "Plan-First Synthesis",
+          "heading": "Catching parametric guessing on multi-site browser workflows",
+          "bullets": [
+            {
+              "lead": "517-site flow graph",
+              "text": "Locks cross-site hops and checkable tables before an LLM writes natural prompts."
+            },
+            {
+              "lead": "Three-layer grading",
+              "text": "Audits artifact, screenshot process, and answer provenance — exposing +18–33 pt mirage."
+            },
+            {
+              "lead": "733-run post-training",
+              "text": "Brings open 27B models up into frontier range and transfers across 3 web benchmarks."
+            }
+          ]
+        },
+        {
+          "type": "compare",
+          "tag": "Evaluation Integrity",
+          "heading": "Checking answers alone misses covert knowledge shortcuts",
+          "before": {
+            "label": "Answer-only grading",
+            "text": "Inflates frontier scores by 18–33 points when agents guess answers from parametric memory."
+          },
+          "after": {
+            "label": "BrowseHarness + LH-LiveWeb",
+            "text": "Grounding gates filter covert shortcuts and verify page provenance across 100 live hosts."
+          }
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 1",
+          "heading": "6-step single lookup vs. 50-step verifiable multi-site synthesis",
+          "mediaUrl": "https://arxiv.org/html/2612.02298v2/fg1.png",
+          "mediaKind": "image",
+          "caption": "Long-horizon LH-LiveWeb tasks aggregate snapshots across hosts into verified SQL tables and structured outputs."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 2",
+          "heading": "From typed 517-site information graph to grounded trajectories",
+          "mediaUrl": "https://arxiv.org/html/2612.02298v2/fg2.png",
+          "mediaKind": "image",
+          "caption": "Deterministic route planning fixes verifiable dependencies prior to phrasing and trajectory rollout."
+        },
+        {
+          "type": "catch",
+          "tag": "Boundaries",
+          "heading": "Live-web limits",
+          "limitations": [
+            {
+              "lead": "45–70% frontier ceiling",
+              "text": "Frontier models average only 56.7% strict success across multi-host evidence gathering."
+            },
+            {
+              "lead": "Live site drift",
+              "text": "Evaluations against 100 public hosts must rely on drift-tolerant keys as sites update."
+            }
+          ],
+          "whyItMatters": "Shows small open models reach frontier browser reliability when trained on strictly grounded multi-site traces."
         }
       ]
     }

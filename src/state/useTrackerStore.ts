@@ -132,7 +132,7 @@ export function useTrackerStore() {
     setTrendingLoading(true);
     setTrendingError('');
     try {
-      const [list, decks] = await Promise.all([fetchTrendingPapers(40), fetchCuratedDecks()]);
+      const [list, decks] = await Promise.all([fetchTrendingPapers(60), fetchCuratedDecks()]);
       setTrendingPapers(mergeCuratedDecks(list, decks));
     } catch (err) {
       setTrendingError(err instanceof Error ? err.message : 'Unable to fetch visual feed.');

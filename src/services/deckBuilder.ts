@@ -9,6 +9,7 @@ import type {
   TrendingPaper,
 } from '../types/paper';
 import { isVideoMediaUrl } from './trendingApi';
+import { stripLatex } from './paperSummary';
 
 export const ALLOWED_DECK_TOPICS = [
   'Agents',
@@ -279,6 +280,8 @@ export function getSlidePillLabel(slide: DeckSlide, _index: number): string {
 }
 
 export interface PaperBriefing {
+  shortTitle: string;
+  isCurated: boolean;
   hookHeadline: string;
   metric?: {
     value: string;
@@ -289,6 +292,12 @@ export interface PaperBriefing {
     lead: string;
     text: string;
   }>;
+  allBullets: Array<{
+    lead: string;
+    text: string;
+  }>;
+  approachSummary: string;
+  baselineSummary: string;
   compare?: {
     heading: string;
     before: { label: string; text: string };
@@ -315,12 +324,156 @@ export interface PaperBriefing {
   };
 }
 
+const SHORT_TITLE_STOPWORDS = new Set([
+  'a',
+  'an',
+  'the',
+  'of',
+  'in',
+  'on',
+  'for',
+  'to',
+  'and',
+  'with',
+  'via',
+  'by',
+  'from',
+  'as',
+  'at',
+]);
+
+export function trimAtWordBoundary(text: string, maxLen: number): string {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxLen) return clean;
+  const slice = clean.slice(0, Math.max(1, maxLen - 1));
+  const lastSpace = slice.lastIndexOf(' ');
+  let trimmed = (lastSpace >= Math.min(12, Math.floor(maxLen / 2)) ? slice.slice(0, lastSpace) : slice)
+    .replace(/[,:;.\-–—\s]+$/, '');
+  const words = trimmed.split(/\s+/).filter(Boolean);
+  while (words.length > 2 && SHORT_TITLE_STOPWORDS.has(words[words.length - 1].toLowerCase())) {
+    words.pop();
+  }
+  trimmed = words.join(' ').replace(/[,:;.\-–—\s]+$/, '');
+  return trimmed ? `${trimmed}…` : `${slice.trim()}…`;
+}
+
+export function getShortPaperName(title: string): string {
+  const clean = stripLatex(title).replace(/\s+/g, ' ').trim();
+  if (!clean) return 'Untitled';
+  const colonIdx = clean.indexOf(':');
+  if (colonIdx >= 2 && colonIdx <= 34) {
+    return clean.slice(0, colonIdx).trim();
+  }
+  if (clean.length <= 34) return clean;
+  return trimAtWordBoundary(clean, 34);
+}
+
+export function computeFeedSignalScore(
+  item: TrendingPaper,
+  briefing: Pick<PaperBriefing, 'isCurated' | 'visuals'>,
+): number {
+  const repoScore =
+    item.githubStars && item.githubStars > 0
+      ? Math.min(20, Math.log10(item.githubStars + 1) * 5)
+      : item.githubRepo
+        ? 3
+        : 0;
+  return (
+    item.upvotes * 2 +
+    (briefing.isCurated ? 14 : 0) +
+    (briefing.visuals.length > 0 ? 6 : 0) +
+    repoScore
+  );
+}
+
+function splitCleanSentences(text: string): string[] {
+  const clean = stripLatex(text);
+  if (!clean) return [];
+  return clean
+    .split(/(?<=[.!?])\s+(?=[A-Z0-9"“])/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 24);
+}
+
+function textOverlaps(a: string, b: string): boolean {
+  const normA = a.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  const normB = b.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!normA || !normB) return false;
+  if (normA === normB) return true;
+  if (normA.slice(0, 36) === normB.slice(0, 36)) return true;
+  const wordsA = new Set(normA.split(' ').filter((w) => w.length > 2));
+  const wordsB = new Set(normB.split(' ').filter((w) => w.length > 2));
+  if (wordsA.size === 0 || wordsB.size === 0) return false;
+  let shared = 0;
+  for (const w of wordsA) {
+    if (wordsB.has(w)) shared++;
+  }
+  return shared / Math.min(wordsA.size, wordsB.size) >= 0.72;
+}
+
+function stripFallbackBulletBoilerplate(text: string): string {
+  const stripped = text
+    .replace(
+      /^(?:in this (?:paper|work),?\s*)?(?:we\s+(?:propose|introduce|present)|this (?:paper|work)\s+(?:proposes|introduces|presents))\s+/i,
+      '',
+    )
+    .trim();
+  if (!stripped) return text.trim();
+  return stripped.charAt(0).toUpperCase() + stripped.slice(1);
+}
+
+function extractFallbackMetric(
+  abstract: string,
+  aiSummary?: string,
+): { value: string; label: string } | undefined {
+  const sentences = [...splitCleanSentences(aiSummary ?? ''), ...splitCleanSentences(abstract)];
+  for (const sentence of sentences) {
+    const multMatch = sentence.match(
+      /\b(\d+(?:\.\d+)?)\s*(?:×|x)\s+(faster|speedup|smaller|lower|higher|more|fewer|cheaper|compression)\b/i,
+    );
+    if (multMatch) {
+      const value = `${multMatch[1]}× ${multMatch[2].toLowerCase()}`;
+      const cleaned = stripFallbackBulletBoilerplate(sentence);
+      return { value, label: trimAtWordBoundary(cleaned, 65) };
+    }
+
+    const pctDeltaMatch = sentence.match(
+      /(?:\+|\b(?:by|up to)\s+)(\d+(?:\.\d+)?%)\s*(?:higher|lower|faster|better|accuracy|success|gain|improvement|reduction|points?|pts)?\b/i,
+    );
+    if (pctDeltaMatch && /\b(outperform|improv|achiev|reduc|gain|faster|lower|higher|beats?)\b/i.test(sentence)) {
+      const value = `+${pctDeltaMatch[1]}`;
+      const cleaned = stripFallbackBulletBoilerplate(sentence);
+      return { value, label: trimAtWordBoundary(cleaned, 65) };
+    }
+
+    const rangeMatch = sentence.match(
+      /\b(\d+(?:\.\d+)?%)\s*(?:to|→)\s*(\d+(?:\.\d+)?%)\b/,
+    );
+    if (rangeMatch) {
+      const value = `${rangeMatch[1]} → ${rangeMatch[2]}`;
+      const cleaned = stripFallbackBulletBoilerplate(sentence);
+      return { value, label: trimAtWordBoundary(cleaned, 65) };
+    }
+
+    const accMatch = sentence.match(
+      /\b(\d+(?:\.\d+)?%)\s+(accuracy|success(?:\s+rate)?|pass\s+rate|reduction)\b/i,
+    );
+    if (accMatch) {
+      const value = accMatch[1];
+      const cleaned = stripFallbackBulletBoilerplate(sentence);
+      return { value, label: trimAtWordBoundary(cleaned, 65) };
+    }
+  }
+  return undefined;
+}
+
 function formatCompactStars(n: number): string {
   if (n >= 1000) return `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k`;
   return String(n);
 }
 
 export function extractPaperBriefing(item: TrendingPaper): PaperBriefing {
+  const isCurated = Boolean(item.deck);
   const deck = item.deck ?? buildFallbackDeck(item);
 
   const coverSlide = deck.slides.find(
@@ -336,24 +489,36 @@ export function extractPaperBriefing(item: TrendingPaper): PaperBriefing {
     (s): s is DeckCatchSlide => s.type === 'catch',
   );
 
+  const shortTitle = getShortPaperName(item.title);
   const hookHeadline = coverSlide?.heading.trim() || item.title;
-  const metric = coverSlide?.metric;
+  const metric =
+    coverSlide?.metric ?? (!isCurated ? extractFallbackMetric(item.abstract, item.aiSummary) : undefined);
   const gist = deck.gist.trim() || item.aiSummary?.trim() || item.title;
 
-  let glanceBullets: Array<{ lead: string; text: string }> = [];
+  let rawBullets: Array<{ lead: string; text: string }> = [];
   if (bulletsSlide && bulletsSlide.bullets.length > 0) {
-    glanceBullets = bulletsSlide.bullets.slice(0, 3);
+    rawBullets = bulletsSlide.bullets;
   } else if (compareSlide) {
-    glanceBullets = [
+    rawBullets = [
       { lead: compareSlide.before.label, text: compareSlide.before.text },
       { lead: compareSlide.after.label, text: compareSlide.after.text },
     ];
   } else {
-    glanceBullets = item.bullets.slice(0, 3).map((b) => ({
+    rawBullets = item.bullets.map((b) => ({
       lead: b.label,
       text: b.text,
     }));
   }
+
+  const normalizedBullets = isCurated
+    ? rawBullets.map((b) => ({ lead: b.lead.trim(), text: b.text.trim() }))
+    : rawBullets.map((b) => ({
+        lead: b.lead.trim(),
+        text: trimAtWordBoundary(stripFallbackBulletBoilerplate(b.text), 108),
+      }));
+
+  const glanceBullets = normalizedBullets.slice(0, 3);
+  const allBullets = normalizedBullets;
 
   // Collect clean visuals from deck.slides + any unused author mediaUrls (videos first, NEVER thumbnailUrl)
   const rawVisuals: DeckVisualSlide[] = [];
@@ -395,7 +560,7 @@ export function extractPaperBriefing(item: TrendingPaper): PaperBriefing {
   }));
 
   const limitations = catchSlide?.limitations ?? [];
-  const whyItMatters = catchSlide?.whyItMatters || gist;
+  const abstractSentences = splitCleanSentences(item.abstract);
 
   const customBuilder = item.deck?.builder;
   const code =
@@ -410,11 +575,65 @@ export function extractPaperBriefing(item: TrendingPaper): PaperBriefing {
     customBuilder?.scope?.trim() ||
     (item.orgName ? `${item.orgName} · ${item.topic}` : item.topic);
 
-  const baseline =
+  let baselineSummary = '';
+  if (customBuilder?.baseline?.trim()) {
+    baselineSummary = customBuilder.baseline.trim();
+  } else if (compareSlide) {
+    baselineSummary = `${compareSlide.before.label}: ${compareSlide.before.text}`;
+  } else {
+    const evalCandidate = abstractSentences.find(
+      (s) =>
+        /\b(baseline|outperform|achiev|benchmark|evaluat|compar|state-of-the-art|sota|versus|vs\.|exceed|surpass)\b/i.test(
+          s,
+        ) &&
+        !textOverlaps(s, gist) &&
+        !(metric && textOverlaps(s, metric.label)) &&
+        !(glanceBullets[0] && textOverlaps(s, glanceBullets[0].text)),
+    );
+    baselineSummary = evalCandidate
+      ? trimAtWordBoundary(stripFallbackBulletBoilerplate(evalCandidate), 115)
+      : 'See abstract & PDF for baseline metrics';
+  }
+
+  let approachSummary = '';
+  if (compareSlide) {
+    approachSummary = `${compareSlide.after.label}: ${compareSlide.after.text}`;
+  } else if (glanceBullets[1] && !textOverlaps(glanceBullets[1].text, gist)) {
+    approachSummary = `${glanceBullets[1].lead}: ${glanceBullets[1].text}`;
+  } else if (glanceBullets[0] && !textOverlaps(glanceBullets[0].text, gist)) {
+    approachSummary = `${glanceBullets[0].lead}: ${glanceBullets[0].text}`;
+  } else if (glanceBullets[1]) {
+    approachSummary = `${glanceBullets[1].lead}: ${glanceBullets[1].text}`;
+  } else if (glanceBullets[0]) {
+    approachSummary = `${glanceBullets[0].lead}: ${glanceBullets[0].text}`;
+  } else {
+    approachSummary = gist;
+  }
+
+  let whyItMatters = catchSlide?.whyItMatters?.trim() || '';
+  if (!whyItMatters && !isCurated) {
+    const impactCandidates = [
+      ...abstractSentences.slice(-2).reverse(),
+      ...abstractSentences.filter((s) =>
+        /\b(unlock|practi|enabl|general|limit|bottleneck|future|toward|conclud|suggest|demons)\b/i.test(
+          s,
+        ),
+      ),
+    ];
+    const distinctImpact = impactCandidates.find(
+      (s) =>
+        !textOverlaps(s, gist) &&
+        !textOverlaps(s, baselineSummary) &&
+        !(glanceBullets[0] && textOverlaps(s, glanceBullets[0].text)),
+    );
+    whyItMatters = distinctImpact ? trimAtWordBoundary(distinctImpact, 125) : '';
+  }
+
+  const builderBaseline =
     customBuilder?.baseline?.trim() ||
     (metric
       ? `${metric.value} — ${metric.label}`
-      : compareSlide?.takeaway?.trim() || gist);
+      : compareSlide?.takeaway?.trim() || baselineSummary);
 
   const mainCatch =
     customBuilder?.catch?.trim() ||
@@ -422,10 +641,15 @@ export function extractPaperBriefing(item: TrendingPaper): PaperBriefing {
     'Preprint — independent reproduction pending';
 
   return {
+    shortTitle,
+    isCurated,
     hookHeadline,
     metric,
     gist,
     glanceBullets,
+    allBullets,
+    approachSummary,
+    baselineSummary,
     compare: compareSlide
       ? {
           heading: compareSlide.heading,
@@ -440,7 +664,7 @@ export function extractPaperBriefing(item: TrendingPaper): PaperBriefing {
     builder: {
       code,
       scope,
-      baseline,
+      baseline: builderBaseline,
       catch: mainCatch,
     },
   };

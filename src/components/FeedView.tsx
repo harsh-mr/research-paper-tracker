@@ -28,7 +28,11 @@ import {
   type TrendingPaper,
 } from '../types/paper';
 import type { AddPaperOptions } from '../state/useTrackerStore';
-import { extractPaperBriefing, type PaperBriefing } from '../services/deckBuilder';
+import {
+  computeFeedSignalScore,
+  extractPaperBriefing,
+  type PaperBriefing,
+} from '../services/deckBuilder';
 
 export interface FeedViewProps {
   items: TrendingPaper[];
@@ -190,6 +194,7 @@ export function FeedView({
   const [brokenImages, setBrokenImages] = useState<Set<string>>(() => new Set());
 
   const cardRefs = useRef<Map<string, HTMLElement>>(new Map());
+  const keyboardScrollUntilRef = useRef<number>(0);
 
   const savedPaperByArxiv = useMemo(() => {
     const map = new Map<string, Paper>();
@@ -230,7 +235,7 @@ export function FeedView({
   const visibleTracks = useMemo(
     () =>
       TRACK_ORDER.filter(
-        (t) => t === 'All' || (t !== 'AI Research' && (trackCounts.get(t) ?? 0) > 0) || (t === 'AI Research' && (trackCounts.get(t) ?? 0) > 0),
+        (t) => t === 'All' || (trackCounts.get(t) ?? 0) > 0,
       ),
     [trackCounts],
   );
@@ -245,7 +250,7 @@ export function FeedView({
       if (target.length > 0) return target;
     }
 
-    let list = items.filter((item) => {
+    const list = items.filter((item) => {
       if (activeTrack !== 'All' && item.topic !== activeTrack) return false;
       const briefing = briefingsById.get(item.arxivId);
       if (feedMode === 'demos' && (!briefing || briefing.visuals.length === 0)) {
@@ -262,18 +267,27 @@ export function FeedView({
         (item.orgName ?? '').toLowerCase().includes(q) ||
         item.authors.some((a) => a.toLowerCase().includes(q)) ||
         item.aiKeywords.some((k) => k.toLowerCase().includes(q)) ||
+        (briefing?.shortTitle.toLowerCase().includes(q) ?? false) ||
         (briefing?.hookHeadline.toLowerCase().includes(q) ?? false) ||
         (briefing?.gist.toLowerCase().includes(q) ?? false)
       );
     });
 
     if (feedMode === 'latest') {
-      list = [...list].sort(
+      return [...list].sort(
         (a, b) => b.publishedDate.localeCompare(a.publishedDate) || b.upvotes - a.upvotes,
       );
     }
 
-    return list;
+    return [...list].sort((a, b) => {
+      const aBrief = briefingsById.get(a.arxivId)!;
+      const bBrief = briefingsById.get(b.arxivId)!;
+      return (
+        computeFeedSignalScore(b, bBrief) - computeFeedSignalScore(a, aBrief) ||
+        b.upvotes - a.upvotes ||
+        b.publishedDate.localeCompare(a.publishedDate)
+      );
+    });
   }, [items, briefingsById, activeTrack, feedMode, searchQuery, focusedArxivId]);
 
   useEffect(() => {
@@ -282,26 +296,92 @@ export function FeedView({
     );
   }, [visibleItems.length]);
 
-  // Curated SOTA Head-to-Head matchups built automatically from loaded feed
+  // Lightweight scroll-spy to keep depth counter and active focus ring synced with user scroll
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined' || visibleItems.length === 0) return;
+
+    const indexById = new Map<string, number>();
+    visibleItems.forEach((item, idx) => {
+      indexById.set(item.arxivId, idx);
+    });
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (Date.now() < keyboardScrollUntilRef.current) return;
+        let bestIdx = -1;
+        let bestRatio = -1;
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const id = (entry.target as HTMLElement).dataset.arxivId;
+          if (!id) continue;
+          const idx = indexById.get(id);
+          if (idx !== undefined && entry.intersectionRatio > bestRatio) {
+            bestRatio = entry.intersectionRatio;
+            bestIdx = idx;
+          }
+        }
+        if (bestIdx >= 0) {
+          setFocusedIndex(bestIdx);
+        }
+      },
+      {
+        rootMargin: '-28% 0px -48% 0px',
+        threshold: 0.1,
+      },
+    );
+
+    for (const item of visibleItems) {
+      const el = cardRefs.current.get(item.arxivId);
+      if (el) observer.observe(el);
+    }
+
+    return () => observer.disconnect();
+  }, [visibleItems]);
+
+  // Curated SOTA Head-to-Head matchups sorted by combined signal score
   const smartMatchups = useMemo(() => {
-    const byTopic = new Map<string, TrendingPaper[]>();
+    const byTopic = new Map<string, Array<{ item: TrendingPaper; score: number }>>();
     for (const item of items) {
+      const brief = briefingsById.get(item.arxivId);
+      const score = brief ? computeFeedSignalScore(item, brief) : item.upvotes * 2;
       const arr = byTopic.get(item.topic) ?? [];
-      arr.push(item);
+      arr.push({ item, score });
       byTopic.set(item.topic, arr);
     }
-    const pairs: Array<{ topic: string; a: TrendingPaper; b: TrendingPaper }> = [];
+
+    const candidates: Array<{ topic: string; a: TrendingPaper; b: TrendingPaper; pairScore: number }> = [];
     for (const [topic, group] of byTopic.entries()) {
-      if (group.length >= 2) {
-        pairs.push({ topic, a: group[0], b: group[1] });
-      }
-      if (pairs.length >= 3) break;
+      if (group.length < 2) continue;
+      group.sort((x, y) => y.score - x.score || y.item.upvotes - x.item.upvotes);
+      const first = group[0];
+      const second = group[1];
+      const signalBonus =
+        (first.item.deck ? 100 : 0) +
+        (second.item.deck ? 100 : 0) +
+        (first.item.upvotes > 0 && second.item.upvotes > 0 ? 50 : 0);
+      candidates.push({
+        topic,
+        a: first.item,
+        b: second.item,
+        pairScore: signalBonus + first.score + second.score,
+      });
     }
+
+    candidates.sort((x, y) => y.pairScore - x.pairScore);
+    const pairs = candidates.slice(0, 3).map(({ topic, a, b }) => ({ topic, a, b }));
+
     if (pairs.length === 0 && items.length >= 2) {
-      pairs.push({ topic: 'Top Ranked', a: items[0], b: items[1] });
+      const top = [...items].sort((x, y) => {
+        const xb = briefingsById.get(x.arxivId);
+        const yb = briefingsById.get(y.arxivId);
+        const xs = xb ? computeFeedSignalScore(x, xb) : x.upvotes;
+        const ys = yb ? computeFeedSignalScore(y, yb) : y.upvotes;
+        return ys - xs;
+      });
+      pairs.push({ topic: 'Top Ranked', a: top[0], b: top[1] });
     }
     return pairs;
-  }, [items]);
+  }, [items, briefingsById]);
 
   const deeperItem = deeperArxivId ? itemById.get(deeperArxivId) ?? null : null;
   const deeperBriefing = deeperItem ? briefingsById.get(deeperItem.arxivId) ?? null : null;
@@ -400,6 +480,7 @@ export function FeedView({
       if (e.key === 'j') {
         e.preventDefault();
         const nextIdx = Math.min(focusedIndex + 1, visibleItems.length - 1);
+        keyboardScrollUntilRef.current = Date.now() + 450;
         setFocusedIndex(nextIdx);
         const nextItem = visibleItems[nextIdx];
         if (nextItem) {
@@ -410,6 +491,7 @@ export function FeedView({
       } else if (e.key === 'k') {
         e.preventDefault();
         const prevIdx = Math.max(focusedIndex - 1, 0);
+        keyboardScrollUntilRef.current = Date.now() + 450;
         setFocusedIndex(prevIdx);
         const prevItem = visibleItems[prevIdx];
         if (prevItem) {
@@ -530,7 +612,7 @@ export function FeedView({
               title="Refresh trending papers"
             >
               <RefreshCw size={13} className={loading ? 'spin-icon' : undefined} />
-              <span>Refresh</span>
+              <span className="feed-refresh-label">Refresh</span>
             </button>
           </div>
         </div>
@@ -629,10 +711,15 @@ export function FeedView({
               0,
               briefing.visuals.length - (heroVisual ? 1 : 0),
             );
+            const showPaperTag =
+              briefing.isCurated &&
+              !briefing.hookHeadline.toLowerCase().includes(briefing.shortTitle.toLowerCase());
+            const cardBulletLimit = heroVisual ? 2 : 3;
 
             return (
               <article
                 key={item.arxivId}
+                data-arxiv-id={item.arxivId}
                 ref={(el) => {
                   if (el) cardRefs.current.set(item.arxivId, el);
                   else cardRefs.current.delete(item.arxivId);
@@ -643,13 +730,21 @@ export function FeedView({
                 {/* Single-line clean editorial masthead */}
                 <header className="glance-masthead">
                   <div className="glance-meta-line">
-                    <span className="glance-creator">{creator}</span>
-                    <span className="glance-sep">·</span>
+                    {showPaperTag && (
+                      <>
+                        <span className="glance-paper-tag">{briefing.shortTitle}</span>
+                        <span className="glance-sep">·</span>
+                      </>
+                    )}
                     <span className="glance-topic">{item.topic}</span>
                     <span className="glance-sep">·</span>
-                    <span>{formatShortDate(item.publishedDate)}</span>
+                    <span className="glance-creator">{creator}</span>
                     <span className="glance-sep">·</span>
-                    <span className="glance-arxiv">arXiv:{item.arxivId}</span>
+                    <span>{formatShortDate(item.publishedDate)}</span>
+                    <span className="glance-arxiv-meta">
+                      <span className="glance-sep">·</span>
+                      <span className="glance-arxiv">arXiv:{item.arxivId}</span>
+                    </span>
                   </div>
 
                   <div className="glance-top-actions">
@@ -679,12 +774,17 @@ export function FeedView({
                       }}
                     >
                       <ArrowLeftRight size={12} />
-                      <span>{isCompared ? 'Comparing' : 'Compare'}</span>
+                      <span className="glance-compare-label">
+                        {isCompared ? 'Comparing' : 'Compare'}
+                      </span>
+                      <span className="glance-compare-short" aria-hidden="true">
+                        {isCompared ? '✓' : 'vs'}
+                      </span>
                     </button>
                   </div>
                 </header>
 
-                {/* Bold hook headline (no stacked uppercase eyebrow above it) */}
+                {/* Bold hook headline */}
                 <h2 className="glance-headline">
                   <button
                     type="button"
@@ -698,17 +798,17 @@ export function FeedView({
                   </button>
                 </h2>
 
-                {/* Naked benchmark / claim line */}
+                {/* Naked benchmark / curated payoff line (no duplicate thesis paragraph on uncurated cards) */}
                 {briefing.metric ? (
                   <p className="glance-metric">
                     <strong className="glance-metric-value">{briefing.metric.value}</strong>
                     <span className="glance-metric-label">{briefing.metric.label}</span>
                   </p>
-                ) : (
+                ) : briefing.isCurated ? (
                   <p className="glance-gist">{briefing.gist}</p>
-                )}
+                ) : null}
 
-                {/* Exhibition-grade hero visual (videos play in view; SVG/images sit on matte white plate) */}
+                {/* Compact Exhibition Hero Visual (videos auto-play in view; SVG/images sit on matte white plate) */}
                 {heroVisual && (
                   <div className="glance-visual-wrap">
                     {heroVisual.mediaKind === 'video' ? (
@@ -740,12 +840,25 @@ export function FeedView({
                         <span className="exhibition-zoom-hint">{heroVisual.tag}</span>
                       </button>
                     )}
+                    {extraVisualCount > 0 && (
+                      <button
+                        type="button"
+                        className="exhibition-more-pill"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openDeeperDrawer(item.arxivId, 'visuals');
+                        }}
+                        title="Open all figures and demos"
+                      >
+                        +{extraVisualCount} more
+                      </button>
+                    )}
                   </div>
                 )}
 
-                {/* 2-3 Unboxed Hairline Bullets */}
+                {/* Adaptive 2–3 Unboxed Hairline Bullets (2 when visual present, 3 text-only) */}
                 <ul className="glance-bullets">
-                  {briefing.glanceBullets.slice(0, 3).map((b, bIdx) => (
+                  {briefing.glanceBullets.slice(0, cardBulletLimit).map((b, bIdx) => (
                     <li key={bIdx} className="glance-bullet-row">
                       <span className="glance-bullet-num">0{bIdx + 1}</span>
                       <div className="glance-bullet-copy">
@@ -755,23 +868,36 @@ export function FeedView({
                   ))}
                 </ul>
 
-                {/* Single-line Builder Reality & extra visual indicator */}
+                {/* Single-line Catch & Instant Utility Cues */}
                 <div className="glance-builder-line">
-                  <span className="glance-builder-text">
-                    {briefing.builder.code} · {briefing.builder.catch}
+                  <span className="glance-builder-text" title={briefing.builder.catch}>
+                    Catch: {briefing.builder.catch}
                   </span>
-                  {extraVisualCount > 0 && (
-                    <button
-                      type="button"
-                      className="glance-more-visuals"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        openDeeperDrawer(item.arxivId, 'visuals');
-                      }}
-                    >
-                      +{extraVisualCount} {extraVisualCount === 1 ? 'visual' : 'visuals'}
-                    </button>
-                  )}
+                  <div className="glance-builder-cues">
+                    {item.githubRepo && (
+                      <a
+                        href={item.githubRepo}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="glance-cue-link"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        Open Code
+                      </a>
+                    )}
+                    {extraVisualCount > 0 && (
+                      <button
+                        type="button"
+                        className="glance-more-visuals"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openDeeperDrawer(item.arxivId, 'visuals');
+                        }}
+                      >
+                        Visuals ({briefing.visuals.length})
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {/* Bottom Action Bar */}
@@ -864,9 +990,9 @@ export function FeedView({
                 >
                   <span className="rail-matchup-topic">{pair.topic}</span>
                   <span className="rail-matchup-titles">
-                    {(briefingsById.get(pair.a.arxivId)?.hookHeadline ?? pair.a.title).slice(0, 42)}
+                    {briefingsById.get(pair.a.arxivId)?.shortTitle ?? pair.a.title}
                     {' vs '}
-                    {(briefingsById.get(pair.b.arxivId)?.hookHeadline ?? pair.b.title).slice(0, 42)}
+                    {briefingsById.get(pair.b.arxivId)?.shortTitle ?? pair.b.title}
                   </span>
                 </button>
               ))}
@@ -916,9 +1042,16 @@ export function FeedView({
           </div>
 
           <div className="rail-section rail-section--quiet">
-            <div className="rail-section-head">
-              <Sparkles size={14} />
-              <h3>Scroll Keys</h3>
+            <div className="rail-section-head rail-section-head--split">
+              <div className="rail-section-title-group">
+                <Sparkles size={14} />
+                <h3>Scroll Keys</h3>
+              </div>
+              {visibleItems.length > 0 && (
+                <span className="rail-depth-count" aria-label="Feed scroll depth">
+                  {focusedIndex + 1} / {visibleItems.length}
+                </span>
+              )}
             </div>
             <div className="rail-kbd-grid">
               <span><kbd>j</kbd> / <kbd>k</kbd> next / prev</span>
@@ -938,7 +1071,7 @@ export function FeedView({
             <ArrowLeftRight size={15} />
             <span>
               <strong>1/2 staged:</strong>{' '}
-              {(compareBriefA?.hookHeadline ?? compareItemA.title).slice(0, 64)}
+              {compareBriefA?.shortTitle ?? compareItemA.title}
             </span>
           </div>
           <div className="compare-dock-actions">
@@ -1044,20 +1177,16 @@ export function FeedView({
                     </td>
                   </tr>
                   <tr>
-                    <th>Approach</th>
+                    <th>Core Approach</th>
                     <td>
                       {compareBriefA.compare
                         ? `${compareBriefA.compare.after.label}: ${compareBriefA.compare.after.text}`
-                        : compareBriefA.glanceBullets[0]
-                          ? `${compareBriefA.glanceBullets[0].lead}: ${compareBriefA.glanceBullets[0].text}`
-                          : compareBriefA.gist}
+                        : compareBriefA.approachSummary}
                     </td>
                     <td>
                       {compareBriefB.compare
                         ? `${compareBriefB.compare.after.label}: ${compareBriefB.compare.after.text}`
-                        : compareBriefB.glanceBullets[0]
-                          ? `${compareBriefB.glanceBullets[0].lead}: ${compareBriefB.glanceBullets[0].text}`
-                          : compareBriefB.gist}
+                        : compareBriefB.approachSummary}
                     </td>
                   </tr>
                   <tr>
@@ -1065,12 +1194,12 @@ export function FeedView({
                     <td>
                       {compareBriefA.compare
                         ? `${compareBriefA.compare.before.label}: ${compareBriefA.compare.before.text}`
-                        : compareBriefA.builder.baseline}
+                        : compareBriefA.baselineSummary}
                     </td>
                     <td>
                       {compareBriefB.compare
                         ? `${compareBriefB.compare.before.label}: ${compareBriefB.compare.before.text}`
-                        : compareBriefB.builder.baseline}
+                        : compareBriefB.baselineSummary}
                     </td>
                   </tr>
                   <tr>
@@ -1231,7 +1360,10 @@ export function FeedView({
 
             <div className="deeper-drawer-title-block">
               <h2>{deeperItem.title}</h2>
-              <p className="deeper-drawer-hook">{deeperBriefing.hookHeadline}</p>
+              {deeperBriefing.hookHeadline.trim().toLowerCase() !==
+                deeperItem.title.trim().toLowerCase() && (
+                <p className="deeper-drawer-hook">{deeperBriefing.hookHeadline}</p>
+              )}
 
               <div className="deeper-quick-links">
                 <a
@@ -1334,6 +1466,22 @@ export function FeedView({
                     </div>
                   </div>
 
+                  {deeperBriefing.allBullets.length > 0 && (
+                    <section className="deeper-block">
+                      <h3>Key Takeaways</h3>
+                      <ul className="glance-bullets">
+                        {deeperBriefing.allBullets.map((b, i) => (
+                          <li key={i} className="glance-bullet-row">
+                            <span className="glance-bullet-num">0{i + 1}</span>
+                            <div className="glance-bullet-copy">
+                              <strong>{b.lead}</strong> <span>{b.text}</span>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  )}
+
                   {deeperBriefing.compare && (
                     <section className="deeper-block">
                       <h3>{deeperBriefing.compare.heading}</h3>
@@ -1373,10 +1521,14 @@ export function FeedView({
                     </section>
                   )}
 
-                  <section className="deeper-block">
-                    <h3>Why It Matters</h3>
-                    <p className="deeper-prose">{deeperBriefing.whyItMatters}</p>
-                  </section>
+                  {deeperBriefing.whyItMatters &&
+                    deeperBriefing.whyItMatters.trim().toLowerCase() !==
+                      deeperBriefing.builder.baseline.trim().toLowerCase() && (
+                      <section className="deeper-block">
+                        <h3>Why It Matters</h3>
+                        <p className="deeper-prose">{deeperBriefing.whyItMatters}</p>
+                      </section>
+                    )}
                 </div>
               )}
 

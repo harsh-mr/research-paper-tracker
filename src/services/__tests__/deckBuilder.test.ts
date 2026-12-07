@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { TrendingPaper } from '../../types/paper';
 import {
   buildFallbackDeck,
+  computeFeedSignalScore,
   extractPaperBriefing,
+  getShortPaperName,
   getSlidePillLabel,
   parseDailyDecksResponse,
 } from '../deckBuilder';
@@ -177,13 +179,93 @@ describe('deckBuilder', () => {
       }),
     );
 
+    expect(briefing.shortTitle).toBe('Sample Visual Paper');
+    expect(briefing.isCurated).toBe(true);
     expect(briefing.hookHeadline).toContain('full company workday');
     expect(briefing.metric?.value).toBe('69.6%');
     expect(briefing.glanceBullets).toHaveLength(2);
+    expect(briefing.allBullets).toHaveLength(2);
     expect(briefing.visuals[0].mediaKind).toBe('video');
     expect(briefing.visuals[1].mediaKind).toBe('image');
     expect(briefing.builder.code).toBe('Open on GitHub (1.2k★)');
     expect(briefing.builder.catch).toBe('Scripted colleagues');
     expect(JSON.stringify(briefing)).not.toContain('cdn-thumbnails.huggingface.co');
+  });
+
+  it('produces clean word-boundary short paper names without mid-word cuts', () => {
+    expect(
+      getShortPaperName('Learned Behavior as Ambient Authority: Confining Cross-Context Drift'),
+    ).toBe('Learned Behavior as Ambient…');
+    expect(
+      getShortPaperName('ORGWorld: Benchmarking AI Agents as Collaborative Coworkers'),
+    ).toBe('ORGWorld');
+    expect(
+      getShortPaperName('Suspicion of the user outlasts a refused jailbreak through context switches'),
+    ).toBe('Suspicion of the user outlasts…');
+  });
+
+  it('ranks curated, visual, and high-upvote papers ahead of 0-upvote uncurated items', () => {
+    const curatedDeck = parseDailyDecksResponse(SAMPLE_CURATED)['2612.04464'];
+    const curatedItem = makeTrendingStub({
+      arxivId: '2612.04464',
+      upvotes: 75,
+      githubRepo: 'https://github.com/SecondAct-AI/ORGWorld',
+      githubStars: 4,
+      mediaUrls: ['https://cdn-uploads.huggingface.co/demo.mp4'],
+      deck: curatedDeck,
+    });
+    const uncuratedZero = makeTrendingStub({
+      arxivId: '2612.07857',
+      upvotes: 0,
+      mediaUrls: [],
+      deck: undefined,
+    });
+
+    const curatedScore = computeFeedSignalScore(
+      curatedItem,
+      extractPaperBriefing(curatedItem),
+    );
+    const uncuratedScore = computeFeedSignalScore(
+      uncuratedZero,
+      extractPaperBriefing(uncuratedZero),
+    );
+    expect(curatedScore).toBeGreaterThan(uncuratedScore);
+  });
+
+  it('keeps fallback approachSummary, baselineSummary, and whyItMatters distinct from gist', () => {
+    const fallbackItem = makeTrendingStub({
+      title: 'Test Fallback System: Efficient Decoding',
+      abstract:
+        'We introduce a streaming scheduler for long contexts. Compared against vLLM baselines, it achieves 2.4x faster decoding on long prompts. This lets consumer GPUs serve million-token sessions interactively.',
+      aiSummary: 'A streaming scheduler accelerates long-context LLM decoding without extra memory.',
+      bullets: [
+        {
+          kind: 'what',
+          label: 'What',
+          text: 'We introduce a streaming scheduler that accelerates long-context LLM decoding.',
+        },
+        {
+          kind: 'how',
+          label: 'How',
+          text: 'Pre-fetches sparse key blocks two layers early to avoid GPU memory stalls.',
+        },
+        {
+          kind: 'signal',
+          label: 'Signal',
+          text: '12 community upvotes.',
+        },
+      ],
+    });
+
+    const briefing = extractPaperBriefing(fallbackItem);
+    expect(briefing.isCurated).toBe(false);
+    expect(briefing.metric?.value).toBe('2.4× faster');
+    expect(briefing.approachSummary).not.toBe(briefing.gist);
+    expect(briefing.baselineSummary).not.toBe(briefing.gist);
+    expect(briefing.baselineSummary).not.toBe(
+      `${briefing.metric?.value} — ${briefing.metric?.label}`,
+    );
+    expect(briefing.whyItMatters).not.toBe(briefing.gist);
+    expect(briefing.glanceBullets[0].text).not.toMatch(/^We introduce /i);
   });
 });

@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const HF_ENDPOINT = 'https://huggingface.co/api/daily_papers?limit=40';
+const HF_ENDPOINT = 'https://huggingface.co/api/daily_papers?limit=60';
 const SUPPORTED_MEDIA_RE = /\.(mp4|webm|png|jpe?g|webp|gif)(\?.*)?$/i;
 const VALID_IMAGE_MIME_RE = /^image\/(png|jpe?g|webp|gif|svg\+xml)\b/i;
 
