@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   ArrowLeftRight,
   ArrowUp,
@@ -15,16 +15,15 @@ import {
   FileText,
   Flame,
   Layers,
-  Play,
+  Layers2,
   Radar,
   RefreshCw,
   Send,
   SlidersHorizontal,
+  Rows3,
   Sparkles,
-  Volume2,
-  VolumeX,
+  Star,
   X,
-  ZoomIn,
 } from 'lucide-react';
 import {
   STATUS_LABELS,
@@ -38,6 +37,10 @@ import {
   type TrendingPaper,
 } from '../types/paper';
 import type { AddPaperOptions } from '../state/useTrackerStore';
+import {
+  normalizeCanonicalArxivId,
+  type PaperCommunityCounts,
+} from '../services/votesApi';
 import { createDefaultTasteProfile } from '../data/seedData';
 import {
   buildCarouselSlides,
@@ -56,9 +59,36 @@ import {
   getTopLearnedInterests,
   rankForYouFeed,
 } from '../services/feedRanker';
-import { DeckCoverArt } from './DeckCoverArt';
+import {
+  SWIPE_BATCH_SIZE,
+  SWIPE_PINNED_HEAD,
+  SWIPE_RERANK_EVERY,
+  SWIPE_RERANK_NOTICE_MIN_LEFT,
+  buildSwipeDeck,
+  loadFeedViewMode,
+  loadPassedIds,
+  loadSwipeHintSeen,
+  saveFeedViewMode,
+  savePassedIds,
+  saveSwipeHintSeen,
+  sliceSwipeBatch,
+  type FeedViewMode,
+  type SwipeDecision,
+  type SwipeDecisionKind,
+} from '../services/swipeDeck';
 import { DeckResultsTable } from './DeckResultsTable';
 import { EquationMath } from './EquationMath';
+import { CarouselVideo, PaperSlide } from './PaperSlide';
+import type { SwipeSessionStats } from './SwipeDeck';
+
+// Only people who open Swipe mode download the card stack.
+const SwipeDeck = lazy(() => import('./SwipeDeck').then((m) => ({ default: m.SwipeDeck })));
+import {
+  formatCompactStars,
+  formatRelativeAge,
+  formatShortDate,
+  getMonogram,
+} from './feedFormat';
 
 const POSITIVE_TASTE_SIGNALS = new Set<TasteSignalKind>([
   'save',
@@ -69,6 +99,7 @@ const POSITIVE_TASTE_SIGNALS = new Set<TasteSignalKind>([
   'upvote',
   'brief',
   'visual_swipe',
+  'must_read',
 ]);
 
 export interface FeedViewProps {
@@ -81,6 +112,8 @@ export interface FeedViewProps {
   tasteProfile?: TasteProfile;
   savedArxivSet: Set<string>;
   likedSet: Set<string>;
+  communityCounts?: Record<string, PaperCommunityCounts>;
+  communityVotesEnabled?: boolean;
   unreadRadarCount?: number;
   totalPapersCount?: number;
   statusCounts?: Record<ReadingStatus, number>;
@@ -92,13 +125,18 @@ export interface FeedViewProps {
   onSaveItem: (
     item: TrendingPaper,
     options?: AddPaperOptions,
+    behavior?: { silent?: boolean },
   ) => { paper: Paper; duplicate: boolean };
+  /** Quietly removes a paper saved by a swipe that the user then undid. */
+  onRemoveSavedPaper?: (paperId: string) => void;
   onToggleLike: (arxivId: string) => void;
   onOpenPaper: (paperId: string) => void;
   onOpenRadar: () => void;
   onOpenSaved?: () => void;
   onClearFocusedArxiv?: () => void;
   onTasteSignal?: (item: TrendingPaper, signal: TasteSignalKind) => void;
+  /** Puts back an earlier taste profile (Undo of a swipe). */
+  onRestoreTaste?: (profile: TasteProfile) => void;
   onMarkFeedSeen?: (arxivId: string) => void;
   onSetTastePreset?: (preset: TastePreset) => void;
   onResetTaste?: () => void;
@@ -120,144 +158,6 @@ const TRACK_ORDER = [
   'AI Research',
 ] as const;
 
-function formatCompactStars(n: number): string {
-  if (n >= 1000) return `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k`;
-  return String(n);
-}
-
-function formatShortDate(dateStr: string): string {
-  if (!dateStr) return 'Recent';
-  const dt = new Date(`${dateStr.slice(0, 10)}T00:00:00Z`);
-  if (Number.isNaN(dt.getTime())) return dateStr.slice(0, 10);
-  return dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-}
-
-function formatRelativeAge(dateStr: string): string {
-  if (!dateStr) return 'Recent';
-  const dt = new Date(`${dateStr.slice(0, 10)}T00:00:00Z`);
-  if (Number.isNaN(dt.getTime())) return dateStr.slice(0, 10);
-  const diffDays = Math.max(0, Math.floor((Date.now() - dt.getTime()) / 86_400_000));
-  if (diffDays === 0) return 'Today';
-  if (diffDays <= 30) return `${diffDays}d`;
-  return formatShortDate(dateStr);
-}
-
-function getMonogram(name: string): string {
-  const words = name.replace(/[^a-zA-Z0-9\s]/g, ' ').trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return 'OP';
-  if (words.length === 1) {
-    const w = words[0];
-    const caps = w.replace(/[^A-Z]/g, '');
-    return (caps.length >= 2 ? caps.slice(0, 2) : w.slice(0, 2)).toUpperCase();
-  }
-  return `${words[0][0]}${words[1][0]}`.toUpperCase();
-}
-
-interface CarouselVideoProps {
-  src: string;
-  label: string;
-  posterUrl?: string;
-  isActiveSlide?: boolean;
-  variant?: 'slide' | 'drawer';
-}
-
-function CarouselVideo({
-  src,
-  label,
-  posterUrl,
-  isActiveSlide = true,
-  variant = 'slide',
-}: CarouselVideoProps) {
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const [muted, setMuted] = useState(true);
-  const [inView, setInView] = useState(false);
-  const [playing, setPlaying] = useState(false);
-  const [hasActivated, setHasActivated] = useState(isActiveSlide);
-
-  useEffect(() => {
-    if (isActiveSlide) {
-      setHasActivated(true);
-    }
-  }, [isActiveSlide]);
-
-  useEffect(() => {
-    const el = videoRef.current;
-    if (!el || typeof IntersectionObserver === 'undefined') return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          setInView(entry.isIntersecting && entry.intersectionRatio >= 0.35);
-        }
-      },
-      { threshold: [0.1, 0.35, 0.6] },
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [hasActivated]);
-
-  useEffect(() => {
-    const el = videoRef.current;
-    if (!el) return;
-    if (inView && isActiveSlide) {
-      el.play().catch(() => {});
-    } else {
-      el.pause();
-    }
-  }, [inView, isActiveSlide]);
-
-  const effectiveSrc = !posterUrl && !src.includes('#') ? `${src}#t=0.1` : src;
-
-  return (
-    <div
-      className={
-        variant === 'drawer'
-          ? 'exhibition-plate exhibition-plate--video'
-          : 'post-video-stage'
-      }
-      onClick={(e) => {
-        e.stopPropagation();
-        const el = videoRef.current;
-        if (!el) return;
-        if (el.paused) {
-          el.play().catch(() => {});
-        } else {
-          el.pause();
-        }
-      }}
-    >
-      <video
-        ref={videoRef}
-        src={effectiveSrc}
-        poster={posterUrl}
-        muted={muted}
-        loop
-        playsInline
-        preload={hasActivated ? 'auto' : 'metadata'}
-        aria-label={label}
-        onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
-      />
-      {!playing && (
-        <span className="post-video-play-indicator" aria-hidden="true">
-          <Play size={18} fill="currentColor" />
-        </span>
-      )}
-      <button
-        type="button"
-        className="post-video-mute"
-        onClick={(e) => {
-          e.stopPropagation();
-          setMuted((m) => !m);
-        }}
-        aria-label={muted ? 'Unmute demo clip' : 'Mute demo clip'}
-      >
-        {muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
-      </button>
-      <span className="post-video-badge">{label}</span>
-    </div>
-  );
-}
-
 export function FeedView({
   items,
   loading,
@@ -268,6 +168,8 @@ export function FeedView({
   tasteProfile: propTasteProfile,
   savedArxivSet,
   likedSet,
+  communityCounts = {},
+  communityVotesEnabled = false,
   unreadRadarCount = 0,
   totalPapersCount = papers.length,
   statusCounts,
@@ -277,12 +179,14 @@ export function FeedView({
   onSearchChange,
   onRefresh,
   onSaveItem,
+  onRemoveSavedPaper,
   onToggleLike,
   onOpenPaper,
   onOpenRadar,
   onOpenSaved,
   onClearFocusedArxiv,
   onTasteSignal,
+  onRestoreTaste,
   onMarkFeedSeen,
   onSetTastePreset,
   onResetTaste,
@@ -328,6 +232,27 @@ export function FeedView({
 
   // Broken image URLs cleanly hidden without broken icon chrome
   const [brokenImages, setBrokenImages] = useState<Set<string>>(() => new Set());
+  const markImageBroken = useCallback((url: string) => {
+    setBrokenImages((prev) => (prev.has(url) ? prev : new Set(prev).add(url)));
+  }, []);
+
+  // Scroll (feed) vs Swipe (triage stack) layout over the same ranked list
+  const [viewMode, setViewMode] = useState<FeedViewMode>(() => loadFeedViewMode());
+  const [passedIds, setPassedIds] = useState<Record<string, number>>(() => loadPassedIds());
+  const [swipeDecisions, setSwipeDecisions] = useState<SwipeDecision[]>([]);
+  const [restoredCard, setRestoredCard] = useState<{
+    id: string;
+    kind: SwipeDecisionKind;
+  } | null>(null);
+  const [rerankedAt, setRerankedAt] = useState<number>(0);
+  /** The batch ends when this many decisions have been made (15, 30, ...). */
+  const [batchEnd, setBatchEnd] = useState<number>(SWIPE_BATCH_SIZE);
+  const [swipeHintSeen, setSwipeHintSeen] = useState<boolean>(() => loadSwipeHintSeen());
+  /** After a swipe session, papers just triaged sit at the end of the scroll feed. */
+  const [keepTriagedInPlace, setKeepTriagedInPlace] = useState<boolean>(false);
+  const deckHeadRef = useRef<string[]>([]);
+  const batchLeftRef = useRef<number>(0);
+  const swipeRerankPendingRef = useRef<boolean>(false);
 
   // Carousel active slide index and expanded inline Brief panels per arxivId
   const [activeSlideById, setActiveSlideById] = useState<Record<string, number>>({});
@@ -559,7 +484,7 @@ export function FeedView({
 
   const mutedKey = tasteProfile.mutedArxivIds.join(',');
 
-  const { visibleItems, reasonById } = useMemo(() => {
+  const { visibleItems: rankedVisibleItems, reasonById } = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const reasons = new Map<string, string>();
     const liveMutedSet = new Set(
@@ -666,11 +591,32 @@ export function FeedView({
     focusedArxivId,
   ]);
 
+  // Coming back to Scroll after swiping: what you just triaged moves to the end, so the
+  // top of the feed shows new picks that reflect those swipes.
+  const triagedKey =
+    viewMode === 'scroll' && !keepTriagedInPlace && !focusedArxivId
+      ? swipeDecisions.map((d) => d.arxivId).join(',')
+      : '';
+  const visibleItems = useMemo(() => {
+    if (!triagedKey) return rankedVisibleItems;
+    const triaged = new Set(triagedKey.split(','));
+    const fresh: TrendingPaper[] = [];
+    const later: TrendingPaper[] = [];
+    for (const item of rankedVisibleItems) {
+      (triaged.has(item.arxivId) ? later : fresh).push(item);
+    }
+    return later.length === 0 ? rankedVisibleItems : [...fresh, ...later];
+  }, [rankedVisibleItems, triagedKey]);
+  const demotedCount = triagedKey ? swipeDecisions.length : 0;
+
   useEffect(() => {
     setFocusedIndex((idx) =>
       visibleItems.length === 0 ? 0 : Math.min(idx, visibleItems.length - 1),
     );
   }, [visibleItems.length]);
+
+  // A shared #feed/<id> link always opens as a normal post.
+  const effectiveViewMode: FeedViewMode = focusedArxivId ? 'scroll' : viewMode;
 
   const itemByIdRef = useRef(itemById);
   itemByIdRef.current = itemById;
@@ -777,7 +723,163 @@ export function FeedView({
       dwellTimerMapRef.current.clear();
       dwellEnterMapRef.current.clear();
     };
-  }, [visibleItems]);
+  }, [visibleItems, effectiveViewMode]);
+
+  // ── Swipe triage: decisions are explicit taste signals on the same ranked list ──
+  const swipeExcluded = useMemo(() => {
+    const excluded = new Set<string>(Object.keys(passedIds));
+    for (const d of swipeDecisions) excluded.add(d.arxivId);
+    for (const item of visibleItems) {
+      const key = item.arxivId.toLowerCase().trim();
+      if (savedArxivSet.has(key) || savedPaperByArxiv.has(key)) excluded.add(item.arxivId);
+    }
+    return excluded;
+  }, [passedIds, swipeDecisions, visibleItems, savedArxivSet, savedPaperByArxiv]);
+
+  const swipeDeckIds = useMemo(
+    () =>
+      buildSwipeDeck({
+        orderedIds: visibleItems.map((i) => i.arxivId),
+        excluded: swipeExcluded,
+        pinnedHead: deckHeadRef.current,
+        restoredId: restoredCard?.id ?? null,
+      }),
+    [visibleItems, swipeExcluded, restoredCard],
+  );
+
+  useEffect(() => {
+    deckHeadRef.current = swipeDeckIds.slice(0, SWIPE_PINNED_HEAD);
+  }, [swipeDeckIds]);
+
+  const swipeDeckAll = useMemo(
+    () =>
+      swipeDeckIds
+        .map((id) => itemById.get(id))
+        .filter((i): i is TrendingPaper => Boolean(i)),
+    [swipeDeckIds, itemById],
+  );
+  const swipeDeckItems = useMemo(
+    () => sliceSwipeBatch(swipeDeckAll, swipeDecisions.length, batchEnd),
+    [swipeDeckAll, swipeDecisions.length, batchEnd],
+  );
+  const swipeMoreAvailable = swipeDeckAll.length - swipeDeckItems.length;
+  batchLeftRef.current = swipeDeckItems.length;
+
+  const swipeStats = useMemo<SwipeSessionStats>(() => {
+    const stats: SwipeSessionStats = { save: 0, must_read: 0, pass: 0 };
+    for (const d of swipeDecisions) stats[d.kind] += 1;
+    return stats;
+  }, [swipeDecisions]);
+
+  // Re-rank the rest of the stack once the store has applied the latest swipe signals.
+  useEffect(() => {
+    if (!swipeRerankPendingRef.current) return;
+    swipeRerankPendingRef.current = false;
+    refreshForYouSnapshot();
+    if (batchLeftRef.current >= SWIPE_RERANK_NOTICE_MIN_LEFT) setRerankedAt(Date.now());
+  }, [tasteProfile, refreshForYouSnapshot]);
+
+  const handleSwipeDecision = useCallback(
+    (item: TrendingPaper, kind: SwipeDecisionKind) => {
+      const decision: SwipeDecision = {
+        arxivId: item.arxivId,
+        kind,
+        tasteBefore: latestTasteRef.current,
+        at: Date.now(),
+      };
+
+      if (kind === 'pass') {
+        fireSignal(item, 'swipe_pass');
+        setPassedIds((prev) => {
+          const next = { ...prev, [item.arxivId]: Date.now() };
+          savePassedIds(next);
+          return next;
+        });
+      } else {
+        fireSignal(item, kind === 'must_read' ? 'must_read' : 'save');
+        const existing = savedPaperByArxiv.get(item.arxivId.toLowerCase().trim());
+        if (!existing) {
+          const { paper, duplicate } = onSaveItem(
+            item,
+            kind === 'must_read' ? { priority: 'high' } : undefined,
+            { silent: true },
+          );
+          if (!duplicate) decision.createdPaperId = paper.id;
+        }
+      }
+
+      if (!seenSessionSetRef.current.has(item.arxivId)) {
+        seenSessionSetRef.current.add(item.arxivId);
+        onMarkFeedSeen?.(item.arxivId);
+      }
+
+      if (!swipeHintSeen) {
+        setSwipeHintSeen(true);
+        saveSwipeHintSeen();
+      }
+      setRestoredCard(null);
+      setSwipeDecisions((prev) => {
+        const next = [...prev, decision];
+        if (feedMode === 'trending' && next.length % SWIPE_RERANK_EVERY === 0) {
+          swipeRerankPendingRef.current = true;
+        }
+        return next;
+      });
+    },
+    [fireSignal, savedPaperByArxiv, onSaveItem, onMarkFeedSeen, feedMode, swipeHintSeen],
+  );
+
+  const handleSwipeUndo = useCallback(() => {
+    const last = swipeDecisions[swipeDecisions.length - 1];
+    if (!last) return;
+    setSwipeDecisions((prev) => prev.slice(0, -1));
+    if (last.kind === 'pass') {
+      setPassedIds((prev) => {
+        const next = { ...prev };
+        delete next[last.arxivId];
+        savePassedIds(next);
+        return next;
+      });
+    }
+    if (last.createdPaperId) onRemoveSavedPaper?.(last.createdPaperId);
+    // Take back what the feed learned from that swipe, not just the save or pass.
+    if (last.tasteBefore) onRestoreTaste?.(last.tasteBefore);
+    swipeRerankPendingRef.current = false;
+    setRestoredCard({ id: last.arxivId, kind: last.kind });
+  }, [swipeDecisions, onRemoveSavedPaper, onRestoreTaste]);
+
+  const handleReviewPassed = useCallback(() => {
+    const kept = swipeDecisions.filter((d) => d.kind !== 'pass');
+    setPassedIds({});
+    savePassedIds({});
+    setSwipeDecisions(kept);
+    setBatchEnd(kept.length + SWIPE_BATCH_SIZE);
+    setRestoredCard(null);
+  }, [swipeDecisions]);
+
+  const handleContinueBatch = useCallback(() => {
+    setBatchEnd(swipeDecisions.length + SWIPE_BATCH_SIZE);
+  }, [swipeDecisions.length]);
+
+  const dismissSwipeHint = useCallback(() => {
+    setSwipeHintSeen(true);
+    saveSwipeHintSeen();
+  }, []);
+
+  const changeViewMode = useCallback(
+    (mode: FeedViewMode) => {
+      setViewMode(mode);
+      saveFeedViewMode(mode);
+      setKeepTriagedInPlace(false);
+      // The topic row is hidden while swiping, so never leave a filter applied out of sight.
+      if (mode === 'swipe') setActiveTrack('All');
+      if (mode === 'scroll' && swipeDecisions.length > 0) {
+        // Land on a feed that already reflects this session's swipes.
+        refreshForYouSnapshot();
+      }
+    },
+    [swipeDecisions.length, refreshForYouSnapshot],
+  );
 
   // Curated SOTA Head-to-Head matchups sorted by combined signal score
   const smartMatchups = useMemo(() => {
@@ -975,6 +1077,8 @@ export function FeedView({
         }
       }
 
+      // The swipe stack owns its own keys (← → ↑ Space Z O).
+      if (effectiveViewMode === 'swipe') return;
       if (isModalOpen || isTyping || e.metaKey || e.ctrlKey || e.altKey) return;
       if (visibleItems.length === 0) return;
 
@@ -1047,6 +1151,7 @@ export function FeedView({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
+    effectiveViewMode,
     isModalOpen,
     visibleItems,
     focusedIndex,
@@ -1126,6 +1231,46 @@ export function FeedView({
             </div>
 
             <div className="feed-modes-actions">
+              {!focusedArxivId && (
+                <div className="feed-view-toggle" role="group" aria-label="Feed layout">
+                  <button
+                    id="feed-view-scroll"
+                    type="button"
+                    className={`feed-view-toggle-btn ${viewMode === 'scroll' ? 'active' : ''}`}
+                    aria-pressed={viewMode === 'scroll'}
+                    onClick={() => changeViewMode('scroll')}
+                    title="Scroll the feed"
+                  >
+                    <Rows3 size={14} />
+                    <span>Scroll</span>
+                  </button>
+                  <button
+                    id="feed-view-swipe"
+                    type="button"
+                    className={`feed-view-toggle-btn ${viewMode === 'swipe' ? 'active' : ''}`}
+                    aria-pressed={viewMode === 'swipe'}
+                    onClick={() => changeViewMode('swipe')}
+                    title="Swipe to triage: right saves, left passes"
+                  >
+                    <Layers2 size={14} />
+                    <span>Swipe</span>
+                  </button>
+                </div>
+              )}
+              {!focusedArxivId && (
+                <button
+                  id="feed-view-switch"
+                  type="button"
+                  className="feed-view-switch"
+                  onClick={() => changeViewMode(viewMode === 'swipe' ? 'scroll' : 'swipe')}
+                  aria-label={viewMode === 'swipe' ? 'Switch to scroll' : 'Switch to swipe'}
+                  title={viewMode === 'swipe' ? 'Scroll the feed' : 'Swipe to triage'}
+                >
+                  {viewMode === 'swipe' ? <Rows3 size={15} /> : <Layers2 size={15} />}
+                  <span>{viewMode === 'swipe' ? 'Scroll' : 'Swipe'}</span>
+                </button>
+              )}
+
               <div className="feed-tune-anchor" ref={tuneContainerRef}>
                 <button
                   id="btn-feed-tune"
@@ -1242,6 +1387,8 @@ export function FeedView({
             </div>
           </div>
 
+          {/* Swipe mode is one card at a time: no topic filter row. */}
+          {effectiveViewMode !== 'swipe' && (
           <div className="topic-pill-strip" role="tablist" aria-label="Topics">
             {visibleTracks.map((track) => {
               const isAll = track === 'All';
@@ -1264,6 +1411,7 @@ export function FeedView({
               );
             })}
           </div>
+          )}
         </div>
       </div>
 
@@ -1294,7 +1442,10 @@ export function FeedView({
             </div>
           )}
 
-          {pendingSignalCount >= 4 && feedMode === 'trending' && !focusedArxivId && (
+          {pendingSignalCount >= 4 &&
+            feedMode === 'trending' &&
+            !focusedArxivId &&
+            effectiveViewMode === 'scroll' && (
             <div className="feed-nudge-bar">
               <button
                 type="button"
@@ -1307,7 +1458,62 @@ export function FeedView({
             </div>
           )}
 
-          {loading && items.length === 0 && (
+          {effectiveViewMode === 'scroll' && demotedCount > 0 && (
+            <div className="feed-triaged-note">
+              <span>
+                {demotedCount} paper{demotedCount === 1 ? '' : 's'} you just triaged{' '}
+                {demotedCount === 1 ? 'is' : 'are'} at the end, so new picks come first.
+              </span>
+              <button
+                type="button"
+                className="tune-link-btn"
+                onClick={() => setKeepTriagedInPlace(true)}
+              >
+                Keep in place
+              </button>
+            </div>
+          )}
+
+          {effectiveViewMode === 'swipe' && (
+            <Suspense fallback={<div className="swipe-deck" aria-busy="true" />}>
+            <SwipeDeck
+              deck={swipeDeckItems}
+              moreAvailable={swipeMoreAvailable}
+              batchSize={SWIPE_BATCH_SIZE}
+              showHint={!swipeHintSeen}
+              briefingsById={briefingsById}
+              slidesById={slidesById}
+              reasonById={reasonById}
+              brokenImages={brokenImages}
+              learnedInterests={learnedInterests}
+              stats={swipeStats}
+              passedCount={Object.keys(passedIds).length}
+              canUndo={swipeDecisions.length > 0}
+              restored={restoredCard}
+              rerankedAt={rerankedAt}
+              loading={loading && items.length === 0}
+              keyboardEnabled={
+                !isModalOpen && !compareModalOpen && !deeperArxivId && !lightboxState && !tuneOpen
+              }
+              onDecide={handleSwipeDecision}
+              onUndo={handleSwipeUndo}
+              onOpenDetails={(arxivId) => openDeeperDrawer(arxivId, 'builder')}
+              onSlideChange={checkSlideSignals}
+              onOpenLink={fireSignal}
+              onBrokenImage={markImageBroken}
+              onSwitchToScroll={() => {
+                changeViewMode('scroll');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onReviewPassed={handleReviewPassed}
+              onContinue={handleContinueBatch}
+              onDismissHint={dismissSwipeHint}
+              onOpenSaved={onOpenSaved}
+            />
+            </Suspense>
+          )}
+
+          {effectiveViewMode === 'scroll' && loading && items.length === 0 && (
             <div className="feed-skeleton-list" aria-busy="true">
               {[0, 1, 2].map((idx) => (
                 <div key={idx} className="feed-post feed-post--skeleton">
@@ -1320,7 +1526,7 @@ export function FeedView({
             </div>
           )}
 
-          {!loading && visibleItems.length === 0 && (
+          {effectiveViewMode === 'scroll' && !loading && visibleItems.length === 0 && (
             <div className="empty-state">
               <Flame size={28} />
               <h3>No matching briefings</h3>
@@ -1355,13 +1561,20 @@ export function FeedView({
             </div>
           )}
 
-          {visibleItems.map((item, idx) => {
+          {effectiveViewMode === 'scroll' && visibleItems.map((item, idx) => {
             const briefing = briefingsById.get(item.arxivId)!;
             const topicSlug = getTopicSlug(item.topic);
             const savedPaper = savedPaperByArxiv.get(item.arxivId.toLowerCase());
             const isSaved =
               Boolean(savedPaper) || savedArxivSet.has(item.arxivId.toLowerCase());
             const isLiked = likedSet.has(item.arxivId);
+            const canonicalId = normalizeCanonicalArxivId(item.arxivId);
+            const counts = canonicalId ? communityCounts[canonicalId] : undefined;
+            const offprintUpvotes = counts?.upvotes ?? 0;
+            const offprintSaves = counts?.saves ?? 0;
+            const displayUpvotes = communityVotesEnabled
+              ? item.upvotes + offprintUpvotes
+              : item.upvotes + (isLiked ? 1 : 0);
             const isCompared = compareIds.includes(item.arxivId);
             const isFocused = idx === focusedIndex;
             const isBriefOpen = expandedBriefIds.has(item.arxivId);
@@ -1690,429 +1903,84 @@ export function FeedView({
                       }
                     }}
                   >
-                    {slides.map((slide, sIdx) => {
-                      if (slide.kind === 'cover') {
-                        return (
-                          <div key={sIdx} className="post-slide post-slide--cover">
-                            <DeckCoverArt
-                              motif={palette.motif}
-                              seedKey={`${item.arxivId}-${sIdx}`}
-                            />
-
-                            <div className="post-cover-top">
-                              {slide.tag && (
-                                <span className="post-cover-kicker">{slide.tag}</span>
-                              )}
-                              {slide.paperKind === 'vision' && (
-                                <span className="post-cover-kind-pill">Position / Vision</span>
-                              )}
-                            </div>
-
-                            <div className="post-cover-main">
-                              <h2 className="post-cover-headline">{slide.heading}</h2>
-
-                              {slide.metric ? (
-                                <div className="post-cover-metric">
-                                  <strong className="post-cover-metric-val">
-                                    {slide.metric.value}
-                                  </strong>
-                                  <div className="post-cover-metric-meta">
-                                    <span className="post-cover-metric-label">
-                                      {slide.metric.label}
-                                    </span>
-                                    {slide.metric.baseline && (
-                                      <span className="post-cover-metric-baseline">
-                                        {slide.metric.baseline}
-                                      </span>
-                                    )}
-                                  </div>
-                                </div>
-                              ) : (
-                                <p className="post-cover-gist">
-                                  {slide.overview || briefing.gist}
-                                </p>
-                              )}
-                            </div>
-
-                            <div className="post-cover-bottom">
-                              <div className="post-cover-paper-meta">
-                                <p className="post-cover-paper-title">{displayTitle}</p>
-                                <p className="post-cover-paper-byline">
-                                  {authorLine} · {slides.length} slides, {computedReadTime}
-                                </p>
-                              </div>
-                              <div className="post-cover-folio">
-                                <span>Offprint · arXiv:{item.arxivId}</span>
-                                {slides.length > 1 && (
-                                  <button
-                                    type="button"
-                                    className="post-cover-cta"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      scrollToCardSlide(item.arxivId, 1);
-                                    }}
-                                  >
-                                    <span>{slide.swipeCta}</span>
-                                    <ChevronRight size={14} />
-                                  </button>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      }
-
-                      if (slide.kind === 'compare') {
-                        return (
-                          <div key={sIdx} className="post-slide post-slide--compare">
-                            <div className="post-slide-head">
-                              <span className="post-slide-kicker">{slide.tag}</span>
-                              <h3 className="post-slide-heading">{slide.heading}</h3>
-                            </div>
-                            <div className="post-compare-rows">
-                              <div className="post-compare-row post-compare-row--before">
-                                <span className="post-compare-label">{slide.before.label}</span>
-                                <p className="post-compare-text">{slide.before.text}</p>
-                              </div>
-                              <div className="post-compare-row post-compare-row--after">
-                                <span className="post-compare-label">{slide.after.label}</span>
-                                <p className="post-compare-text">{slide.after.text}</p>
-                              </div>
-                            </div>
-                            {slide.takeaway && (
-                              <p className="post-compare-takeaway">{slide.takeaway}</p>
+                    {slides.map((slide, sIdx) => (
+                      <PaperSlide
+                        key={sIdx}
+                        slide={slide}
+                        briefing={briefing}
+                        isActive={activeSlide === sIdx}
+                        hasNext={slides.length > 1}
+                        arxivId={item.arxivId}
+                        displayTitle={displayTitle}
+                        authorLine={authorLine}
+                        slideCount={slides.length}
+                        readTime={computedReadTime}
+                        coverMotif={palette.motif}
+                        onAdvance={() => scrollToCardSlide(item.arxivId, 1)}
+                        onZoomFigure={(mediaUrl) => {
+                          interactedSessionRef.current.add(item.arxivId);
+                          const imgIdx = safeVisuals
+                            .filter((v) => v.mediaKind === 'image')
+                            .findIndex((v) => v.mediaUrl === mediaUrl);
+                          setLightboxState({
+                            arxivId: item.arxivId,
+                            visualIndex: Math.max(0, imgIdx),
+                          });
+                        }}
+                        onBrokenImage={markImageBroken}
+                        outroActions={
+                          <>
+                            <a
+                              href={item.pdfUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="post-pill post-pill--primary"
+                              onClick={() => fireSignal(item, 'open_pdf')}
+                            >
+                              <FileText size={13} />
+                              <span>Read PDF</span>
+                            </a>
+                            {item.githubRepo && (
+                              <a
+                                href={item.githubRepo}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="post-pill"
+                                onClick={() => fireSignal(item, 'open_code')}
+                              >
+                                <Code2 size={13} />
+                                <span>Code</span>
+                              </a>
                             )}
-                            <span className="post-slide-folio">arXiv:{item.arxivId}</span>
-                          </div>
-                        );
-                      }
-
-                      if (slide.kind === 'steps') {
-                        return (
-                          <div key={sIdx} className="post-slide post-slide--steps">
-                            <div className="post-slide-head">
-                              <span className="post-slide-kicker">{slide.tag}</span>
-                              <h3 className="post-slide-heading">{slide.heading}</h3>
-                            </div>
-                            <ol className="post-steps-list">
-                              {slide.steps.map((st, stIdx) => (
-                                <li key={stIdx} className="post-step-item">
-                                  <span className="post-step-num" aria-hidden="true">
-                                    {stIdx + 1}
-                                  </span>
-                                  <div className="post-step-body">
-                                    <strong className="post-step-title">{st.title}</strong>
-                                    <p className="post-step-text">{st.text}</p>
-                                  </div>
-                                </li>
-                              ))}
-                            </ol>
-                            <span className="post-slide-folio">arXiv:{item.arxivId}</span>
-                          </div>
-                        );
-                      }
-
-                      if (slide.kind === 'results') {
-                        return (
-                          <div key={sIdx} className="post-slide post-slide--results">
-                            <div className="post-slide-head">
-                              <span className="post-slide-kicker">{slide.tag}</span>
-                              <h3 className="post-slide-heading">{slide.heading}</h3>
-                            </div>
-                            <DeckResultsTable
-                              columns={slide.columns}
-                              rows={slide.rows}
-                              footnote={slide.footnote}
-                              source={slide.source}
-                              variant="slide"
-                            />
-                            <span className="post-slide-folio">arXiv:{item.arxivId}</span>
-                          </div>
-                        );
-                      }
-
-                      if (slide.kind === 'equation') {
-                        return (
-                          <div key={sIdx} className="post-slide post-slide--equation">
-                            <div className="post-slide-head post-slide-head--dark">
-                              <span className="post-slide-kicker">{slide.tag}</span>
-                              <h3 className="post-slide-heading">{slide.heading}</h3>
-                            </div>
-                            <div className="post-eq-box">
-                              <EquationMath
-                                latex={slide.latex}
-                                displayMode
-                                className="post-eq-formula"
-                              />
-                            </div>
-                            <p className="post-eq-meaning">{slide.meaning}</p>
-                            <dl className="post-eq-glossary">
-                              {slide.symbols.map((sym, symIdx) => (
-                                <div key={symIdx} className="post-eq-glossary-row">
-                                  <dt className="post-eq-sym">
-                                    <EquationMath latex={sym.symbol} />
-                                  </dt>
-                                  <dd className="post-eq-def">{sym.text}</dd>
-                                </div>
-                              ))}
-                            </dl>
-                            <span className="post-slide-folio post-slide-folio--dark">
-                              arXiv:{item.arxivId}
-                            </span>
-                          </div>
-                        );
-                      }
-
-                      if (slide.kind === 'bullets') {
-                        return (
-                          <div key={sIdx} className="post-slide post-slide--bullets">
-                            <div className="post-slide-head">
-                              {slide.tag && <span className="post-slide-kicker">{slide.tag}</span>}
-                              <h3 className="post-slide-heading">{slide.heading}</h3>
-                              {slide.overview && (
-                                <p className="post-slide-overview">{slide.overview}</p>
-                              )}
-                            </div>
-                            <ul className="post-bullets-list">
-                              {slide.bullets.map((b, bIdx) => (
-                                <li key={bIdx} className="post-bullet-row">
-                                  <span className="post-bullet-num">
-                                    {String(slide.startIndex + bIdx + 1).padStart(2, '0')}
-                                  </span>
-                                  <div className="post-bullet-copy">
-                                    <strong>{b.lead}</strong> <span>{b.text}</span>
-                                  </div>
-                                </li>
-                              ))}
-                            </ul>
-                            <span className="post-slide-folio">arXiv:{item.arxivId}</span>
-                          </div>
-                        );
-                      }
-
-                      if (slide.kind === 'visual') {
-                        return slide.mediaKind === 'video' ? (
-                          <div key={sIdx} className="post-slide post-slide--video">
-                            <div className="post-video-media-wrap">
-                              <CarouselVideo
-                                src={slide.mediaUrl}
-                                posterUrl={slide.posterUrl}
-                                label={slide.tag}
-                                isActiveSlide={activeSlide === sIdx}
-                                variant="slide"
-                              />
-                            </div>
-                            <div className="post-video-caption-bar">
-                              <strong className="post-video-heading">{slide.heading}</strong>
-                              <p className="post-video-caption">
-                                {slide.lookAt || slide.caption}
-                              </p>
-                            </div>
-                          </div>
-                        ) : (
-                          <div key={sIdx} className="post-slide post-slide--figure">
-                            <div className="post-slide-head">
-                              <span className="post-slide-kicker">{slide.tag}</span>
-                              <h3 className="post-slide-heading post-slide-heading--sm">
-                                {slide.heading}
-                              </h3>
-                            </div>
+                            <a
+                              href={item.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="post-pill"
+                            >
+                              <ExternalLink size={13} />
+                              <span>arXiv</span>
+                            </a>
                             <button
                               type="button"
-                              className="post-figure-plate"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                interactedSessionRef.current.add(item.arxivId);
-                                const imgIdx = safeVisuals
-                                  .filter((v) => v.mediaKind === 'image')
-                                  .findIndex((v) => v.mediaUrl === slide.mediaUrl);
-                                setLightboxState({
-                                  arxivId: item.arxivId,
-                                  visualIndex: Math.max(0, imgIdx),
-                                });
-                              }}
-                              aria-label={`Zoom figure: ${slide.heading}`}
+                              className="post-pill"
+                              onClick={() => void handleCopyBibtex(item, displayTitle)}
                             >
-                              <img
-                                src={slide.mediaUrl}
-                                alt={slide.caption || slide.heading}
-                                loading="lazy"
-                                onError={() =>
-                                  setBrokenImages((prev) => new Set(prev).add(slide.mediaUrl))
-                                }
-                              />
-                              <span className="post-figure-zoom-badge" aria-hidden="true">
-                                <ZoomIn size={14} />
-                              </span>
+                              <Copy size={13} />
+                              <span>Copy BibTeX</span>
                             </button>
-                            <p className="post-figure-lookat">
-                              {slide.lookAt || slide.caption}
-                            </p>
-                          </div>
-                        );
-                      }
-
-                      if (slide.kind === 'catch') {
-                        return (
-                          <div key={sIdx} className="post-slide post-slide--catch">
-                            <div className="post-slide-head">
-                              <span className="post-slide-kicker">{slide.tag}</span>
-                              <h3 className="post-slide-heading">{slide.heading}</h3>
-                            </div>
-                            <ul className="post-catch-list">
-                              {slide.limitations.map((lim, lIdx) => (
-                                <li key={lIdx} className="post-catch-item">
-                                  <span className="post-catch-diamond" aria-hidden="true">◇</span>
-                                  <div>
-                                    <strong className="post-catch-lead">{lim.lead}</strong>
-                                    <p className="post-catch-text">{lim.text}</p>
-                                  </div>
-                                </li>
-                              ))}
-                            </ul>
-                            {slide.bestUsedWhen ? (
-                              <div className="post-best-used">
-                                <span className="post-best-used-label">Best used when</span>
-                                <p className="post-best-used-text">
-                                  {slide.bestUsedWhen.replace(/^Best used when\s*/i, '')}
-                                </p>
-                              </div>
-                            ) : (
-                              slide.whyItMatters && (
-                                <div className="post-best-used">
-                                  <span className="post-best-used-label">Why it matters</span>
-                                  <p className="post-best-used-text">{slide.whyItMatters}</p>
-                                </div>
-                              )
-                            )}
-                            <span className="post-slide-folio">arXiv:{item.arxivId}</span>
-                          </div>
-                        );
-                      }
-
-                      // Outro slide (v2 dark "Why it matters" takeaways OR v1 combined catch + whyItMatters)
-                      const isV2Outro = Boolean(slide.points && slide.points.length > 0);
-                      if (isV2Outro) {
-                        return (
-                          <div key={sIdx} className="post-slide post-slide--outro-v2">
-                            <div className="post-slide-head post-slide-head--dark">
-                              <span className="post-slide-kicker">
-                                {slide.tag || 'Takeaways'}
-                              </span>
-                              <h3 className="post-slide-heading">
-                                {slide.heading || 'Why it matters'}
-                              </h3>
-                            </div>
-                            <ul className="post-outro-points">
-                              {slide.points!.map((pt, pIdx) => (
-                                <li key={pIdx} className="post-outro-point">
-                                  <span className="post-outro-dash" aria-hidden="true">—</span>
-                                  <span>{pt}</span>
-                                </li>
-                              ))}
-                            </ul>
-                            <div
-                              className="post-outro-pills"
-                              onClick={(e) => e.stopPropagation()}
+                            <button
+                              type="button"
+                              className="post-pill"
+                              onClick={() => toggleCompare(item.arxivId)}
                             >
-                              <a
-                                href={item.pdfUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="post-pill post-pill--primary"
-                                onClick={() => fireSignal(item, 'open_pdf')}
-                              >
-                                <FileText size={13} />
-                                <span>Read PDF</span>
-                              </a>
-                              {item.githubRepo && (
-                                <a
-                                  href={item.githubRepo}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="post-pill"
-                                  onClick={() => fireSignal(item, 'open_code')}
-                                >
-                                  <Code2 size={13} />
-                                  <span>Code</span>
-                                </a>
-                              )}
-                              <a
-                                href={item.url}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="post-pill"
-                              >
-                                <ExternalLink size={13} />
-                                <span>arXiv</span>
-                              </a>
-                              <button
-                                type="button"
-                                className="post-pill"
-                                onClick={() => void handleCopyBibtex(item, displayTitle)}
-                              >
-                                <Copy size={13} />
-                                <span>Copy BibTeX</span>
-                              </button>
-                              <button
-                                type="button"
-                                className="post-pill"
-                                onClick={() => toggleCompare(item.arxivId)}
-                              >
-                                <ArrowLeftRight size={13} />
-                                <span>{isCompared ? 'Comparing' : 'Compare'}</span>
-                              </button>
-                            </div>
-                            <span className="post-slide-folio post-slide-folio--dark">
-                              Offprint · arXiv:{item.arxivId}
-                            </span>
-                          </div>
-                        );
-                      }
-
-                      // v1 outro fallback — ALWAYS show whyItMatters even when limitations exist
-                      return (
-                        <div key={sIdx} className="post-slide post-slide--catch">
-                          <div className="post-slide-head">
-                            <span className="post-slide-kicker">{slide.tag || 'The Catch'}</span>
-                            <h3 className="post-slide-heading">
-                              {slide.heading || 'Before you adopt it'}
-                            </h3>
-                          </div>
-
-                          <ul className="post-catch-list">
-                            {slide.limitations.length > 0 ? (
-                              slide.limitations.slice(0, 3).map((lim, lIdx) => (
-                                <li key={lIdx} className="post-catch-item">
-                                  <span className="post-catch-diamond" aria-hidden="true">◇</span>
-                                  <div>
-                                    <strong className="post-catch-lead">{lim.lead}</strong>
-                                    <p className="post-catch-text">{lim.text}</p>
-                                  </div>
-                                </li>
-                              ))
-                            ) : (
-                              <li className="post-catch-item">
-                                <span className="post-catch-diamond" aria-hidden="true">◇</span>
-                                <div>
-                                  <strong className="post-catch-lead">Primary catch</strong>
-                                  <p className="post-catch-text">{slide.catchText}</p>
-                                </div>
-                              </li>
-                            )}
-                          </ul>
-
-                          {slide.whyItMatters && (
-                            <div className="post-best-used">
-                              <span className="post-best-used-label">Why it matters</span>
-                              <p className="post-best-used-text">{slide.whyItMatters}</p>
-                            </div>
-                          )}
-
-                          <span className="post-slide-folio">arXiv:{item.arxivId}</span>
-                        </div>
-                      );
-                    })}
+                              <ArrowLeftRight size={13} />
+                              <span>{isCompared ? 'Comparing' : 'Compare'}</span>
+                            </button>
+                          </>
+                        }
+                      />
+                    ))}
                   </div>
                 </div>
 
@@ -2160,9 +2028,14 @@ export function FeedView({
                         }}
                         aria-label={`Upvote ${displayTitle}`}
                         aria-pressed={isLiked}
+                        title={
+                          communityVotesEnabled && offprintUpvotes > 0
+                            ? `${item.upvotes} on Hugging Face · ${offprintUpvotes} on Offprint`
+                            : undefined
+                        }
                       >
                         <ArrowUp size={15} strokeWidth={2.2} />
-                        <span>{item.upvotes + (isLiked ? 1 : 0)}</span>
+                        <span>{displayUpvotes}</span>
                       </button>
 
                       <button
@@ -2247,6 +2120,9 @@ export function FeedView({
                       title={isSaved ? 'Open in Saved Library' : 'Save paper'}
                     >
                       {isSaved ? <BookmarkCheck size={17} /> : <Bookmark size={17} />}
+                      {communityVotesEnabled && offprintSaves > 0 && (
+                        <span className="post-bookmark-count">{offprintSaves}</span>
+                      )}
                     </button>
                   </footer>
                 </div>
@@ -2319,6 +2195,8 @@ export function FeedView({
 
         {/* Desktop Frontier Rail */}
         <aside className="frontier-rail" aria-label="Frontier tools and reading queue">
+          {effectiveViewMode !== 'swipe' && (
+          <>
           <div className="rail-section">
             <div className="rail-section-head">
               <ArrowLeftRight size={14} />
@@ -2391,6 +2269,80 @@ export function FeedView({
             </div>
           </div>
 
+          </>
+          )}
+
+          {effectiveViewMode === 'swipe' ? (
+            <>
+            <div className="rail-section rail-section--quiet">
+              <div className="rail-section-head rail-section-head--split">
+                <div className="rail-section-title-group">
+                  <Layers2 size={14} />
+                  <h3>Kept This Session</h3>
+                </div>
+                <span className="rail-depth-count" aria-label="Swipe session tally">
+                  {swipeStats.save + swipeStats.must_read} kept · {swipeStats.pass} passed
+                </span>
+              </div>
+              {swipeStats.save + swipeStats.must_read === 0 ? (
+                <p className="rail-section-desc">
+                  Drag right to add a paper to your To Read queue. Tap the star for a
+                  high-priority must-read. Passing shows you less like it.
+                </p>
+              ) : (
+                <ul className="rail-kept-list">
+                  {swipeDecisions
+                    .filter((d) => d.kind !== 'pass')
+                    .slice(-6)
+                    .reverse()
+                    .map((d) => {
+                      const keptItem = itemById.get(d.arxivId);
+                      const keptPaper = savedPaperByArxiv.get(d.arxivId.toLowerCase().trim());
+                      const label =
+                        briefingsById.get(d.arxivId)?.shortTitle ?? keptItem?.title ?? d.arxivId;
+                      return (
+                        <li key={d.arxivId}>
+                          <button
+                            type="button"
+                            className="rail-kept-btn"
+                            disabled={!keptPaper}
+                            onClick={() => keptPaper && onOpenPaper(keptPaper.id)}
+                            title={keptPaper ? 'Open in Saved Library' : undefined}
+                          >
+                            {d.kind === 'must_read' ? (
+                              <Star size={12} className="rail-kept-star" />
+                            ) : (
+                              <Bookmark size={12} />
+                            )}
+                            <span>{label}</span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                </ul>
+              )}
+              {Object.keys(passedIds).length > 0 && (
+                <button type="button" className="tune-link-btn" onClick={handleReviewPassed}>
+                  Review {Object.keys(passedIds).length} passed
+                </button>
+              )}
+            </div>
+            <div className="rail-section rail-section--quiet">
+              <div className="rail-section-head">
+                <Sparkles size={14} />
+                <h3>Swipe Keys</h3>
+              </div>
+              <div className="rail-kbd-grid">
+                <span><kbd>←</kbd> pass</span>
+                <span><kbd>→</kbd> save</span>
+                <span><kbd>↑</kbd> must read</span>
+                <span><kbd>Space</kbd> next slide</span>
+                <span><kbd>z</kbd> undo</span>
+                <span><kbd>o</kbd> details</span>
+              </div>
+            </div>
+            </>
+          ) : (
           <div className="rail-section rail-section--quiet">
             <div className="rail-section-head rail-section-head--split">
               <div className="rail-section-title-group">
@@ -2405,13 +2357,14 @@ export function FeedView({
             </div>
             <div className="rail-kbd-grid">
               <span><kbd>j</kbd> / <kbd>k</kbd> next / prev</span>
-              <span><kbd>←</kbd> / <kbd>→</kbd> swipe</span>
+              <span><kbd>←</kbd> / <kbd>→</kbd> slides</span>
               <span><kbd>b</kbd> brief</span>
               <span><kbd>o</kbd> go deeper</span>
               <span><kbd>c</kbd> compare</span>
               <span><kbd>s</kbd> save</span>
             </div>
           </div>
+          )}
         </aside>
       </div>
 

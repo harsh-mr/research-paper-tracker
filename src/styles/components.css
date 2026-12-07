@@ -1123,8 +1123,20 @@
   user-select: none;
 }
 
+.graph-canvas-wrap.graph-canvas-wrap--portrait {
+  max-height: none;
+  overflow-y: visible;
+  overflow-x: auto;
+  cursor: default;
+}
+
 .graph-svg {
   display: block;
+}
+
+.graph-svg--portrait {
+  width: 100%;
+  height: auto;
 }
 
 .graph-edge-bar {
@@ -3952,8 +3964,11 @@
 }
 
 .post-bookmark-btn {
-  width: 30px;
+  min-width: 30px;
+  width: auto;
   height: 30px;
+  padding: 0 5px;
+  gap: 4px;
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -3972,6 +3987,13 @@
 
 .post-bookmark-btn.saved {
   color: var(--accent);
+}
+
+.post-bookmark-count {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Expandable Inline Brief Panel (Hairline Dividers, Zero Nested Cards) */
@@ -4724,6 +4746,787 @@
   }
 }
 
+/* ── Scroll / Swipe layout toggle ── */
+.feed-view-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 28px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  flex-shrink: 0;
+}
+
+.feed-view-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.feed-view-toggle-btn:hover {
+  color: var(--ink);
+}
+
+.feed-view-toggle-btn.active {
+  background: var(--ink);
+  color: var(--surface);
+}
+
+/* Phones get one compact button that names the other mode instead of a two-part switch. */
+.feed-view-switch {
+  display: none;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.feed-view-switch:hover {
+  color: var(--ink);
+  border-color: var(--border-strong);
+}
+
+/* Scroll feed, right after a swipe session */
+.feed-triaged-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 8px 2px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+
+/* ── Swipe Triage Stack ── */
+.feed-shell:has(.swipe-deck) {
+  /* Cards fly past the column edge; never let that create a horizontal scrollbar. */
+  overflow-x: clip;
+}
+
+.swipe-deck {
+  --intent-save: 0;
+  --intent-pass: 0;
+  --intent-must: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+  max-width: 440px;
+  min-width: 0;
+  margin: 0 auto;
+}
+
+.swipe-stack {
+  position: relative;
+  height: clamp(460px, calc(100vh - 250px), 700px);
+  height: clamp(460px, calc(100dvh - 250px), 700px);
+}
+
+.swipe-card {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--card-accent, var(--surface));
+  border: 0;
+  border-radius: 24px;
+  overflow: hidden;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.3), 0 0 0 1px var(--border);
+  transform-origin: 50% 92%;
+  transition: transform 320ms var(--ease-out), box-shadow 220ms var(--ease-out),
+    opacity 220ms var(--ease-out);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.swipe-card.is-behind {
+  /* Hidden under the top card until it moves: no stacked edges peeking out. */
+  transform: scale(calc(1 - var(--depth) * 0.04));
+  box-shadow: none;
+  pointer-events: none;
+}
+
+.swipe-card.is-behind::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--canvas);
+  opacity: calc(var(--depth) * 0.22);
+  pointer-events: none;
+}
+
+.swipe-card.is-top {
+  transform: translate(var(--swipe-x, 0px), var(--swipe-y, 0px)) rotate(var(--swipe-rot, 0deg));
+  /* Horizontal drags are ours; vertical ones still scroll the page. */
+  touch-action: pan-y;
+  cursor: grab;
+  will-change: transform;
+}
+
+.swipe-card.is-top.is-dragging {
+  transition: none;
+  cursor: grabbing;
+}
+
+.swipe-card.is-exiting {
+  transition: transform 230ms cubic-bezier(0.5, 0, 0.9, 0.6), opacity 230ms ease-in;
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.swipe-card.is-returning--save {
+  animation: swipeReturnRight 380ms var(--ease-out);
+}
+
+.swipe-card.is-returning--pass {
+  animation: swipeReturnLeft 380ms var(--ease-out);
+}
+
+.swipe-card.is-returning--must_read {
+  animation: swipeReturnTop 380ms var(--ease-out);
+}
+
+@keyframes swipeReturnRight {
+  from {
+    transform: translate(115%, 20px) rotate(18deg);
+  }
+}
+
+@keyframes swipeReturnLeft {
+  from {
+    transform: translate(-115%, 20px) rotate(-18deg);
+  }
+}
+
+@keyframes swipeReturnTop {
+  from {
+    transform: translate(0, -110%);
+  }
+}
+
+.swipe-card-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  background: var(--card-accent, #2c333b);
+  /* Slides size their type to the poster's real height (short on phones). */
+  container: swipe-stage / size;
+}
+
+.swipe-card-stage .post-slide {
+  width: 100%;
+  height: 100%;
+  scrollbar-width: none;
+}
+
+.swipe-card-stage .post-slide::-webkit-scrollbar {
+  display: none;
+}
+
+.swipe-card-stage .post-slide--cover {
+  /* Poster-style: the hook sits low on the card, like a name on a photo. */
+  justify-content: flex-end;
+  padding: 72px 26px 76px;
+  background-image: linear-gradient(180deg, rgba(0, 0, 0, 0) 30%, rgba(0, 0, 0, 0.34) 100%);
+}
+
+.swipe-card-stage .post-cover-headline {
+  padding-right: 0;
+  font-size: clamp(1.75rem, 4.8vw, 2.3rem);
+  -webkit-line-clamp: 5;
+}
+
+.swipe-card-stage .post-cover-metric-label {
+  -webkit-line-clamp: 2;
+}
+
+.swipe-card-stage .post-cover-gist {
+  -webkit-line-clamp: 3;
+}
+
+.swipe-card-stage .post-cover-overview,
+.swipe-card-stage .post-cover-cta {
+  display: none;
+}
+
+.swipe-card-stage .post-slide--bullets,
+.swipe-card-stage .post-slide--compare {
+  padding: 64px 24px 22px;
+}
+
+.swipe-card-stage .post-slide--outro {
+  padding: 62px 22px 20px;
+}
+
+.swipe-card-stage .post-slide--figure {
+  padding-top: 56px;
+}
+
+/* Overlays on the poster: one pill on top, the source along the bottom of the cover */
+.swipe-pill {
+  position: absolute;
+  top: 26px;
+  left: 16px;
+  z-index: 5;
+  max-width: calc(100% - 32px);
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(12, 12, 14, 0.5);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  transition: background var(--duration-fast) var(--ease-out);
+}
+
+.swipe-pill--flash {
+  background: var(--accent);
+}
+
+.swipe-caption {
+  position: absolute;
+  left: 26px;
+  right: 16px;
+  bottom: 20px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 13px;
+}
+
+.swipe-caption-by {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.swipe-caption-by > span:last-child {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.swipe-caption-avatar {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  object-fit: cover;
+  background: rgba(255, 255, 255, 0.92);
+  color: #141413;
+  font-size: 9.5px;
+  font-weight: 700;
+}
+
+.swipe-caption-info {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.swipe-caption-info:hover {
+  background: rgba(255, 255, 255, 0.26);
+}
+
+.post-slide--static {
+  cursor: inherit;
+}
+
+.swipe-card-stage img,
+.swipe-card-stage video {
+  -webkit-user-drag: none;
+}
+
+/* Short, narrow posters (phones): tighten type so nothing is cut mid-line.
+   Wide desktop posters fit the default sizes even when short. */
+@container swipe-stage (max-height: 380px) and (max-width: 480px) {
+  .swipe-card-stage .post-slide--cover {
+    padding: 30px 22px 16px;
+    gap: 8px;
+  }
+
+  .swipe-card-stage .post-cover-main {
+    gap: 9px;
+  }
+
+  .swipe-card-stage .post-cover-headline {
+    font-size: clamp(1.32rem, 5.6cqw, 1.75rem);
+    line-height: 1.14;
+    -webkit-line-clamp: 4;
+  }
+
+  .swipe-card-stage .post-cover-metric-val {
+    font-size: 1.6rem;
+  }
+
+  .swipe-card-stage .post-cover-metric-label {
+    font-size: 12.5px;
+    -webkit-line-clamp: 2;
+  }
+
+  .swipe-card-stage .post-cover-gist,
+  .swipe-card-stage .post-cover-overview {
+    font-size: 13px;
+    line-height: 1.4;
+    -webkit-line-clamp: 3;
+  }
+
+  .swipe-card-stage .post-cover-cta {
+    padding-top: 0;
+  }
+
+  .swipe-card-stage .post-slide--bullets,
+  .swipe-card-stage .post-slide--compare,
+  .swipe-card-stage .post-slide--outro {
+    padding: 22px 18px 12px;
+    gap: 8px;
+  }
+
+  .swipe-card-stage .post-slide--bullets .glance-bullets {
+    gap: 7px;
+  }
+
+  .swipe-card-stage .post-slide--bullets .glance-bullet-copy,
+  .swipe-card-stage .post-compare-text,
+  .swipe-card-stage .post-outro-catch {
+    font-size: 12.8px;
+    line-height: 1.38;
+  }
+
+  .swipe-card-stage .post-compare-rows {
+    gap: 7px;
+  }
+
+  .swipe-card-stage .post-compare-row {
+    padding-top: 7px;
+  }
+
+  .swipe-card-stage .post-compare-row--after {
+    padding: 8px 10px;
+  }
+}
+
+@container swipe-stage (max-height: 300px) and (max-width: 480px) {
+  .swipe-card-stage .post-cover-headline {
+    font-size: clamp(1.22rem, 5.2cqw, 1.5rem);
+    -webkit-line-clamp: 3;
+  }
+
+  .swipe-card-stage .post-cover-metric-val {
+    font-size: 1.45rem;
+  }
+
+  .swipe-card-stage .post-cover-gist,
+  .swipe-card-stage .post-cover-overview {
+    -webkit-line-clamp: 2;
+  }
+
+  .swipe-card-stage .post-slide-overview,
+  .swipe-card-stage .post-bullets-takeaway {
+    display: none;
+  }
+
+  .swipe-card-stage .post-slide--bullets,
+  .swipe-card-stage .post-slide--compare,
+  .swipe-card-stage .post-slide--outro {
+    padding: 20px 16px 8px;
+    gap: 6px;
+  }
+
+  .swipe-card-stage .post-slide--bullets .glance-bullets {
+    gap: 5px;
+  }
+
+  .swipe-card-stage .post-outro-limits {
+    gap: 2px;
+    font-size: 12px;
+    line-height: 1.34;
+  }
+
+  .swipe-card-stage .post-outro-meta {
+    padding-top: 5px;
+  }
+
+  .swipe-card-stage .post-outro-actions {
+    padding-top: 6px;
+  }
+}
+
+/* Story-style progress: white on posters and demo video, accent on paper slides */
+.swipe-progress {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  z-index: 5;
+  display: flex;
+  gap: 3px;
+  pointer-events: none;
+}
+
+.swipe-progress-seg {
+  flex: 1;
+  height: 2px;
+  border-radius: 1px;
+  background: rgba(255, 255, 255, 0.36);
+  transition: background var(--duration-fast) var(--ease-out);
+}
+
+.swipe-progress-seg.filled {
+  background: #ffffff;
+}
+
+.swipe-card-stage:is(
+    [data-slide-kind='bullets'],
+    [data-slide-kind='compare'],
+    [data-slide-kind='outro'],
+    [data-slide-kind='image']
+  )
+  .swipe-progress-seg {
+  background: color-mix(in srgb, var(--card-accent, var(--ink)) 20%, transparent);
+}
+
+.swipe-card-stage:is(
+    [data-slide-kind='bullets'],
+    [data-slide-kind='compare'],
+    [data-slide-kind='outro'],
+    [data-slide-kind='image']
+  )
+  .swipe-progress-seg.filled {
+  background: var(--card-accent, var(--ink));
+}
+
+/* Demo clips are often white-framed: keep the bar legible and clear of the mute button */
+.swipe-card-stage[data-slide-kind='video'] .swipe-progress {
+  filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.6));
+}
+
+.swipe-card-stage .post-video-mute {
+  top: 22px;
+}
+
+/* Decision stamps, driven by drag distance: small, typographic, hairline-framed */
+.swipe-stamp {
+  position: absolute;
+  z-index: 6;
+  padding: 4px 10px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  background: var(--surface);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.swipe-stamp--save {
+  top: 64px;
+  left: 18px;
+  color: var(--ink);
+  transform: rotate(-6deg);
+  opacity: var(--stamp-save, 0);
+}
+
+.swipe-stamp--pass {
+  top: 64px;
+  right: 18px;
+  color: var(--ink-muted);
+  transform: rotate(6deg);
+  opacity: var(--stamp-pass, 0);
+}
+
+.swipe-stamp--must {
+  top: 64px;
+  left: 50%;
+  color: var(--accent);
+  transform: translateX(-50%) rotate(-3deg);
+  opacity: var(--stamp-must, 0);
+}
+
+/* First-run hint on the top card */
+.swipe-hint {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: 62px;
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 8px 7px 12px;
+  border-radius: 6px;
+  background: rgba(14, 15, 17, 0.86);
+  color: #f3f2ec;
+  font-size: 12.5px;
+  line-height: 1.35;
+  cursor: default;
+}
+
+.swipe-hint-close {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.swipe-hint-close:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.swipe-card--skeleton {
+  padding: 14px;
+  gap: 12px;
+}
+
+.swipe-card--skeleton .skel-plate {
+  flex: 1;
+  height: auto;
+}
+
+/* Three round buttons under the card; Undo sits quietly to the left */
+.swipe-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding-bottom: 8px;
+}
+
+.swipe-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 54px;
+  height: 54px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22);
+  transition: transform 160ms var(--ease-out), filter 160ms var(--ease-out);
+}
+
+.swipe-action:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.swipe-action:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+.swipe-action--pass {
+  background: var(--surface-hover);
+  color: var(--ink);
+  transform: scale(calc(1 + var(--intent-pass) * 0.1));
+}
+
+.swipe-action--must {
+  width: 46px;
+  height: 46px;
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.swipe-action--save {
+  background: var(--ink);
+  color: var(--canvas);
+  transform: scale(calc(1 + var(--intent-save) * 0.1));
+}
+
+.swipe-action--ghost,
+.swipe-action--spacer {
+  width: 40px;
+  height: 40px;
+  background: transparent;
+  color: var(--ink-muted);
+  box-shadow: none;
+}
+
+.swipe-action--ghost:hover:not(:disabled) {
+  color: var(--ink);
+}
+
+.swipe-action--ghost:disabled {
+  visibility: hidden;
+}
+
+.swipe-action--spacer {
+  cursor: default;
+}
+
+/* End of stack */
+.swipe-done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 52px 28px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  text-align: center;
+}
+
+.swipe-done h3 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.swipe-done p {
+  margin: 0;
+  max-width: 430px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}
+
+.swipe-done-interests {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+}
+
+.swipe-done-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.swipe-done-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 18px;
+}
+
+/* Rail: papers kept in this swipe session */
+.rail-kept-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rail-kept-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 6px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  text-align: left;
+  font-size: 12.5px;
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+
+.rail-kept-btn span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.rail-kept-btn svg {
+  flex-shrink: 0;
+  color: var(--ink-muted);
+}
+
+.rail-kept-btn .rail-kept-star {
+  color: var(--accent);
+}
+
+.rail-kept-btn:hover:not(:disabled) {
+  background: var(--surface-subtle);
+  color: var(--ink);
+}
+
+.rail-kept-btn:disabled {
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .swipe-card,
+  .swipe-card.is-exiting {
+    transition: none;
+  }
+
+  .swipe-card.is-returning--save,
+  .swipe-card.is-returning--pass,
+  .swipe-card.is-returning--must_read {
+    animation: none;
+  }
+}
+
 /* Responsive Breakpoints */
 @media (max-width: 1020px) {
   .feed-layout {
@@ -4822,6 +5625,22 @@
     padding: 8px 12px;
   }
 
+  .saved-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    width: 100%;
+  }
+
+  .saved-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .saved-tab {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
   .compare-dock {
     bottom: 70px;
     width: calc(100vw - 24px);
@@ -4848,6 +5667,73 @@
 
 @media (max-width: 420px) {
   .feed-tune-badge {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .feed-view-toggle {
+    display: none;
+  }
+
+  .feed-view-switch {
+    display: inline-flex;
+    height: 26px;
+    padding: 0 7px;
+  }
+
+  .swipe-deck {
+    padding: 12px 12px 0;
+    gap: 16px;
+  }
+
+  .swipe-stack {
+    height: max(380px, calc(100dvh - 259px));
+  }
+
+  .swipe-card {
+    border-radius: 22px;
+  }
+
+  .swipe-actions {
+    gap: 16px;
+    padding-bottom: 4px;
+  }
+
+  .swipe-action {
+    width: 52px;
+    height: 52px;
+  }
+
+  .swipe-action--must {
+    width: 44px;
+    height: 44px;
+  }
+
+  .swipe-action--ghost,
+  .swipe-action--spacer {
+    width: 36px;
+    height: 36px;
+  }
+
+  .swipe-done {
+    margin: 12px;
+    padding: 40px 20px;
+  }
+}
+
+@media (max-width: 420px) {
+  .feed-view-switch {
+    gap: 4px;
+    padding: 0 6px;
+  }
+
+  .feed-modes-row [role='tablist'] {
+    gap: 8px;
+  }
+
+  /* Make room for the Scroll/Swipe toggle so every feed mode tab stays visible. */
+  .feed-tune-btn > span:not(.feed-tune-badge) {
     display: none;
   }
 }
