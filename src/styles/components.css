@@ -1123,7 +1123,7 @@
   user-select: none;
 }
 
-.graph-canvas-wrap--portrait {
+.graph-canvas-wrap.graph-canvas-wrap--portrait {
   max-height: none;
   overflow-y: visible;
   overflow-x: auto;

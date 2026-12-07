@@ -170,15 +170,15 @@ const COL_GAP = 272;
 const ROW_GAP = 26;
 const PAD_X = 28;
 
-const P_PAD_X = 10;
+const P_PAD_X = 8;
 const P_TOP_PAD = 14;
 const P_BOTTOM_PAD = 16;
-const P_CARD_W = 236;
+const P_CARD_W = 224;
 const P_CARD_H = 84;
 const P_ROW_GAP = 16;
 const P_CARD_RIGHT = P_PAD_X + P_CARD_W;
-const P_BASE_LANE_X = P_CARD_RIGHT + 30;
-const P_LANE_STEP = 30;
+const P_BASE_LANE_X = P_CARD_RIGHT + 26;
+const P_LANE_STEP = 25;
 
 interface SimpleRect {
   x: number;
@@ -1212,7 +1212,7 @@ export function CitationGraphView({
                   const palette = STATUS_NODE_COLORS[paper.status];
                   const isSelected = selectedPaperId === paper.id;
                   const isDimmed = Boolean(connectedToHovered && !connectedToHovered.has(paper.id));
-                  const [line1, line2] = wrapTwoLines(paper.title, 30);
+                  const [line1, line2] = wrapTwoLines(paper.title, 28);
                   const count = linkCountsByPaper.get(paper.id) ?? 0;
 
                   return (
@@ -1255,8 +1255,8 @@ export function CitationGraphView({
                         fill={isSelected ? 'var(--accent)' : 'var(--ink-muted)'}
                         fontFamily="var(--font-mono)"
                       >
-                        {paper.bibtexKey.length > 16
-                          ? `${paper.bibtexKey.slice(0, 15)}…`
+                        {paper.bibtexKey.length > 15
+                          ? `${paper.bibtexKey.slice(0, 14)}…`
                           : paper.bibtexKey}
                       </text>
                       {count > 0 && (
