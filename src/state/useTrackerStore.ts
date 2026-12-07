@@ -12,12 +12,14 @@ import type {
   ReadingStatus,
   Takeaway,
   TakeawayCategory,
+  TrendingPaper,
   WorkspaceBackup,
   WorkspaceState,
 } from '../types/paper';
 import { createInitialWorkspaceState } from '../data/seedData';
 import { generateBibtexKey } from '../services/bibtex';
 import { fetchWatchEntries, type FetchedPaperDraft } from '../services/paperApis';
+import { fetchTrendingPapers } from '../services/trendingApi';
 import { loadWorkspace, saveWorkspace } from '../services/storage';
 
 export interface ToastMessage {
@@ -61,11 +63,17 @@ export interface AddPaperOptions {
   tags?: string[];
   collectionIds?: string[];
   sourceWatchIds?: string[];
+  summary?: string;
+  takeaways?: Takeaway[];
+  notes?: string;
 }
 
 export function useTrackerStore() {
   const [workspace, setWorkspace] = useState<WorkspaceState>(() => createInitialWorkspaceState());
   const [hydrated, setHydrated] = useState(false);
+  const [trendingPapers, setTrendingPapers] = useState<TrendingPaper[]>([]);
+  const [trendingLoading, setTrendingLoading] = useState(true);
+  const [trendingError, setTrendingError] = useState('');
   const [radarProgress, setRadarProgress] = useState<RadarRefreshProgress>({
     running: false,
     currentWatchName: '',
@@ -80,6 +88,7 @@ export function useTrackerStore() {
 
   const autoRefreshRanRef = useRef(false);
   const refreshLockRef = useRef(false);
+  const trendingLoadRanRef = useRef(false);
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -114,6 +123,25 @@ export function useTrackerStore() {
     if (!hydrated) return;
     void saveWorkspace(workspace);
   }, [workspace, hydrated]);
+
+  const refreshTrending = useCallback(async () => {
+    setTrendingLoading(true);
+    setTrendingError('');
+    try {
+      const list = await fetchTrendingPapers(40);
+      setTrendingPapers(list);
+    } catch (err) {
+      setTrendingError(err instanceof Error ? err.message : 'Unable to fetch visual feed.');
+    } finally {
+      setTrendingLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (trendingLoadRanRef.current) return;
+    trendingLoadRanRef.current = true;
+    void refreshTrending();
+  }, [refreshTrending]);
 
   const refreshRadar = useCallback(
     async (singleWatchId?: string, silent = false) => {
@@ -272,15 +300,15 @@ export function useTrackerStore() {
     [pushToast],
   );
 
-  // Auto-refresh on first hydration if stale or empty
-  useEffect(() => {
+  // Deferred auto-refresh invoked when Radar tab is opened
+  const ensureRadarLoaded = useCallback(() => {
     if (!hydrated || autoRefreshRanRef.current) return;
     autoRefreshRanRef.current = true;
 
-    const { autoRefreshHours, lastRadarRefreshAt } = workspace.settings;
+    const { autoRefreshHours, lastRadarRefreshAt } = workspaceRef.current.settings;
     if (autoRefreshHours <= 0) return;
 
-    const needsInitialScan = workspace.radarEntries.length === 0;
+    const needsInitialScan = workspaceRef.current.radarEntries.length === 0;
     const isStale =
       !lastRadarRefreshAt ||
       Date.now() - new Date(lastRadarRefreshAt).getTime() > autoRefreshHours * 3600_000;
@@ -288,7 +316,7 @@ export function useTrackerStore() {
     if (needsInitialScan || isStale) {
       void refreshRadar(undefined, true);
     }
-  }, [hydrated, workspace.settings, workspace.radarEntries.length, refreshRadar]);
+  }, [hydrated, refreshRadar]);
 
   const findDuplicatePaper = useCallback(
     (candidate: { arxivId?: string; doi?: string; title?: string }): Paper | undefined => {
@@ -343,9 +371,9 @@ export function useTrackerStore() {
           new Set((options.tags ?? []).map((t) => t.trim().toLowerCase()).filter(Boolean)),
         ),
         collectionIds: options.collectionIds ?? [],
-        summary: '',
-        takeaways: [],
-        notes: '',
+        summary: options.summary ?? '',
+        takeaways: options.takeaways ?? [],
+        notes: options.notes ?? '',
         bibtexKey: uniqueKey,
         referenceDois: draft.referenceDois,
         sourceWatchIds: options.sourceWatchIds,
@@ -424,6 +452,77 @@ export function useTrackerStore() {
     },
     [addPaper, pushToast],
   );
+
+  const saveTrendingPaperToLibrary = useCallback(
+    (
+      item: TrendingPaper,
+      options: AddPaperOptions = {},
+      onOpenPaper?: (paperId: string) => void,
+    ): { paper: Paper; duplicate: boolean } => {
+      const year = Number.parseInt(item.publishedDate.slice(0, 4), 10) || new Date().getFullYear();
+      const autoTags = [
+        item.topic.toLowerCase(),
+        ...item.aiKeywords.slice(0, 3).map((k) => k.toLowerCase()),
+        ...(options.tags ?? []),
+      ];
+
+      const takeaways: Takeaway[] = item.bullets.map((b) => ({
+        id: makeId('tk'),
+        category: b.kind === 'what' ? 'method' : 'finding',
+        text: `${b.label}: ${b.text}`,
+      }));
+
+      const notes = item.githubRepo
+        ? `## Code & Resources\n\n- GitHub repository: ${item.githubRepo}\n- arXiv PDF: ${item.pdfUrl}\n`
+        : '';
+
+      const result = addPaper(
+        {
+          title: item.title,
+          authors: item.authors,
+          abstract: item.abstract,
+          publishedDate: item.publishedDate,
+          year,
+          venue: item.orgName ? `arXiv · ${item.orgName}` : 'arXiv preprint',
+          categories: item.aiKeywords.slice(0, 3),
+          arxivId: item.arxivId,
+          doi: `10.48550/arXiv.${item.arxivId}`,
+          url: item.url,
+          pdfUrl: item.pdfUrl,
+        },
+        {
+          ...options,
+          tags: autoTags,
+          summary: options.summary ?? item.aiSummary ?? item.bullets[0]?.text ?? '',
+          takeaways: options.takeaways ?? takeaways,
+          notes: options.notes ?? notes,
+        },
+      );
+
+      pushToast({
+        tone: result.duplicate ? 'info' : 'success',
+        message: result.duplicate
+          ? 'Already in your Library.'
+          : `Saved "${item.title.slice(0, 54)}${item.title.length > 54 ? '...' : ''}" to Library.`,
+        actionLabel: onOpenPaper ? 'Open' : undefined,
+        onAction: onOpenPaper ? () => onOpenPaper(result.paper.id) : undefined,
+      });
+
+      return result;
+    },
+    [addPaper, pushToast],
+  );
+
+  const toggleLikeArxiv = useCallback((arxivId: string) => {
+    setWorkspace((prev) => {
+      const current = prev.likedArxivIds ?? [];
+      const exists = current.includes(arxivId);
+      return {
+        ...prev,
+        likedArxivIds: exists ? current.filter((id) => id !== arxivId) : [...current, arxivId],
+      };
+    });
+  }, []);
 
   const dismissRadarEntry = useCallback(
     (arxivId: string) => {
@@ -707,6 +806,7 @@ export function useTrackerStore() {
           watches: backup.watches,
           radarEntries: backup.radarEntries,
           dismissedArxivIds: backup.dismissedArxivIds,
+          likedArxivIds: backup.likedArxivIds ?? [],
           collections: backup.collections,
           links: backup.links,
           settings: backup.settings,
@@ -743,6 +843,9 @@ export function useTrackerStore() {
           dismissedArxivIds: Array.from(
             new Set([...prev.dismissedArxivIds, ...backup.dismissedArxivIds]),
           ),
+          likedArxivIds: Array.from(
+            new Set([...(prev.likedArxivIds ?? []), ...(backup.likedArxivIds ?? [])]),
+          ),
         };
       });
 
@@ -765,6 +868,11 @@ export function useTrackerStore() {
   const dismissedSet = useMemo(
     () => new Set(workspace.dismissedArxivIds),
     [workspace.dismissedArxivIds],
+  );
+
+  const likedSet = useMemo(
+    () => new Set(workspace.likedArxivIds ?? []),
+    [workspace.likedArxivIds],
   );
 
   const unreadRadarCount = useMemo(() => {
@@ -803,6 +911,11 @@ export function useTrackerStore() {
   return {
     workspace,
     hydrated,
+    trendingPapers,
+    trendingLoading,
+    trendingError,
+    refreshTrending,
+    ensureRadarLoaded,
     radarProgress,
     toasts,
     dismissToast,
@@ -810,6 +923,8 @@ export function useTrackerStore() {
     refreshRadar,
     addPaper,
     saveRadarEntryToLibrary,
+    saveTrendingPaperToLibrary,
+    toggleLikeArxiv,
     dismissRadarEntry,
     undismissRadarEntry,
     updatePaper,
@@ -832,6 +947,7 @@ export function useTrackerStore() {
     findDuplicatePaper,
     savedArxivSet,
     dismissedSet,
+    likedSet,
     unreadRadarCount,
     allTags,
     statusCounts,

@@ -371,6 +371,7 @@ export function createInitialWorkspaceState(): WorkspaceState {
     })),
     radarEntries: [],
     dismissedArxivIds: [],
+    likedArxivIds: [],
     collections: DEFAULT_COLLECTIONS.map((c) => ({ ...c })),
     links: STARTER_LINKS.map((l) => ({ ...l })),
     settings: { ...DEFAULT_SETTINGS },

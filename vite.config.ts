@@ -67,6 +67,11 @@ export default defineConfig({
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api\/arxiv/, '/api/query'),
       },
+      '/api/trending': {
+        target: 'https://huggingface.co',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api\/trending/, '/api/daily_papers'),
+      },
     },
   },
   test: {

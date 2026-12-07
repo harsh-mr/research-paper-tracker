@@ -36,6 +36,7 @@ function normalizeWorkspaceState(candidate: Partial<WorkspaceState> | null | und
     dismissedArxivIds: Array.isArray(candidate.dismissedArxivIds)
       ? candidate.dismissedArxivIds
       : [],
+    likedArxivIds: Array.isArray(candidate.likedArxivIds) ? candidate.likedArxivIds : [],
     collections: Array.isArray(candidate.collections) ? candidate.collections : defaults.collections,
     links: Array.isArray(candidate.links) ? candidate.links : defaults.links,
     settings:

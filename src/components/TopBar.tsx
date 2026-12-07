@@ -17,6 +17,8 @@ interface TopBarProps {
   searchInputRef: React.RefObject<HTMLInputElement | null>;
   libraryMode: LibraryDisplayMode;
   onChangeLibraryMode: (mode: LibraryDisplayMode) => void;
+  trendingLoading: boolean;
+  onRefreshTrending: () => void;
   radarProgress: RadarRefreshProgress;
   lastRefreshIso?: string;
   onRefreshRadar: () => void;
@@ -26,7 +28,8 @@ interface TopBarProps {
 }
 
 const VIEW_TITLES: Record<AppView, string> = {
-  radar: 'Radar Digest',
+  feed: 'Paper Feed',
+  radar: 'arXiv Radar',
   library: 'Library',
   graph: 'Citation Graph',
   watches: 'Radar Watches',
@@ -50,6 +53,8 @@ export function TopBar({
   searchInputRef,
   libraryMode,
   onChangeLibraryMode,
+  trendingLoading,
+  onRefreshTrending,
   radarProgress,
   lastRefreshIso,
   onRefreshRadar,
@@ -69,6 +74,9 @@ export function TopBar({
           <Menu size={17} strokeWidth={1.75} />
         </button>
         <h1 className="topbar-title">{VIEW_TITLES[activeView]}</h1>
+        {activeView === 'feed' && (
+          <span className="topbar-meta">Visual demos, figures &amp; 3-line takeaways</span>
+        )}
         {activeView === 'radar' && (
           <span className="topbar-meta tabular-nums">
             {radarProgress.running
@@ -86,7 +94,11 @@ export function TopBar({
             id="global-search-input"
             type="search"
             className="search-input"
-            placeholder="Search title, author, tag, arXiv ID..."
+            placeholder={
+              activeView === 'feed'
+                ? 'Filter papers, labs, topics...'
+                : 'Search title, author, tag, arXiv ID...'
+            }
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             aria-label="Search papers"
@@ -107,6 +119,26 @@ export function TopBar({
             )}
           </span>
         </div>
+
+        {activeView === 'feed' && (
+          <button
+            type="button"
+            id="btn-refresh-feed"
+            className="btn"
+            onClick={onRefreshTrending}
+            disabled={trendingLoading}
+            title="Refresh visual paper feed"
+          >
+            <RefreshCw
+              size={15}
+              strokeWidth={1.75}
+              style={trendingLoading ? { animation: 'spin 1s linear infinite' } : undefined}
+            />
+            <span className="topbar-actions-label">
+              {trendingLoading ? 'Loading...' : 'Refresh'}
+            </span>
+          </button>
+        )}
 
         {activeView === 'radar' && (
           <button

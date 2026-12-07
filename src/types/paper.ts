@@ -94,11 +94,40 @@ export interface AppSettings {
   lastDigestSeenAt?: string;
 }
 
+export interface PaperBullet {
+  kind: 'what' | 'how' | 'signal';
+  label: string;
+  text: string;
+}
+
+export interface TrendingPaper {
+  arxivId: string;
+  title: string;
+  abstract: string;
+  aiSummary?: string;
+  aiKeywords: string[];
+  authors: string[];
+  publishedDate: string;
+  upvotes: number;
+  numComments: number;
+  thumbnailUrl: string;
+  mediaUrls: string[];
+  orgName?: string;
+  orgAvatar?: string;
+  githubRepo?: string;
+  githubStars?: number;
+  url: string;
+  pdfUrl: string;
+  topic: string;
+  bullets: PaperBullet[];
+}
+
 export interface WorkspaceState {
   papers: Paper[];
   watches: RadarWatch[];
   radarEntries: RadarEntry[];
   dismissedArxivIds: string[];
+  likedArxivIds?: string[];
   collections: Collection[];
   links: CitationLink[];
   settings: AppSettings;
@@ -109,7 +138,7 @@ export interface WorkspaceBackup extends WorkspaceState {
   exportedAt: string;
 }
 
-export type AppView = 'radar' | 'library' | 'graph' | 'watches';
+export type AppView = 'feed' | 'radar' | 'library' | 'graph' | 'watches';
 export type LibraryDisplayMode = 'list' | 'board';
 export type LibrarySortField = 'updated' | 'published' | 'priority' | 'rating' | 'title';
 export type PaperDetailTab = 'overview' | 'notes' | 'citations' | 'bibtex';

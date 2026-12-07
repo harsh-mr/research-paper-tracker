@@ -1,13 +1,17 @@
-# Offprint — Research Paper Radar & Library
+# Offprint — Visual Research Paper Feed, Radar & Library
 
 **Live App:** https://papers.quantafeed.com/ (Cloudflare Pages: https://research-paper-tracker.pages.dev/)
 
-**Offprint** is a static, Cloudflare Pages–deployed research paper radar and personal library tracker built with React, TypeScript, Vite, Vanilla CSS, and Cloudflare Pages Functions.
+**Offprint** is a visual-first research paper feed, automated arXiv radar, and personal reading library built with React, TypeScript, Vite, Vanilla CSS, and Cloudflare Pages Functions.
 
-It combines an automated arXiv release digest (pre-configured for **AI, LLMs & Agents** and **Systems, Distributed Computing & Security**) with full-text search, reading pipeline management, structured takeaways, sanitized Markdown notes, typed citation graphs, and BibTeX/JSON portability.
+It pairs a scannable **Instagram/Reels-style Visual Paper Feed** (demo videos, paper figures, lab badges, upvotes, code links, and 3-bullet plain-English takeaways) with a full personal research workflow — arXiv watchlists, auto-fetch import, reading pipeline, sanitized Markdown notes, typed citation graphs, and BibTeX/JSON portability.
 
 ## Features
 
+- **Visual Paper Feed (`FeedView`)**
+  - Vertical centered stream powered by live Hugging Face Daily Papers (`Trending`, `Demos`, `With Code`, and `Latest` modes + topic filters).
+  - Auto-playing/pausing MP4 demo videos via `IntersectionObserver`, multi-slide image/video carousels, GitHub repository & star pills, 3 concise plain-English bullets (`What`, `How`, `Signal`), local upvotes, shareable `#feed/<arxivId>` links, and 1-tap Save to Library.
+  - Supports desktop `j`/`k`/`s`/`l`/`o` navigation and a 5-tab mobile bottom navigation bar.
 - **Automated arXiv Radar Digest**
   - Monitors configurable watches by arXiv category (`cs.AI`, `cs.CL`, `cs.LG`, `cs.DC`, `cs.OS`, `cs.CR`, etc.), keywords, and authors with live arXiv API query preview.
   - Groups releases by recency (`Last 48 Hours`, `This Week`, `Earlier Releases`), marks unseen discoveries, deduplicates cross-watch matches, and supports 1-click or keyboard triage (`j`/`k` navigate, `s` save, `x` dismiss, `o`/`Enter` inspect, `p` open PDF).
@@ -34,9 +38,10 @@ It combines an automated arXiv release digest (pre-configured for **AI, LLMs & A
 - Frontend: Vite + React 19 + TypeScript + Vanilla CSS (`src/`)
 - Shared HTML meta parser & SSRF-safe HTTPS URL validator: `shared/metaParser.ts`
 - Cloudflare Pages Functions (`functions/api/`):
+  - `GET /api/trending` (`functions/api/trending.ts`) — allowlisted proxy to `https://huggingface.co/api/daily_papers` returning visual paper metadata, demo media URLs, and AI summaries (`Cache-Control: public, max-age=300`).
   - `GET /api/arxiv` (`functions/api/arxiv.ts`) — allowlisted proxy to `https://export.arxiv.org/api/query` returning Atom XML (`Cache-Control: public, max-age=300`).
   - `GET /api/fetch-meta?url=...` (`functions/api/fetch-meta.ts`) — fetches external `https://` paper pages safely (blocks loopback/private/metadata IPs, enforces 8s timeout & 512 KB cap) and extracts Highwire `citation_*` / OpenGraph metadata.
-- Local Vite Dev Mirror (`vite.config.ts`): proxies `/api/arxiv` and runs the exact same `shared/metaParser.ts` handler at `/api/fetch-meta` during `npm run dev`.
+- Local Vite Dev Mirror (`vite.config.ts`): proxies `/api/trending` & `/api/arxiv`, and runs `shared/metaParser.ts` at `/api/fetch-meta` during `npm run dev`.
 
 ## Local Development
 

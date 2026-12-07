@@ -3,6 +3,7 @@ import {
   BookOpen,
   Check,
   Database,
+  Flame,
   FolderPlus,
   GitFork,
   HelpCircle,
@@ -23,6 +24,7 @@ interface SidebarProps {
   activeView: AppView;
   statusFilter: ReadingStatus | 'all';
   collectionFilter: string | 'all';
+  trendingCount: number;
   unreadRadarCount: number;
   totalPapersCount: number;
   linkCount: number;
@@ -55,6 +57,7 @@ export function Sidebar({
   activeView,
   statusFilter,
   collectionFilter,
+  trendingCount,
   unreadRadarCount,
   totalPapersCount,
   linkCount,
@@ -108,7 +111,7 @@ export function Sidebar({
             <img src="/favicon.svg" alt="" className="brand-mark" />
             <div>
               <div className="brand-name">Offprint</div>
-              <div className="brand-sub">Paper Radar &amp; Library</div>
+              <div className="brand-sub">Visual Paper Feed</div>
             </div>
           </div>
           <button
@@ -124,8 +127,24 @@ export function Sidebar({
         <div className="sidebar-scroll">
           <nav className="nav-section" aria-label="Primary sections">
             <div className="nav-section-header">
-              <span>Workspace</span>
+              <span>Discover &amp; Save</span>
             </div>
+            <button
+              type="button"
+              id="nav-feed"
+              className={`nav-item ${activeView === 'feed' ? 'active' : ''}`}
+              onClick={() => {
+                onNavigateView('feed');
+                onCloseMobile();
+              }}
+            >
+              <span className="nav-item-label">
+                <Flame size={16} strokeWidth={1.75} />
+                <span className="nav-item-text">Paper Feed</span>
+              </span>
+              {trendingCount > 0 && <span className="nav-count unread">{trendingCount}</span>}
+            </button>
+
             <button
               type="button"
               id="nav-radar"
@@ -137,7 +156,7 @@ export function Sidebar({
             >
               <span className="nav-item-label">
                 <Radar size={16} strokeWidth={1.75} />
-                <span className="nav-item-text">Radar Digest</span>
+                <span className="nav-item-text">arXiv Radar</span>
               </span>
               <span className={`nav-count ${unreadRadarCount > 0 ? 'unread' : ''}`}>
                 {unreadRadarCount}

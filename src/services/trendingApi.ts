@@ -1,0 +1,192 @@
+import type { TrendingPaper } from '../types/paper';
+import { distillThreeBullets, inferTopic, stripLatex } from './paperSummary';
+
+const SUPPORTED_MEDIA_RE = /\.(mp4|webm|png|jpe?g|webp|gif)(\?.*)?$/i;
+const VIDEO_MEDIA_RE = /\.(mp4|webm)(\?.*)?$/i;
+
+interface RawDailyPaperRecord {
+  title?: string;
+  summary?: string;
+  thumbnail?: string;
+  mediaUrls?: unknown;
+  publishedAt?: string;
+  numComments?: number;
+  organization?: {
+    name?: string;
+    fullname?: string;
+    avatar?: string;
+  } | null;
+  submittedBy?: {
+    name?: string;
+    fullname?: string;
+  } | null;
+  paper?: {
+    id?: string;
+    title?: string;
+    summary?: string;
+    ai_summary?: string | null;
+    ai_keywords?: unknown;
+    authors?: Array<{ name?: string }>;
+    publishedAt?: string;
+    upvotes?: number;
+    githubRepo?: string | null;
+    githubStars?: number | null;
+  };
+}
+
+export function isVideoMediaUrl(url: string): boolean {
+  return VIDEO_MEDIA_RE.test(url);
+}
+
+export function buildOrderedMediaSlides(item: Pick<TrendingPaper, 'mediaUrls' | 'thumbnailUrl'>): Array<{
+  url: string;
+  kind: 'video' | 'image';
+}> {
+  const videos: Array<{ url: string; kind: 'video' | 'image' }> = [];
+  const images: Array<{ url: string; kind: 'video' | 'image' }> = [];
+  const seen = new Set<string>();
+
+  for (const url of item.mediaUrls) {
+    if (seen.has(url)) continue;
+    seen.add(url);
+    if (isVideoMediaUrl(url)) {
+      videos.push({ url, kind: 'video' });
+    } else {
+      images.push({ url, kind: 'image' });
+    }
+  }
+
+  if (item.thumbnailUrl && !seen.has(item.thumbnailUrl)) {
+    images.push({ url: item.thumbnailUrl, kind: 'image' });
+  }
+
+  return [...videos, ...images];
+}
+
+export function normalizeDailyPapersResponse(raw: unknown): TrendingPaper[] {
+  if (!Array.isArray(raw)) return [];
+
+  const seenIds = new Set<string>();
+  const results: TrendingPaper[] = [];
+
+  for (const entry of raw as RawDailyPaperRecord[]) {
+    const p = entry.paper;
+    const arxivId = p?.id?.trim();
+    if (!arxivId || seenIds.has(arxivId)) continue;
+    seenIds.add(arxivId);
+
+    const title = stripLatex(entry.title ?? p?.title ?? '');
+    if (!title) continue;
+
+    const abstract = stripLatex(p?.summary ?? entry.summary ?? '');
+    const aiSummaryRaw = typeof p?.ai_summary === 'string' ? stripLatex(p.ai_summary) : '';
+    const aiSummary = aiSummaryRaw || undefined;
+
+    const aiKeywords = Array.isArray(p?.ai_keywords)
+      ? p.ai_keywords.filter((k): k is string => typeof k === 'string' && k.trim().length > 0).slice(0, 8)
+      : [];
+
+    const authors = Array.isArray(p?.authors)
+      ? p.authors.map((a) => (a.name ?? '').trim()).filter(Boolean)
+      : [];
+
+    const publishedIso = p?.publishedAt ?? entry.publishedAt ?? '';
+    const publishedDate = publishedIso ? publishedIso.slice(0, 10) : new Date().toISOString().slice(0, 10);
+
+    const rawMedia = Array.isArray(entry.mediaUrls)
+      ? entry.mediaUrls.filter(
+          (m): m is string =>
+            typeof m === 'string' &&
+            m.startsWith('https://') &&
+            SUPPORTED_MEDIA_RE.test(m),
+        )
+      : [];
+
+    const thumbnailUrl =
+      typeof entry.thumbnail === 'string' && entry.thumbnail.startsWith('https://')
+        ? entry.thumbnail
+        : `https://cdn-thumbnails.huggingface.co/social-thumbnails/papers/${arxivId}.png`;
+
+    const githubRepo =
+      typeof p?.githubRepo === 'string' && p.githubRepo.startsWith('https://')
+        ? p.githubRepo
+        : undefined;
+    const githubStars =
+      typeof p?.githubStars === 'number' && Number.isFinite(p.githubStars)
+        ? p.githubStars
+        : undefined;
+
+    const orgName =
+      entry.organization?.fullname?.trim() ||
+      entry.organization?.name?.trim() ||
+      undefined;
+    const orgAvatar =
+      entry.organization?.avatar && entry.organization.avatar.startsWith('https://')
+        ? entry.organization.avatar
+        : undefined;
+
+    const upvotes = typeof p?.upvotes === 'number' && Number.isFinite(p.upvotes) ? p.upvotes : 0;
+    const numComments =
+      typeof entry.numComments === 'number' && Number.isFinite(entry.numComments)
+        ? entry.numComments
+        : 0;
+
+    const hasDemoVideo = rawMedia.some((u) => isVideoMediaUrl(u));
+    const topic = inferTopic(title, abstract, aiKeywords);
+    const bullets = distillThreeBullets({
+      title,
+      abstract,
+      aiSummary,
+      aiKeywords,
+      githubRepo,
+      githubStars,
+      upvotes,
+      orgName,
+      hasDemoVideo,
+    });
+
+    results.push({
+      arxivId,
+      title,
+      abstract,
+      aiSummary,
+      aiKeywords,
+      authors,
+      publishedDate,
+      upvotes,
+      numComments,
+      thumbnailUrl,
+      mediaUrls: rawMedia,
+      orgName,
+      orgAvatar,
+      githubRepo,
+      githubStars,
+      url: `https://arxiv.org/abs/${arxivId}`,
+      pdfUrl: `https://arxiv.org/pdf/${arxivId}`,
+      topic,
+      bullets,
+    });
+  }
+
+  return results;
+}
+
+export async function fetchTrendingPapers(limit = 40): Promise<TrendingPaper[]> {
+  const res = await fetch(`/api/trending?limit=${limit}`, {
+    headers: { Accept: 'application/json' },
+  });
+
+  if (!res.ok) {
+    let detail = `HTTP ${res.status}`;
+    try {
+      const json = (await res.json()) as { error?: string };
+      if (json.error) detail = json.error;
+    } catch {
+      // ignore non-json
+    }
+    throw new Error(`Unable to load visual paper feed: ${detail}`);
+  }
+
+  const raw: unknown = await res.json();
+  return normalizeDailyPapersResponse(raw);
+}

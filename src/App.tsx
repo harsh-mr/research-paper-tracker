@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BookOpen, Flame, GitFork, Radar, SlidersHorizontal } from 'lucide-react';
 import {
   type AppView,
   type LibraryDisplayMode,
@@ -11,6 +12,7 @@ import { papersToBibtex } from './services/bibtex';
 import { useTrackerStore } from './state/useTrackerStore';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
+import { FeedView } from './components/FeedView';
 import { RadarView } from './components/RadarView';
 import { LibraryView } from './components/LibraryView';
 import { CitationGraphView } from './components/CitationGraphView';
@@ -27,11 +29,20 @@ const PRIORITY_RANK: Record<Priority, number> = {
   low: 1,
 };
 
-function parseHashRoute(): { view?: AppView; paperId?: string } {
+function parseHashRoute(): { view?: AppView; paperId?: string; feedArxivId?: string } {
   const hash = window.location.hash.replace(/^#/, '');
   if (!hash) return {};
-  if (hash === 'radar' || hash === 'library' || hash === 'graph' || hash === 'watches') {
+  if (
+    hash === 'feed' ||
+    hash === 'radar' ||
+    hash === 'library' ||
+    hash === 'graph' ||
+    hash === 'watches'
+  ) {
     return { view: hash };
+  }
+  if (hash.startsWith('feed/')) {
+    return { view: 'feed', feedArxivId: hash.slice('feed/'.length) };
   }
   if (hash.startsWith('paper/')) {
     return { paperId: hash.slice('paper/'.length) };
@@ -44,7 +55,10 @@ export function App() {
   const { workspace } = store;
 
   const initialRoute = useMemo(() => parseHashRoute(), []);
-  const [activeView, setActiveView] = useState<AppView>(initialRoute.view ?? 'radar');
+  const [activeView, setActiveView] = useState<AppView>(initialRoute.view ?? 'feed');
+  const [focusedFeedArxivId, setFocusedFeedArxivId] = useState<string | null>(
+    initialRoute.feedArxivId ?? null,
+  );
   const [selectedPaperId, setSelectedPaperId] = useState<string | null>(initialRoute.paperId ?? null);
   const [detailTab, setDetailTab] = useState<PaperDetailTab>('overview');
 
@@ -70,6 +84,13 @@ export function App() {
     [workspace.papers, selectedPaperId],
   );
 
+  // Lazy-load arXiv Radar only when user visits Radar view
+  useEffect(() => {
+    if (activeView === 'radar') {
+      store.ensureRadarLoaded();
+    }
+  }, [activeView, store]);
+
   // Clear selection if paper no longer exists
   useEffect(() => {
     if (selectedPaperId && !selectedPaper) {
@@ -92,6 +113,7 @@ export function App() {
       if (parsed.view) {
         setActiveView(parsed.view);
         setSelectedPaperId(null);
+        setFocusedFeedArxivId(parsed.feedArxivId ?? null);
       } else if (parsed.paperId) {
         setSelectedPaperId(parsed.paperId);
       }
@@ -228,6 +250,7 @@ export function App() {
         activeView={activeView}
         statusFilter={statusFilter}
         collectionFilter={collectionFilter}
+        trendingCount={store.trendingPapers.length}
         unreadRadarCount={store.unreadRadarCount}
         totalPapersCount={workspace.papers.length}
         linkCount={workspace.links.length}
@@ -271,6 +294,8 @@ export function App() {
           searchInputRef={searchInputRef}
           libraryMode={libraryMode}
           onChangeLibraryMode={setLibraryMode}
+          trendingLoading={store.trendingLoading}
+          onRefreshTrending={() => void store.refreshTrending()}
           radarProgress={store.radarProgress}
           lastRefreshIso={workspace.settings.lastRadarRefreshAt}
           onRefreshRadar={() => void store.refreshRadar()}
@@ -280,6 +305,31 @@ export function App() {
         />
 
         <main className="workspace-body">
+          {activeView === 'feed' && (
+            <FeedView
+              items={store.trendingPapers}
+              loading={store.trendingLoading}
+              error={store.trendingError}
+              papers={workspace.papers}
+              collections={workspace.collections}
+              savedArxivSet={store.savedArxivSet}
+              likedSet={store.likedSet}
+              searchQuery={searchQuery}
+              focusedArxivId={focusedFeedArxivId}
+              isModalOpen={isAnyModalOpen || Boolean(selectedPaper)}
+              onSearchChange={setSearchQuery}
+              onRefresh={() => void store.refreshTrending()}
+              onSaveItem={(item, opts) =>
+                store.saveTrendingPaperToLibrary(item, opts, openPaperDetail)
+              }
+              onToggleLike={store.toggleLikeArxiv}
+              onOpenPaper={openPaperDetail}
+              onOpenRadar={() => setActiveView('radar')}
+              onClearFocusedArxiv={() => setFocusedFeedArxivId(null)}
+              onNotify={(message) => store.pushToast({ tone: 'success', message })}
+            />
+          )}
+
           {activeView === 'radar' && (
             <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', height: '100%' }}>
               <RadarView
@@ -292,7 +342,7 @@ export function App() {
                 searchQuery={searchQuery}
                 lastDigestSeenAt={workspace.settings.lastDigestSeenAt}
                 radarProgress={store.radarProgress}
-                isModalOpen={isAnyModalOpen}
+                isModalOpen={isAnyModalOpen || Boolean(selectedPaper)}
                 onRefreshRadar={(watchId) => void store.refreshRadar(watchId)}
                 onSaveEntry={(entry, opts) =>
                   store.saveRadarEntryToLibrary(entry, opts, openPaperDetail)
@@ -391,6 +441,49 @@ export function App() {
             />
           )}
         </main>
+
+        <nav className="mobile-bottom-nav" aria-label="Mobile view switcher">
+          <button
+            type="button"
+            className={`mobile-bottom-btn ${activeView === 'feed' ? 'active' : ''}`}
+            onClick={() => setActiveView('feed')}
+          >
+            <Flame size={18} strokeWidth={1.85} />
+            <span>Feed</span>
+          </button>
+          <button
+            type="button"
+            className={`mobile-bottom-btn ${activeView === 'radar' ? 'active' : ''}`}
+            onClick={() => setActiveView('radar')}
+          >
+            <Radar size={18} strokeWidth={1.85} />
+            <span>Radar</span>
+          </button>
+          <button
+            type="button"
+            className={`mobile-bottom-btn ${activeView === 'library' ? 'active' : ''}`}
+            onClick={() => setActiveView('library')}
+          >
+            <BookOpen size={18} strokeWidth={1.85} />
+            <span>Library</span>
+          </button>
+          <button
+            type="button"
+            className={`mobile-bottom-btn ${activeView === 'graph' ? 'active' : ''}`}
+            onClick={() => setActiveView('graph')}
+          >
+            <GitFork size={18} strokeWidth={1.85} />
+            <span>Graph</span>
+          </button>
+          <button
+            type="button"
+            className={`mobile-bottom-btn ${activeView === 'watches' ? 'active' : ''}`}
+            onClick={() => setActiveView('watches')}
+          >
+            <SlidersHorizontal size={18} strokeWidth={1.85} />
+            <span>Watches</span>
+          </button>
+        </nav>
       </div>
 
       {importOpen && (
