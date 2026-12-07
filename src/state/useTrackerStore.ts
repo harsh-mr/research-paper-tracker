@@ -13,6 +13,7 @@ import type {
   Takeaway,
   TakeawayCategory,
   TastePreset,
+  TasteProfile,
   TasteSignalKind,
   TrendingPaper,
   WorkspaceBackup,
@@ -566,6 +567,7 @@ export function useTrackerStore() {
       item: TrendingPaper,
       options: AddPaperOptions = {},
       onOpenPaper?: (paperId: string) => void,
+      behavior: { silent?: boolean } = {},
     ): { paper: Paper; duplicate: boolean } => {
       const year = Number.parseInt(item.publishedDate.slice(0, 4), 10) || new Date().getFullYear();
       const autoTags = [
@@ -652,6 +654,7 @@ export function useTrackerStore() {
       if (!result.duplicate) {
         syncCommunityAction(item.arxivId, 'save', true);
       }
+      if (behavior.silent) return result;
 
       pushToast({
         tone: result.duplicate ? 'info' : 'success',
@@ -697,6 +700,11 @@ export function useTrackerStore() {
         },
       };
     });
+  }, []);
+
+  /** Puts back an earlier taste profile, e.g. when a swipe is undone. */
+  const restoreTasteProfile = useCallback((profile: TasteProfile) => {
+    setWorkspace((prev) => ({ ...prev, tasteProfile: profile }));
   }, []);
 
   const recordTasteSignal = useCallback(
@@ -796,7 +804,7 @@ export function useTrackerStore() {
   }, []);
 
   const deletePaper = useCallback(
-    (paperId: string) => {
+    (paperId: string, behavior: { silent?: boolean } = {}) => {
       const removed = workspaceRef.current.papers.find((p) => p.id === paperId);
       const removedLinks = workspaceRef.current.links.filter(
         (l) => l.fromPaperId === paperId || l.toPaperId === paperId,
@@ -812,6 +820,7 @@ export function useTrackerStore() {
       if (removed.arxivId && !removed.isStarter) {
         syncCommunityAction(removed.arxivId, 'save', false);
       }
+      if (behavior.silent) return;
 
       pushToast({
         tone: 'info',
@@ -1222,6 +1231,7 @@ export function useTrackerStore() {
     saveTrendingPaperToLibrary,
     toggleLikeArxiv,
     recordTasteSignal,
+    restoreTasteProfile,
     markFeedPaperSeen,
     setTastePreset,
     resetTasteProfile,

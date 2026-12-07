@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
   ArrowUp,
@@ -14,13 +14,14 @@ import {
   FileText,
   Flame,
   Layers,
+  Layers2,
   Radar,
   RefreshCw,
   Send,
   SlidersHorizontal,
+  Rows3,
   Sparkles,
-  Volume2,
-  VolumeX,
+  Star,
   X,
 } from 'lucide-react';
 import {
@@ -52,6 +53,34 @@ import {
   getTopLearnedInterests,
   rankForYouFeed,
 } from '../services/feedRanker';
+import {
+  SWIPE_BATCH_SIZE,
+  SWIPE_PINNED_HEAD,
+  SWIPE_RERANK_EVERY,
+  SWIPE_RERANK_NOTICE_MIN_LEFT,
+  buildSwipeDeck,
+  loadFeedViewMode,
+  loadPassedIds,
+  loadSwipeHintSeen,
+  saveFeedViewMode,
+  savePassedIds,
+  saveSwipeHintSeen,
+  sliceSwipeBatch,
+  type FeedViewMode,
+  type SwipeDecision,
+  type SwipeDecisionKind,
+} from '../services/swipeDeck';
+import { CarouselVideo, PaperSlide } from './PaperSlide';
+import type { SwipeSessionStats } from './SwipeDeck';
+
+// Only people who open Swipe mode download the card stack.
+const SwipeDeck = lazy(() => import('./SwipeDeck').then((m) => ({ default: m.SwipeDeck })));
+import {
+  formatCompactStars,
+  formatRelativeAge,
+  formatShortDate,
+  getMonogram,
+} from './feedFormat';
 
 const POSITIVE_TASTE_SIGNALS = new Set<TasteSignalKind>([
   'save',
@@ -62,6 +91,7 @@ const POSITIVE_TASTE_SIGNALS = new Set<TasteSignalKind>([
   'upvote',
   'brief',
   'visual_swipe',
+  'must_read',
 ]);
 
 export interface FeedViewProps {
@@ -87,13 +117,18 @@ export interface FeedViewProps {
   onSaveItem: (
     item: TrendingPaper,
     options?: AddPaperOptions,
+    behavior?: { silent?: boolean },
   ) => { paper: Paper; duplicate: boolean };
+  /** Quietly removes a paper saved by a swipe that the user then undid. */
+  onRemoveSavedPaper?: (paperId: string) => void;
   onToggleLike: (arxivId: string) => void;
   onOpenPaper: (paperId: string) => void;
   onOpenRadar: () => void;
   onOpenSaved?: () => void;
   onClearFocusedArxiv?: () => void;
   onTasteSignal?: (item: TrendingPaper, signal: TasteSignalKind) => void;
+  /** Puts back an earlier taste profile (Undo of a swipe). */
+  onRestoreTaste?: (profile: TasteProfile) => void;
   onMarkFeedSeen?: (arxivId: string) => void;
   onSetTastePreset?: (preset: TastePreset) => void;
   onResetTaste?: () => void;
@@ -114,124 +149,6 @@ const TRACK_ORDER = [
   'LLMs',
   'AI Research',
 ] as const;
-
-function formatCompactStars(n: number): string {
-  if (n >= 1000) return `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k`;
-  return String(n);
-}
-
-function formatShortDate(dateStr: string): string {
-  if (!dateStr) return 'Recent';
-  const dt = new Date(`${dateStr.slice(0, 10)}T00:00:00Z`);
-  if (Number.isNaN(dt.getTime())) return dateStr.slice(0, 10);
-  return dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-}
-
-function formatRelativeAge(dateStr: string): string {
-  if (!dateStr) return 'Recent';
-  const dt = new Date(`${dateStr.slice(0, 10)}T00:00:00Z`);
-  if (Number.isNaN(dt.getTime())) return dateStr.slice(0, 10);
-  const diffDays = Math.max(0, Math.floor((Date.now() - dt.getTime()) / 86_400_000));
-  if (diffDays === 0) return 'Today';
-  if (diffDays <= 30) return `${diffDays}d`;
-  return formatShortDate(dateStr);
-}
-
-function getMonogram(name: string): string {
-  const words = name.replace(/[^a-zA-Z0-9\s]/g, ' ').trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return 'OP';
-  if (words.length === 1) {
-    const w = words[0];
-    const caps = w.replace(/[^A-Z]/g, '');
-    return (caps.length >= 2 ? caps.slice(0, 2) : w.slice(0, 2)).toUpperCase();
-  }
-  return `${words[0][0]}${words[1][0]}`.toUpperCase();
-}
-
-interface CarouselVideoProps {
-  src: string;
-  label: string;
-  isActiveSlide?: boolean;
-  variant?: 'slide' | 'drawer';
-}
-
-function CarouselVideo({
-  src,
-  label,
-  isActiveSlide = true,
-  variant = 'slide',
-}: CarouselVideoProps) {
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const [muted, setMuted] = useState(true);
-  const [inView, setInView] = useState(false);
-  const [hasActivated, setHasActivated] = useState(isActiveSlide);
-
-  useEffect(() => {
-    if (isActiveSlide) {
-      setHasActivated(true);
-    }
-  }, [isActiveSlide]);
-
-  useEffect(() => {
-    if (!hasActivated) return;
-    const el = videoRef.current;
-    if (!el || typeof IntersectionObserver === 'undefined') return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          setInView(entry.isIntersecting && entry.intersectionRatio >= 0.35);
-        }
-      },
-      { threshold: [0.1, 0.35, 0.6] },
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [hasActivated]);
-
-  useEffect(() => {
-    const el = videoRef.current;
-    if (!el) return;
-    if (inView && isActiveSlide) {
-      el.play().catch(() => {});
-    } else {
-      el.pause();
-    }
-  }, [inView, isActiveSlide]);
-
-  return (
-    <div
-      className={
-        variant === 'drawer'
-          ? 'exhibition-plate exhibition-plate--video'
-          : 'post-video-stage'
-      }
-    >
-      {hasActivated && (
-        <video
-          ref={videoRef}
-          src={src}
-          muted={muted}
-          loop
-          playsInline
-          preload="auto"
-          aria-label={label}
-        />
-      )}
-      <button
-        type="button"
-        className="post-video-mute"
-        onClick={(e) => {
-          e.stopPropagation();
-          setMuted((m) => !m);
-        }}
-        aria-label={muted ? 'Unmute demo clip' : 'Mute demo clip'}
-      >
-        {muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
-      </button>
-      <span className="post-video-badge">Demo</span>
-    </div>
-  );
-}
 
 export function FeedView({
   items,
@@ -254,12 +171,14 @@ export function FeedView({
   onSearchChange,
   onRefresh,
   onSaveItem,
+  onRemoveSavedPaper,
   onToggleLike,
   onOpenPaper,
   onOpenRadar,
   onOpenSaved,
   onClearFocusedArxiv,
   onTasteSignal,
+  onRestoreTaste,
   onMarkFeedSeen,
   onSetTastePreset,
   onResetTaste,
@@ -305,6 +224,27 @@ export function FeedView({
 
   // Broken image URLs cleanly hidden without broken icon chrome
   const [brokenImages, setBrokenImages] = useState<Set<string>>(() => new Set());
+  const markImageBroken = useCallback((url: string) => {
+    setBrokenImages((prev) => (prev.has(url) ? prev : new Set(prev).add(url)));
+  }, []);
+
+  // Scroll (feed) vs Swipe (triage stack) layout over the same ranked list
+  const [viewMode, setViewMode] = useState<FeedViewMode>(() => loadFeedViewMode());
+  const [passedIds, setPassedIds] = useState<Record<string, number>>(() => loadPassedIds());
+  const [swipeDecisions, setSwipeDecisions] = useState<SwipeDecision[]>([]);
+  const [restoredCard, setRestoredCard] = useState<{
+    id: string;
+    kind: SwipeDecisionKind;
+  } | null>(null);
+  const [rerankedAt, setRerankedAt] = useState<number>(0);
+  /** The batch ends when this many decisions have been made (15, 30, ...). */
+  const [batchEnd, setBatchEnd] = useState<number>(SWIPE_BATCH_SIZE);
+  const [swipeHintSeen, setSwipeHintSeen] = useState<boolean>(() => loadSwipeHintSeen());
+  /** After a swipe session, papers just triaged sit at the end of the scroll feed. */
+  const [keepTriagedInPlace, setKeepTriagedInPlace] = useState<boolean>(false);
+  const deckHeadRef = useRef<string[]>([]);
+  const batchLeftRef = useRef<number>(0);
+  const swipeRerankPendingRef = useRef<boolean>(false);
 
   // Carousel active slide index and expanded inline Brief panels per arxivId
   const [activeSlideById, setActiveSlideById] = useState<Record<string, number>>({});
@@ -536,7 +476,7 @@ export function FeedView({
 
   const mutedKey = tasteProfile.mutedArxivIds.join(',');
 
-  const { visibleItems, reasonById } = useMemo(() => {
+  const { visibleItems: rankedVisibleItems, reasonById } = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const reasons = new Map<string, string>();
     const liveMutedSet = new Set(
@@ -633,11 +573,32 @@ export function FeedView({
     focusedArxivId,
   ]);
 
+  // Coming back to Scroll after swiping: what you just triaged moves to the end, so the
+  // top of the feed shows new picks that reflect those swipes.
+  const triagedKey =
+    viewMode === 'scroll' && !keepTriagedInPlace && !focusedArxivId
+      ? swipeDecisions.map((d) => d.arxivId).join(',')
+      : '';
+  const visibleItems = useMemo(() => {
+    if (!triagedKey) return rankedVisibleItems;
+    const triaged = new Set(triagedKey.split(','));
+    const fresh: TrendingPaper[] = [];
+    const later: TrendingPaper[] = [];
+    for (const item of rankedVisibleItems) {
+      (triaged.has(item.arxivId) ? later : fresh).push(item);
+    }
+    return later.length === 0 ? rankedVisibleItems : [...fresh, ...later];
+  }, [rankedVisibleItems, triagedKey]);
+  const demotedCount = triagedKey ? swipeDecisions.length : 0;
+
   useEffect(() => {
     setFocusedIndex((idx) =>
       visibleItems.length === 0 ? 0 : Math.min(idx, visibleItems.length - 1),
     );
   }, [visibleItems.length]);
+
+  // A shared #feed/<id> link always opens as a normal post.
+  const effectiveViewMode: FeedViewMode = focusedArxivId ? 'scroll' : viewMode;
 
   const itemByIdRef = useRef(itemById);
   itemByIdRef.current = itemById;
@@ -744,7 +705,163 @@ export function FeedView({
       dwellTimerMapRef.current.clear();
       dwellEnterMapRef.current.clear();
     };
-  }, [visibleItems]);
+  }, [visibleItems, effectiveViewMode]);
+
+  // ── Swipe triage: decisions are explicit taste signals on the same ranked list ──
+  const swipeExcluded = useMemo(() => {
+    const excluded = new Set<string>(Object.keys(passedIds));
+    for (const d of swipeDecisions) excluded.add(d.arxivId);
+    for (const item of visibleItems) {
+      const key = item.arxivId.toLowerCase().trim();
+      if (savedArxivSet.has(key) || savedPaperByArxiv.has(key)) excluded.add(item.arxivId);
+    }
+    return excluded;
+  }, [passedIds, swipeDecisions, visibleItems, savedArxivSet, savedPaperByArxiv]);
+
+  const swipeDeckIds = useMemo(
+    () =>
+      buildSwipeDeck({
+        orderedIds: visibleItems.map((i) => i.arxivId),
+        excluded: swipeExcluded,
+        pinnedHead: deckHeadRef.current,
+        restoredId: restoredCard?.id ?? null,
+      }),
+    [visibleItems, swipeExcluded, restoredCard],
+  );
+
+  useEffect(() => {
+    deckHeadRef.current = swipeDeckIds.slice(0, SWIPE_PINNED_HEAD);
+  }, [swipeDeckIds]);
+
+  const swipeDeckAll = useMemo(
+    () =>
+      swipeDeckIds
+        .map((id) => itemById.get(id))
+        .filter((i): i is TrendingPaper => Boolean(i)),
+    [swipeDeckIds, itemById],
+  );
+  const swipeDeckItems = useMemo(
+    () => sliceSwipeBatch(swipeDeckAll, swipeDecisions.length, batchEnd),
+    [swipeDeckAll, swipeDecisions.length, batchEnd],
+  );
+  const swipeMoreAvailable = swipeDeckAll.length - swipeDeckItems.length;
+  batchLeftRef.current = swipeDeckItems.length;
+
+  const swipeStats = useMemo<SwipeSessionStats>(() => {
+    const stats: SwipeSessionStats = { save: 0, must_read: 0, pass: 0 };
+    for (const d of swipeDecisions) stats[d.kind] += 1;
+    return stats;
+  }, [swipeDecisions]);
+
+  // Re-rank the rest of the stack once the store has applied the latest swipe signals.
+  useEffect(() => {
+    if (!swipeRerankPendingRef.current) return;
+    swipeRerankPendingRef.current = false;
+    refreshForYouSnapshot();
+    if (batchLeftRef.current >= SWIPE_RERANK_NOTICE_MIN_LEFT) setRerankedAt(Date.now());
+  }, [tasteProfile, refreshForYouSnapshot]);
+
+  const handleSwipeDecision = useCallback(
+    (item: TrendingPaper, kind: SwipeDecisionKind) => {
+      const decision: SwipeDecision = {
+        arxivId: item.arxivId,
+        kind,
+        tasteBefore: latestTasteRef.current,
+        at: Date.now(),
+      };
+
+      if (kind === 'pass') {
+        fireSignal(item, 'swipe_pass');
+        setPassedIds((prev) => {
+          const next = { ...prev, [item.arxivId]: Date.now() };
+          savePassedIds(next);
+          return next;
+        });
+      } else {
+        fireSignal(item, kind === 'must_read' ? 'must_read' : 'save');
+        const existing = savedPaperByArxiv.get(item.arxivId.toLowerCase().trim());
+        if (!existing) {
+          const { paper, duplicate } = onSaveItem(
+            item,
+            kind === 'must_read' ? { priority: 'high' } : undefined,
+            { silent: true },
+          );
+          if (!duplicate) decision.createdPaperId = paper.id;
+        }
+      }
+
+      if (!seenSessionSetRef.current.has(item.arxivId)) {
+        seenSessionSetRef.current.add(item.arxivId);
+        onMarkFeedSeen?.(item.arxivId);
+      }
+
+      if (!swipeHintSeen) {
+        setSwipeHintSeen(true);
+        saveSwipeHintSeen();
+      }
+      setRestoredCard(null);
+      setSwipeDecisions((prev) => {
+        const next = [...prev, decision];
+        if (feedMode === 'trending' && next.length % SWIPE_RERANK_EVERY === 0) {
+          swipeRerankPendingRef.current = true;
+        }
+        return next;
+      });
+    },
+    [fireSignal, savedPaperByArxiv, onSaveItem, onMarkFeedSeen, feedMode, swipeHintSeen],
+  );
+
+  const handleSwipeUndo = useCallback(() => {
+    const last = swipeDecisions[swipeDecisions.length - 1];
+    if (!last) return;
+    setSwipeDecisions((prev) => prev.slice(0, -1));
+    if (last.kind === 'pass') {
+      setPassedIds((prev) => {
+        const next = { ...prev };
+        delete next[last.arxivId];
+        savePassedIds(next);
+        return next;
+      });
+    }
+    if (last.createdPaperId) onRemoveSavedPaper?.(last.createdPaperId);
+    // Take back what the feed learned from that swipe, not just the save or pass.
+    if (last.tasteBefore) onRestoreTaste?.(last.tasteBefore);
+    swipeRerankPendingRef.current = false;
+    setRestoredCard({ id: last.arxivId, kind: last.kind });
+  }, [swipeDecisions, onRemoveSavedPaper, onRestoreTaste]);
+
+  const handleReviewPassed = useCallback(() => {
+    const kept = swipeDecisions.filter((d) => d.kind !== 'pass');
+    setPassedIds({});
+    savePassedIds({});
+    setSwipeDecisions(kept);
+    setBatchEnd(kept.length + SWIPE_BATCH_SIZE);
+    setRestoredCard(null);
+  }, [swipeDecisions]);
+
+  const handleContinueBatch = useCallback(() => {
+    setBatchEnd(swipeDecisions.length + SWIPE_BATCH_SIZE);
+  }, [swipeDecisions.length]);
+
+  const dismissSwipeHint = useCallback(() => {
+    setSwipeHintSeen(true);
+    saveSwipeHintSeen();
+  }, []);
+
+  const changeViewMode = useCallback(
+    (mode: FeedViewMode) => {
+      setViewMode(mode);
+      saveFeedViewMode(mode);
+      setKeepTriagedInPlace(false);
+      // The topic row is hidden while swiping, so never leave a filter applied out of sight.
+      if (mode === 'swipe') setActiveTrack('All');
+      if (mode === 'scroll' && swipeDecisions.length > 0) {
+        // Land on a feed that already reflects this session's swipes.
+        refreshForYouSnapshot();
+      }
+    },
+    [swipeDecisions.length, refreshForYouSnapshot],
+  );
 
   // Curated SOTA Head-to-Head matchups sorted by combined signal score
   const smartMatchups = useMemo(() => {
@@ -919,6 +1036,8 @@ export function FeedView({
         }
       }
 
+      // The swipe stack owns its own keys (← → ↑ Space Z O).
+      if (effectiveViewMode === 'swipe') return;
       if (isModalOpen || isTyping || e.metaKey || e.ctrlKey || e.altKey) return;
       if (visibleItems.length === 0) return;
 
@@ -991,6 +1110,7 @@ export function FeedView({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
+    effectiveViewMode,
     isModalOpen,
     visibleItems,
     focusedIndex,
@@ -1070,6 +1190,46 @@ export function FeedView({
             </div>
 
             <div className="feed-modes-actions">
+              {!focusedArxivId && (
+                <div className="feed-view-toggle" role="group" aria-label="Feed layout">
+                  <button
+                    id="feed-view-scroll"
+                    type="button"
+                    className={`feed-view-toggle-btn ${viewMode === 'scroll' ? 'active' : ''}`}
+                    aria-pressed={viewMode === 'scroll'}
+                    onClick={() => changeViewMode('scroll')}
+                    title="Scroll the feed"
+                  >
+                    <Rows3 size={14} />
+                    <span>Scroll</span>
+                  </button>
+                  <button
+                    id="feed-view-swipe"
+                    type="button"
+                    className={`feed-view-toggle-btn ${viewMode === 'swipe' ? 'active' : ''}`}
+                    aria-pressed={viewMode === 'swipe'}
+                    onClick={() => changeViewMode('swipe')}
+                    title="Swipe to triage: right saves, left passes"
+                  >
+                    <Layers2 size={14} />
+                    <span>Swipe</span>
+                  </button>
+                </div>
+              )}
+              {!focusedArxivId && (
+                <button
+                  id="feed-view-switch"
+                  type="button"
+                  className="feed-view-switch"
+                  onClick={() => changeViewMode(viewMode === 'swipe' ? 'scroll' : 'swipe')}
+                  aria-label={viewMode === 'swipe' ? 'Switch to scroll' : 'Switch to swipe'}
+                  title={viewMode === 'swipe' ? 'Scroll the feed' : 'Swipe to triage'}
+                >
+                  {viewMode === 'swipe' ? <Rows3 size={15} /> : <Layers2 size={15} />}
+                  <span>{viewMode === 'swipe' ? 'Scroll' : 'Swipe'}</span>
+                </button>
+              )}
+
               <div className="feed-tune-anchor" ref={tuneContainerRef}>
                 <button
                   id="btn-feed-tune"
@@ -1186,6 +1346,8 @@ export function FeedView({
             </div>
           </div>
 
+          {/* Swipe mode is one card at a time: no topic filter row. */}
+          {effectiveViewMode !== 'swipe' && (
           <div className="topic-pill-strip" role="tablist" aria-label="Topics">
             {visibleTracks.map((track) => {
               const isAll = track === 'All';
@@ -1208,6 +1370,7 @@ export function FeedView({
               );
             })}
           </div>
+          )}
         </div>
       </div>
 
@@ -1238,7 +1401,10 @@ export function FeedView({
             </div>
           )}
 
-          {pendingSignalCount >= 4 && feedMode === 'trending' && !focusedArxivId && (
+          {pendingSignalCount >= 4 &&
+            feedMode === 'trending' &&
+            !focusedArxivId &&
+            effectiveViewMode === 'scroll' && (
             <div className="feed-nudge-bar">
               <button
                 type="button"
@@ -1251,7 +1417,62 @@ export function FeedView({
             </div>
           )}
 
-          {loading && items.length === 0 && (
+          {effectiveViewMode === 'scroll' && demotedCount > 0 && (
+            <div className="feed-triaged-note">
+              <span>
+                {demotedCount} paper{demotedCount === 1 ? '' : 's'} you just triaged{' '}
+                {demotedCount === 1 ? 'is' : 'are'} at the end, so new picks come first.
+              </span>
+              <button
+                type="button"
+                className="tune-link-btn"
+                onClick={() => setKeepTriagedInPlace(true)}
+              >
+                Keep in place
+              </button>
+            </div>
+          )}
+
+          {effectiveViewMode === 'swipe' && (
+            <Suspense fallback={<div className="swipe-deck" aria-busy="true" />}>
+            <SwipeDeck
+              deck={swipeDeckItems}
+              moreAvailable={swipeMoreAvailable}
+              batchSize={SWIPE_BATCH_SIZE}
+              showHint={!swipeHintSeen}
+              briefingsById={briefingsById}
+              slidesById={slidesById}
+              reasonById={reasonById}
+              brokenImages={brokenImages}
+              learnedInterests={learnedInterests}
+              stats={swipeStats}
+              passedCount={Object.keys(passedIds).length}
+              canUndo={swipeDecisions.length > 0}
+              restored={restoredCard}
+              rerankedAt={rerankedAt}
+              loading={loading && items.length === 0}
+              keyboardEnabled={
+                !isModalOpen && !compareModalOpen && !deeperArxivId && !lightboxState && !tuneOpen
+              }
+              onDecide={handleSwipeDecision}
+              onUndo={handleSwipeUndo}
+              onOpenDetails={(arxivId) => openDeeperDrawer(arxivId, 'builder')}
+              onSlideChange={checkSlideSignals}
+              onOpenLink={fireSignal}
+              onBrokenImage={markImageBroken}
+              onSwitchToScroll={() => {
+                changeViewMode('scroll');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onReviewPassed={handleReviewPassed}
+              onContinue={handleContinueBatch}
+              onDismissHint={dismissSwipeHint}
+              onOpenSaved={onOpenSaved}
+            />
+            </Suspense>
+          )}
+
+          {effectiveViewMode === 'scroll' && loading && items.length === 0 && (
             <div className="feed-skeleton-list" aria-busy="true">
               {[0, 1, 2].map((idx) => (
                 <div key={idx} className="feed-post feed-post--skeleton">
@@ -1264,7 +1485,7 @@ export function FeedView({
             </div>
           )}
 
-          {!loading && visibleItems.length === 0 && (
+          {effectiveViewMode === 'scroll' && !loading && visibleItems.length === 0 && (
             <div className="empty-state">
               <Flame size={28} />
               <h3>No matching briefings</h3>
@@ -1299,7 +1520,7 @@ export function FeedView({
             </div>
           )}
 
-          {visibleItems.map((item, idx) => {
+          {effectiveViewMode === 'scroll' && visibleItems.map((item, idx) => {
             const briefing = briefingsById.get(item.arxivId)!;
             const topicSlug = getTopicSlug(item.topic);
             const savedPaper = savedPaperByArxiv.get(item.arxivId.toLowerCase());
@@ -1449,181 +1670,27 @@ export function FeedView({
                       }
                     }}
                   >
-                    {slides.map((slide, sIdx) => {
-                      if (slide.kind === 'cover') {
-                        return (
-                          <div key={sIdx} className="post-slide post-slide--cover">
-                            <div className="post-cover-main">
-                              <h2 className="post-cover-headline">{slide.heading}</h2>
-                              {slide.metric ? (
-                                <div className="post-cover-metric">
-                                  <strong className="post-cover-metric-val">
-                                    {slide.metric.value}
-                                  </strong>
-                                  <span className="post-cover-metric-label">
-                                    {slide.metric.label}
-                                  </span>
-                                </div>
-                              ) : (
-                                <p className="post-cover-gist">
-                                  {slide.overview || briefing.gist}
-                                </p>
-                              )}
-                              {slide.metric && slide.overview && (
-                                <p className="post-cover-overview">{slide.overview}</p>
-                              )}
-                            </div>
-
-                            {slides.length > 1 && (
-                              <button
-                                type="button"
-                                className="post-cover-cta"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  scrollToCardSlide(item.arxivId, 1);
-                                }}
-                              >
-                                <span>{slide.swipeCta}</span>
-                                <ChevronRight size={15} />
-                              </button>
-                            )}
-                          </div>
-                        );
-                      }
-
-                      if (slide.kind === 'compare') {
-                        return (
-                          <div key={sIdx} className="post-slide post-slide--compare">
-                            <div className="post-slide-head">
-                              <span className="post-slide-kicker">{slide.tag}</span>
-                              <h3 className="post-bullets-heading">{slide.heading}</h3>
-                            </div>
-                            <div className="post-compare-rows">
-                              <div className="post-compare-row post-compare-row--before">
-                                <span className="post-compare-label">{slide.before.label}</span>
-                                <p className="post-compare-text">{slide.before.text}</p>
-                              </div>
-                              <div className="post-compare-row post-compare-row--after">
-                                <span className="post-compare-label">{slide.after.label}</span>
-                                <p className="post-compare-text">{slide.after.text}</p>
-                              </div>
-                            </div>
-                            {slide.takeaway && (
-                              <p className="post-bullets-takeaway">{slide.takeaway}</p>
-                            )}
-                          </div>
-                        );
-                      }
-
-                      if (slide.kind === 'bullets') {
-                        return (
-                          <div key={sIdx} className="post-slide post-slide--bullets">
-                            <div className="post-slide-head">
-                              {slide.tag && <span className="post-slide-kicker">{slide.tag}</span>}
-                              <h3 className="post-bullets-heading">{slide.heading}</h3>
-                              {slide.overview && (
-                                <p className="post-slide-overview">{slide.overview}</p>
-                              )}
-                            </div>
-                            <ul className="glance-bullets">
-                              {slide.bullets.map((b, bIdx) => (
-                                <li key={bIdx} className="glance-bullet-row">
-                                  <span className="glance-bullet-num">
-                                    {String(slide.startIndex + bIdx + 1).padStart(2, '0')}
-                                  </span>
-                                  <div className="glance-bullet-copy">
-                                    <strong>{b.lead}</strong> <span>{b.text}</span>
-                                  </div>
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
-                        );
-                      }
-
-                      if (slide.kind === 'visual') {
-                        return slide.mediaKind === 'video' ? (
-                          <div key={sIdx} className="post-slide post-slide--video">
-                            <CarouselVideo
-                              src={slide.mediaUrl}
-                              label={slide.tag}
-                              isActiveSlide={activeSlide === sIdx}
-                              variant="slide"
-                            />
-                          </div>
-                        ) : (
-                          <button
-                            key={sIdx}
-                            type="button"
-                            className="post-slide post-slide--figure"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              interactedSessionRef.current.add(item.arxivId);
-                              const imgIdx = safeVisuals
-                                .filter((v) => v.mediaKind === 'image')
-                                .findIndex((v) => v.mediaUrl === slide.mediaUrl);
-                              setLightboxState({
-                                arxivId: item.arxivId,
-                                visualIndex: Math.max(0, imgIdx),
-                              });
-                            }}
-                            aria-label={`Zoom figure: ${slide.heading}`}
-                          >
-                            <div className="post-figure-img-wrap">
-                              <img
-                                src={slide.mediaUrl}
-                                alt={slide.caption || slide.heading}
-                                loading="lazy"
-                                onError={() =>
-                                  setBrokenImages((prev) => new Set(prev).add(slide.mediaUrl))
-                                }
-                              />
-                            </div>
-                            <span className="post-figure-caption">
-                              <strong>{slide.tag}:</strong> {slide.heading}
-                            </span>
-                          </button>
-                        );
-                      }
-
-                      return (
-                        <div key={sIdx} className="post-slide post-slide--outro">
-                          <div className="post-slide-head">
-                            <span className="post-slide-kicker">Catch &amp; Links</span>
-                            <h3 className="post-bullets-heading">Before you adopt it</h3>
-                          </div>
-
-                          <p className="post-outro-catch">
-                            <strong>Primary catch:</strong> {slide.catchText}
-                          </p>
-
-                          {slide.limitations.length > 0 && (
-                            <ul className="post-outro-limits">
-                              {slide.limitations.slice(0, 2).map((lim, lIdx) => (
-                                <li key={lIdx}>
-                                  <strong>{lim.lead}:</strong> {lim.text}
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-
-                          <div className="post-outro-meta">
-                            <span>
-                              <strong>Code:</strong> {slide.code}
-                            </span>
-                            <span>
-                              <strong>Scope:</strong> {slide.scope}
-                            </span>
-                          </div>
-
-                          {slide.whyItMatters && slide.limitations.length === 0 && (
-                            <p className="post-outro-why">{slide.whyItMatters}</p>
-                          )}
-
-                          <div
-                            className="post-outro-actions"
-                            onClick={(e) => e.stopPropagation()}
-                          >
+                    {slides.map((slide, sIdx) => (
+                      <PaperSlide
+                        key={sIdx}
+                        slide={slide}
+                        briefing={briefing}
+                        isActive={activeSlide === sIdx}
+                        hasNext={slides.length > 1}
+                        onAdvance={() => scrollToCardSlide(item.arxivId, 1)}
+                        onZoomFigure={(mediaUrl) => {
+                          interactedSessionRef.current.add(item.arxivId);
+                          const imgIdx = safeVisuals
+                            .filter((v) => v.mediaKind === 'image')
+                            .findIndex((v) => v.mediaUrl === mediaUrl);
+                          setLightboxState({
+                            arxivId: item.arxivId,
+                            visualIndex: Math.max(0, imgIdx),
+                          });
+                        }}
+                        onBrokenImage={markImageBroken}
+                        outroActions={
+                          <>
                             <a
                               href={item.pdfUrl}
                               target="_blank"
@@ -1680,10 +1747,10 @@ export function FeedView({
                             >
                               Less like this
                             </button>
-                          </div>
-                        </div>
-                      );
-                    })}
+                          </>
+                        }
+                      />
+                    ))}
                   </div>
                 </div>
 
@@ -1898,6 +1965,8 @@ export function FeedView({
 
         {/* Desktop Frontier Rail */}
         <aside className="frontier-rail" aria-label="Frontier tools and reading queue">
+          {effectiveViewMode !== 'swipe' && (
+          <>
           <div className="rail-section">
             <div className="rail-section-head">
               <ArrowLeftRight size={14} />
@@ -1970,6 +2039,80 @@ export function FeedView({
             </div>
           </div>
 
+          </>
+          )}
+
+          {effectiveViewMode === 'swipe' ? (
+            <>
+            <div className="rail-section rail-section--quiet">
+              <div className="rail-section-head rail-section-head--split">
+                <div className="rail-section-title-group">
+                  <Layers2 size={14} />
+                  <h3>Kept This Session</h3>
+                </div>
+                <span className="rail-depth-count" aria-label="Swipe session tally">
+                  {swipeStats.save + swipeStats.must_read} kept · {swipeStats.pass} passed
+                </span>
+              </div>
+              {swipeStats.save + swipeStats.must_read === 0 ? (
+                <p className="rail-section-desc">
+                  Drag right to add a paper to your To Read queue. Tap the star for a
+                  high-priority must-read. Passing shows you less like it.
+                </p>
+              ) : (
+                <ul className="rail-kept-list">
+                  {swipeDecisions
+                    .filter((d) => d.kind !== 'pass')
+                    .slice(-6)
+                    .reverse()
+                    .map((d) => {
+                      const keptItem = itemById.get(d.arxivId);
+                      const keptPaper = savedPaperByArxiv.get(d.arxivId.toLowerCase().trim());
+                      const label =
+                        briefingsById.get(d.arxivId)?.shortTitle ?? keptItem?.title ?? d.arxivId;
+                      return (
+                        <li key={d.arxivId}>
+                          <button
+                            type="button"
+                            className="rail-kept-btn"
+                            disabled={!keptPaper}
+                            onClick={() => keptPaper && onOpenPaper(keptPaper.id)}
+                            title={keptPaper ? 'Open in Saved Library' : undefined}
+                          >
+                            {d.kind === 'must_read' ? (
+                              <Star size={12} className="rail-kept-star" />
+                            ) : (
+                              <Bookmark size={12} />
+                            )}
+                            <span>{label}</span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                </ul>
+              )}
+              {Object.keys(passedIds).length > 0 && (
+                <button type="button" className="tune-link-btn" onClick={handleReviewPassed}>
+                  Review {Object.keys(passedIds).length} passed
+                </button>
+              )}
+            </div>
+            <div className="rail-section rail-section--quiet">
+              <div className="rail-section-head">
+                <Sparkles size={14} />
+                <h3>Swipe Keys</h3>
+              </div>
+              <div className="rail-kbd-grid">
+                <span><kbd>←</kbd> pass</span>
+                <span><kbd>→</kbd> save</span>
+                <span><kbd>↑</kbd> must read</span>
+                <span><kbd>Space</kbd> next slide</span>
+                <span><kbd>z</kbd> undo</span>
+                <span><kbd>o</kbd> details</span>
+              </div>
+            </div>
+            </>
+          ) : (
           <div className="rail-section rail-section--quiet">
             <div className="rail-section-head rail-section-head--split">
               <div className="rail-section-title-group">
@@ -1984,13 +2127,14 @@ export function FeedView({
             </div>
             <div className="rail-kbd-grid">
               <span><kbd>j</kbd> / <kbd>k</kbd> next / prev</span>
-              <span><kbd>←</kbd> / <kbd>→</kbd> swipe</span>
+              <span><kbd>←</kbd> / <kbd>→</kbd> slides</span>
               <span><kbd>b</kbd> brief</span>
               <span><kbd>o</kbd> go deeper</span>
               <span><kbd>c</kbd> compare</span>
               <span><kbd>s</kbd> save</span>
             </div>
           </div>
+          )}
         </aside>
       </div>
 
