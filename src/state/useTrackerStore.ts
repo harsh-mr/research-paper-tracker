@@ -12,13 +12,16 @@ import type {
   ReadingStatus,
   Takeaway,
   TakeawayCategory,
+  TastePreset,
+  TasteSignalKind,
   TrendingPaper,
   WorkspaceBackup,
   WorkspaceState,
 } from '../types/paper';
-import { createInitialWorkspaceState } from '../data/seedData';
+import { createDefaultTasteProfile, createInitialWorkspaceState } from '../data/seedData';
 import { generateBibtexKey } from '../services/bibtex';
 import { fetchWatchEntries, type FetchedPaperDraft } from '../services/paperApis';
+import { applyTasteSignal, recordPapersSeen } from '../services/feedRanker';
 import {
   fetchCuratedDecks,
   fetchTrendingPapers,
@@ -570,6 +573,72 @@ export function useTrackerStore() {
     });
   }, []);
 
+  const unmuteArxiv = useCallback((arxivId: string) => {
+    setWorkspace((prev) => {
+      const current = prev.tasteProfile ?? createDefaultTasteProfile();
+      return {
+        ...prev,
+        tasteProfile: {
+          ...current,
+          mutedArxivIds: current.mutedArxivIds.filter((id) => id !== arxivId),
+        },
+      };
+    });
+  }, []);
+
+  const recordTasteSignal = useCallback(
+    (item: TrendingPaper, signal: TasteSignalKind) => {
+      setWorkspace((prev) => {
+        const current = prev.tasteProfile ?? createDefaultTasteProfile();
+        return {
+          ...prev,
+          tasteProfile: applyTasteSignal(current, item, signal),
+        };
+      });
+
+      if (signal === 'mute') {
+        pushToast({
+          tone: 'info',
+          message: `Hidden "${item.title.slice(0, 44)}${item.title.length > 44 ? '…' : ''}" from For you.`,
+          actionLabel: 'Undo',
+          onAction: () => unmuteArxiv(item.arxivId),
+        });
+      }
+    },
+    [pushToast, unmuteArxiv],
+  );
+
+  const markFeedPaperSeen = useCallback((arxivId: string) => {
+    setWorkspace((prev) => {
+      const current = prev.tasteProfile ?? createDefaultTasteProfile();
+      return {
+        ...prev,
+        tasteProfile: recordPapersSeen(current, [arxivId]),
+      };
+    });
+  }, []);
+
+  const setTastePreset = useCallback((preset: TastePreset) => {
+    setWorkspace((prev) => {
+      const current = prev.tasteProfile ?? createDefaultTasteProfile();
+      return {
+        ...prev,
+        tasteProfile: {
+          ...current,
+          preset,
+        },
+      };
+    });
+  }, []);
+
+  const resetTasteProfile = useCallback(() => {
+    setWorkspace((prev) => ({
+      ...prev,
+      tasteProfile: createDefaultTasteProfile(),
+    }));
+    pushToast({ tone: 'info', message: 'Reset learned feed taste to default.' });
+  }, [pushToast]);
+
   const dismissRadarEntry = useCallback(
     (arxivId: string) => {
       setWorkspace((prev) => ({
@@ -954,8 +1023,11 @@ export function useTrackerStore() {
     return counts;
   }, [workspace.papers]);
 
+  const tasteProfile = workspace.tasteProfile ?? createDefaultTasteProfile();
+
   return {
     workspace,
+    tasteProfile,
     hydrated,
     trendingPapers,
     trendingLoading,
@@ -971,6 +1043,11 @@ export function useTrackerStore() {
     saveRadarEntryToLibrary,
     saveTrendingPaperToLibrary,
     toggleLikeArxiv,
+    recordTasteSignal,
+    markFeedPaperSeen,
+    setTastePreset,
+    resetTasteProfile,
+    unmuteArxiv,
     dismissRadarEntry,
     undismissRadarEntry,
     updatePaper,

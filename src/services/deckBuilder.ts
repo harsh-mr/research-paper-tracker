@@ -697,7 +697,24 @@ export type CarouselSlide =
       kind: 'cover';
       heading: string;
       metric?: { value: string; label: string };
+      overview?: string;
       swipeCta: string;
+    }
+  | {
+      kind: 'compare';
+      tag: string;
+      heading: string;
+      before: { label: string; text: string };
+      after: { label: string; text: string };
+      takeaway?: string;
+    }
+  | {
+      kind: 'bullets';
+      tag: string;
+      heading: string;
+      overview?: string;
+      bullets: Array<{ lead: string; text: string }>;
+      startIndex: number;
     }
   | {
       kind: 'visual';
@@ -708,45 +725,103 @@ export type CarouselSlide =
       caption: string;
     }
   | {
-      kind: 'bullets';
-      bullets: Array<{ lead: string; text: string }>;
-      compare?: PaperBriefing['compare'];
+      kind: 'outro';
+      catchText: string;
+      limitations: Array<{ lead: string; text: string }>;
+      code: string;
+      scope: string;
+      whyItMatters?: string;
     };
 
 export function buildCarouselSlides(briefing: PaperBriefing): CarouselSlide[] {
-  if (briefing.visuals.length > 0) {
-    const vis = briefing.visuals.slice(0, 2);
-    const swipeCta =
-      vis[0].mediaKind === 'video' ? 'Swipe for the demo video' : 'Swipe for figures';
-    return [
-      {
-        kind: 'cover',
-        heading: briefing.hookHeadline,
-        metric: briefing.metric,
-        swipeCta,
-      },
-      ...vis.map((v) => ({
-        kind: 'visual' as const,
-        tag: v.tag,
-        heading: v.heading,
-        mediaUrl: v.mediaUrl,
-        mediaKind: v.mediaKind,
-        caption: v.caption,
-      })),
-    ];
-  }
-
-  return [
+  const slides: CarouselSlide[] = [
     {
       kind: 'cover',
       heading: briefing.hookHeadline,
       metric: briefing.metric,
-      swipeCta: 'Swipe for key takeaways',
-    },
-    {
-      kind: 'bullets',
-      bullets: briefing.glanceBullets.slice(0, 3),
-      compare: briefing.compare,
+      overview: !briefing.metric ? briefing.gist : undefined,
+      swipeCta: briefing.compare ? 'Swipe for the breakdown' : 'Swipe to see how it works',
     },
   ];
+
+  // 1. Explanation slides (Before vs. After comparison + dynamic chunked How It Works bullets)
+  if (briefing.compare) {
+    slides.push({
+      kind: 'compare',
+      tag: 'Before vs. After',
+      heading: briefing.compare.heading,
+      before: briefing.compare.before,
+      after: briefing.compare.after,
+      takeaway: briefing.compare.takeaway,
+    });
+  }
+
+  const bullets = briefing.allBullets;
+  if (bullets.length === 0 && !briefing.compare) {
+    slides.push({
+      kind: 'bullets',
+      tag: 'How It Works',
+      heading: 'How it works',
+      bullets: [{ lead: 'Overview', text: briefing.gist }],
+      startIndex: 0,
+    });
+  } else if (bullets.length > 0) {
+    const totalCharCount = bullets.reduce(
+      (sum, b) => sum + b.lead.length + b.text.length,
+      0,
+    );
+    const shouldSplitChunks =
+      bullets.length >= 4 || (bullets.length === 3 && totalCharCount > 275);
+
+    if (!shouldSplitChunks) {
+      slides.push({
+        kind: 'bullets',
+        tag: 'How It Works',
+        heading: 'How it works',
+        overview: !briefing.compare && bullets.length <= 2 ? briefing.gist : undefined,
+        bullets,
+        startIndex: 0,
+      });
+    } else {
+      const totalChunks = Math.ceil(bullets.length / 2);
+      for (let c = 0; c < totalChunks; c++) {
+        const startIndex = c * 2;
+        slides.push({
+          kind: 'bullets',
+          tag: `How It Works (${c + 1}/${totalChunks})`,
+          heading: c === 0 ? 'How it works' : 'How it works (cont.)',
+          bullets: bullets.slice(startIndex, startIndex + 2),
+          startIndex,
+        });
+      }
+    }
+  }
+
+  // 2. Verified Visual Proof slides (immediately before final Outro slide)
+  const vis = briefing.visuals.slice(0, 2);
+  for (const v of vis) {
+    slides.push({
+      kind: 'visual',
+      tag: v.tag,
+      heading: v.heading,
+      mediaUrl: v.mediaUrl,
+      mediaKind: v.mediaKind,
+      caption: v.caption,
+    });
+  }
+
+  // 3. Final Catch & Direct Links Outro slide (always last)
+  slides.push({
+    kind: 'outro',
+    catchText: briefing.builder.catch,
+    limitations: briefing.limitations.slice(0, 2),
+    code: briefing.builder.code,
+    scope: briefing.builder.scope,
+    whyItMatters:
+      briefing.whyItMatters && briefing.whyItMatters !== briefing.gist
+        ? briefing.whyItMatters
+        : undefined,
+  });
+
+  return slides;
 }

@@ -1,5 +1,5 @@
-import type { WorkspaceBackup, WorkspaceState } from '../types/paper';
-import { createInitialWorkspaceState } from '../data/seedData';
+import type { TastePreset, TasteProfile, WorkspaceBackup, WorkspaceState } from '../types/paper';
+import { createDefaultTasteProfile, createInitialWorkspaceState } from '../data/seedData';
 
 const DB_NAME = 'offprint-tracker-v1';
 const STORE_NAME = 'workspace';
@@ -24,6 +24,71 @@ function openDatabase(): Promise<IDBDatabase> {
   });
 }
 
+function normalizeNumberMap(raw: unknown): Record<string, number> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof v === 'number' && Number.isFinite(v)) {
+      out[k] = v;
+    }
+  }
+  return out;
+}
+
+function normalizeSeenMap(raw: unknown): Record<string, { count: number; lastSeenAt: string }> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out: Record<string, { count: number; lastSeenAt: string }> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (v && typeof v === 'object' && !Array.isArray(v)) {
+      const rec = v as Record<string, unknown>;
+      if (
+        typeof rec.count === 'number' &&
+        Number.isFinite(rec.count) &&
+        typeof rec.lastSeenAt === 'string'
+      ) {
+        out[k] = { count: Math.max(1, Math.round(rec.count)), lastSeenAt: rec.lastSeenAt };
+      }
+    }
+  }
+  return out;
+}
+
+function normalizeTasteProfile(raw: unknown): TasteProfile {
+  const def = createDefaultTasteProfile();
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return def;
+  }
+  const cand = raw as Record<string, unknown>;
+  const preset: TastePreset =
+    cand.preset === 'builder' || cand.preset === 'radar' || cand.preset === 'balanced'
+      ? cand.preset
+      : 'balanced';
+
+  return {
+    preset,
+    topicWeights: normalizeNumberMap(cand.topicWeights),
+    keywordWeights: normalizeNumberMap(cand.keywordWeights),
+    creatorWeights: normalizeNumberMap(cand.creatorWeights),
+    codePreference:
+      typeof cand.codePreference === 'number' && Number.isFinite(cand.codePreference)
+        ? Math.max(-10, Math.min(15, cand.codePreference))
+        : 0,
+    demoPreference:
+      typeof cand.demoPreference === 'number' && Number.isFinite(cand.demoPreference)
+        ? Math.max(-10, Math.min(15, cand.demoPreference))
+        : 0,
+    seenArxivIds: normalizeSeenMap(cand.seenArxivIds),
+    mutedArxivIds: Array.isArray(cand.mutedArxivIds)
+      ? cand.mutedArxivIds.filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+      : [],
+    interactionCount:
+      typeof cand.interactionCount === 'number' && Number.isFinite(cand.interactionCount)
+        ? Math.max(0, Math.floor(cand.interactionCount))
+        : 0,
+    updatedAt: typeof cand.updatedAt === 'string' ? cand.updatedAt : undefined,
+  };
+}
+
 function normalizeWorkspaceState(candidate: Partial<WorkspaceState> | null | undefined): WorkspaceState {
   const defaults = createInitialWorkspaceState();
   if (!candidate || typeof candidate !== 'object') {
@@ -37,6 +102,7 @@ function normalizeWorkspaceState(candidate: Partial<WorkspaceState> | null | und
       ? candidate.dismissedArxivIds
       : [],
     likedArxivIds: Array.isArray(candidate.likedArxivIds) ? candidate.likedArxivIds : [],
+    tasteProfile: normalizeTasteProfile(candidate.tasteProfile),
     collections: Array.isArray(candidate.collections) ? candidate.collections : defaults.collections,
     links: Array.isArray(candidate.links) ? candidate.links : defaults.links,
     settings:

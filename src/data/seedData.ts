@@ -4,6 +4,7 @@ import type {
   Collection,
   Paper,
   RadarWatch,
+  TasteProfile,
   WorkspaceState,
 } from '../types/paper';
 
@@ -354,6 +355,20 @@ export const DEFAULT_SETTINGS: AppSettings = {
   autoRefreshHours: 12,
 };
 
+export function createDefaultTasteProfile(): TasteProfile {
+  return {
+    preset: 'balanced',
+    topicWeights: {},
+    keywordWeights: {},
+    creatorWeights: {},
+    codePreference: 0,
+    demoPreference: 0,
+    seenArxivIds: {},
+    mutedArxivIds: [],
+    interactionCount: 0,
+  };
+}
+
 export function createInitialWorkspaceState(): WorkspaceState {
   return {
     papers: STARTER_PAPERS.map((p) => ({
@@ -372,6 +387,7 @@ export function createInitialWorkspaceState(): WorkspaceState {
     radarEntries: [],
     dismissedArxivIds: [],
     likedArxivIds: [],
+    tasteProfile: createDefaultTasteProfile(),
     collections: DEFAULT_COLLECTIONS.map((c) => ({ ...c })),
     links: STARTER_LINKS.map((l) => ({ ...l })),
     settings: { ...DEFAULT_SETTINGS },

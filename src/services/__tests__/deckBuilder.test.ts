@@ -271,7 +271,7 @@ describe('deckBuilder', () => {
     expect(briefing.glanceBullets[0].text).not.toMatch(/^We introduce /i);
   });
 
-  it('maps topics to slug tokens and builds carousel slides for visual and text-only briefings', () => {
+  it('maps topics to slug tokens and builds dynamic Cover -> Explain -> Visuals -> Outro arcs', () => {
     expect(getTopicSlug('Agents')).toBe('agents');
     expect(getTopicSlug('Video & 3D')).toBe('video-3d');
     expect(getTopicSlug('Unknown Track')).toBe('ai-research');
@@ -285,21 +285,53 @@ describe('deckBuilder', () => {
       }),
     );
     const visualSlides = buildCarouselSlides(visualBriefing);
-    expect(visualSlides).toHaveLength(3);
+    // Cover + Bullets + 2 Visuals + Outro = 5 slides, visuals immediately before Outro
+    expect(visualSlides.map((s) => s.kind)).toEqual([
+      'cover',
+      'bullets',
+      'visual',
+      'visual',
+      'outro',
+    ]);
     expect(visualSlides[0]).toMatchObject({
       kind: 'cover',
-      swipeCta: 'Swipe for the demo video',
+      swipeCta: 'Swipe to see how it works',
     });
-    expect(visualSlides[1]).toMatchObject({ kind: 'visual', mediaKind: 'video' });
-    expect(visualSlides[2]).toMatchObject({ kind: 'visual', mediaKind: 'image' });
+    expect(visualSlides[2]).toMatchObject({ kind: 'visual', mediaKind: 'video' });
+    expect(visualSlides[3]).toMatchObject({ kind: 'visual', mediaKind: 'image' });
+    expect(visualSlides[visualSlides.length - 1].kind).toBe('outro');
 
+    // Text-only paper: Cover -> How It Works -> Outro (3 slides)
     const textOnlyBriefing = extractPaperBriefing(makeTrendingStub({ mediaUrls: [] }));
     const textSlides = buildCarouselSlides(textOnlyBriefing);
-    expect(textSlides).toHaveLength(2);
-    expect(textSlides[0]).toMatchObject({
-      kind: 'cover',
-      swipeCta: 'Swipe for key takeaways',
+    expect(textSlides.map((s) => s.kind)).toEqual(['cover', 'bullets', 'outro']);
+
+    // Dense paper with compare + 4 bullets + 1 visual expands dynamically (Cover + Compare + 2 Bullet slides + Visual + Outro = 6)
+    const denseSlides = buildCarouselSlides({
+      ...visualBriefing,
+      allBullets: [
+        { lead: 'Step 1', text: 'First core mechanism in the paper.' },
+        { lead: 'Step 2', text: 'Second core mechanism in the paper.' },
+        { lead: 'Step 3', text: 'Third mechanism detailing execution.' },
+        { lead: 'Step 4', text: 'Fourth mechanism detailing scalability.' },
+      ],
+      compare: {
+        heading: 'Before vs After',
+        before: { label: 'Old', text: 'Slow baseline.' },
+        after: { label: 'New', text: 'Fast pipeline.' },
+      },
+      visuals: [visualBriefing.visuals[0]],
     });
-    expect(textSlides[1].kind).toBe('bullets');
+    expect(denseSlides.map((s) => s.kind)).toEqual([
+      'cover',
+      'compare',
+      'bullets',
+      'bullets',
+      'visual',
+      'outro',
+    ]);
+    expect(denseSlides[0]).toMatchObject({ swipeCta: 'Swipe for the breakdown' });
+    expect(denseSlides[3]).toMatchObject({ kind: 'bullets', startIndex: 2 });
+    expect(JSON.stringify(denseSlides)).not.toContain('cdn-thumbnails.huggingface.co');
   });
 });

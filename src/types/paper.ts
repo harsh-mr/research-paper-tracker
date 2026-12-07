@@ -206,12 +206,40 @@ export interface TrendingPaper {
   deck?: PaperDeck;
 }
 
+export type TastePreset = 'balanced' | 'builder' | 'radar';
+
+export type TasteSignalKind =
+  | 'save'
+  | 'open_pdf'
+  | 'open_code'
+  | 'compare'
+  | 'deep_swipe'
+  | 'upvote'
+  | 'brief'
+  | 'visual_swipe'
+  | 'fast_skip'
+  | 'mute';
+
+export interface TasteProfile {
+  preset: TastePreset;
+  topicWeights: Record<string, number>;
+  keywordWeights: Record<string, number>;
+  creatorWeights: Record<string, number>;
+  codePreference: number;
+  demoPreference: number;
+  seenArxivIds: Record<string, { count: number; lastSeenAt: string }>;
+  mutedArxivIds: string[];
+  interactionCount: number;
+  updatedAt?: string;
+}
+
 export interface WorkspaceState {
   papers: Paper[];
   watches: RadarWatch[];
   radarEntries: RadarEntry[];
   dismissedArxivIds: string[];
   likedArxivIds?: string[];
+  tasteProfile?: TasteProfile;
   collections: Collection[];
   links: CitationLink[];
   settings: AppSettings;

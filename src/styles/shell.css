@@ -249,7 +249,7 @@
   border-color: var(--border);
 }
 
-.topbar-mobile-search-toggle {
+.topbar-icon-btn.topbar-mobile-search-toggle {
   display: none;
 }
 
@@ -338,7 +338,7 @@
     font-size: 18px;
   }
 
-  .topbar-mobile-search-toggle {
+  .topbar-icon-btn.topbar-mobile-search-toggle {
     display: inline-flex;
   }
 

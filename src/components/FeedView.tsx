@@ -17,6 +17,7 @@ import {
   Radar,
   RefreshCw,
   Send,
+  SlidersHorizontal,
   Sparkles,
   Volume2,
   VolumeX,
@@ -26,17 +27,38 @@ import {
   STATUS_LABELS,
   type Collection,
   type Paper,
+  type RadarWatch,
   type ReadingStatus,
+  type TastePreset,
+  type TasteProfile,
+  type TasteSignalKind,
   type TrendingPaper,
 } from '../types/paper';
 import type { AddPaperOptions } from '../state/useTrackerStore';
+import { createDefaultTasteProfile } from '../data/seedData';
 import {
   buildCarouselSlides,
   computeFeedSignalScore,
   extractPaperBriefing,
   getTopicSlug,
+  type CarouselSlide,
   type PaperBriefing,
 } from '../services/deckBuilder';
+import {
+  getTopLearnedInterests,
+  rankForYouFeed,
+} from '../services/feedRanker';
+
+const POSITIVE_TASTE_SIGNALS = new Set<TasteSignalKind>([
+  'save',
+  'open_pdf',
+  'open_code',
+  'compare',
+  'deep_swipe',
+  'upvote',
+  'brief',
+  'visual_swipe',
+]);
 
 export interface FeedViewProps {
   items: TrendingPaper[];
@@ -44,6 +66,8 @@ export interface FeedViewProps {
   error: string;
   papers: Paper[];
   collections: Collection[];
+  watches?: RadarWatch[];
+  tasteProfile?: TasteProfile;
   savedArxivSet: Set<string>;
   likedSet: Set<string>;
   unreadRadarCount?: number;
@@ -63,6 +87,11 @@ export interface FeedViewProps {
   onOpenRadar: () => void;
   onOpenSaved?: () => void;
   onClearFocusedArxiv?: () => void;
+  onTasteSignal?: (item: TrendingPaper, signal: TasteSignalKind) => void;
+  onMarkFeedSeen?: (arxivId: string) => void;
+  onSetTastePreset?: (preset: TastePreset) => void;
+  onResetTaste?: () => void;
+  onUnmuteArxiv?: (arxivId: string) => void;
   onNotify: (message: string) => void;
 }
 
@@ -194,6 +223,8 @@ export function FeedView({
   error,
   papers,
   collections,
+  watches = [],
+  tasteProfile: propTasteProfile,
   savedArxivSet,
   likedSet,
   unreadRadarCount = 0,
@@ -210,11 +241,26 @@ export function FeedView({
   onOpenRadar,
   onOpenSaved,
   onClearFocusedArxiv,
+  onTasteSignal,
+  onMarkFeedSeen,
+  onSetTastePreset,
+  onResetTaste,
+  onUnmuteArxiv,
   onNotify,
 }: FeedViewProps) {
   const [activeTrack, setActiveTrack] = useState<string>('All');
   const [feedMode, setFeedMode] = useState<FeedMode>('trending');
   const [focusedIndex, setFocusedIndex] = useState<number>(0);
+
+  const tasteProfile = useMemo(
+    () => propTasteProfile ?? createDefaultTasteProfile(),
+    [propTasteProfile],
+  );
+  const [tuneOpen, setTuneOpen] = useState<boolean>(false);
+  const [pendingSignalCount, setPendingSignalCount] = useState<number>(0);
+  const [sessionSeenSnapshot, setSessionSeenSnapshot] = useState<
+    Record<string, { count: number; lastSeenAt: string }>
+  >(() => ({ ...tasteProfile.seenArxivIds }));
 
   // Compare two papers side-by-side
   const [compareIds, setCompareIds] = useState<string[]>([]);
@@ -242,9 +288,56 @@ export function FeedView({
 
   const cardRefs = useRef<Map<string, HTMLElement>>(new Map());
   const carouselRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const tuneContainerRef = useRef<HTMLDivElement | null>(null);
   const activeSlideRef = useRef<Record<string, number>>({});
   activeSlideRef.current = activeSlideById;
   const keyboardScrollUntilRef = useRef<number>(0);
+
+  const latestSeenRef = useRef(tasteProfile.seenArxivIds);
+  latestSeenRef.current = tasteProfile.seenArxivIds;
+  const snapshotInitializedRef = useRef<boolean>(
+    Object.keys(tasteProfile.seenArxivIds).length > 0,
+  );
+  const seenSessionSetRef = useRef<Set<string>>(new Set());
+  const swipeSignalSentRef = useRef<
+    Map<string, Set<'deep_swipe' | 'visual_swipe'>>
+  >(new Map());
+  const interactedSessionRef = useRef<Set<string>>(new Set());
+  const fastSkipSentRef = useRef<Set<string>>(new Set());
+  const dwellEnterMapRef = useRef<Map<string, number>>(new Map());
+  const dwellTimerMapRef = useRef<Map<string, number>>(new Map());
+
+  useEffect(() => {
+    if (
+      !snapshotInitializedRef.current &&
+      pendingSignalCount === 0 &&
+      Object.keys(tasteProfile.seenArxivIds).length > 0
+    ) {
+      snapshotInitializedRef.current = true;
+      setSessionSeenSnapshot({ ...tasteProfile.seenArxivIds });
+    }
+  }, [tasteProfile.seenArxivIds, pendingSignalCount]);
+
+  useEffect(() => {
+    if (!tuneOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (
+        tuneContainerRef.current &&
+        !tuneContainerRef.current.contains(e.target as Node)
+      ) {
+        setTuneOpen(false);
+      }
+    };
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setTuneOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onEsc);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onEsc);
+    };
+  }, [tuneOpen]);
 
   const savedPaperByArxiv = useMemo(() => {
     const map = new Map<string, Paper>();
@@ -264,6 +357,19 @@ export function FeedView({
     return map;
   }, [items]);
 
+  const slidesById = useMemo(() => {
+    const map = new Map<string, CarouselSlide[]>();
+    for (const item of items) {
+      const briefing = briefingsById.get(item.arxivId);
+      if (!briefing) continue;
+      const safeVisuals = briefing.visuals.filter(
+        (v) => v.mediaKind === 'video' || !brokenImages.has(v.mediaUrl),
+      );
+      map.set(item.arxivId, buildCarouselSlides({ ...briefing, visuals: safeVisuals }));
+    }
+    return map;
+  }, [items, briefingsById, brokenImages]);
+
   const itemById = useMemo(() => {
     const map = new Map<string, TrendingPaper>();
     for (const item of items) {
@@ -271,6 +377,83 @@ export function FeedView({
     }
     return map;
   }, [items]);
+
+  const learnedInterests = useMemo(
+    () => getTopLearnedInterests(tasteProfile, 4),
+    [tasteProfile],
+  );
+
+  const fireSignal = useCallback(
+    (item: TrendingPaper, signal: TasteSignalKind) => {
+      if (signal !== 'fast_skip' && signal !== 'mute') {
+        interactedSessionRef.current.add(item.arxivId);
+      }
+      onTasteSignal?.(item, signal);
+      if (POSITIVE_TASTE_SIGNALS.has(signal)) {
+        setPendingSignalCount((c) => c + 1);
+      }
+    },
+    [onTasteSignal],
+  );
+
+  const checkSlideSignals = useCallback(
+    (item: TrendingPaper, slideIdx: number, slides: CarouselSlide[]) => {
+      if (slideIdx <= 0) return;
+      interactedSessionRef.current.add(item.arxivId);
+      let sent = swipeSignalSentRef.current.get(item.arxivId);
+      if (!sent) {
+        sent = new Set();
+        swipeSignalSentRef.current.set(item.arxivId, sent);
+      }
+      const active = slides[slideIdx];
+      if (active?.kind === 'visual' && !sent.has('visual_swipe')) {
+        sent.add('visual_swipe');
+        fireSignal(item, 'visual_swipe');
+      }
+      const deepThreshold = slides.length >= 3 ? 2 : 1;
+      if (slideIdx >= deepThreshold && !sent.has('deep_swipe')) {
+        sent.add('deep_swipe');
+        fireSignal(item, 'deep_swipe');
+      }
+    },
+    [fireSignal],
+  );
+
+  const refreshForYouSnapshot = useCallback(() => {
+    setSessionSeenSnapshot({ ...latestSeenRef.current });
+    setPendingSignalCount(0);
+  }, []);
+
+  const handleRefreshClick = useCallback(() => {
+    refreshForYouSnapshot();
+    onRefresh();
+  }, [refreshForYouSnapshot, onRefresh]);
+
+  const handlePresetChange = useCallback(
+    (preset: TastePreset) => {
+      refreshForYouSnapshot();
+      onSetTastePreset?.(preset);
+    },
+    [refreshForYouSnapshot, onSetTastePreset],
+  );
+
+  const handleResetTasteClick = useCallback(() => {
+    seenSessionSetRef.current.clear();
+    swipeSignalSentRef.current.clear();
+    interactedSessionRef.current.clear();
+    fastSkipSentRef.current.clear();
+    setSessionSeenSnapshot({});
+    setPendingSignalCount(0);
+    onResetTaste?.();
+    onNotify('Reset personalization taste profile');
+  }, [onResetTaste, onNotify]);
+
+  const handleRestoreMuted = useCallback(() => {
+    for (const id of tasteProfile.mutedArxivIds) {
+      onUnmuteArxiv?.(id);
+    }
+    onNotify('Restored hidden papers');
+  }, [tasteProfile.mutedArxivIds, onUnmuteArxiv, onNotify]);
 
   // Topic counts across items (pre-filter so users see frontier breakdown)
   const trackCounts = useMemo(() => {
@@ -290,17 +473,20 @@ export function FeedView({
     [trackCounts],
   );
 
-  const visibleItems = useMemo(() => {
+  const { visibleItems, reasonById } = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
+    const reasons = new Map<string, string>();
 
     if (focusedArxivId) {
       const target = items.filter(
         (i) => i.arxivId.toLowerCase() === focusedArxivId.toLowerCase(),
       );
-      if (target.length > 0) return target;
+      if (target.length > 0) {
+        return { visibleItems: target, reasonById: reasons };
+      }
     }
 
-    const list = items.filter((item) => {
+    const matchesTrackAndSearch = (item: TrendingPaper) => {
       if (activeTrack !== 'All' && item.topic !== activeTrack) return false;
       const briefing = briefingsById.get(item.arxivId);
       if (feedMode === 'demos' && (!briefing || briefing.visuals.length === 0)) {
@@ -321,15 +507,45 @@ export function FeedView({
         (briefing?.hookHeadline.toLowerCase().includes(q) ?? false) ||
         (briefing?.gist.toLowerCase().includes(q) ?? false)
       );
-    });
+    };
 
-    if (feedMode === 'latest') {
-      return [...list].sort(
-        (a, b) => b.publishedDate.localeCompare(a.publishedDate) || b.upvotes - a.upvotes,
-      );
+    if (feedMode === 'trending') {
+      const ranked = rankForYouFeed({
+        items,
+        briefingsById,
+        tasteProfile,
+        savedPapers: papers,
+        watches,
+        sessionSeenSnapshot,
+      });
+      const filtered: TrendingPaper[] = [];
+      for (const entry of ranked) {
+        if (!matchesTrackAndSearch(entry.item)) continue;
+        filtered.push(entry.item);
+        if (entry.reason) {
+          reasons.set(entry.item.arxivId, entry.reason);
+        }
+      }
+      return { visibleItems: filtered, reasonById: reasons };
     }
 
-    return [...list].sort((a, b) => {
+    const mutedSet = new Set(
+      tasteProfile.mutedArxivIds.map((id) => id.toLowerCase().trim()),
+    );
+    const list = items.filter(
+      (item) =>
+        !mutedSet.has(item.arxivId.toLowerCase().trim()) &&
+        matchesTrackAndSearch(item),
+    );
+
+    if (feedMode === 'latest') {
+      const sorted = [...list].sort(
+        (a, b) => b.publishedDate.localeCompare(a.publishedDate) || b.upvotes - a.upvotes,
+      );
+      return { visibleItems: sorted, reasonById: reasons };
+    }
+
+    const sorted = [...list].sort((a, b) => {
       const aBrief = briefingsById.get(a.arxivId)!;
       const bBrief = briefingsById.get(b.arxivId)!;
       return (
@@ -338,7 +554,19 @@ export function FeedView({
         b.publishedDate.localeCompare(a.publishedDate)
       );
     });
-  }, [items, briefingsById, activeTrack, feedMode, searchQuery, focusedArxivId]);
+    return { visibleItems: sorted, reasonById: reasons };
+  }, [
+    items,
+    briefingsById,
+    tasteProfile,
+    papers,
+    watches,
+    sessionSeenSnapshot,
+    activeTrack,
+    feedMode,
+    searchQuery,
+    focusedArxivId,
+  ]);
 
   useEffect(() => {
     setFocusedIndex((idx) =>
@@ -346,7 +574,14 @@ export function FeedView({
     );
   }, [visibleItems.length]);
 
-  // Lightweight scroll-spy to keep depth counter and active focus ring synced with user scroll
+  const itemByIdRef = useRef(itemById);
+  itemByIdRef.current = itemById;
+  const onMarkFeedSeenRef = useRef(onMarkFeedSeen);
+  onMarkFeedSeenRef.current = onMarkFeedSeen;
+  const fireSignalRef = useRef(fireSignal);
+  fireSignalRef.current = fireSignal;
+
+  // Lightweight scroll-spy + 2s seen / <1.2s fast-skip dwell tracker
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined' || visibleItems.length === 0) return;
 
@@ -357,20 +592,69 @@ export function FeedView({
 
     const observer = new IntersectionObserver(
       (entries) => {
-        if (Date.now() < keyboardScrollUntilRef.current) return;
+        const now = Date.now();
         let bestIdx = -1;
         let bestRatio = -1;
+
         for (const entry of entries) {
-          if (!entry.isIntersecting) continue;
           const id = (entry.target as HTMLElement).dataset.arxivId;
           if (!id) continue;
-          const idx = indexById.get(id);
-          if (idx !== undefined && entry.intersectionRatio > bestRatio) {
-            bestRatio = entry.intersectionRatio;
-            bestIdx = idx;
+
+          if (entry.isIntersecting) {
+            if (!dwellEnterMapRef.current.has(id)) {
+              dwellEnterMapRef.current.set(id, now);
+              if (!seenSessionSetRef.current.has(id)) {
+                const timerId = window.setTimeout(() => {
+                  dwellTimerMapRef.current.delete(id);
+                  if (
+                    dwellEnterMapRef.current.has(id) &&
+                    !seenSessionSetRef.current.has(id)
+                  ) {
+                    seenSessionSetRef.current.add(id);
+                    onMarkFeedSeenRef.current?.(id);
+                  }
+                }, 2000);
+                dwellTimerMapRef.current.set(id, timerId);
+              }
+            }
+
+            if (now >= keyboardScrollUntilRef.current) {
+              const idx = indexById.get(id);
+              if (idx !== undefined && entry.intersectionRatio > bestRatio) {
+                bestRatio = entry.intersectionRatio;
+                bestIdx = idx;
+              }
+            }
+          } else if (dwellEnterMapRef.current.has(id)) {
+            const enteredAt = dwellEnterMapRef.current.get(id)!;
+            dwellEnterMapRef.current.delete(id);
+            const timerId = dwellTimerMapRef.current.get(id);
+            if (timerId !== undefined) {
+              window.clearTimeout(timerId);
+              dwellTimerMapRef.current.delete(id);
+            }
+            const elapsed = now - enteredAt;
+            if (elapsed >= 2000) {
+              if (!seenSessionSetRef.current.has(id)) {
+                seenSessionSetRef.current.add(id);
+                onMarkFeedSeenRef.current?.(id);
+              }
+            } else if (
+              elapsed > 180 &&
+              elapsed < 1200 &&
+              !interactedSessionRef.current.has(id) &&
+              !fastSkipSentRef.current.has(id)
+            ) {
+              const targetItem = itemByIdRef.current.get(id);
+              if (targetItem) {
+                fastSkipSentRef.current.add(id);
+                fireSignalRef.current(targetItem, 'fast_skip');
+              }
+            }
           }
         }
-        if (bestIdx >= 0) {
+
+        if (bestIdx >= 0 && now >= keyboardScrollUntilRef.current) {
           setFocusedIndex(bestIdx);
         }
       },
@@ -385,7 +669,14 @@ export function FeedView({
       if (el) observer.observe(el);
     }
 
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      for (const timerId of dwellTimerMapRef.current.values()) {
+        window.clearTimeout(timerId);
+      }
+      dwellTimerMapRef.current.clear();
+      dwellEnterMapRef.current.clear();
+    };
   }, [visibleItems]);
 
   // Curated SOTA Head-to-Head matchups sorted by combined signal score
@@ -444,25 +735,33 @@ export function FeedView({
   const compareBriefA = compareItemA ? briefingsById.get(compareItemA.arxivId) ?? null : null;
   const compareBriefB = compareItemB ? briefingsById.get(compareItemB.arxivId) ?? null : null;
 
-  const toggleCompare = (arxivId: string) => {
-    setCompareIds((prev) => {
-      if (prev.includes(arxivId)) {
-        const next = prev.filter((id) => id !== arxivId);
-        if (next.length < 2) setCompareModalOpen(false);
+  const toggleCompare = useCallback(
+    (arxivId: string) => {
+      const alreadyIncluded = compareIds.includes(arxivId);
+      if (!alreadyIncluded) {
+        const target = itemById.get(arxivId);
+        if (target) fireSignal(target, 'compare');
+      }
+      setCompareIds((prev) => {
+        if (prev.includes(arxivId)) {
+          const next = prev.filter((id) => id !== arxivId);
+          if (next.length < 2) setCompareModalOpen(false);
+          return next;
+        }
+        if (prev.length >= 2) {
+          const next = [prev[1], arxivId];
+          setCompareModalOpen(true);
+          return next;
+        }
+        const next = [...prev, arxivId];
+        if (next.length === 2) {
+          setCompareModalOpen(true);
+        }
         return next;
-      }
-      if (prev.length >= 2) {
-        const next = [prev[1], arxivId];
-        setCompareModalOpen(true);
-        return next;
-      }
-      const next = [...prev, arxivId];
-      if (next.length === 2) {
-        setCompareModalOpen(true);
-      }
-      return next;
-    });
-  };
+      });
+    },
+    [compareIds, itemById, fireSignal],
+  );
 
   const openQuickPair = (baseId: string) => {
     const baseItem = itemById.get(baseId);
@@ -475,11 +774,13 @@ export function FeedView({
       onNotify('Load another paper to compare side-by-side.');
       return;
     }
+    fireSignal(baseItem, 'compare');
     setCompareIds([baseId, candidate.arxivId]);
     setCompareModalOpen(true);
   };
 
   const openDeeperDrawer = (arxivId: string, initialTab: DeeperTab = 'builder') => {
+    interactedSessionRef.current.add(arxivId);
     setDeeperArxivId(arxivId);
     setDeeperTab(initialTab);
     setSaveNote('');
@@ -488,6 +789,7 @@ export function FeedView({
   };
 
   const handleSharePaper = async (item: TrendingPaper) => {
+    interactedSessionRef.current.add(item.arxivId);
     const shareUrl = `${window.location.origin}${window.location.pathname}#feed/${encodeURIComponent(item.arxivId)}`;
     try {
       await navigator.clipboard.writeText(shareUrl);
@@ -497,15 +799,23 @@ export function FeedView({
     }
   };
 
-  const scrollToCardSlide = useCallback((arxivId: string, targetIdx: number) => {
-    setActiveSlideById((prev) =>
-      prev[arxivId] === targetIdx ? prev : { ...prev, [arxivId]: targetIdx },
-    );
-    const track = carouselRefs.current.get(arxivId);
-    if (track) {
-      track.scrollTo({ left: targetIdx * track.clientWidth, behavior: 'smooth' });
-    }
-  }, []);
+  const scrollToCardSlide = useCallback(
+    (arxivId: string, targetIdx: number) => {
+      setActiveSlideById((prev) =>
+        prev[arxivId] === targetIdx ? prev : { ...prev, [arxivId]: targetIdx },
+      );
+      const track = carouselRefs.current.get(arxivId);
+      if (track) {
+        track.scrollTo({ left: targetIdx * track.clientWidth, behavior: 'smooth' });
+      }
+      const item = itemById.get(arxivId);
+      const slides = slidesById.get(arxivId);
+      if (item && slides && targetIdx > 0) {
+        checkSlideSignals(item, targetIdx, slides);
+      }
+    },
+    [itemById, slidesById, checkSlideSignals],
+  );
 
   const toggleBrief = useCallback((arxivId: string) => {
     setExpandedBriefIds((prev) => {
@@ -575,13 +885,8 @@ export function FeedView({
         !compareModalOpen &&
         !deeperArxivId
       ) {
-        const curBrief = briefingsById.get(current.arxivId);
-        if (!curBrief) return;
-        const safeVisuals = curBrief.visuals.filter(
-          (v) => v.mediaKind === 'video' || !brokenImages.has(v.mediaUrl),
-        );
-        const slides = buildCarouselSlides({ ...curBrief, visuals: safeVisuals });
-        if (slides.length <= 1) return;
+        const slides = slidesById.get(current.arxivId);
+        if (!slides || slides.length <= 1) return;
         e.preventDefault();
         const curSlide = activeSlideRef.current[current.arxivId] ?? 0;
         const nextSlide =
@@ -591,6 +896,7 @@ export function FeedView({
         scrollToCardSlide(current.arxivId, nextSlide);
       } else if (e.key === 'b' && current) {
         e.preventDefault();
+        if (!expandedBriefIds.has(current.arxivId)) fireSignal(current, 'brief');
         toggleBrief(current.arxivId);
       } else if (e.key === 'o' && current) {
         e.preventDefault();
@@ -604,10 +910,12 @@ export function FeedView({
         if (existing) {
           onOpenPaper(existing.id);
         } else {
+          fireSignal(current, 'save');
           onSaveItem(current);
         }
       } else if (e.key === 'l' && current) {
         e.preventDefault();
+        if (!likedSet.has(current.arxivId)) fireSignal(current, 'upvote');
         onToggleLike(current.arxivId);
       }
     };
@@ -622,10 +930,13 @@ export function FeedView({
     compareModalOpen,
     deeperArxivId,
     savedPaperByArxiv,
-    briefingsById,
-    brokenImages,
+    slidesById,
+    expandedBriefIds,
+    likedSet,
     scrollToCardSlide,
     toggleBrief,
+    toggleCompare,
+    fireSignal,
     onOpenPaper,
     onSaveItem,
     onToggleLike,
@@ -690,16 +1001,121 @@ export function FeedView({
               </button>
             </div>
 
-            <button
-              type="button"
-              className="feed-refresh-icon-btn"
-              onClick={onRefresh}
-              disabled={loading}
-              aria-label="Refresh trending papers"
-              title="Refresh trending papers"
-            >
-              <RefreshCw size={14} className={loading ? 'spin-icon' : undefined} />
-            </button>
+            <div className="feed-modes-actions">
+              <div className="feed-tune-anchor" ref={tuneContainerRef}>
+                <button
+                  id="btn-feed-tune"
+                  type="button"
+                  className={`feed-tune-btn ${
+                    tuneOpen || tasteProfile.preset !== 'balanced' ? 'active' : ''
+                  }`}
+                  aria-expanded={tuneOpen}
+                  aria-haspopup="dialog"
+                  onClick={() => setTuneOpen((v) => !v)}
+                  title="Tune your For You ranking"
+                >
+                  <SlidersHorizontal size={13} />
+                  <span>Tune</span>
+                  {tasteProfile.preset !== 'balanced' && (
+                    <span className="feed-tune-badge">
+                      {tasteProfile.preset === 'builder' ? 'Builder' : 'Radar'}
+                    </span>
+                  )}
+                </button>
+
+                {tuneOpen && (
+                  <div
+                    className="tune-popover"
+                    role="dialog"
+                    aria-label="Tune For You feed"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <div className="tune-popover-head">
+                      <span className="tune-popover-title">Tune For You</span>
+                      <span className="tune-popover-meta">On-device · Private</span>
+                    </div>
+
+                    <div
+                      className="tune-preset-row"
+                      role="group"
+                      aria-label="Ranking preset"
+                    >
+                      {(
+                        [
+                          { id: 'balanced', label: 'Balanced' },
+                          { id: 'builder', label: 'Builder' },
+                          { id: 'radar', label: 'My Radar' },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          className={`tune-preset-btn ${
+                            tasteProfile.preset === opt.id ? 'active' : ''
+                          }`}
+                          aria-pressed={tasteProfile.preset === opt.id}
+                          onClick={() => handlePresetChange(opt.id)}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="tune-interests">
+                      <span className="tune-section-label">Learned interests</span>
+                      {learnedInterests.length > 0 ? (
+                        <div className="tune-interest-chips">
+                          {learnedInterests.map((tag) => (
+                            <span key={tag.label} className="tune-interest-chip">
+                              {tag.label}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="tune-empty-hint">
+                          Swipe slides, save papers, or open code to shape your ranking.
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="tune-popover-footer">
+                      {tasteProfile.mutedArxivIds.length > 0 && (
+                        <button
+                          type="button"
+                          className="tune-link-btn"
+                          onClick={handleRestoreMuted}
+                        >
+                          Restore {tasteProfile.mutedArxivIds.length} hidden
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="tune-link-btn tune-link-btn--reset"
+                        disabled={
+                          tasteProfile.interactionCount === 0 &&
+                          tasteProfile.mutedArxivIds.length === 0 &&
+                          tasteProfile.preset === 'balanced'
+                        }
+                        onClick={handleResetTasteClick}
+                      >
+                        Reset taste
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="button"
+                className="feed-refresh-icon-btn"
+                onClick={handleRefreshClick}
+                disabled={loading}
+                aria-label="Refresh trending papers"
+                title="Refresh trending papers"
+              >
+                <RefreshCw size={14} className={loading ? 'spin-icon' : undefined} />
+              </button>
+            </div>
           </div>
 
           <div className="topic-pill-strip" role="tablist" aria-label="Topics">
@@ -748,8 +1164,21 @@ export function FeedView({
           {error && (
             <div className="feed-error-banner">
               <span>{error}</span>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={onRefresh}>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={handleRefreshClick}>
                 Retry
+              </button>
+            </div>
+          )}
+
+          {pendingSignalCount >= 4 && feedMode === 'trending' && !focusedArxivId && (
+            <div className="feed-nudge-bar">
+              <button
+                type="button"
+                className="feed-nudge-btn"
+                onClick={refreshForYouSnapshot}
+              >
+                <Sparkles size={14} />
+                <span>Feed updated — Refresh For You</span>
               </button>
             </div>
           )}
@@ -812,6 +1241,8 @@ export function FeedView({
             const isCompared = compareIds.includes(item.arxivId);
             const isFocused = idx === focusedIndex;
             const isBriefOpen = expandedBriefIds.has(item.arxivId);
+            const reason =
+              feedMode === 'trending' ? reasonById.get(item.arxivId) : undefined;
 
             const creator = item.orgName || item.authors[0] || 'arXiv preprint';
             const showAvatarImage = Boolean(
@@ -822,7 +1253,9 @@ export function FeedView({
             const safeVisuals = briefing.visuals.filter(
               (v) => v.mediaKind === 'video' || !brokenImages.has(v.mediaUrl),
             );
-            const slides = buildCarouselSlides({ ...briefing, visuals: safeVisuals });
+            const slides =
+              slidesById.get(item.arxivId) ??
+              buildCarouselSlides({ ...briefing, visuals: safeVisuals });
             const activeSlide = Math.min(
               activeSlideById[item.arxivId] ?? 0,
               Math.max(0, slides.length - 1),
@@ -840,7 +1273,7 @@ export function FeedView({
                 className={`feed-post ${isFocused ? 'focused' : ''}`}
                 onClick={() => setFocusedIndex(idx)}
               >
-                {/* Compact Header: Org Avatar + Creator + Age/Brief Time + Soft Topic Pill */}
+                {/* Compact Header: Org Avatar + Creator + Age/Brief Time/Reason + Soft Topic Pill */}
                 <header className="post-header">
                   <div className="post-creator">
                     {showAvatarImage && item.orgAvatar ? (
@@ -862,6 +1295,7 @@ export function FeedView({
                       <span className="post-creator-name">{creator}</span>
                       <span className="post-creator-sub">
                         {formatRelativeAge(item.publishedDate)}, {briefing.readTime} brief
+                        {reason && <span className="post-reason-tag"> · {reason}</span>}
                       </span>
                     </div>
                   </div>
@@ -881,7 +1315,7 @@ export function FeedView({
                   </button>
                 </header>
 
-                {/* Horizontal Swipeable Poster / Media / Takeaways Stage */}
+                {/* Horizontal Swipeable Poster / Explanation / Visual Proof / Outro Stage */}
                 <div className="post-stage">
                   {slides.length > 1 && (
                     <span className="post-slide-counter" aria-live="polite">
@@ -928,11 +1362,13 @@ export function FeedView({
                       const width = track.clientWidth;
                       if (!width) return;
                       const nextIdx = Math.round(track.scrollLeft / width);
-                      setActiveSlideById((prev) =>
-                        prev[item.arxivId] === nextIdx
-                          ? prev
-                          : { ...prev, [item.arxivId]: nextIdx },
-                      );
+                      if (activeSlideRef.current[item.arxivId] !== nextIdx) {
+                        setActiveSlideById((prev) => ({
+                          ...prev,
+                          [item.arxivId]: nextIdx,
+                        }));
+                        checkSlideSignals(item, nextIdx, slides);
+                      }
                     }}
                   >
                     {slides.map((slide, sIdx) => {
@@ -951,7 +1387,12 @@ export function FeedView({
                                   </span>
                                 </div>
                               ) : (
-                                <p className="post-cover-gist">{briefing.gist}</p>
+                                <p className="post-cover-gist">
+                                  {slide.overview || briefing.gist}
+                                </p>
+                              )}
+                              {slide.metric && slide.overview && (
+                                <p className="post-cover-overview">{slide.overview}</p>
                               )}
                             </div>
 
@@ -968,6 +1409,56 @@ export function FeedView({
                                 <ChevronRight size={15} />
                               </button>
                             )}
+                          </div>
+                        );
+                      }
+
+                      if (slide.kind === 'compare') {
+                        return (
+                          <div key={sIdx} className="post-slide post-slide--compare">
+                            <div className="post-slide-head">
+                              <span className="post-slide-kicker">{slide.tag}</span>
+                              <h3 className="post-bullets-heading">{slide.heading}</h3>
+                            </div>
+                            <div className="post-compare-rows">
+                              <div className="post-compare-row post-compare-row--before">
+                                <span className="post-compare-label">{slide.before.label}</span>
+                                <p className="post-compare-text">{slide.before.text}</p>
+                              </div>
+                              <div className="post-compare-row post-compare-row--after">
+                                <span className="post-compare-label">{slide.after.label}</span>
+                                <p className="post-compare-text">{slide.after.text}</p>
+                              </div>
+                            </div>
+                            {slide.takeaway && (
+                              <p className="post-bullets-takeaway">{slide.takeaway}</p>
+                            )}
+                          </div>
+                        );
+                      }
+
+                      if (slide.kind === 'bullets') {
+                        return (
+                          <div key={sIdx} className="post-slide post-slide--bullets">
+                            <div className="post-slide-head">
+                              {slide.tag && <span className="post-slide-kicker">{slide.tag}</span>}
+                              <h3 className="post-bullets-heading">{slide.heading}</h3>
+                              {slide.overview && (
+                                <p className="post-slide-overview">{slide.overview}</p>
+                              )}
+                            </div>
+                            <ul className="glance-bullets">
+                              {slide.bullets.map((b, bIdx) => (
+                                <li key={bIdx} className="glance-bullet-row">
+                                  <span className="glance-bullet-num">
+                                    {String(slide.startIndex + bIdx + 1).padStart(2, '0')}
+                                  </span>
+                                  <div className="glance-bullet-copy">
+                                    <strong>{b.lead}</strong> <span>{b.text}</span>
+                                  </div>
+                                </li>
+                              ))}
+                            </ul>
                           </div>
                         );
                       }
@@ -989,6 +1480,7 @@ export function FeedView({
                             className="post-slide post-slide--figure"
                             onClick={(e) => {
                               e.stopPropagation();
+                              interactedSessionRef.current.add(item.arxivId);
                               const imgIdx = safeVisuals
                                 .filter((v) => v.mediaKind === 'image')
                                 .findIndex((v) => v.mediaUrl === slide.mediaUrl);
@@ -1017,21 +1509,100 @@ export function FeedView({
                       }
 
                       return (
-                        <div key={sIdx} className="post-slide post-slide--bullets">
-                          <h3 className="post-bullets-heading">Key Takeaways</h3>
-                          <ul className="glance-bullets">
-                            {slide.bullets.map((b, bIdx) => (
-                              <li key={bIdx} className="glance-bullet-row">
-                                <span className="glance-bullet-num">0{bIdx + 1}</span>
-                                <div className="glance-bullet-copy">
-                                  <strong>{b.lead}</strong> <span>{b.text}</span>
-                                </div>
-                              </li>
-                            ))}
-                          </ul>
-                          {slide.compare?.takeaway && (
-                            <p className="post-bullets-takeaway">{slide.compare.takeaway}</p>
+                        <div key={sIdx} className="post-slide post-slide--outro">
+                          <div className="post-slide-head">
+                            <span className="post-slide-kicker">Catch &amp; Links</span>
+                            <h3 className="post-bullets-heading">Before you adopt it</h3>
+                          </div>
+
+                          <p className="post-outro-catch">
+                            <strong>Primary catch:</strong> {slide.catchText}
+                          </p>
+
+                          {slide.limitations.length > 0 && (
+                            <ul className="post-outro-limits">
+                              {slide.limitations.slice(0, 2).map((lim, lIdx) => (
+                                <li key={lIdx}>
+                                  <strong>{lim.lead}:</strong> {lim.text}
+                                </li>
+                              ))}
+                            </ul>
                           )}
+
+                          <div className="post-outro-meta">
+                            <span>
+                              <strong>Code:</strong> {slide.code}
+                            </span>
+                            <span>
+                              <strong>Scope:</strong> {slide.scope}
+                            </span>
+                          </div>
+
+                          {slide.whyItMatters && slide.limitations.length === 0 && (
+                            <p className="post-outro-why">{slide.whyItMatters}</p>
+                          )}
+
+                          <div
+                            className="post-outro-actions"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <a
+                              href={item.pdfUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="btn btn-primary btn-sm"
+                              onClick={() => fireSignal(item, 'open_pdf')}
+                            >
+                              <FileText size={13} />
+                              <span>Read PDF</span>
+                            </a>
+                            {item.githubRepo && (
+                              <a
+                                href={item.githubRepo}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="btn btn-secondary btn-sm"
+                                onClick={() => fireSignal(item, 'open_code')}
+                              >
+                                <Code2 size={13} />
+                                <span>Open Code</span>
+                              </a>
+                            )}
+                            <button
+                              type="button"
+                              className={`btn btn-sm ${isSaved ? 'btn-primary' : 'btn-secondary'}`}
+                              onClick={() => {
+                                if (savedPaper) {
+                                  onOpenPaper(savedPaper.id);
+                                } else {
+                                  fireSignal(item, 'save');
+                                  onSaveItem(item);
+                                }
+                              }}
+                            >
+                              {isSaved ? <BookmarkCheck size={13} /> : <Bookmark size={13} />}
+                              <span>{isSaved ? 'Saved' : 'Save'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              className={`btn btn-sm ${isCompared ? 'btn-primary' : 'btn-secondary'}`}
+                              onClick={() => toggleCompare(item.arxivId)}
+                            >
+                              <ArrowLeftRight size={13} />
+                              <span>{isCompared ? 'Comparing' : 'Compare'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              className="post-outro-mute-btn"
+                              onClick={() => {
+                                fireSignal(item, 'mute');
+                                onNotify(`Showing fewer papers like ${briefing.shortTitle}`);
+                              }}
+                              title="Show fewer papers like this"
+                            >
+                              Less like this
+                            </button>
+                          </div>
                         </div>
                       );
                     })}
@@ -1077,9 +1648,11 @@ export function FeedView({
                         className={`post-action-btn ${isLiked ? 'liked' : ''}`}
                         onClick={(e) => {
                           e.stopPropagation();
+                          if (!isLiked) fireSignal(item, 'upvote');
                           onToggleLike(item.arxivId);
                         }}
                         aria-label={`Upvote ${item.title}`}
+                        aria-pressed={isLiked}
                       >
                         <ArrowUp size={15} strokeWidth={2.2} />
                         <span>{item.upvotes + (isLiked ? 1 : 0)}</span>
@@ -1091,6 +1664,7 @@ export function FeedView({
                         aria-expanded={isBriefOpen}
                         onClick={(e) => {
                           e.stopPropagation();
+                          if (!isBriefOpen) fireSignal(item, 'brief');
                           toggleBrief(item.arxivId);
                         }}
                       >
@@ -1106,7 +1680,10 @@ export function FeedView({
                         target="_blank"
                         rel="noreferrer"
                         className="post-action-link"
-                        onClick={(e) => e.stopPropagation()}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          fireSignal(item, 'open_pdf');
+                        }}
                       >
                         <FileText size={14} />
                         <span>PDF</span>
@@ -1118,7 +1695,10 @@ export function FeedView({
                           target="_blank"
                           rel="noreferrer"
                           className="post-action-link"
-                          onClick={(e) => e.stopPropagation()}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            fireSignal(item, 'open_code');
+                          }}
                           title="Open GitHub repository"
                         >
                           <Code2 size={14} />
@@ -1152,6 +1732,7 @@ export function FeedView({
                         if (savedPaper) {
                           onOpenPaper(savedPaper.id);
                         } else {
+                          fireSignal(item, 'save');
                           onSaveItem(item);
                         }
                       }}
@@ -1490,6 +2071,7 @@ export function FeedView({
                           target="_blank"
                           rel="noreferrer"
                           className="btn btn-secondary btn-sm"
+                          onClick={() => fireSignal(compareItemA, 'open_pdf')}
                         >
                           <FileText size={13} />
                           <span>PDF</span>
@@ -1500,6 +2082,7 @@ export function FeedView({
                             target="_blank"
                             rel="noreferrer"
                             className="btn btn-secondary btn-sm"
+                            onClick={() => fireSignal(compareItemA, 'open_code')}
                           >
                             <Code2 size={13} />
                             <span>Repo</span>
@@ -1513,7 +2096,10 @@ export function FeedView({
                               compareItemA.arxivId.toLowerCase(),
                             );
                             if (existing) onOpenPaper(existing.id);
-                            else onSaveItem(compareItemA);
+                            else {
+                              fireSignal(compareItemA, 'save');
+                              onSaveItem(compareItemA);
+                            }
                           }}
                         >
                           {savedPaperByArxiv.has(compareItemA.arxivId.toLowerCase())
@@ -1529,6 +2115,7 @@ export function FeedView({
                           target="_blank"
                           rel="noreferrer"
                           className="btn btn-secondary btn-sm"
+                          onClick={() => fireSignal(compareItemB, 'open_pdf')}
                         >
                           <FileText size={13} />
                           <span>PDF</span>
@@ -1539,6 +2126,7 @@ export function FeedView({
                             target="_blank"
                             rel="noreferrer"
                             className="btn btn-secondary btn-sm"
+                            onClick={() => fireSignal(compareItemB, 'open_code')}
                           >
                             <Code2 size={13} />
                             <span>Repo</span>
@@ -1552,7 +2140,10 @@ export function FeedView({
                               compareItemB.arxivId.toLowerCase(),
                             );
                             if (existing) onOpenPaper(existing.id);
-                            else onSaveItem(compareItemB);
+                            else {
+                              fireSignal(compareItemB, 'save');
+                              onSaveItem(compareItemB);
+                            }
                           }}
                         >
                           {savedPaperByArxiv.has(compareItemB.arxivId.toLowerCase())
@@ -1634,6 +2225,7 @@ export function FeedView({
                   target="_blank"
                   rel="noreferrer"
                   className="btn btn-secondary btn-sm"
+                  onClick={() => fireSignal(deeperItem, 'open_pdf')}
                 >
                   <FileText size={13} />
                   <span>PDF</span>
@@ -1644,6 +2236,7 @@ export function FeedView({
                     target="_blank"
                     rel="noreferrer"
                     className="btn btn-secondary btn-sm"
+                    onClick={() => fireSignal(deeperItem, 'open_code')}
                   >
                     <Code2 size={13} />
                     <span>GitHub</span>
@@ -1667,6 +2260,7 @@ export function FeedView({
                       setDeeperArxivId(null);
                       onOpenPaper(deeperSavedPaper.id);
                     } else {
+                      fireSignal(deeperItem, 'save');
                       onSaveItem(deeperItem);
                     }
                   }}

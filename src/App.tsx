@@ -674,7 +674,9 @@ export function App() {
                 loading={store.trendingLoading}
                 error={store.trendingError}
                 papers={workspace.papers}
+                watches={workspace.watches}
                 collections={workspace.collections}
+                tasteProfile={store.tasteProfile}
                 savedArxivSet={store.savedArxivSet}
                 likedSet={store.likedSet}
                 unreadRadarCount={store.unreadRadarCount}
@@ -689,6 +691,11 @@ export function App() {
                   store.saveTrendingPaperToLibrary(item, options, handleOpenPaper)
                 }
                 onToggleLike={(arxivId) => store.toggleLikeArxiv(arxivId)}
+                onTasteSignal={store.recordTasteSignal}
+                onMarkFeedSeen={store.markFeedPaperSeen}
+                onSetTastePreset={store.setTastePreset}
+                onResetTaste={store.resetTasteProfile}
+                onUnmuteArxiv={store.unmuteArxiv}
                 onOpenPaper={handleOpenPaper}
                 onOpenRadar={() => setActiveView('radar')}
                 onOpenSaved={() => setActiveView('library')}
