@@ -4378,8 +4378,15 @@
   filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.6));
 }
 
+.swipe-card-stage .post-video-stage video {
+  pointer-events: none;
+}
+
 .swipe-card-stage .post-video-mute {
-  top: 22px;
+  top: 24px;
+  right: 14px;
+  left: auto;
+  z-index: 6;
 }
 
 /* Decision stamps, driven by drag distance: small, typographic, hairline-framed */
