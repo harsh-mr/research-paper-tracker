@@ -2358,8 +2358,8 @@
   padding: 18px 22px 16px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 12px;
+  justify-content: flex-start;
+  gap: 14px;
   overflow-y: auto;
 }
 
@@ -2405,10 +2405,10 @@
 .post-slide--outro {
   background: var(--surface);
   color: var(--ink);
-  padding: 18px 20px 15px;
+  padding: 16px 20px 14px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
   overflow-y: auto;
 }
 
@@ -2449,12 +2449,12 @@
 
 .post-outro-actions {
   margin-top: auto;
-  padding-top: 10px;
+  padding-top: 8px;
   border-top: 1px solid var(--border);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
 }
 
 .post-outro-mute-btn {
@@ -3457,9 +3457,40 @@
   }
 
   .post-slide--bullets,
-  .post-slide--compare,
-  .post-slide--outro {
+  .post-slide--compare {
     padding: 16px 18px 14px;
+  }
+
+  .post-slide--outro {
+    padding: 13px 16px 12px;
+    gap: 6px;
+  }
+
+  .post-outro-catch {
+    font-size: 13px;
+    line-height: 1.36;
+  }
+
+  .post-outro-limits {
+    gap: 3px;
+    font-size: 12px;
+    line-height: 1.35;
+  }
+
+  .post-outro-meta {
+    padding-top: 6px;
+    gap: 2px 12px;
+    font-size: 11.5px;
+  }
+
+  .post-outro-actions {
+    padding-top: 7px;
+    gap: 5px;
+  }
+
+  .post-outro-actions .btn-sm {
+    padding: 3px 8px;
+    font-size: 11.5px;
   }
 
   .tune-popover {
