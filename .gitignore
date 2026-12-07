@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.wrangler/
+.env
+.env.*
+*.local
+.DS_Store
+
+# Impeccable runtime & machine-local artifacts (keep PRODUCT.md, DESIGN.md, .impeccable/design.json)
+.impeccable/review/
+.impeccable/mocks/
+.impeccable/questions/
+.impeccable/config.local.json

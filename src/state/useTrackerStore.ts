@@ -1,0 +1,841 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type {
+  AppSettings,
+  CitationLink,
+  CitationRelation,
+  Collection,
+  Paper,
+  Priority,
+  RadarEntry,
+  RadarRefreshProgress,
+  RadarWatch,
+  ReadingStatus,
+  Takeaway,
+  TakeawayCategory,
+  WorkspaceBackup,
+  WorkspaceState,
+} from '../types/paper';
+import { createInitialWorkspaceState } from '../data/seedData';
+import { generateBibtexKey } from '../services/bibtex';
+import { fetchWatchEntries, type FetchedPaperDraft } from '../services/paperApis';
+import { loadWorkspace, saveWorkspace } from '../services/storage';
+
+export interface ToastMessage {
+  id: string;
+  message: string;
+  tone: 'info' | 'success' | 'error';
+  actionLabel?: string;
+  onAction?: () => void;
+}
+
+function makeId(prefix: string): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
+  }
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function ensureUniqueBibtexKey(baseKey: string, existingPapers: Paper[], excludeId?: string): string {
+  const taken = new Set(
+    existingPapers.filter((p) => p.id !== excludeId).map((p) => p.bibtexKey.toLowerCase()),
+  );
+  if (!taken.has(baseKey.toLowerCase())) return baseKey;
+
+  const suffixes = 'bcdefghijklmnopqrstuvwxyz';
+  for (const ch of suffixes) {
+    const candidate = `${baseKey}${ch}`;
+    if (!taken.has(candidate.toLowerCase())) return candidate;
+  }
+  let n = 2;
+  while (taken.has(`${baseKey}${n}`.toLowerCase())) n++;
+  return `${baseKey}${n}`;
+}
+
+export interface AddPaperOptions {
+  status?: ReadingStatus;
+  priority?: Priority;
+  tags?: string[];
+  collectionIds?: string[];
+  sourceWatchIds?: string[];
+}
+
+export function useTrackerStore() {
+  const [workspace, setWorkspace] = useState<WorkspaceState>(() => createInitialWorkspaceState());
+  const [hydrated, setHydrated] = useState(false);
+  const [radarProgress, setRadarProgress] = useState<RadarRefreshProgress>({
+    running: false,
+    currentWatchName: '',
+    completed: 0,
+    total: 0,
+    errors: [],
+  });
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+
+  const workspaceRef = useRef(workspace);
+  workspaceRef.current = workspace;
+
+  const autoRefreshRanRef = useRef(false);
+  const refreshLockRef = useRef(false);
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const pushToast = useCallback(
+    (toast: Omit<ToastMessage, 'id'>) => {
+      const id = makeId('toast');
+      setToasts((prev) => [...prev.slice(-1), { ...toast, id }]);
+      setTimeout(() => {
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      }, 4500);
+    },
+    [],
+  );
+
+  // Hydrate from IndexedDB/localStorage once
+  useEffect(() => {
+    let active = true;
+    loadWorkspace().then((loaded) => {
+      if (!active) return;
+      setWorkspace(loaded);
+      setHydrated(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Persist changes after hydration
+  useEffect(() => {
+    if (!hydrated) return;
+    void saveWorkspace(workspace);
+  }, [workspace, hydrated]);
+
+  const refreshRadar = useCallback(
+    async (singleWatchId?: string, silent = false) => {
+      if (refreshLockRef.current) return;
+      const snapshot = workspaceRef.current;
+      const targets = singleWatchId
+        ? snapshot.watches.filter((w) => w.id === singleWatchId)
+        : snapshot.watches.filter((w) => w.enabled);
+
+      if (targets.length === 0) {
+        if (!silent) {
+          pushToast({
+            tone: 'info',
+            message: 'No active Radar watches to scan. Enable or add a watch first.',
+          });
+        }
+        return;
+      }
+
+      refreshLockRef.current = true;
+      setRadarProgress({
+        running: true,
+        currentWatchName: targets[0].name,
+        completed: 0,
+        total: targets.length,
+        errors: [],
+      });
+
+      const errors: RadarRefreshProgress['errors'] = [];
+      const fetchedByWatch = new Map<string, RadarEntry[]>();
+
+      try {
+        for (let i = 0; i < targets.length; i++) {
+          const watch = targets[i];
+          setRadarProgress({
+            running: true,
+            currentWatchName: watch.name,
+            completed: i,
+            total: targets.length,
+            errors: [...errors],
+          });
+
+          try {
+            const entries = await fetchWatchEntries(watch);
+            fetchedByWatch.set(watch.id, entries);
+          } catch (err) {
+            errors.push({
+              watchId: watch.id,
+              watchName: watch.name,
+              message: err instanceof Error ? err.message : 'Scan failed',
+            });
+          }
+
+          if (i < targets.length - 1) {
+            await sleep(350);
+          }
+        }
+
+        const nowIso = new Date().toISOString();
+
+        setWorkspace((prev) => {
+          const entryMap = new Map<string, RadarEntry>();
+
+          // Seed map with existing entries
+          for (const existing of prev.radarEntries) {
+            const cleanedWatchIds = singleWatchId
+              ? existing.matchedWatchIds.filter((id) => id !== singleWatchId)
+              : [];
+            if (singleWatchId && cleanedWatchIds.length === 0 && !fetchedByWatch.has(singleWatchId)) {
+              entryMap.set(existing.arxivId, existing);
+            } else {
+              entryMap.set(existing.arxivId, {
+                ...existing,
+                matchedWatchIds: singleWatchId ? cleanedWatchIds : [],
+              });
+            }
+          }
+
+          // Merge fresh entries
+          for (const [watchId, entries] of fetchedByWatch.entries()) {
+            for (const entry of entries) {
+              const prevEntry = entryMap.get(entry.arxivId);
+              if (prevEntry) {
+                const unionWatches = Array.from(
+                  new Set([...prevEntry.matchedWatchIds, watchId]),
+                );
+                entryMap.set(entry.arxivId, {
+                  ...entry,
+                  matchedWatchIds: unionWatches,
+                  firstSeenAt: prevEntry.firstSeenAt,
+                });
+              } else {
+                entryMap.set(entry.arxivId, {
+                  ...entry,
+                  matchedWatchIds: [watchId],
+                });
+              }
+            }
+          }
+
+          // Drop stale entries with no matched watch left when doing a full refresh
+          const mergedEntries = Array.from(entryMap.values())
+            .filter((e) => e.matchedWatchIds.length > 0)
+            .sort((a, b) => b.publishedDate.localeCompare(a.publishedDate))
+            .slice(0, 180);
+
+          const updatedWatches = prev.watches.map((w) => {
+            const scanned = fetchedByWatch.get(w.id);
+            if (!scanned) return w;
+            return {
+              ...w,
+              lastCheckedAt: nowIso,
+              lastCount: scanned.length,
+            };
+          });
+
+          return {
+            ...prev,
+            watches: updatedWatches,
+            radarEntries: mergedEntries,
+            settings: {
+              ...prev.settings,
+              lastRadarRefreshAt: nowIso,
+            },
+          };
+        });
+
+        const totalFound = Array.from(fetchedByWatch.values()).reduce(
+          (acc, list) => acc + list.length,
+          0,
+        );
+        if (!silent) {
+          if (errors.length === 0) {
+            pushToast({
+              tone: 'success',
+              message: `Radar synced ${targets.length} watch${targets.length === 1 ? '' : 'es'} (${totalFound} matching entries).`,
+            });
+          } else {
+            pushToast({
+              tone: 'error',
+              message: `Radar finished with ${errors.length} watch error${errors.length === 1 ? '' : 's'}.`,
+            });
+          }
+        }
+      } finally {
+        refreshLockRef.current = false;
+        setRadarProgress({
+          running: false,
+          currentWatchName: '',
+          completed: targets.length,
+          total: targets.length,
+          errors,
+        });
+      }
+    },
+    [pushToast],
+  );
+
+  // Auto-refresh on first hydration if stale or empty
+  useEffect(() => {
+    if (!hydrated || autoRefreshRanRef.current) return;
+    autoRefreshRanRef.current = true;
+
+    const { autoRefreshHours, lastRadarRefreshAt } = workspace.settings;
+    if (autoRefreshHours <= 0) return;
+
+    const needsInitialScan = workspace.radarEntries.length === 0;
+    const isStale =
+      !lastRadarRefreshAt ||
+      Date.now() - new Date(lastRadarRefreshAt).getTime() > autoRefreshHours * 3600_000;
+
+    if (needsInitialScan || isStale) {
+      void refreshRadar(undefined, true);
+    }
+  }, [hydrated, workspace.settings, workspace.radarEntries.length, refreshRadar]);
+
+  const findDuplicatePaper = useCallback(
+    (candidate: { arxivId?: string; doi?: string; title?: string }): Paper | undefined => {
+      const arxivClean = candidate.arxivId?.toLowerCase().trim();
+      const doiClean = candidate.doi?.toLowerCase().trim();
+      const titleClean = candidate.title?.toLowerCase().replace(/\s+/g, ' ').trim();
+
+      return workspaceRef.current.papers.find((p) => {
+        if (arxivClean && p.arxivId?.toLowerCase().trim() === arxivClean) return true;
+        if (doiClean && p.doi?.toLowerCase().trim() === doiClean) return true;
+        if (titleClean && p.title.toLowerCase().replace(/\s+/g, ' ').trim() === titleClean) {
+          return true;
+        }
+        return false;
+      });
+    },
+    [],
+  );
+
+  const addPaper = useCallback(
+    (
+      draft: Omit<FetchedPaperDraft, 'sourceLabel'> & Partial<Pick<FetchedPaperDraft, 'sourceLabel'>>,
+      options: AddPaperOptions = {},
+    ): { paper: Paper; duplicate: boolean } => {
+      const existing = findDuplicatePaper(draft);
+      if (existing) {
+        return { paper: existing, duplicate: true };
+      }
+
+      const nowIso = new Date().toISOString();
+      const baseKey = generateBibtexKey(draft.authors, draft.year, draft.title);
+      const uniqueKey = ensureUniqueBibtexKey(baseKey, workspaceRef.current.papers);
+
+      const createdPaper: Paper = {
+        id: makeId('paper'),
+        title: draft.title.trim(),
+        authors: draft.authors.filter(Boolean),
+        abstract: draft.abstract.trim(),
+        publishedDate: draft.publishedDate || `${draft.year}-01-01`,
+        year: draft.year || new Date().getFullYear(),
+        venue: draft.venue.trim(),
+        primaryCategory: draft.primaryCategory,
+        categories: draft.categories ?? [],
+        arxivId: draft.arxivId?.trim() || undefined,
+        doi: draft.doi?.trim() || undefined,
+        url: draft.url.trim(),
+        pdfUrl: draft.pdfUrl?.trim() || undefined,
+        status: options.status ?? 'to_read',
+        priority: options.priority ?? 'medium',
+        rating: 0,
+        tags: Array.from(
+          new Set((options.tags ?? []).map((t) => t.trim().toLowerCase()).filter(Boolean)),
+        ),
+        collectionIds: options.collectionIds ?? [],
+        summary: '',
+        takeaways: [],
+        notes: '',
+        bibtexKey: uniqueKey,
+        referenceDois: draft.referenceDois,
+        sourceWatchIds: options.sourceWatchIds,
+        addedAt: nowIso,
+        updatedAt: nowIso,
+      };
+
+      workspaceRef.current = {
+        ...workspaceRef.current,
+        papers: [createdPaper, ...workspaceRef.current.papers],
+      };
+
+      setWorkspace((prev) => {
+        if (prev.papers.some((p) => p.id === createdPaper.id)) return prev;
+        return {
+          ...prev,
+          papers: [createdPaper, ...prev.papers],
+        };
+      });
+
+      return { paper: createdPaper, duplicate: false };
+    },
+    [findDuplicatePaper],
+  );
+
+  const saveRadarEntryToLibrary = useCallback(
+    (
+      entry: RadarEntry,
+      options: AddPaperOptions = {},
+      onOpenPaper?: (paperId: string) => void,
+    ): { paper: Paper; duplicate: boolean } => {
+      const year = Number.parseInt(entry.publishedDate.slice(0, 4), 10) || new Date().getFullYear();
+      const autoTags = [
+        entry.primaryCategory.toLowerCase(),
+        ...(options.tags ?? []),
+      ];
+
+      const result = addPaper(
+        {
+          title: entry.title,
+          authors: entry.authors,
+          abstract: entry.abstract,
+          publishedDate: entry.publishedDate,
+          year,
+          venue: `arXiv (${entry.primaryCategory})`,
+          primaryCategory: entry.primaryCategory,
+          categories: entry.categories,
+          arxivId: entry.arxivId,
+          doi: entry.doi,
+          url: entry.url,
+          pdfUrl: entry.pdfUrl,
+        },
+        {
+          ...options,
+          tags: autoTags,
+          sourceWatchIds: entry.matchedWatchIds,
+        },
+      );
+
+      // Ensure dismissed flag is cleared if saving from dismissed view
+      setWorkspace((prev) => ({
+        ...prev,
+        dismissedArxivIds: prev.dismissedArxivIds.filter((id) => id !== entry.arxivId),
+      }));
+
+      pushToast({
+        tone: result.duplicate ? 'info' : 'success',
+        message: result.duplicate
+          ? 'Already in your Library.'
+          : `Saved "${entry.title.slice(0, 56)}${entry.title.length > 56 ? '...' : ''}" to Library.`,
+        actionLabel: onOpenPaper ? 'Open' : undefined,
+        onAction: onOpenPaper ? () => onOpenPaper(result.paper.id) : undefined,
+      });
+
+      return result;
+    },
+    [addPaper, pushToast],
+  );
+
+  const dismissRadarEntry = useCallback(
+    (arxivId: string) => {
+      setWorkspace((prev) => ({
+        ...prev,
+        dismissedArxivIds: Array.from(new Set([...prev.dismissedArxivIds, arxivId])),
+      }));
+      pushToast({
+        tone: 'info',
+        message: `Dismissed arXiv:${arxivId} from digest.`,
+        actionLabel: 'Undo',
+        onAction: () => {
+          setWorkspace((prev) => ({
+            ...prev,
+            dismissedArxivIds: prev.dismissedArxivIds.filter((id) => id !== arxivId),
+          }));
+        },
+      });
+    },
+    [pushToast],
+  );
+
+  const undismissRadarEntry = useCallback((arxivId: string) => {
+    setWorkspace((prev) => ({
+      ...prev,
+      dismissedArxivIds: prev.dismissedArxivIds.filter((id) => id !== arxivId),
+    }));
+  }, []);
+
+  const updatePaper = useCallback((paperId: string, patch: Partial<Paper>) => {
+    setWorkspace((prev) => ({
+      ...prev,
+      papers: prev.papers.map((p) =>
+        p.id === paperId
+          ? {
+              ...p,
+              ...patch,
+              updatedAt: new Date().toISOString(),
+            }
+          : p,
+      ),
+    }));
+  }, []);
+
+  const deletePaper = useCallback(
+    (paperId: string) => {
+      const removed = workspaceRef.current.papers.find((p) => p.id === paperId);
+      const removedLinks = workspaceRef.current.links.filter(
+        (l) => l.fromPaperId === paperId || l.toPaperId === paperId,
+      );
+      if (!removed) return;
+
+      setWorkspace((prev) => ({
+        ...prev,
+        papers: prev.papers.filter((p) => p.id !== paperId),
+        links: prev.links.filter((l) => l.fromPaperId !== paperId && l.toPaperId !== paperId),
+      }));
+
+      pushToast({
+        tone: 'info',
+        message: `Removed "${removed.title.slice(0, 48)}${removed.title.length > 48 ? '...' : ''}".`,
+        actionLabel: 'Undo',
+        onAction: () => {
+          setWorkspace((prev) => ({
+            ...prev,
+            papers: [removed, ...prev.papers],
+            links: [...prev.links, ...removedLinks],
+          }));
+        },
+      });
+    },
+    [pushToast],
+  );
+
+  const addTakeaway = useCallback(
+    (paperId: string, text: string, category: TakeawayCategory) => {
+      const clean = text.trim();
+      if (!clean) return;
+      const item: Takeaway = { id: makeId('tk'), text: clean, category };
+      setWorkspace((prev) => ({
+        ...prev,
+        papers: prev.papers.map((p) =>
+          p.id === paperId
+            ? { ...p, takeaways: [...p.takeaways, item], updatedAt: new Date().toISOString() }
+            : p,
+        ),
+      }));
+    },
+    [],
+  );
+
+  const updateTakeaway = useCallback(
+    (paperId: string, takeawayId: string, patch: Partial<Takeaway>) => {
+      setWorkspace((prev) => ({
+        ...prev,
+        papers: prev.papers.map((p) =>
+          p.id === paperId
+            ? {
+                ...p,
+                takeaways: p.takeaways.map((t) => (t.id === takeawayId ? { ...t, ...patch } : t)),
+                updatedAt: new Date().toISOString(),
+              }
+            : p,
+        ),
+      }));
+    },
+    [],
+  );
+
+  const deleteTakeaway = useCallback((paperId: string, takeawayId: string) => {
+    setWorkspace((prev) => ({
+      ...prev,
+      papers: prev.papers.map((p) =>
+        p.id === paperId
+          ? {
+              ...p,
+              takeaways: p.takeaways.filter((t) => t.id !== takeawayId),
+              updatedAt: new Date().toISOString(),
+            }
+          : p,
+      ),
+    }));
+  }, []);
+
+  const createCollection = useCallback(
+    (name: string, color = '#0E7985'): Collection | null => {
+      const clean = name.trim();
+      if (!clean) return null;
+      const collection: Collection = {
+        id: makeId('col'),
+        name: clean,
+        color,
+        createdAt: new Date().toISOString(),
+      };
+      setWorkspace((prev) => ({
+        ...prev,
+        collections: [...prev.collections, collection],
+      }));
+      pushToast({ tone: 'success', message: `Collection "${clean}" created.` });
+      return collection;
+    },
+    [pushToast],
+  );
+
+  const renameCollection = useCallback((id: string, name: string) => {
+    const clean = name.trim();
+    if (!clean) return;
+    setWorkspace((prev) => ({
+      ...prev,
+      collections: prev.collections.map((c) => (c.id === id ? { ...c, name: clean } : c)),
+    }));
+  }, []);
+
+  const deleteCollection = useCallback((id: string) => {
+    setWorkspace((prev) => ({
+      ...prev,
+      collections: prev.collections.filter((c) => c.id !== id),
+      papers: prev.papers.map((p) => ({
+        ...p,
+        collectionIds: p.collectionIds.filter((cid) => cid !== id),
+      })),
+    }));
+  }, []);
+
+  const addCitationLink = useCallback(
+    (fromPaperId: string, toPaperId: string, relation: CitationRelation, note?: string): boolean => {
+      if (!fromPaperId || !toPaperId || fromPaperId === toPaperId) return false;
+      const duplicate = workspaceRef.current.links.some(
+        (l) => l.fromPaperId === fromPaperId && l.toPaperId === toPaperId && l.relation === relation,
+      );
+      if (duplicate) {
+        pushToast({ tone: 'info', message: 'That citation link already exists.' });
+        return false;
+      }
+      const link: CitationLink = {
+        id: makeId('link'),
+        fromPaperId,
+        toPaperId,
+        relation,
+        note: note?.trim() || undefined,
+        createdAt: new Date().toISOString(),
+      };
+      setWorkspace((prev) => ({
+        ...prev,
+        links: [...prev.links, link],
+      }));
+      return true;
+    },
+    [pushToast],
+  );
+
+  const removeCitationLink = useCallback((linkId: string) => {
+    setWorkspace((prev) => ({
+      ...prev,
+      links: prev.links.filter((l) => l.id !== linkId),
+    }));
+  }, []);
+
+  const saveWatch = useCallback(
+    (watchInput: Omit<RadarWatch, 'id'> & { id?: string }): RadarWatch => {
+      const watch: RadarWatch = {
+        ...watchInput,
+        id: watchInput.id ?? makeId('watch'),
+        name: watchInput.name.trim() || 'Untitled Watch',
+        categories: Array.from(new Set(watchInput.categories)),
+        authors: Array.from(new Set(watchInput.authors.map((a) => a.trim()).filter(Boolean))),
+      };
+
+      setWorkspace((prev) => {
+        const exists = prev.watches.some((w) => w.id === watch.id);
+        return {
+          ...prev,
+          watches: exists
+            ? prev.watches.map((w) => (w.id === watch.id ? watch : w))
+            : [...prev.watches, watch],
+        };
+      });
+
+      pushToast({ tone: 'success', message: `Saved watch "${watch.name}".` });
+      return watch;
+    },
+    [pushToast],
+  );
+
+  const deleteWatch = useCallback((watchId: string) => {
+    setWorkspace((prev) => ({
+      ...prev,
+      watches: prev.watches.filter((w) => w.id !== watchId),
+      radarEntries: prev.radarEntries
+        .map((e) => ({
+          ...e,
+          matchedWatchIds: e.matchedWatchIds.filter((id) => id !== watchId),
+        }))
+        .filter((e) => e.matchedWatchIds.length > 0),
+    }));
+  }, []);
+
+  const toggleWatch = useCallback((watchId: string) => {
+    setWorkspace((prev) => ({
+      ...prev,
+      watches: prev.watches.map((w) => (w.id === watchId ? { ...w, enabled: !w.enabled } : w)),
+    }));
+  }, []);
+
+  const updateSettings = useCallback((patch: Partial<AppSettings>) => {
+    setWorkspace((prev) => ({
+      ...prev,
+      settings: { ...prev.settings, ...patch },
+    }));
+  }, []);
+
+  const markDigestSeen = useCallback(() => {
+    setWorkspace((prev) => ({
+      ...prev,
+      settings: {
+        ...prev.settings,
+        lastDigestSeenAt: new Date().toISOString(),
+      },
+    }));
+  }, []);
+
+  const removeStarterPapers = useCallback(() => {
+    setWorkspace((prev) => {
+      const starterIds = new Set(prev.papers.filter((p) => p.isStarter).map((p) => p.id));
+      return {
+        ...prev,
+        papers: prev.papers.filter((p) => !p.isStarter),
+        links: prev.links.filter(
+          (l) => !starterIds.has(l.fromPaperId) && !starterIds.has(l.toPaperId),
+        ),
+      };
+    });
+    pushToast({ tone: 'info', message: 'Starter example papers removed.' });
+  }, [pushToast]);
+
+  const restoreBackup = useCallback(
+    (backup: WorkspaceBackup, mode: 'merge' | 'replace') => {
+      if (mode === 'replace') {
+        setWorkspace({
+          papers: backup.papers,
+          watches: backup.watches,
+          radarEntries: backup.radarEntries,
+          dismissedArxivIds: backup.dismissedArxivIds,
+          collections: backup.collections,
+          links: backup.links,
+          settings: backup.settings,
+        });
+        pushToast({
+          tone: 'success',
+          message: `Restored backup (${backup.papers.length} papers, ${backup.watches.length} watches).`,
+        });
+        return;
+      }
+
+      setWorkspace((prev) => {
+        const paperIds = new Set(prev.papers.map((p) => p.id));
+        const arxivIds = new Set(prev.papers.map((p) => p.arxivId).filter(Boolean));
+        const newPapers = backup.papers.filter(
+          (p) => !paperIds.has(p.id) && !(p.arxivId && arxivIds.has(p.arxivId)),
+        );
+
+        const colIds = new Set(prev.collections.map((c) => c.id));
+        const newCols = backup.collections.filter((c) => !colIds.has(c.id));
+
+        const watchIds = new Set(prev.watches.map((w) => w.id));
+        const newWatches = backup.watches.filter((w) => !watchIds.has(w.id));
+
+        const linkIds = new Set(prev.links.map((l) => l.id));
+        const newLinks = backup.links.filter((l) => !linkIds.has(l.id));
+
+        return {
+          ...prev,
+          papers: [...newPapers, ...prev.papers],
+          collections: [...prev.collections, ...newCols],
+          watches: [...prev.watches, ...newWatches],
+          links: [...prev.links, ...newLinks],
+          dismissedArxivIds: Array.from(
+            new Set([...prev.dismissedArxivIds, ...backup.dismissedArxivIds]),
+          ),
+        };
+      });
+
+      pushToast({ tone: 'success', message: 'Merged backup data into your current workspace.' });
+    },
+    [pushToast],
+  );
+
+  // Derived indexes
+  const savedArxivSet = useMemo(
+    () =>
+      new Set(
+        workspace.papers
+          .map((p) => p.arxivId?.toLowerCase().trim())
+          .filter((v): v is string => Boolean(v)),
+      ),
+    [workspace.papers],
+  );
+
+  const dismissedSet = useMemo(
+    () => new Set(workspace.dismissedArxivIds),
+    [workspace.dismissedArxivIds],
+  );
+
+  const unreadRadarCount = useMemo(() => {
+    return workspace.radarEntries.filter(
+      (e) =>
+        !dismissedSet.has(e.arxivId) &&
+        !savedArxivSet.has(e.arxivId.toLowerCase()),
+    ).length;
+  }, [workspace.radarEntries, dismissedSet, savedArxivSet]);
+
+  const allTags = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const p of workspace.papers) {
+      for (const tag of p.tags) {
+        counts.set(tag, (counts.get(tag) ?? 0) + 1);
+      }
+    }
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .map(([tag, count]) => ({ tag, count }));
+  }, [workspace.papers]);
+
+  const statusCounts = useMemo(() => {
+    const counts: Record<ReadingStatus, number> = {
+      to_read: 0,
+      reading: 0,
+      skimmed: 0,
+      done: 0,
+    };
+    for (const p of workspace.papers) {
+      counts[p.status]++;
+    }
+    return counts;
+  }, [workspace.papers]);
+
+  return {
+    workspace,
+    hydrated,
+    radarProgress,
+    toasts,
+    dismissToast,
+    pushToast,
+    refreshRadar,
+    addPaper,
+    saveRadarEntryToLibrary,
+    dismissRadarEntry,
+    undismissRadarEntry,
+    updatePaper,
+    deletePaper,
+    addTakeaway,
+    updateTakeaway,
+    deleteTakeaway,
+    createCollection,
+    renameCollection,
+    deleteCollection,
+    addCitationLink,
+    removeCitationLink,
+    saveWatch,
+    deleteWatch,
+    toggleWatch,
+    updateSettings,
+    markDigestSeen,
+    removeStarterPapers,
+    restoreBackup,
+    findDuplicatePaper,
+    savedArxivSet,
+    dismissedSet,
+    unreadRadarCount,
+    allTags,
+    statusCounts,
+  };
+}
+
+export type TrackerStore = ReturnType<typeof useTrackerStore>;

@@ -1,0 +1,495 @@
+import { useState } from 'react';
+import { BookOpen, Copy, FileText, GitFork, StickyNote, X } from 'lucide-react';
+import {
+  PRIORITY_LABELS,
+  STATUS_LABELS,
+  type CitationLink,
+  type Collection,
+  type LibraryDisplayMode,
+  type LibrarySortField,
+  type Paper,
+  type Priority,
+  type ReadingStatus,
+} from '../types/paper';
+import { paperToBibtex } from '../services/bibtex';
+import { StarRating } from './StarRating';
+
+interface LibraryViewProps {
+  papers: Paper[];
+  allPapersCount: number;
+  collections: Collection[];
+  links: CitationLink[];
+  allTags: Array<{ tag: string; count: number }>;
+  displayMode: LibraryDisplayMode;
+  selectedPaperId: string | null;
+  statusFilter: ReadingStatus | 'all';
+  priorityFilter: Priority | 'all';
+  minRatingFilter: number;
+  tagFilter: string | 'all';
+  collectionFilter: string | 'all';
+  onlyHasNotes: boolean;
+  sortBy: LibrarySortField;
+  onChangeStatusFilter: (status: ReadingStatus | 'all') => void;
+  onChangePriorityFilter: (priority: Priority | 'all') => void;
+  onChangeMinRatingFilter: (rating: number) => void;
+  onChangeTagFilter: (tag: string | 'all') => void;
+  onChangeCollectionFilter: (colId: string | 'all') => void;
+  onToggleOnlyHasNotes: () => void;
+  onChangeSortBy: (sort: LibrarySortField) => void;
+  onClearFilters: () => void;
+  onSelectPaper: (paperId: string) => void;
+  onUpdatePaper: (paperId: string, patch: Partial<Paper>) => void;
+  onNotify: (msg: string) => void;
+  onOpenImport: () => void;
+}
+
+const ALL_STATUSES: ReadingStatus[] = ['to_read', 'reading', 'skimmed', 'done'];
+
+function formatAuthorsShort(authors: string[]): string {
+  if (authors.length === 0) return 'Unknown authors';
+  if (authors.length === 1) return authors[0];
+  if (authors.length === 2) return `${authors[0]} & ${authors[1]}`;
+  return `${authors[0]} et al.`;
+}
+
+export function LibraryView({
+  papers,
+  allPapersCount,
+  collections,
+  links,
+  allTags,
+  displayMode,
+  selectedPaperId,
+  statusFilter,
+  priorityFilter,
+  minRatingFilter,
+  tagFilter,
+  collectionFilter,
+  onlyHasNotes,
+  sortBy,
+  onChangeStatusFilter,
+  onChangePriorityFilter,
+  onChangeMinRatingFilter,
+  onChangeTagFilter,
+  onChangeCollectionFilter,
+  onToggleOnlyHasNotes,
+  onChangeSortBy,
+  onClearFilters,
+  onSelectPaper,
+  onUpdatePaper,
+  onNotify,
+  onOpenImport,
+}: LibraryViewProps) {
+  const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [dragOverCol, setDragOverCol] = useState<ReadingStatus | null>(null);
+
+  const collectionMap = new Map(collections.map((c) => [c.id, c]));
+
+  const hasActiveFilters =
+    statusFilter !== 'all' ||
+    priorityFilter !== 'all' ||
+    minRatingFilter > 0 ||
+    tagFilter !== 'all' ||
+    collectionFilter !== 'all' ||
+    onlyHasNotes;
+
+  const linkCountForPaper = (paperId: string) =>
+    links.filter((l) => l.fromPaperId === paperId || l.toPaperId === paperId).length;
+
+  const copyBibtex = async (paper: Paper, e: React.MouseEvent) => {
+    e.stopPropagation();
+    await navigator.clipboard.writeText(paperToBibtex(paper));
+    onNotify(`Copied BibTeX (${paper.bibtexKey})`);
+  };
+
+  return (
+    <div className="main-scroll">
+      <div className="filter-strip">
+        <div className="filter-pills" role="group" aria-label="Filter by reading status">
+          <button
+            type="button"
+            className={`filter-pill ${statusFilter === 'all' ? 'active' : ''}`}
+            onClick={() => onChangeStatusFilter('all')}
+          >
+            <span>All ({allPapersCount})</span>
+          </button>
+          {ALL_STATUSES.map((st) => (
+            <button
+              key={st}
+              type="button"
+              className={`filter-pill ${statusFilter === st ? 'active' : ''}`}
+              onClick={() => onChangeStatusFilter(st)}
+            >
+              <span>{STATUS_LABELS[st]}</span>
+            </button>
+          ))}
+        </div>
+
+        <div className="filter-controls">
+          <select
+            className="select-inline"
+            aria-label="Filter by priority"
+            value={priorityFilter}
+            onChange={(e) => onChangePriorityFilter(e.target.value as Priority | 'all')}
+          >
+            <option value="all">All Priorities</option>
+            <option value="high">High Priority</option>
+            <option value="medium">Medium Priority</option>
+            <option value="low">Low Priority</option>
+          </select>
+
+          <select
+            className="select-inline"
+            aria-label="Filter by minimum rating"
+            value={minRatingFilter}
+            onChange={(e) => onChangeMinRatingFilter(Number(e.target.value))}
+          >
+            <option value={0}>Any Rating</option>
+            <option value={4}>4+ Stars</option>
+            <option value={5}>5 Stars</option>
+          </select>
+
+          {allTags.length > 0 && (
+            <select
+              className="select-inline"
+              aria-label="Filter by tag"
+              value={tagFilter}
+              onChange={(e) => onChangeTagFilter(e.target.value)}
+            >
+              <option value="all">All Tags</option>
+              {allTags.map((t) => (
+                <option key={t.tag} value={t.tag}>
+                  #{t.tag} ({t.count})
+                </option>
+              ))}
+            </select>
+          )}
+
+          {collections.length > 0 && (
+            <select
+              className="select-inline"
+              aria-label="Filter by collection"
+              value={collectionFilter}
+              onChange={(e) => onChangeCollectionFilter(e.target.value)}
+            >
+              <option value="all">All Collections</option>
+              {collections.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          )}
+
+          <button
+            type="button"
+            className={`filter-pill ${onlyHasNotes ? 'active' : ''}`}
+            onClick={onToggleOnlyHasNotes}
+          >
+            <span>Has Notes</span>
+          </button>
+
+          <select
+            className="select-inline"
+            aria-label="Sort papers"
+            value={sortBy}
+            onChange={(e) => onChangeSortBy(e.target.value as LibrarySortField)}
+          >
+            <option value="updated">Sort: Recently Updated</option>
+            <option value="published">Sort: Newest Published</option>
+            <option value="priority">Sort: Priority</option>
+            <option value="rating">Sort: Highest Rating</option>
+            <option value="title">Sort: Title A–Z</option>
+          </select>
+
+          {hasActiveFilters && (
+            <button type="button" className="btn btn-sm" onClick={onClearFilters}>
+              <X size={13} strokeWidth={1.75} />
+              <span>Clear</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {papers.length === 0 ? (
+        <div className="empty-state">
+          <BookOpen size={28} strokeWidth={1.6} style={{ color: 'var(--accent)' }} />
+          <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.12rem' }}>
+            {allPapersCount === 0 ? 'Your paper library is empty' : 'No papers match these filters'}
+          </h2>
+          <p style={{ maxWidth: '46ch', fontSize: '0.9rem' }}>
+            {allPapersCount === 0
+              ? 'Save discoveries from Radar Digest or import any paper by arXiv ID, DOI, URL, or BibTeX.'
+              : 'Clear a filter or widen your search query to view your saved papers.'}
+          </p>
+          <div style={{ display: 'flex', gap: 8 }}>
+            {hasActiveFilters ? (
+              <button type="button" className="btn btn-primary" onClick={onClearFilters}>
+                Reset Filters
+              </button>
+            ) : (
+              <button type="button" className="btn btn-primary" onClick={onOpenImport}>
+                Import Paper
+              </button>
+            )}
+          </div>
+        </div>
+      ) : displayMode === 'list' ? (
+        <div className="register-list">
+          <div className="library-header-row">
+            <span>Identifier</span>
+            <span>Paper</span>
+            <span>Status</span>
+            <span>Priority</span>
+            <span>Rating</span>
+            <span style={{ textAlign: 'right' }}>Actions</span>
+          </div>
+          {papers.map((paper) => {
+            const linkCount = linkCountForPaper(paper.id);
+            const hasNotes = Boolean(paper.notes.trim() || paper.summary.trim() || paper.takeaways.length > 0);
+            return (
+              <div
+                key={paper.id}
+                className={`library-row ${selectedPaperId === paper.id ? 'selected' : ''}`}
+                onClick={() => onSelectPaper(paper.id)}
+                style={{ cursor: 'pointer' }}
+              >
+                <div className="index-gutter">
+                  <span className="gutter-id">
+                    {paper.arxivId ? paper.arxivId : paper.doi ? `DOI ${paper.year}` : paper.bibtexKey}
+                  </span>
+                  <span className="gutter-cat">
+                    {paper.primaryCategory ?? (paper.venue || 'Paper')}
+                  </span>
+                  <span className="gutter-date">{paper.publishedDate.slice(0, 10)}</span>
+                </div>
+
+                <div className="row-main">
+                  <button
+                    type="button"
+                    className="row-title-btn"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSelectPaper(paper.id);
+                    }}
+                  >
+                    {paper.title}
+                  </button>
+                  <div className="row-authors">
+                    {formatAuthorsShort(paper.authors)}
+                    {paper.venue ? ` · ${paper.venue}` : ''}
+                  </div>
+                  <div className="row-meta-strip">
+                    {paper.collectionIds.map((cid) => {
+                      const col = collectionMap.get(cid);
+                      if (!col) return null;
+                      return (
+                        <span key={cid} className="watch-pill">
+                          <span className="watch-dot" style={{ backgroundColor: col.color }} />
+                          <span>{col.name}</span>
+                        </span>
+                      );
+                    })}
+                    {paper.tags.slice(0, 4).map((tag) => (
+                      <span key={tag} className="tag-chip">
+                        #{tag}
+                      </span>
+                    ))}
+                    {hasNotes && (
+                      <span className="tag-chip" title="Contains summary, takeaways, or notes">
+                        <StickyNote size={11} strokeWidth={1.75} />
+                        <span>Notes</span>
+                      </span>
+                    )}
+                    {linkCount > 0 && (
+                      <span className="tag-chip tabular-nums" title="Linked citations">
+                        <GitFork size={11} strokeWidth={1.75} />
+                        <span>{linkCount}</span>
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="library-row-controls">
+                  <div onClick={(e) => e.stopPropagation()}>
+                    <select
+                      className={`select-inline status-badge status-${paper.status}`}
+                      style={{ border: '1px solid transparent', fontWeight: 600 }}
+                      aria-label={`Status for ${paper.title}`}
+                      value={paper.status}
+                      onChange={(e) =>
+                        onUpdatePaper(paper.id, { status: e.target.value as ReadingStatus })
+                      }
+                    >
+                      {ALL_STATUSES.map((s) => (
+                        <option key={s} value={s}>
+                          {STATUS_LABELS[s]}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <span className={`priority-badge priority-${paper.priority}`}>
+                      {PRIORITY_LABELS[paper.priority]}
+                    </span>
+                  </div>
+
+                  <div onClick={(e) => e.stopPropagation()}>
+                    <StarRating
+                      value={paper.rating}
+                      onChange={(rating) => onUpdatePaper(paper.id, { rating })}
+                    />
+                  </div>
+
+                  <div
+                    className="row-action-bar"
+                    style={{ justifyContent: 'flex-end' }}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {paper.pdfUrl && (
+                      <a
+                        href={paper.pdfUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn btn-sm btn-icon"
+                        title="Open PDF"
+                        aria-label={`Open PDF for ${paper.title}`}
+                      >
+                        <FileText size={14} strokeWidth={1.75} />
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-icon"
+                      onClick={(e) => copyBibtex(paper, e)}
+                      title="Copy BibTeX"
+                      aria-label={`Copy BibTeX for ${paper.title}`}
+                    >
+                      <Copy size={14} strokeWidth={1.75} />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="pipeline-board">
+          {ALL_STATUSES.map((colStatus) => {
+            const colPapers = papers.filter((p) => p.status === colStatus);
+            return (
+              <div
+                key={colStatus}
+                className={`pipeline-col ${dragOverCol === colStatus ? 'drag-over' : ''}`}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragOverCol(colStatus);
+                }}
+                onDragLeave={() => setDragOverCol(null)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const droppedId = e.dataTransfer.getData('text/plain') || draggedId;
+                  if (droppedId) {
+                    onUpdatePaper(droppedId, { status: colStatus });
+                  }
+                  setDraggedId(null);
+                  setDragOverCol(null);
+                }}
+              >
+                <div className="pipeline-col-head">
+                  <span className={`status-badge status-${colStatus}`}>
+                    {STATUS_LABELS[colStatus]}
+                  </span>
+                  <span className="mono" style={{ fontSize: '0.78rem', color: 'var(--ink-muted)' }}>
+                    {colPapers.length}
+                  </span>
+                </div>
+
+                {colPapers.map((paper) => (
+                  <div
+                    key={paper.id}
+                    draggable
+                    onDragStart={(e) => {
+                      setDraggedId(paper.id);
+                      e.dataTransfer.setData('text/plain', paper.id);
+                    }}
+                    onDragEnd={() => {
+                      setDraggedId(null);
+                      setDragOverCol(null);
+                    }}
+                    className={`pipeline-item ${selectedPaperId === paper.id ? 'selected' : ''}`}
+                    onClick={() => onSelectPaper(paper.id)}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 6,
+                      }}
+                    >
+                      <span className="mono" style={{ fontSize: '0.72rem', color: 'var(--ink-muted)' }}>
+                        {paper.arxivId ?? paper.year}
+                      </span>
+                      <span className={`priority-badge priority-${paper.priority}`}>
+                        {PRIORITY_LABELS[paper.priority]}
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      className="pipeline-item-title"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onSelectPaper(paper.id);
+                      }}
+                    >
+                      {paper.title}
+                    </button>
+
+                    <div style={{ fontSize: '0.79rem', color: 'var(--ink-secondary)' }}>
+                      {formatAuthorsShort(paper.authors)}
+                    </div>
+
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 6,
+                        marginTop: 2,
+                      }}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <StarRating
+                        value={paper.rating}
+                        onChange={(rating) => onUpdatePaper(paper.id, { rating })}
+                        size={12}
+                      />
+                      <select
+                        className="select-inline"
+                        style={{ fontSize: '0.74rem', padding: '2px 5px' }}
+                        aria-label={`Move ${paper.title} to status`}
+                        value={paper.status}
+                        onChange={(e) =>
+                          onUpdatePaper(paper.id, { status: e.target.value as ReadingStatus })
+                        }
+                      >
+                        {ALL_STATUSES.map((s) => (
+                          <option key={s} value={s}>
+                            {STATUS_LABELS[s]}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

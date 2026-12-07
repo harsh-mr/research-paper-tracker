@@ -1,0 +1,72 @@
+:root {
+  /* Prussian Slate Left Rail */
+  --rail-bg: #11222c;
+  --rail-surface: #182f3d;
+  --rail-hover: #1e394a;
+  --rail-border: rgba(210, 228, 238, 0.12);
+  --rail-ink: #ebf1f4;
+  --rail-muted: #9eb7c5;
+  --rail-accent: #45c4d4;
+  --rail-accent-soft: rgba(69, 196, 212, 0.16);
+
+  /* Archival Mineral Alabaster Workspace */
+  --canvas: #f3f6f7;
+  --surface: #ffffff;
+  --surface-subtle: #edf2f4;
+  --surface-hover: #e4ecf0;
+  --border: #d5dfe4;
+  --border-strong: #b4c4cd;
+
+  /* Ink & Primary Mineral Teal Accent */
+  --ink: #132028;
+  --ink-secondary: #3f5360;
+  --ink-muted: #526673;
+  --accent: #0b707b;
+  --accent-hover: #085962;
+  --accent-soft: #e2f3f5;
+  --accent-border: #a6d7dd;
+
+  /* Semantic Status & Priority Tokens */
+  --status-to-read-ink: #1b5391;
+  --status-to-read-bg: #ebf3fc;
+  --status-reading-ink: #0a646e;
+  --status-reading-bg: #e2f4f6;
+  --status-skimmed-ink: #7d4f07;
+  --status-skimmed-bg: #fdf2dc;
+  --status-done-ink: #18603b;
+  --status-done-bg: #e5f4ec;
+
+  --priority-high-ink: #a42e1d;
+  --priority-high-bg: #fdece9;
+  --priority-medium-ink: #7d4f07;
+  --priority-medium-bg: #fdf2dc;
+  --priority-low-ink: #4b5e6b;
+  --priority-low-bg: #edf2f4;
+
+  --star-gold: #c4831d;
+  --danger-ink: #a42e1d;
+  --danger-bg: #fdece9;
+  --danger-border: #efc1b8;
+
+  /* Typography */
+  --font-sans: 'Source Sans 3 Variable', 'Source Sans 3', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-serif: 'Source Serif 4 Variable', 'Source Serif 4', Georgia, 'Times New Roman', serif;
+  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Scale & Radii */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --shadow-float: 0 12px 32px rgba(17, 34, 44, 0.14), 0 2px 8px rgba(17, 34, 44, 0.08);
+  --shadow-drawer: -8px 0 28px rgba(17, 34, 44, 0.1);
+
+  /* Layout Dimensions */
+  --rail-width: 248px;
+  --topbar-height: 58px;
+  --detail-width: 540px;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --duration-fast: 140ms;
+  --duration-med: 220ms;
+}
