@@ -282,6 +282,7 @@ export function getSlidePillLabel(slide: DeckSlide, _index: number): string {
 export interface PaperBriefing {
   shortTitle: string;
   isCurated: boolean;
+  readTime: string;
   hookHeadline: string;
   metric?: {
     value: string;
@@ -490,6 +491,7 @@ export function extractPaperBriefing(item: TrendingPaper): PaperBriefing {
   );
 
   const shortTitle = getShortPaperName(item.title);
+  const readTime = coverSlide?.readTime?.trim() || '2 min';
   const hookHeadline = coverSlide?.heading.trim() || item.title;
   const metric =
     coverSlide?.metric ?? (!isCurated ? extractFallbackMetric(item.abstract, item.aiSummary) : undefined);
@@ -643,6 +645,7 @@ export function extractPaperBriefing(item: TrendingPaper): PaperBriefing {
   return {
     shortTitle,
     isCurated,
+    readTime,
     hookHeadline,
     metric,
     gist,
@@ -668,4 +671,82 @@ export function extractPaperBriefing(item: TrendingPaper): PaperBriefing {
       catch: mainCatch,
     },
   };
+}
+
+export function getTopicSlug(topic: string): string {
+  switch (topic) {
+    case 'Agents':
+      return 'agents';
+    case 'Systems':
+      return 'systems';
+    case 'Video & 3D':
+      return 'video-3d';
+    case 'Robotics':
+      return 'robotics';
+    case 'Vision':
+      return 'vision';
+    case 'LLMs':
+      return 'llms';
+    default:
+      return 'ai-research';
+  }
+}
+
+export type CarouselSlide =
+  | {
+      kind: 'cover';
+      heading: string;
+      metric?: { value: string; label: string };
+      swipeCta: string;
+    }
+  | {
+      kind: 'visual';
+      tag: string;
+      heading: string;
+      mediaUrl: string;
+      mediaKind: 'image' | 'video';
+      caption: string;
+    }
+  | {
+      kind: 'bullets';
+      bullets: Array<{ lead: string; text: string }>;
+      compare?: PaperBriefing['compare'];
+    };
+
+export function buildCarouselSlides(briefing: PaperBriefing): CarouselSlide[] {
+  if (briefing.visuals.length > 0) {
+    const vis = briefing.visuals.slice(0, 2);
+    const swipeCta =
+      vis[0].mediaKind === 'video' ? 'Swipe for the demo video' : 'Swipe for figures';
+    return [
+      {
+        kind: 'cover',
+        heading: briefing.hookHeadline,
+        metric: briefing.metric,
+        swipeCta,
+      },
+      ...vis.map((v) => ({
+        kind: 'visual' as const,
+        tag: v.tag,
+        heading: v.heading,
+        mediaUrl: v.mediaUrl,
+        mediaKind: v.mediaKind,
+        caption: v.caption,
+      })),
+    ];
+  }
+
+  return [
+    {
+      kind: 'cover',
+      heading: briefing.hookHeadline,
+      metric: briefing.metric,
+      swipeCta: 'Swipe for key takeaways',
+    },
+    {
+      kind: 'bullets',
+      bullets: briefing.glanceBullets.slice(0, 3),
+      compare: briefing.compare,
+    },
+  ];
 }

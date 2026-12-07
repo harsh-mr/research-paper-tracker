@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { TrendingPaper } from '../../types/paper';
 import {
+  buildCarouselSlides,
   buildFallbackDeck,
   computeFeedSignalScore,
   extractPaperBriefing,
   getShortPaperName,
   getSlidePillLabel,
+  getTopicSlug,
   parseDailyDecksResponse,
 } from '../deckBuilder';
 
@@ -267,5 +269,37 @@ describe('deckBuilder', () => {
     );
     expect(briefing.whyItMatters).not.toBe(briefing.gist);
     expect(briefing.glanceBullets[0].text).not.toMatch(/^We introduce /i);
+  });
+
+  it('maps topics to slug tokens and builds carousel slides for visual and text-only briefings', () => {
+    expect(getTopicSlug('Agents')).toBe('agents');
+    expect(getTopicSlug('Video & 3D')).toBe('video-3d');
+    expect(getTopicSlug('Unknown Track')).toBe('ai-research');
+
+    const curatedDeck = parseDailyDecksResponse(SAMPLE_CURATED)['2612.04464'];
+    const visualBriefing = extractPaperBriefing(
+      makeTrendingStub({
+        arxivId: '2612.04464',
+        mediaUrls: ['https://cdn-uploads.huggingface.co/demo.mp4'],
+        deck: curatedDeck,
+      }),
+    );
+    const visualSlides = buildCarouselSlides(visualBriefing);
+    expect(visualSlides).toHaveLength(3);
+    expect(visualSlides[0]).toMatchObject({
+      kind: 'cover',
+      swipeCta: 'Swipe for the demo video',
+    });
+    expect(visualSlides[1]).toMatchObject({ kind: 'visual', mediaKind: 'video' });
+    expect(visualSlides[2]).toMatchObject({ kind: 'visual', mediaKind: 'image' });
+
+    const textOnlyBriefing = extractPaperBriefing(makeTrendingStub({ mediaUrls: [] }));
+    const textSlides = buildCarouselSlides(textOnlyBriefing);
+    expect(textSlides).toHaveLength(2);
+    expect(textSlides[0]).toMatchObject({
+      kind: 'cover',
+      swipeCta: 'Swipe for key takeaways',
+    });
+    expect(textSlides[1].kind).toBe('bullets');
   });
 });

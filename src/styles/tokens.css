@@ -66,6 +66,44 @@
   --topbar-height: 56px;
   --detail-width: 560px;
 
+  /* Editorial Topic Poster Covers (WCAG >= 4.5:1 with #FFFFFF, identical in Light & Dark) */
+  --topic-agents: #284fd8;
+  --topic-systems: #0e757d;
+  --topic-video-3d: #ca4a2a;
+  --topic-robotics: #1e6e4e;
+  --topic-llms: #945808;
+  --topic-vision: #593d94;
+  --topic-ai-research: #2c333b;
+
+  /* Soft Daylight Topic Pills */
+  --pill-agents-bg: #eef2ff;
+  --pill-agents-ink: #1e40af;
+  --pill-agents-dot: #284fd8;
+
+  --pill-systems-bg: #e6f5f6;
+  --pill-systems-ink: #0b5c62;
+  --pill-systems-dot: #0e757d;
+
+  --pill-video-3d-bg: #fceeeb;
+  --pill-video-3d-ink: #a8371c;
+  --pill-video-3d-dot: #ca4a2a;
+
+  --pill-robotics-bg: #e8f5ee;
+  --pill-robotics-ink: #16543b;
+  --pill-robotics-dot: #1e6e4e;
+
+  --pill-llms-bg: #fdf4e3;
+  --pill-llms-ink: #7d4a06;
+  --pill-llms-dot: #c47b0e;
+
+  --pill-vision-bg: #f2eefa;
+  --pill-vision-ink: #4a307e;
+  --pill-vision-dot: #593d94;
+
+  --pill-ai-research-bg: #eeece7;
+  --pill-ai-research-ink: #2c333b;
+  --pill-ai-research-dot: #2c333b;
+
   /* Motion */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --duration-fast: 140ms;
@@ -119,6 +157,35 @@
   --danger-ink: #ff8a75;
   --danger-bg: rgba(164, 46, 29, 0.24);
   --danger-border: rgba(255, 138, 117, 0.35);
+
+  /* Soft Dark-Mode Topic Pills */
+  --pill-agents-bg: rgba(40, 79, 216, 0.22);
+  --pill-agents-ink: #9bb6ff;
+  --pill-agents-dot: #5b82ff;
+
+  --pill-systems-bg: rgba(14, 117, 125, 0.24);
+  --pill-systems-ink: #78d8df;
+  --pill-systems-dot: #2ab5bf;
+
+  --pill-video-3d-bg: rgba(202, 74, 42, 0.24);
+  --pill-video-3d-ink: #ffa58c;
+  --pill-video-3d-dot: #f06a47;
+
+  --pill-robotics-bg: rgba(30, 110, 78, 0.24);
+  --pill-robotics-ink: #82e0b6;
+  --pill-robotics-dot: #38b982;
+
+  --pill-llms-bg: rgba(148, 88, 8, 0.26);
+  --pill-llms-ink: #f7cb7c;
+  --pill-llms-dot: #e5a235;
+
+  --pill-vision-bg: rgba(89, 61, 148, 0.26);
+  --pill-vision-ink: #c6b0fa;
+  --pill-vision-dot: #9575df;
+
+  --pill-ai-research-bg: rgba(255, 255, 255, 0.1);
+  --pill-ai-research-ink: #d7d5cc;
+  --pill-ai-research-dot: #a8a59c;
 
   --shadow-float: 0 14px 36px rgba(0, 0, 0, 0.45), 0 2px 10px rgba(0, 0, 0, 0.3);
   --shadow-drawer: -8px 0 32px rgba(0, 0, 0, 0.42);

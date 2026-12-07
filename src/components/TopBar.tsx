@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Database,
   HelpCircle,
@@ -41,6 +41,8 @@ export function TopBar({
   onOpenShortcuts,
   onOpenImport,
 }: TopBarProps) {
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const isSearchOpenMobile = mobileSearchOpen || searchQuery.length > 0;
   const isSavedActive =
     activeView === 'library' || activeView === 'graph' || activeView === 'watches';
 
@@ -100,7 +102,7 @@ export function TopBar({
         </div>
 
         <div className="topbar-right">
-          <div className="search-wrap topbar-search">
+          <div className={`search-wrap topbar-search ${isSearchOpenMobile ? 'mobile-open' : ''}`}>
             <Search size={14} className="search-icon" aria-hidden="true" />
             <input
               ref={searchInputRef}
@@ -129,6 +131,28 @@ export function TopBar({
           </div>
 
           <div className="topbar-actions">
+            <button
+              id="btn-mobile-search"
+              type="button"
+              className={`btn-icon topbar-icon-btn topbar-mobile-search-toggle ${
+                isSearchOpenMobile ? 'active' : ''
+              }`}
+              onClick={() => {
+                if (isSearchOpenMobile) {
+                  setMobileSearchOpen(false);
+                  if (searchQuery) onSearchChange('');
+                } else {
+                  setMobileSearchOpen(true);
+                  requestAnimationFrame(() => searchInputRef.current?.focus());
+                }
+              }}
+              aria-label={isSearchOpenMobile ? 'Close search' : 'Search papers'}
+              aria-expanded={isSearchOpenMobile}
+              title="Search"
+            >
+              {isSearchOpenMobile ? <X size={16} /> : <Search size={16} />}
+            </button>
+
             <button
               id="btn-theme-toggle"
               type="button"
