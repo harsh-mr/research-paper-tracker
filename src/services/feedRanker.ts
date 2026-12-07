@@ -298,11 +298,12 @@ export function rankForYouFeed({
     })
     .filter((w) => w.terms.length > 0 || w.authors.length > 0);
 
-  // Precompute Library tag/token & author weights (user-saved or high-rated >=4 carry higher signal)
+  // Precompute Library tag/token & author weights (ignore optional isStarter examples)
   const libraryTermWeights = new Map<string, number>();
   const libraryAuthors = new Set<string>();
   for (const p of savedPapers) {
-    const paperWeight = !p.isStarter || p.rating >= 4 ? 1.0 : 0.35;
+    if (p.isStarter) continue;
+    const paperWeight = p.rating >= 4 ? 1.0 : 0.7;
     for (const tag of p.tags) {
       const t = tag.toLowerCase().trim();
       if (t.length >= 3 && !STOPWORDS.has(t)) {
@@ -314,11 +315,9 @@ export function rankForYouFeed({
         libraryTermWeights.set(part, (libraryTermWeights.get(part) ?? 0) + paperWeight * 0.5);
       }
     }
-    if (!p.isStarter || p.rating >= 4) {
-      for (const a of p.authors) {
-        const cleanA = a.trim().toLowerCase();
-        if (cleanA) libraryAuthors.add(cleanA);
-      }
+    for (const a of p.authors) {
+      const cleanA = a.trim().toLowerCase();
+      if (cleanA) libraryAuthors.add(cleanA);
     }
   }
 

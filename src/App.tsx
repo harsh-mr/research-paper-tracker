@@ -685,6 +685,8 @@ export function App() {
                 tasteProfile={store.tasteProfile}
                 savedArxivSet={store.savedArxivSet}
                 likedSet={store.likedSet}
+                communityCounts={store.communityCounts}
+                communityVotesEnabled={store.communityVotesEnabled}
                 unreadRadarCount={store.unreadRadarCount}
                 totalPapersCount={workspace.papers.length}
                 statusCounts={store.statusCounts}
@@ -763,6 +765,8 @@ export function App() {
                 onUpdatePaper={store.updatePaper}
                 onNotify={(message) => store.pushToast({ tone: 'info', message })}
                 onOpenImport={() => setImportOpen(true)}
+                onOpenFeed={() => setActiveView('feed')}
+                onLoadSampleLibrary={store.loadStarterPapers}
               />
             )}
 
@@ -776,6 +780,9 @@ export function App() {
                 onAddLink={store.addCitationLink}
                 onRemoveLink={store.removeCitationLink}
                 onNotify={(message) => store.pushToast({ tone: 'info', message })}
+                onOpenFeed={() => setActiveView('feed')}
+                onOpenImport={() => setImportOpen(true)}
+                onLoadSampleLibrary={store.loadStarterPapers}
               />
             )}
 
@@ -879,6 +886,7 @@ export function App() {
           onClose={() => setDataSettingsOpen(false)}
           onRestoreBackup={store.restoreBackup}
           onRemoveStarterPapers={store.removeStarterPapers}
+          onLoadSamplePapers={store.loadStarterPapers}
           onUpdateSettings={store.updateSettings}
         />
       )}

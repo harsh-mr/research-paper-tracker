@@ -3096,8 +3096,11 @@
 }
 
 .post-bookmark-btn {
-  width: 30px;
+  min-width: 30px;
+  width: auto;
   height: 30px;
+  padding: 0 5px;
+  gap: 4px;
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -3116,6 +3119,13 @@
 
 .post-bookmark-btn.saved {
   color: var(--accent);
+}
+
+.post-bookmark-count {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Expandable Inline Brief Panel (Hairline Dividers, Zero Nested Cards) */

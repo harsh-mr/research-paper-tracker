@@ -371,14 +371,7 @@ export function createDefaultTasteProfile(): TasteProfile {
 
 export function createInitialWorkspaceState(): WorkspaceState {
   return {
-    papers: STARTER_PAPERS.map((p) => ({
-      ...p,
-      authors: [...p.authors],
-      categories: [...p.categories],
-      tags: [...p.tags],
-      collectionIds: [...p.collectionIds],
-      takeaways: p.takeaways.map((t) => ({ ...t })),
-    })),
+    papers: [],
     watches: DEFAULT_WATCHES.map((w) => ({
       ...w,
       categories: [...w.categories],
@@ -389,7 +382,7 @@ export function createInitialWorkspaceState(): WorkspaceState {
     likedArxivIds: [],
     tasteProfile: createDefaultTasteProfile(),
     collections: DEFAULT_COLLECTIONS.map((c) => ({ ...c })),
-    links: STARTER_LINKS.map((l) => ({ ...l })),
+    links: [],
     settings: { ...DEFAULT_SETTINGS },
   };
 }

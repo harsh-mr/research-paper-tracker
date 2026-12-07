@@ -18,7 +18,13 @@ import type {
   WorkspaceBackup,
   WorkspaceState,
 } from '../types/paper';
-import { createDefaultTasteProfile, createInitialWorkspaceState } from '../data/seedData';
+import {
+  createDefaultTasteProfile,
+  createInitialWorkspaceState,
+  DEFAULT_COLLECTIONS,
+  STARTER_LINKS,
+  STARTER_PAPERS,
+} from '../data/seedData';
 import { generateBibtexKey } from '../services/bibtex';
 import { fetchWatchEntries, type FetchedPaperDraft } from '../services/paperApis';
 import { applyTasteSignal, recordPapersSeen } from '../services/feedRanker';
@@ -30,6 +36,12 @@ import {
   readCachedTrendingPapers,
   writeCachedTrendingPapers,
 } from '../services/trendingApi';
+import {
+  fetchCommunityCounts,
+  normalizeCanonicalArxivId,
+  postCommunityAction,
+  type PaperCommunityCounts,
+} from '../services/votesApi';
 import { loadWorkspace, saveWorkspace } from '../services/storage';
 
 export interface ToastMessage {
@@ -92,9 +104,13 @@ export function useTrackerStore() {
     errors: [],
   });
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [communityCounts, setCommunityCounts] = useState<Record<string, PaperCommunityCounts>>({});
+  const [communityVotesEnabled, setCommunityVotesEnabled] = useState(false);
 
   const workspaceRef = useRef(workspace);
   workspaceRef.current = workspace;
+  const communityVotesEnabledRef = useRef(communityVotesEnabled);
+  communityVotesEnabledRef.current = communityVotesEnabled;
 
   const autoRefreshRanRef = useRef(false);
   const refreshLockRef = useRef(false);
@@ -133,6 +149,45 @@ export function useTrackerStore() {
     if (!hydrated) return;
     void saveWorkspace(workspace);
   }, [workspace, hydrated]);
+
+  const syncCommunityAction = useCallback(
+    (arxivId: string, action: 'upvote' | 'save', active: boolean) => {
+      const canonicalId = normalizeCanonicalArxivId(arxivId);
+      if (!canonicalId) return;
+
+      if (communityVotesEnabledRef.current) {
+        setCommunityCounts((prev) => {
+          const cur = prev[canonicalId] ?? { upvotes: 0, saves: 0 };
+          return {
+            ...prev,
+            [canonicalId]: {
+              upvotes:
+                action === 'upvote'
+                  ? Math.max(0, cur.upvotes + (active ? 1 : -1))
+                  : cur.upvotes,
+              saves:
+                action === 'save'
+                  ? Math.max(0, cur.saves + (active ? 1 : -1))
+                  : cur.saves,
+            },
+          };
+        });
+      }
+
+      void postCommunityAction(canonicalId, action, active).then((res) => {
+        if (!res || !res.enabled) return;
+        setCommunityVotesEnabled(true);
+        setCommunityCounts((prev) => ({
+          ...prev,
+          [res.arxivId]: {
+            upvotes: res.upvotes,
+            saves: res.saves,
+          },
+        }));
+      });
+    },
+    [],
+  );
 
   const refreshTrending = useCallback(async () => {
     setTrendingLoading(true);
@@ -176,6 +231,21 @@ export function useTrackerStore() {
     trendingLoadRanRef.current = true;
     void refreshTrending();
   }, [refreshTrending]);
+
+  useEffect(() => {
+    if (trendingPapers.length === 0) return;
+    let active = true;
+    void fetchCommunityCounts(trendingPapers.map((p) => p.arxivId)).then((res) => {
+      if (!active) return;
+      setCommunityVotesEnabled(res.enabled);
+      if (res.enabled) {
+        setCommunityCounts(res.counts);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [trendingPapers]);
 
   const refreshRadar = useCallback(
     async (singleWatchId?: string, silent = false) => {
@@ -473,6 +543,10 @@ export function useTrackerStore() {
         dismissedArxivIds: prev.dismissedArxivIds.filter((id) => id !== entry.arxivId),
       }));
 
+      if (!result.duplicate) {
+        syncCommunityAction(entry.arxivId, 'save', true);
+      }
+
       pushToast({
         tone: result.duplicate ? 'info' : 'success',
         message: result.duplicate
@@ -484,7 +558,7 @@ export function useTrackerStore() {
 
       return result;
     },
-    [addPaper, pushToast],
+    [addPaper, pushToast, syncCommunityAction],
   );
 
   const saveTrendingPaperToLibrary = useCallback(
@@ -575,6 +649,10 @@ export function useTrackerStore() {
         },
       );
 
+      if (!result.duplicate) {
+        syncCommunityAction(item.arxivId, 'save', true);
+      }
+
       pushToast({
         tone: result.duplicate ? 'info' : 'success',
         message: result.duplicate
@@ -586,19 +664,27 @@ export function useTrackerStore() {
 
       return result;
     },
-    [addPaper, pushToast],
+    [addPaper, pushToast, syncCommunityAction],
   );
 
-  const toggleLikeArxiv = useCallback((arxivId: string) => {
-    setWorkspace((prev) => {
-      const current = prev.likedArxivIds ?? [];
-      const exists = current.includes(arxivId);
-      return {
-        ...prev,
-        likedArxivIds: exists ? current.filter((id) => id !== arxivId) : [...current, arxivId],
-      };
-    });
-  }, []);
+  const toggleLikeArxiv = useCallback(
+    (arxivId: string) => {
+      const exists = (workspaceRef.current.likedArxivIds ?? []).includes(arxivId);
+      const nextActive = !exists;
+      setWorkspace((prev) => {
+        const current = prev.likedArxivIds ?? [];
+        const currentlyExists = current.includes(arxivId);
+        return {
+          ...prev,
+          likedArxivIds: currentlyExists
+            ? current.filter((id) => id !== arxivId)
+            : [...current, arxivId],
+        };
+      });
+      syncCommunityAction(arxivId, 'upvote', nextActive);
+    },
+    [syncCommunityAction],
+  );
 
   const unmuteArxiv = useCallback((arxivId: string) => {
     setWorkspace((prev) => {
@@ -723,6 +809,10 @@ export function useTrackerStore() {
         links: prev.links.filter((l) => l.fromPaperId !== paperId && l.toPaperId !== paperId),
       }));
 
+      if (removed.arxivId && !removed.isStarter) {
+        syncCommunityAction(removed.arxivId, 'save', false);
+      }
+
       pushToast({
         tone: 'info',
         message: `Removed "${removed.title.slice(0, 48)}${removed.title.length > 48 ? '...' : ''}".`,
@@ -733,10 +823,13 @@ export function useTrackerStore() {
             papers: [removed, ...prev.papers],
             links: [...prev.links, ...removedLinks],
           }));
+          if (removed.arxivId && !removed.isStarter) {
+            syncCommunityAction(removed.arxivId, 'save', true);
+          }
         },
       });
     },
-    [pushToast],
+    [pushToast, syncCommunityAction],
   );
 
   const addTakeaway = useCallback(
@@ -940,6 +1033,64 @@ export function useTrackerStore() {
     pushToast({ tone: 'info', message: 'Starter example papers removed.' });
   }, [pushToast]);
 
+  const loadStarterPapers = useCallback(() => {
+    const curPapers = workspaceRef.current.papers;
+    const curIds = new Set(curPapers.map((p) => p.id));
+    const curArxivs = new Set(
+      curPapers.map((p) => p.arxivId?.toLowerCase().trim()).filter(Boolean),
+    );
+    const expectedNew = STARTER_PAPERS.filter(
+      (p) => !curIds.has(p.id) && !(p.arxivId && curArxivs.has(p.arxivId.toLowerCase())),
+    ).length;
+
+    setWorkspace((prev) => {
+      const existingIds = new Set(prev.papers.map((p) => p.id));
+      const existingArxivs = new Set(
+        prev.papers.map((p) => p.arxivId?.toLowerCase().trim()).filter(Boolean),
+      );
+      const samplesToAdd = STARTER_PAPERS.filter(
+        (p) => !existingIds.has(p.id) && !(p.arxivId && existingArxivs.has(p.arxivId.toLowerCase())),
+      ).map((p) => ({
+        ...p,
+        authors: [...p.authors],
+        categories: [...p.categories],
+        tags: [...p.tags],
+        collectionIds: [...p.collectionIds],
+        takeaways: p.takeaways.map((t) => ({ ...t })),
+      }));
+
+      const existingColIds = new Set(prev.collections.map((c) => c.id));
+      const missingCols = DEFAULT_COLLECTIONS.filter((c) => !existingColIds.has(c.id)).map((c) => ({
+        ...c,
+      }));
+
+      const nextPapers = [...prev.papers, ...samplesToAdd];
+      const nextPaperIds = new Set(nextPapers.map((p) => p.id));
+      const existingLinkIds = new Set(prev.links.map((l) => l.id));
+      const linksToAdd = STARTER_LINKS.filter(
+        (l) =>
+          !existingLinkIds.has(l.id) &&
+          nextPaperIds.has(l.fromPaperId) &&
+          nextPaperIds.has(l.toPaperId),
+      ).map((l) => ({ ...l }));
+
+      return {
+        ...prev,
+        papers: nextPapers,
+        collections: [...prev.collections, ...missingCols],
+        links: [...prev.links, ...linksToAdd],
+      };
+    });
+
+    pushToast({
+      tone: expectedNew > 0 ? 'success' : 'info',
+      message:
+        expectedNew > 0
+          ? `Loaded ${expectedNew} sample papers and citation links.`
+          : 'Sample papers are already in your Library.',
+    });
+  }, [pushToast]);
+
   const restoreBackup = useCallback(
     (backup: WorkspaceBackup, mode: 'merge' | 'replace') => {
       if (mode === 'replace') {
@@ -1093,11 +1244,14 @@ export function useTrackerStore() {
     updateSettings,
     markDigestSeen,
     removeStarterPapers,
+    loadStarterPapers,
     restoreBackup,
     findDuplicatePaper,
     savedArxivSet,
     dismissedSet,
     likedSet,
+    communityCounts,
+    communityVotesEnabled,
     unreadRadarCount,
     allTags,
     statusCounts,

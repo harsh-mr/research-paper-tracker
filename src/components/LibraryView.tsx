@@ -41,6 +41,8 @@ interface LibraryViewProps {
   onUpdatePaper: (paperId: string, patch: Partial<Paper>) => void;
   onNotify: (msg: string) => void;
   onOpenImport: () => void;
+  onOpenFeed?: () => void;
+  onLoadSampleLibrary?: () => void;
 }
 
 const ALL_STATUSES: ReadingStatus[] = ['to_read', 'reading', 'skimmed', 'done'];
@@ -79,6 +81,8 @@ export function LibraryView({
   onUpdatePaper,
   onNotify,
   onOpenImport,
+  onOpenFeed,
+  onLoadSampleLibrary,
 }: LibraryViewProps) {
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dragOverCol, setDragOverCol] = useState<ReadingStatus | null>(null);
@@ -215,22 +219,42 @@ export function LibraryView({
         <div className="empty-state">
           <BookOpen size={28} strokeWidth={1.6} style={{ color: 'var(--accent)' }} />
           <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.12rem' }}>
-            {allPapersCount === 0 ? 'Your paper library is empty' : 'No papers match these filters'}
+            {allPapersCount === 0 ? 'Your saved library is empty' : 'No papers match these filters'}
           </h2>
           <p style={{ maxWidth: '46ch', fontSize: '0.9rem' }}>
             {allPapersCount === 0
-              ? 'Save discoveries from Radar Digest or import any paper by arXiv ID, DOI, URL, or BibTeX.'
+              ? 'Bookmark papers from the Feed, triage discoveries in Radar, or import any paper by arXiv ID, DOI, URL, or BibTeX.'
               : 'Clear a filter or widen your search query to view your saved papers.'}
           </p>
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
             {hasActiveFilters ? (
               <button type="button" className="btn btn-primary" onClick={onClearFilters}>
                 Reset Filters
               </button>
             ) : (
-              <button type="button" className="btn btn-primary" onClick={onOpenImport}>
-                Import Paper
-              </button>
+              <>
+                {onOpenFeed && (
+                  <button type="button" className="btn btn-primary" onClick={onOpenFeed}>
+                    Browse Feed
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={`btn ${onOpenFeed ? 'btn-secondary' : 'btn-primary'}`}
+                  onClick={onOpenImport}
+                >
+                  Import Paper
+                </button>
+                {onLoadSampleLibrary && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={onLoadSampleLibrary}
+                  >
+                    Load sample library
+                  </button>
+                )}
+              </>
             )}
           </div>
         </div>

@@ -35,6 +35,10 @@ import {
   type TrendingPaper,
 } from '../types/paper';
 import type { AddPaperOptions } from '../state/useTrackerStore';
+import {
+  normalizeCanonicalArxivId,
+  type PaperCommunityCounts,
+} from '../services/votesApi';
 import { createDefaultTasteProfile } from '../data/seedData';
 import {
   buildCarouselSlides,
@@ -70,6 +74,8 @@ export interface FeedViewProps {
   tasteProfile?: TasteProfile;
   savedArxivSet: Set<string>;
   likedSet: Set<string>;
+  communityCounts?: Record<string, PaperCommunityCounts>;
+  communityVotesEnabled?: boolean;
   unreadRadarCount?: number;
   totalPapersCount?: number;
   statusCounts?: Record<ReadingStatus, number>;
@@ -237,6 +243,8 @@ export function FeedView({
   tasteProfile: propTasteProfile,
   savedArxivSet,
   likedSet,
+  communityCounts = {},
+  communityVotesEnabled = false,
   unreadRadarCount = 0,
   totalPapersCount = papers.length,
   statusCounts,
@@ -1298,6 +1306,13 @@ export function FeedView({
             const isSaved =
               Boolean(savedPaper) || savedArxivSet.has(item.arxivId.toLowerCase());
             const isLiked = likedSet.has(item.arxivId);
+            const canonicalId = normalizeCanonicalArxivId(item.arxivId);
+            const counts = canonicalId ? communityCounts[canonicalId] : undefined;
+            const offprintUpvotes = counts?.upvotes ?? 0;
+            const offprintSaves = counts?.saves ?? 0;
+            const displayUpvotes = communityVotesEnabled
+              ? item.upvotes + offprintUpvotes
+              : item.upvotes + (isLiked ? 1 : 0);
             const isCompared = compareIds.includes(item.arxivId);
             const isFocused = idx === focusedIndex;
             const isBriefOpen = expandedBriefIds.has(item.arxivId);
@@ -1716,9 +1731,14 @@ export function FeedView({
                         }}
                         aria-label={`Upvote ${item.title}`}
                         aria-pressed={isLiked}
+                        title={
+                          communityVotesEnabled && offprintUpvotes > 0
+                            ? `${item.upvotes} on Hugging Face · ${offprintUpvotes} on Offprint`
+                            : undefined
+                        }
                       >
                         <ArrowUp size={15} strokeWidth={2.2} />
-                        <span>{item.upvotes + (isLiked ? 1 : 0)}</span>
+                        <span>{displayUpvotes}</span>
                       </button>
 
                       <button
@@ -1803,6 +1823,9 @@ export function FeedView({
                       title={isSaved ? 'Open in Saved Library' : 'Save paper'}
                     >
                       {isSaved ? <BookmarkCheck size={17} /> : <Bookmark size={17} />}
+                      {communityVotesEnabled && offprintSaves > 0 && (
+                        <span className="post-bookmark-count">{offprintSaves}</span>
+                      )}
                     </button>
                   </footer>
                 </div>

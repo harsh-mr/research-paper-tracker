@@ -39,6 +39,9 @@ interface CitationGraphViewProps {
   ) => boolean;
   onRemoveLink: (linkId: string) => void;
   onNotify?: (message: string) => void;
+  onOpenFeed?: () => void;
+  onOpenImport?: () => void;
+  onLoadSampleLibrary?: () => void;
 }
 
 const STATUS_NODE_COLORS: Record<ReadingStatus, { fill: string; stroke: string; text: string }> = {
@@ -205,6 +208,9 @@ export function CitationGraphView({
   onAddLink,
   onRemoveLink,
   onNotify,
+  onOpenFeed,
+  onOpenImport,
+  onLoadSampleLibrary,
 }: CitationGraphViewProps) {
   const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.matchMedia('(max-width: 767px)').matches : false,
@@ -1058,11 +1064,53 @@ export function CitationGraphView({
         <div className="empty-state">
           <GitFork size={28} strokeWidth={1.6} style={{ color: 'var(--accent)' }} />
           <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.12rem' }}>
-            No papers in this graph filter
+            {papers.length === 0 ? 'No papers to map yet' : 'No papers in this graph filter'}
           </h2>
-          <p style={{ fontSize: '0.9rem' }}>
-            Reset the collection or status filters above, or import papers to build your citation network.
+          <p style={{ maxWidth: '46ch', fontSize: '0.9rem' }}>
+            {papers.length === 0
+              ? 'Save papers from the Feed, triage discoveries in Radar, or import papers to map how ideas build on each other.'
+              : 'Reset the collection or status filters above to see your full citation network.'}
           </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
+            {papers.length === 0 ? (
+              <>
+                {onOpenFeed && (
+                  <button type="button" className="btn btn-primary" onClick={onOpenFeed}>
+                    Browse Feed
+                  </button>
+                )}
+                {onOpenImport && (
+                  <button
+                    type="button"
+                    className={`btn ${onOpenFeed ? 'btn-secondary' : 'btn-primary'}`}
+                    onClick={onOpenImport}
+                  >
+                    Import Paper
+                  </button>
+                )}
+                {onLoadSampleLibrary && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={onLoadSampleLibrary}
+                  >
+                    Load sample library
+                  </button>
+                )}
+              </>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  setCollectionFilter('all');
+                  setStatusFilter('all');
+                }}
+              >
+                Reset Filters
+              </button>
+            )}
+          </div>
         </div>
       ) : viewMode === 'map' ? (
         <>

@@ -9,6 +9,7 @@ interface DataSettingsModalProps {
   onClose: () => void;
   onRestoreBackup: (backup: WorkspaceBackup, mode: 'merge' | 'replace') => void;
   onRemoveStarterPapers: () => void;
+  onLoadSamplePapers?: () => void;
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
 }
 
@@ -17,6 +18,7 @@ export function DataSettingsModal({
   onClose,
   onRestoreBackup,
   onRemoveStarterPapers,
+  onLoadSamplePapers,
   onUpdateSettings,
 }: DataSettingsModalProps) {
   const [restoreMode, setRestoreMode] = useState<'merge' | 'replace'>('merge');
@@ -192,7 +194,7 @@ export function DataSettingsModal({
             </select>
           </div>
 
-          {starterCount > 0 && (
+          {starterCount > 0 ? (
             <div
               style={{
                 padding: 12,
@@ -221,6 +223,36 @@ export function DataSettingsModal({
                 <span>Remove Starters</span>
               </button>
             </div>
+          ) : (
+            onLoadSamplePapers && (
+              <div
+                style={{
+                  padding: 12,
+                  border: '1px solid var(--border)',
+                  borderRadius: 'var(--radius-md)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                }}
+              >
+                <div>
+                  <strong style={{ fontSize: '0.9rem', display: 'block' }}>
+                    Sample Library
+                  </strong>
+                  <span style={{ fontSize: '0.8rem', color: 'var(--ink-muted)' }}>
+                    Load 5 foundational papers and citation links to preview Pipeline &amp; Graph views.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-secondary"
+                  onClick={onLoadSamplePapers}
+                >
+                  <span>Load 5 Samples</span>
+                </button>
+              </div>
+            )
           )}
         </div>
 
