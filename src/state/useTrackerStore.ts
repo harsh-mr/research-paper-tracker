@@ -120,7 +120,13 @@ function writeCustomFeedPapers(items: TrendingPaper[]): void {
   }
 }
 
-export function useTrackerStore() {
+export interface TrackerStoreOptions {
+  /** Paper the reader arrived on via `/?paper=<id>` or `#feed/<id>`; its curated deck is always loaded. */
+  linkedArxivId?: string | null;
+}
+
+export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
+  const pinnedArxivIdsRef = useRef<string[]>(linkedArxivId ? [linkedArxivId] : []);
   const [workspace, setWorkspace] = useState<WorkspaceState>(() => createInitialWorkspaceState());
   const [hydrated, setHydrated] = useState(false);
   const [trendingPapers, setTrendingPapers] = useState<TrendingPaper[]>([]);
@@ -235,7 +241,7 @@ export function useTrackerStore() {
       const techItems = techRes.status === 'fulfilled' ? techRes.value : [];
 
       if (trendingRes.status === 'fulfilled') {
-        const mergedPapers = mergeCuratedDecks(trendingRes.value, decks);
+        const mergedPapers = mergeCuratedDecks(trendingRes.value, decks, pinnedArxivIdsRef.current);
         writeCachedTrendingPapers(mergedPapers);
         setTrendingPapers([...mergedPapers, ...techItems]);
         return;
@@ -243,7 +249,10 @@ export function useTrackerStore() {
 
       const cached = readCachedTrendingPapers();
       if (cached.length > 0) {
-        setTrendingPapers([...mergeCuratedDecks(cached, decks), ...techItems]);
+        setTrendingPapers([
+          ...mergeCuratedDecks(cached, decks, pinnedArxivIdsRef.current),
+          ...techItems,
+        ]);
         return;
       }
 

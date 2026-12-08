@@ -59,6 +59,7 @@ import {
 } from '../services/deckBuilder';
 import { generateBibtexKey } from '../services/bibtex';
 import { stripLatex } from '../services/paperSummary';
+import { normalizeArxivId } from '../services/trendingApi';
 import {
   getTopLearnedInterests,
   rankForYouFeed,
@@ -572,9 +573,9 @@ export function FeedView({
     );
 
     if (focusedArxivId) {
-      const target = items.filter(
-        (i) => i.arxivId.toLowerCase() === focusedArxivId.toLowerCase(),
-      );
+      // Same matching as the server (shared/seo.ts): `arXiv:` prefix and `v2` suffix are ignored.
+      const focusKey = normalizeArxivId(focusedArxivId);
+      const target = items.filter((i) => normalizeArxivId(i.arxivId) === focusKey);
       if (target.length > 0) {
         return { visibleItems: target, reasonById: reasons };
       }
@@ -759,7 +760,7 @@ export function FeedView({
     );
   }, [visibleItems.length]);
 
-  // A shared #feed/<id> link always opens as a normal post; desktop stays Scroll | Swipe.
+  // A shared paper link (?paper=<id> or #feed/<id>) always opens as a normal post; desktop stays Scroll | Swipe.
   const effectiveViewMode: FeedViewMode = focusedArxivId
     ? 'scroll'
     : !isMobileViewport && viewMode === 'snap'
@@ -1200,9 +1201,11 @@ export function FeedView({
   const handleSharePaper = async (item: TrendingPaper) => {
     interactedSessionRef.current.add(item.arxivId);
     const isTech = isTechFeedItem(item);
+    // Papers share `?paper=` URLs, which are server-rendered with the paper's own title,
+    // preview card and canonical URL. HN / lab-blog items share their source URL.
     const shareUrl = isTech
       ? item.url
-      : `${window.location.origin}${window.location.pathname}#feed/${encodeURIComponent(item.arxivId)}`;
+      : `${window.location.origin}/?paper=${encodeURIComponent(item.arxivId)}`;
     const shareTitle = stripLatex(item.title);
     const shareText = isTech
       ? `${shareTitle} (${item.sourceName || item.articleDomain || 'Quanta Feed'})`
@@ -1872,7 +1875,8 @@ export function FeedView({
                   <>Focused shared briefing</>
                 ) : (
                   <>
-                    Focused shared paper <code>arXiv:{focusedArxivId}</code>
+                    Focused shared paper{' '}
+                    <code>arXiv:{focusedArxivId.trim().replace(/^arxiv:/i, '')}</code>
                   </>
                 )}
               </span>

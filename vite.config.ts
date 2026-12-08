@@ -5,6 +5,7 @@ import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { extractMetadataFromHtml, validateExternalHttpsUrl } from './shared/metaParser.ts';
 import { extractArxivFiguresFromHtml, isValidArxivId } from './shared/arxivFigures.ts';
+import { renderSeoHtml } from './shared/seo.ts';
 import { buildTechFeedPayload } from './functions/api/tech-feed.ts';
 
 function devTechFeedPlugin(): Plugin {
@@ -94,6 +95,26 @@ function devDecksPlugin(): Plugin {
   };
 }
 
+/** Dev mirror of functions/_middleware.ts: server-render `/` and `/?paper=<id>` from local decks. */
+function devSeoPlugin(): Plugin {
+  return {
+    name: 'quanta-dev-seo',
+    transformIndexHtml(html, ctx) {
+      // Production builds keep the plain shell; Cloudflare rewrites it per request.
+      if (!ctx.server) return html;
+      const reqUrl = new URL(ctx.originalUrl ?? '/', 'http://localhost');
+      if (reqUrl.pathname !== '/') return html;
+      let decks = null;
+      try {
+        decks = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'data/daily-decks.json'), 'utf8'));
+      } catch {
+        // fall back to the plain shell
+      }
+      return renderSeoHtml(html, reqUrl.searchParams.get('paper'), decks);
+    },
+  };
+}
+
 function devFetchMetaPlugin(): Plugin {
   return {
     name: 'quanta-feed-dev-fetch-meta',
@@ -156,6 +177,7 @@ export default defineConfig({
     devFetchMetaPlugin(),
     devPaperVisualsPlugin(),
     devTechFeedPlugin(),
+    devSeoPlugin(),
   ],
   server: {
     proxy: {

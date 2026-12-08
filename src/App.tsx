@@ -36,6 +36,7 @@ import { ImportModal } from './components/ImportModal';
 import { DataSettingsModal } from './components/DataSettingsModal';
 import { KeyboardHelpModal } from './components/KeyboardHelpModal';
 import { ToastStack } from './components/Toast';
+import { SITE_TITLE } from '../shared/seo';
 
 const COLLECTION_COLORS = [
   '#d64218',
@@ -58,9 +59,15 @@ interface ParsedHash {
   selectedPaperId?: string;
 }
 
-function parseLocationHash(): ParsedHash {
-  const searchParams = new URLSearchParams(window.location.search);
-  const queryPaper = searchParams.get('paper')?.trim();
+/**
+ * `?paper=<id>` (the crawlable, shareable form) wins on page load. Hash navigation after load
+ * passes `includeQuery: false`, so typing `#radar` while `?paper=` is still in the URL
+ * doesn't snap back to the linked paper.
+ */
+function parseLocationHash({ includeQuery = true }: { includeQuery?: boolean } = {}): ParsedHash {
+  const queryPaper = includeQuery
+    ? new URLSearchParams(window.location.search).get('paper')?.trim()
+    : undefined;
   if (queryPaper) {
     return { view: 'feed', focusedArxivId: queryPaper };
   }
@@ -94,10 +101,10 @@ function formatRelativeTime(iso?: string): string {
 }
 
 export function App() {
-  const store = useTrackerStore();
+  const initialHash = useMemo(() => parseLocationHash(), []);
+  const store = useTrackerStore({ linkedArxivId: initialHash.focusedArxivId });
   const { workspace } = store;
 
-  const initialHash = useMemo(() => parseLocationHash(), []);
   const [activeView, setActiveView] = useState<AppView>(initialHash.view);
   const [focusedFeedArxivId, setFocusedFeedArxivId] = useState<string | null>(
     initialHash.focusedArxivId ?? null,
@@ -157,7 +164,7 @@ export function App() {
   // Listen to browser hashchange
   useEffect(() => {
     const onHashChange = () => {
-      const parsed = parseLocationHash();
+      const parsed = parseLocationHash({ includeQuery: false });
       setActiveView(parsed.view);
       setFocusedFeedArxivId(parsed.focusedArxivId ?? null);
       if (parsed.selectedPaperId) {
@@ -181,8 +188,23 @@ export function App() {
       nextHash = `#${activeView}`;
     }
 
-    if (window.location.hash !== nextHash) {
-      window.history.replaceState(null, '', nextHash);
+    // A shared `?paper=<id>` link is kept only while that paper is still the focused one,
+    // so reloading after moving on lands where the reader is, not on the original link.
+    const params = new URLSearchParams(window.location.search);
+    const linkedPaper = params.get('paper');
+    const keepLinkedPaper =
+      linkedPaper !== null && activeView === 'feed' && linkedPaper.trim() === focusedFeedArxivId;
+    if (linkedPaper !== null && !keepLinkedPaper) {
+      params.delete('paper');
+      // The server rendered this page with the shared paper's title; restore the app title.
+      document.title = SITE_TITLE;
+    }
+    const search = params.toString();
+    // `/?paper=<id>` already names the focused paper, so skip the redundant `#feed/<id>`.
+    const hash = keepLinkedPaper ? '' : nextHash;
+    const nextUrl = `${window.location.pathname}${search ? `?${search}` : ''}${hash}`;
+    if (`${window.location.pathname}${window.location.search}${window.location.hash}` !== nextUrl) {
+      window.history.replaceState(null, '', nextUrl);
     }
   }, [activeView, focusedFeedArxivId, selectedPaperId]);
 

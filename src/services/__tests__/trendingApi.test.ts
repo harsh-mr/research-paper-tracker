@@ -4,6 +4,7 @@ import {
   buildFallbackTrendingFromDecks,
   buildOrderedMediaSlides,
   mergeCuratedDecks,
+  normalizeArxivId,
   normalizeDailyPapersResponse,
 } from '../trendingApi';
 
@@ -142,5 +143,37 @@ describe('trendingApi', () => {
     const merged = mergeCuratedDecks(live, { '2612.04464': recentDeck });
     expect(merged.map((m) => m.arxivId)).toEqual(['2612.04464', '2612.05419']);
     expect(merged[0].deck?.arxivId).toBe('2612.04464');
+  });
+
+  it('always includes the curated deck of a linked paper once 6+ newer decks match trending', () => {
+    const deckFor = (arxivId: string): PaperDeck => ({
+      arxivId,
+      generatedAt: '2026-12-07T18:30:00Z',
+      topic: 'Agents',
+      gist: `Gist for ${arxivId}.`,
+      slides: [{ type: 'cover', tag: 'Agents', heading: `Heading ${arxivId}` }],
+    });
+    const live = normalizeDailyPapersResponse(
+      Array.from({ length: 6 }, (_, i) => ({
+        ...SAMPLE_RESPONSE[0],
+        paper: { ...SAMPLE_RESPONSE[0].paper, id: `2612.1000${i}` },
+      })),
+    );
+    const decks: Record<string, PaperDeck> = {};
+    for (const item of live) decks[item.arxivId] = deckFor(item.arxivId);
+    decks['2611.31397'] = deckFor('2611.31397');
+
+    // 6 matches: older unmatched decks stay out of the feed...
+    expect(mergeCuratedDecks(live, decks).map((m) => m.arxivId)).not.toContain('2611.31397');
+    // ...unless the reader arrived on one, in any id spelling.
+    const pinned = mergeCuratedDecks(live, decks, ['arXiv:2611.31397v2']);
+    expect(pinned[0].arxivId).toBe('2611.31397');
+    expect(pinned[0].deck?.arxivId).toBe('2611.31397');
+    expect(pinned).toHaveLength(7);
+  });
+
+  it('normalizes arXiv ids the same way the server does', () => {
+    expect(normalizeArxivId(' arXiv:2612.04464v3 ')).toBe('2612.04464');
+    expect(normalizeArxivId('2612.04464')).toBe('2612.04464');
   });
 });
