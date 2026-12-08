@@ -632,12 +632,20 @@ export function FeedView({
         }
       }
 
-      // Sort lab blogs newest-first (with visual-backed posts prioritized per day)
+      // Sort lab blogs newest-first (with insight-backed & visual-backed posts prioritized per day)
       labBlogs.sort(
         (a, b) =>
+          ((b.highlights?.length ?? 0) > 0 ? 1 : 0) - ((a.highlights?.length ?? 0) > 0 ? 1 : 0) ||
           b.publishedDate.localeCompare(a.publishedDate) ||
           (b.mediaUrls.length > 0 ? 1 : 0) - (a.mediaUrls.length > 0 ? 1 : 0),
       );
+
+      // Keep insight-rich HN cards (article highlights or top HN discussion) ahead of sparse ones
+      hnStories.sort((a, b) => {
+        const aRich = (a.highlights?.length ?? 0) > 0 || (a.discussionHighlights?.length ?? 0) > 0 ? 1 : 0;
+        const bRich = (b.highlights?.length ?? 0) > 0 || (b.discussionHighlights?.length ?? 0) > 0 ? 1 : 0;
+        return bRich - aRich;
+      });
 
       // Interleave Official AI Lab Blogs & Hacker News 1:1 so neither drowns the other
       const tech: TrendingPaper[] = [];

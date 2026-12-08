@@ -276,16 +276,28 @@ async function enrichArticleAndDiscussion(items: RawTechFeedItem[]): Promise<Raw
     ...hnTargets.map(async (item) => {
       const idMatch = item.discussionUrl?.match(/[?&]id=(\d+)/);
       if (!idMatch?.[1]) return;
+      const storyId = Number(idMatch[1]);
       const res = await fetchTextWithTimeout(
-        `https://hn.algolia.com/api/v1/items/${idMatch[1]}`,
-        2_400,
-        96 * 1024,
+        `https://hn.algolia.com/api/v1/search?tags=comment,story_${idMatch[1]}&hitsPerPage=24`,
+        2_500,
+        128 * 1024,
         'application/json',
       );
       if (!res) return;
       try {
-        const parsed = JSON.parse(res.text) as { children?: HnItemChild[] };
-        const comments = extractHnDiscussionHighlights(parsed.children, 3);
+        const parsed = JSON.parse(res.text) as {
+          hits?: Array<{ author?: string; comment_text?: string; parent_id?: number; children?: unknown[] }>;
+        };
+        const hits = Array.isArray(parsed.hits) ? parsed.hits : [];
+        // Prefer direct top-level comments discussing the story itself, then fall back to all hits
+        const rootHits = hits.filter((h) => h.parent_id === storyId);
+        const ordered = [...rootHits, ...hits.filter((h) => h.parent_id !== storyId)];
+        const asChildren: HnItemChild[] = ordered.map((h) => ({
+          author: h.author,
+          text: h.comment_text,
+          children: Array.isArray(h.children) ? new Array(h.children.length).fill({}) : [],
+        }));
+        const comments = extractHnDiscussionHighlights(asChildren, 3);
         if (comments.length > 0) {
           discussionById.set(item.id, comments);
         }

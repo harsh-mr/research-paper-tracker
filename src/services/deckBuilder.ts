@@ -1520,7 +1520,12 @@ export function buildCarouselSlides(briefing: PaperBriefing): CarouselSlide[] {
       kind: 'bullets',
       tag: dedupTag,
       heading: rawHeading,
-      overview: !briefing.compare && bullets.length <= 2 ? briefing.gist : undefined,
+      overview:
+        !briefing.compare &&
+        bullets.length <= 2 &&
+        !(bullets[0] && textOverlaps(briefing.gist, bullets[0].text))
+          ? briefing.gist
+          : undefined,
       bullets: bullets.slice(0, 4),
       startIndex: 0,
     });
