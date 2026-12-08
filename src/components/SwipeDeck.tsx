@@ -657,7 +657,7 @@ export function SwipeDeck({
           aria-label="Undo last swipe"
           title="Undo (Z)"
         >
-          <Undo2 size={16} />
+          <Undo2 size={15} />
         </button>
         <button
           type="button"
@@ -666,7 +666,7 @@ export function SwipeDeck({
           aria-label="Pass on this paper"
           title="Pass (←)"
         >
-          <X size={22} strokeWidth={2.4} />
+          <X size={19} strokeWidth={2.3} />
         </button>
         <button
           type="button"
@@ -675,7 +675,7 @@ export function SwipeDeck({
           aria-label="Save as must read"
           title="Must read (↑)"
         >
-          <Star size={18} strokeWidth={2.2} fill="currentColor" />
+          <Star size={16} strokeWidth={2.2} fill="currentColor" />
         </button>
         <button
           type="button"
@@ -684,7 +684,7 @@ export function SwipeDeck({
           aria-label="Save to library"
           title="Save (→)"
         >
-          <Bookmark size={20} strokeWidth={2.2} fill="currentColor" />
+          <Bookmark size={17} strokeWidth={2.2} fill="currentColor" />
         </button>
         <span className="swipe-action swipe-action--spacer" aria-hidden="true" />
       </div>
