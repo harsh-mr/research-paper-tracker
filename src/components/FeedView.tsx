@@ -615,19 +615,38 @@ export function FeedView({
     const partitionCuratedFirst = (arr: TrendingPaper[]) => {
       const custom: TrendingPaper[] = [];
       const curated: TrendingPaper[] = [];
-      const tech: TrendingPaper[] = [];
+      const labBlogs: TrendingPaper[] = [];
+      const hnStories: TrendingPaper[] = [];
       const rest: TrendingPaper[] = [];
       for (const item of arr) {
         if (isCustomItem(item)) {
           custom.push(item);
           reasons.set(item.arxivId, 'Added by you');
-        } else if (isTechFeedItem(item)) {
-          tech.push(item);
+        } else if (item.sourceKind === 'lab_blog') {
+          labBlogs.push(item);
+        } else if (item.sourceKind === 'hackernews') {
+          hnStories.push(item);
         } else if (briefingsById.get(item.arxivId)?.isCurated) {
           curated.push(item);
         } else {
           rest.push(item);
         }
+      }
+
+      // Sort lab blogs newest-first (with visual-backed posts prioritized per day)
+      labBlogs.sort(
+        (a, b) =>
+          b.publishedDate.localeCompare(a.publishedDate) ||
+          (b.mediaUrls.length > 0 ? 1 : 0) - (a.mediaUrls.length > 0 ? 1 : 0),
+      );
+
+      // Interleave Official AI Lab Blogs & Hacker News 1:1 so neither drowns the other
+      const tech: TrendingPaper[] = [];
+      let lIdx = 0;
+      let hIdx = 0;
+      while (lIdx < labBlogs.length || hIdx < hnStories.length) {
+        if (hIdx < hnStories.length) tech.push(hnStories[hIdx++]);
+        if (lIdx < labBlogs.length) tech.push(labBlogs[lIdx++]);
       }
 
       if (sourceFilter === 'tech') {
