@@ -39,7 +39,7 @@ export interface PwaState {
   checkForUpdate: () => Promise<'updated' | 'up_to_date' | 'unavailable'>;
 }
 
-const UPDATE_CHECK_THROTTLE_MS = 15 * 60 * 1000;
+const UPDATE_CHECK_THROTTLE_MS = 60 * 1000;
 
 export function usePwa({ onUpdateReady, onBackOnline, onInstalled }: UsePwaOptions = {}): PwaState {
   const [isOnline, setIsOnline] = useState<boolean>(() =>
@@ -201,7 +201,7 @@ export function usePwa({ onUpdateReady, onBackOnline, onInstalled }: UsePwaOptio
 
     void registerSw();
 
-    const handleVisibilityChange = () => {
+    const maybeCheckUpdate = () => {
       if (document.visibilityState !== 'visible') return;
       const reg = registrationRef.current;
       if (!reg || !navigator.onLine) return;
@@ -211,12 +211,14 @@ export function usePwa({ onUpdateReady, onBackOnline, onInstalled }: UsePwaOptio
       void reg.update().catch(() => {});
     };
 
-    document.addEventListener('visibilitychange', handleVisibilityChange);
+    document.addEventListener('visibilitychange', maybeCheckUpdate);
+    window.addEventListener('pageshow', maybeCheckUpdate);
 
     return () => {
       cancelled = true;
       navigator.serviceWorker.removeEventListener('controllerchange', handleControllerChange);
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      document.removeEventListener('visibilitychange', maybeCheckUpdate);
+      window.removeEventListener('pageshow', maybeCheckUpdate);
     };
   }, []);
 
