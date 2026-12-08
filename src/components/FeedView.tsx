@@ -57,6 +57,7 @@ import {
 } from '../services/deckBuilder';
 import { generateBibtexKey } from '../services/bibtex';
 import { stripLatex } from '../services/paperSummary';
+import { normalizeArxivId } from '../services/trendingApi';
 import {
   getTopLearnedInterests,
   rankForYouFeed,
@@ -556,9 +557,9 @@ export function FeedView({
     );
 
     if (focusedArxivId) {
-      const target = items.filter(
-        (i) => i.arxivId.toLowerCase() === focusedArxivId.toLowerCase(),
-      );
+      // Same matching as the server (shared/seo.ts): `arXiv:` prefix and `v2` suffix are ignored.
+      const focusKey = normalizeArxivId(focusedArxivId);
+      const target = items.filter((i) => normalizeArxivId(i.arxivId) === focusKey);
       if (target.length > 0) {
         return { visibleItems: target, reasonById: reasons };
       }
@@ -1713,7 +1714,7 @@ export function FeedView({
           {focusedArxivId && (
             <div className="feed-focus-banner">
               <span>
-                Focused shared paper <code>arXiv:{focusedArxivId}</code>
+                Focused shared paper <code>arXiv:{focusedArxivId.trim().replace(/^arxiv:/i, '')}</code>
               </span>
               <button
                 type="button"

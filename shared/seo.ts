@@ -18,6 +18,7 @@ import { stripLatex } from '../src/services/paperSummary.ts';
 export const SITE_ORIGIN = 'https://quantafeed.com';
 export const SITE_NAME = 'Quanta Feed';
 export const DEFAULT_OG_IMAGE = `${SITE_ORIGIN}/og-image.png`;
+export const DEFAULT_OG_IMAGE_ALT = 'Quanta Feed: new AI research papers, explained visually';
 export const DECKS_RAW_URL =
   'https://raw.githubusercontent.com/harsh-mr/research-paper-tracker/main/data/daily-decks.json';
 export const SITE_SUMMARY =
@@ -59,8 +60,9 @@ export function truncate(value: string, max = 160): string {
   return `${base.replace(/[\s,;:.–—-]+$/, '')}…`;
 }
 
+/** Same matching as the client's `normalizeArxivId` (src/services/trendingApi.ts). */
 function normalizeArxivId(id: string): string {
-  return id.trim().replace(/^arxiv:/i, '').replace(/v\d+$/i, '');
+  return id.trim().toLowerCase().replace(/^arxiv:/, '').replace(/v\d+$/, '');
 }
 
 export function paperPath(arxivId: string): string {
@@ -98,11 +100,17 @@ export function deckTitle(deck: PaperDeck): string {
   return titleText(deck.paperTitle) || plain(cover?.heading) || `arXiv:${deck.arxivId}`;
 }
 
-function deckImage(deck: PaperDeck): string | undefined {
+/** Link-preview cards (X, Slack, LinkedIn, iMessage…) and Google's Article image don't support SVG. */
+function isRasterUrl(value: string | undefined): value is string {
+  return isHttpsUrl(value) && !/\.svg(?:$|[?#])/i.test(value);
+}
+
+/** First raster figure (or video poster) for preview cards, with a caption to use as alt text. */
+function deckImage(deck: PaperDeck): { url: string; alt: string } | undefined {
   for (const slide of deck.slides) {
     if (slide.type !== 'visual') continue;
-    if (slide.mediaKind === 'image' && isHttpsUrl(slide.mediaUrl)) return slide.mediaUrl;
-    if (isHttpsUrl(slide.posterUrl)) return slide.posterUrl;
+    const url = slide.mediaKind === 'image' ? slide.mediaUrl : slide.posterUrl;
+    if (isRasterUrl(url)) return { url, alt: plain(slide.caption) || deckTitle(deck) };
   }
   return undefined;
 }
@@ -118,7 +126,9 @@ export function renderPaperHead(deck: PaperDeck): string {
   const title = `${name} — explained | ${SITE_NAME}`;
   const description = truncate(plain(deck.gist), 160);
   const url = paperUrl(deck.arxivId);
-  const image = deckImage(deck) ?? DEFAULT_OG_IMAGE;
+  const figure = deckImage(deck);
+  const image = figure?.url ?? DEFAULT_OG_IMAGE;
+  const imageAlt = truncate(figure?.alt ?? DEFAULT_OG_IMAGE_ALT, 420);
   const cover = deck.slides.find((slide) => slide.type === 'cover');
 
   const article = {
@@ -134,6 +144,7 @@ export function renderPaperHead(deck: PaperDeck): string {
     ...(deck.generatedAt ? { datePublished: deck.generatedAt, dateModified: deck.generatedAt } : {}),
     ...(deck.topic ? { keywords: [plain(deck.topic), 'AI research', 'arXiv'] } : {}),
     isPartOf: { '@type': 'WebSite', name: SITE_NAME, url: `${SITE_ORIGIN}/` },
+    author: { '@type': 'Organization', name: SITE_NAME, url: `${SITE_ORIGIN}/` },
     publisher: { '@type': 'Organization', name: SITE_NAME, url: `${SITE_ORIGIN}/` },
     about: {
       '@type': 'ScholarlyArticle',
@@ -154,19 +165,29 @@ export function renderPaperHead(deck: PaperDeck): string {
     `<meta property="og:title" content="${escapeHtml(`${name} — explained`)}" />`,
     `<meta property="og:description" content="${escapeHtml(description)}" />`,
     `<meta property="og:image" content="${escapeHtml(image)}" />`,
+    `<meta property="og:image:alt" content="${escapeHtml(imageAlt)}" />`,
     `<meta name="twitter:card" content="summary_large_image" />`,
     `<meta name="twitter:title" content="${escapeHtml(`${name} — explained`)}" />`,
     `<meta name="twitter:description" content="${escapeHtml(description)}" />`,
     `<meta name="twitter:image" content="${escapeHtml(image)}" />`,
+    `<meta name="twitter:image:alt" content="${escapeHtml(imageAlt)}" />`,
     jsonLdScript(article),
   ].join('\n    ');
 }
 
+/**
+ * Shown until React boots. base.css zeroes heading/paragraph/list margins and list padding,
+ * so spacing is restored here; colors come from the theme tokens so dark mode stays dark.
+ */
 const STATIC_STYLE =
-  '<style>.qf-static{max-width:720px;margin:0 auto;padding:32px 20px 64px;line-height:1.55}' +
-  '.qf-static h1,.qf-static h2{font-family:"Source Serif 4 Variable",Georgia,serif;line-height:1.2}' +
+  '<style>.qf-static{max-width:720px;margin:0 auto;padding:32px 20px 64px;line-height:1.55;color:var(--ink,#141413)}' +
+  '.qf-static h1,.qf-static h2,.qf-static h3{font-family:var(--font-serif,"Source Serif 4 Variable",Georgia,serif);line-height:1.2}' +
+  '.qf-static h1{font-size:2em;margin:.4em 0 .5em}.qf-static h2{font-size:1.35em;margin:1.6em 0 .5em}.qf-static h3{font-size:1.1em;margin:1.2em 0 .3em}' +
+  '.qf-static p,.qf-static ul,.qf-static ol,.qf-static dl,.qf-static figure,.qf-static table{margin:.75em 0}' +
+  '.qf-static ul,.qf-static ol{padding-left:1.4em}.qf-static li{margin:.35em 0}.qf-static dt{font-weight:600}.qf-static dd{margin:0 0 .5em}' +
+  '.qf-static a{color:var(--accent,#d64218)}.qf-static small,.qf-static figcaption{color:var(--ink-muted,#65635b)}' +
   '.qf-static img{max-width:100%;height:auto}.qf-static table{border-collapse:collapse;width:100%}' +
-  '.qf-static th,.qf-static td{border-bottom:1px solid #ddd9ce;padding:4px 8px;text-align:left}</style>';
+  '.qf-static th,.qf-static td{border-bottom:1px solid var(--border,#ddd9ce);padding:4px 8px;text-align:left}</style>';
 
 function renderSlide(slide: DeckSlide): string {
   const heading = `<h2>${t(slide.heading)}</h2>`;
@@ -324,6 +345,11 @@ export function renderSeoHtml(
   return decks.length ? injectSeo(html, { body: renderHomeBody(decks) }) : html;
 }
 
+/** Escape characters that would end or nest a Markdown link label. */
+function markdownLinkText(value: string): string {
+  return plain(value).replace(/([\\[\]])/g, '\\$1');
+}
+
 export function renderLlmsTxt(file: DailyDecksFile | null | undefined): string {
   const decks = sortedDecks(file);
   const updated = file?.updatedAt ? ` Briefings last updated ${file.updatedAt.slice(0, 10)}.` : '';
@@ -337,7 +363,7 @@ export function renderLlmsTxt(file: DailyDecksFile | null | undefined): string {
     '## Paper briefings',
     '',
     ...(decks.length
-      ? decks.map((deck) => `- [${plain(deckTitle(deck))}](${paperUrl(deck.arxivId)}): ${plain(deck.gist)}`)
+      ? decks.map((deck) => `- [${markdownLinkText(deckTitle(deck))}](${paperUrl(deck.arxivId)}): ${plain(deck.gist)}`)
       : ['- No briefings are available right now.']),
     '',
     '## About',

@@ -119,7 +119,13 @@ function writeCustomFeedPapers(items: TrendingPaper[]): void {
   }
 }
 
-export function useTrackerStore() {
+export interface TrackerStoreOptions {
+  /** Paper the reader arrived on via `/?paper=<id>` or `#feed/<id>`; its curated deck is always loaded. */
+  linkedArxivId?: string | null;
+}
+
+export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
+  const pinnedArxivIdsRef = useRef<string[]>(linkedArxivId ? [linkedArxivId] : []);
   const [workspace, setWorkspace] = useState<WorkspaceState>(() => createInitialWorkspaceState());
   const [hydrated, setHydrated] = useState(false);
   const [trendingPapers, setTrendingPapers] = useState<TrendingPaper[]>([]);
@@ -232,7 +238,7 @@ export function useTrackerStore() {
       const decks = decksRes.status === 'fulfilled' ? decksRes.value : {};
 
       if (trendingRes.status === 'fulfilled') {
-        const merged = mergeCuratedDecks(trendingRes.value, decks);
+        const merged = mergeCuratedDecks(trendingRes.value, decks, pinnedArxivIdsRef.current);
         writeCachedTrendingPapers(merged);
         setTrendingPapers(merged);
         return;
@@ -240,7 +246,7 @@ export function useTrackerStore() {
 
       const cached = readCachedTrendingPapers();
       if (cached.length > 0) {
-        setTrendingPapers(mergeCuratedDecks(cached, decks));
+        setTrendingPapers(mergeCuratedDecks(cached, decks, pinnedArxivIdsRef.current));
         return;
       }
 

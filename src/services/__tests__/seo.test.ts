@@ -141,6 +141,45 @@ describe('seo rendering', () => {
     expect(txt).toContain('- [Agents <b>at</b> Work: A k-Step Benchmark](https://quantafeed.com/?paper=2612.00001): Open model costs $3.47/day');
   });
 
+  it('skips SVG figures for preview images and falls back to the site image', () => {
+    const svgFirst: PaperDeck = {
+      ...deck,
+      slides: [
+        deck.slides[0],
+        { type: 'visual', tag: 'Fig 1', heading: 'Overview', mediaKind: 'image', caption: 'SVG overview', mediaUrl: 'https://arxiv.org/html/x/overview.svg' },
+        { type: 'visual', tag: 'Fig 2', heading: 'Compare', mediaKind: 'image', caption: 'PNG compare', mediaUrl: 'https://arxiv.org/html/x/compare.png' },
+      ],
+    };
+    const html = renderSeoHtml(SHELL, '2612.00001', { ...file, decks: { '2612.00001': svgFirst } });
+    expect(html).toContain('<meta property="og:image" content="https://arxiv.org/html/x/compare.png" />');
+    expect(html).toContain('<meta property="og:image:alt" content="PNG compare" />');
+    expect(html).toContain('"image":["https://arxiv.org/html/x/compare.png"]');
+    // The SVG still shows in the static briefing itself.
+    expect(html).toContain('<img src="https://arxiv.org/html/x/overview.svg"');
+
+    const onlySvg: PaperDeck = { ...svgFirst, slides: [deck.slides[0], svgFirst.slides[1]] };
+    const fallback = renderSeoHtml(SHELL, '2612.00001', { ...file, decks: { '2612.00001': onlySvg } });
+    expect(fallback).toContain('<meta property="og:image" content="https://quantafeed.com/og-image.png" />');
+    expect(fallback).toContain('<meta name="twitter:image:alt" content="Quanta Feed: new AI research papers, explained visually" />');
+    expect(fallback).not.toMatch(/(og|twitter):image" content="[^"]*\.svg/);
+  });
+
+  it('adds an author to the Article JSON-LD and themes the static markup', () => {
+    const html = renderSeoHtml(SHELL, '2612.00001', file);
+    expect(html).toContain('"author":{"@type":"Organization","name":"Quanta Feed"');
+    expect(html).toContain('border-bottom:1px solid var(--border,#ddd9ce)');
+    expect(html).toContain('.qf-static ul,.qf-static ol{padding-left:1.4em}');
+  });
+
+  it('matches paper ids case-insensitively, like the client', () => {
+    expect(findDeck(sortedDecks(file), 'ARXIV:2612.00001V2')?.arxivId).toBe('2612.00001');
+  });
+
+  it('escapes brackets in llms.txt link labels', () => {
+    const bracketed = { ...file, decks: { x: { ...deck, paperTitle: 'Agents [v2] at Work' } } };
+    expect(renderLlmsTxt(bracketed)).toContain('- [Agents \\[v2\\] at Work](https://quantafeed.com/?paper=2612.00001)');
+  });
+
   it('keeps the real index.html compatible with the rewrite', () => {
     const indexHtml = fs.readFileSync(path.resolve(__dirname, '../../../index.html'), 'utf8');
     expect(indexHtml).toContain(SEO_START);

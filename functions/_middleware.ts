@@ -24,8 +24,11 @@ export const onRequest: PagesFunction = async (context) => {
   const [html, decks] = await Promise.all([response.text(), loadDecksFile()]);
   const body = renderSeoHtml(html, url.searchParams.get('paper'), decks);
 
+  // The body now depends on the query string and the current decks: no validators, always revalidate.
   const outHeaders = new Headers(response.headers);
   outHeaders.delete('content-length');
   outHeaders.delete('etag');
+  outHeaders.delete('last-modified');
+  outHeaders.set('cache-control', 'public, max-age=0, must-revalidate');
   return new Response(body, { status: response.status, headers: outHeaders });
 };

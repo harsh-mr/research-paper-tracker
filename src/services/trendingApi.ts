@@ -207,9 +207,20 @@ export async function fetchCuratedDecks(): Promise<Record<string, PaperDeck>> {
   }
 }
 
+/** Match key for arXiv ids: case-insensitive, without an `arXiv:` prefix or `v<N>` version. */
+export function normalizeArxivId(id: string): string {
+  return id.trim().toLowerCase().replace(/^arxiv:/, '').replace(/v\d+$/, '');
+}
+
+/**
+ * Attach curated decks to trending items. `pinnedIds` are papers the reader arrived on
+ * (a shared or indexed `/?paper=<id>` link): their curated deck is always included,
+ * even after today's feed has moved on to newer papers.
+ */
 export function mergeCuratedDecks(
   items: TrendingPaper[],
   decks: Record<string, PaperDeck>,
+  pinnedIds: readonly string[] = [],
 ): TrendingPaper[] {
   const deckByLowerId = new Map<string, PaperDeck>();
   for (const [key, deck] of Object.entries(decks)) {
@@ -241,6 +252,20 @@ export function mergeCuratedDecks(
     const extraCurated = buildFallbackTrendingFromDecks(unmatchedDecks);
     if (extraCurated.length > 0) {
       return [...extraCurated, ...merged];
+    }
+  }
+
+  const pinned = new Set(pinnedIds.map(normalizeArxivId).filter(Boolean));
+  if (pinned.size > 0) {
+    const pinnedDecks: Record<string, PaperDeck> = {};
+    for (const [lowerId, deck] of deckByLowerId.entries()) {
+      if (!matchedIds.has(lowerId) && pinned.has(normalizeArxivId(lowerId))) {
+        pinnedDecks[deck.arxivId || lowerId] = deck;
+      }
+    }
+    const pinnedItems = buildFallbackTrendingFromDecks(pinnedDecks);
+    if (pinnedItems.length > 0) {
+      return [...pinnedItems, ...merged];
     }
   }
 
