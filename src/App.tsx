@@ -175,11 +175,15 @@ export function App() {
 
   const handleInstallApp = useCallback(() => {
     if (pwa.canInstall) {
-      void pwa.promptInstall();
-    } else if (pwa.isIosSafari) {
+      void pwa.promptInstall().then((outcome) => {
+        if (outcome === 'unavailable') {
+          setInstallGuideOpen(true);
+        }
+      });
+    } else {
       setInstallGuideOpen(true);
     }
-  }, [pwa.canInstall, pwa.isIosSafari, pwa.promptInstall]);
+  }, [pwa.canInstall, pwa.promptInstall]);
 
   // Inline collections CRUD inside Saved -> Library
   const [newColOpen, setNewColOpen] = useState(false);
@@ -576,7 +580,7 @@ export function App() {
         onOpenShortcuts={() => setShortcutsOpen(true)}
         onOpenImport={() => setImportOpen(true)}
         canInstallDesktop={pwa.canInstall}
-        canInstallMobile={pwa.canInstall || pwa.isIosSafari}
+        canInstallMobile={!pwa.isStandalone}
         onInstallApp={handleInstallApp}
       />
 
@@ -1143,7 +1147,12 @@ export function App() {
         />
       )}
 
-      {installGuideOpen && <InstallGuideModal onClose={() => setInstallGuideOpen(false)} />}
+      {installGuideOpen && (
+        <InstallGuideModal
+          platform={pwa.installPlatform}
+          onClose={() => setInstallGuideOpen(false)}
+        />
+      )}
 
       <ToastStack toasts={store.toasts} onDismiss={store.dismissToast} />
     </div>

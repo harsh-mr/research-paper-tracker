@@ -1,10 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { detectIosSafari, detectStandaloneDisplayMode } from '../services/pwa';
+import {
+  detectInstallPlatform,
+  detectIosSafari,
+  detectStandaloneDisplayMode,
+  type InstallPlatform,
+} from '../services/pwa';
 
 export interface BeforeInstallPromptEvent extends Event {
   readonly platforms?: string[];
   readonly userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
   prompt: () => Promise<void>;
+}
+
+declare global {
+  interface Window {
+    __quantaDeferredInstallPrompt?: BeforeInstallPromptEvent | null;
+  }
 }
 
 export interface UsePwaOptions {
@@ -18,6 +29,7 @@ export interface PwaState {
   isStandalone: boolean;
   canInstall: boolean;
   isIosSafari: boolean;
+  installPlatform: InstallPlatform;
   installPrompting: boolean;
   swRegistered: boolean;
   updateReady: boolean;
@@ -34,8 +46,12 @@ export function usePwa({ onUpdateReady, onBackOnline, onInstalled }: UsePwaOptio
     typeof navigator !== 'undefined' ? navigator.onLine : true,
   );
   const [isStandalone, setIsStandalone] = useState<boolean>(() => detectStandaloneDisplayMode());
+  const [installPlatform] = useState<InstallPlatform>(() => detectInstallPlatform());
   const [isIosSafari] = useState<boolean>(() => detectIosSafari());
-  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(() => {
+    if (typeof window === 'undefined' || detectStandaloneDisplayMode()) return null;
+    return window.__quantaDeferredInstallPrompt ?? null;
+  });
   const [installPrompting, setInstallPrompting] = useState(false);
   const [swRegistered, setSwRegistered] = useState(false);
   const [updateReady, setUpdateReady] = useState(false);
@@ -85,10 +101,15 @@ export function usePwa({ onUpdateReady, onBackOnline, onInstalled }: UsePwaOptio
         ? window.matchMedia('(display-mode: standalone)')
         : null;
 
+    if (!detectStandaloneDisplayMode() && window.__quantaDeferredInstallPrompt) {
+      setDeferredPrompt(window.__quantaDeferredInstallPrompt);
+    }
+
     const updateStandalone = () => {
       const standalone = detectStandaloneDisplayMode();
       setIsStandalone(standalone);
       if (standalone) {
+        window.__quantaDeferredInstallPrompt = null;
         setDeferredPrompt(null);
       }
     };
@@ -96,10 +117,13 @@ export function usePwa({ onUpdateReady, onBackOnline, onInstalled }: UsePwaOptio
     const handleBeforeInstallPrompt = (event: Event) => {
       event.preventDefault();
       if (detectStandaloneDisplayMode()) return;
-      setDeferredPrompt(event as BeforeInstallPromptEvent);
+      const promptEvent = event as BeforeInstallPromptEvent;
+      window.__quantaDeferredInstallPrompt = promptEvent;
+      setDeferredPrompt(promptEvent);
     };
 
     const handleAppInstalled = () => {
+      window.__quantaDeferredInstallPrompt = null;
       setDeferredPrompt(null);
       setIsStandalone(true);
       onInstalledRef.current?.();
@@ -175,15 +199,7 @@ export function usePwa({ onUpdateReady, onBackOnline, onInstalled }: UsePwaOptio
       }
     };
 
-    const onLoad = () => {
-      void registerSw();
-    };
-
-    if (document.readyState === 'complete') {
-      void registerSw();
-    } else {
-      window.addEventListener('load', onLoad, { once: true });
-    }
+    void registerSw();
 
     const handleVisibilityChange = () => {
       if (document.visibilityState !== 'visible') return;
@@ -199,19 +215,20 @@ export function usePwa({ onUpdateReady, onBackOnline, onInstalled }: UsePwaOptio
 
     return () => {
       cancelled = true;
-      window.removeEventListener('load', onLoad);
       navigator.serviceWorker.removeEventListener('controllerchange', handleControllerChange);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, []);
 
   const promptInstall = useCallback(async (): Promise<'accepted' | 'dismissed' | 'unavailable'> => {
-    if (!deferredPrompt) return 'unavailable';
+    const promptEvent = deferredPrompt ?? window.__quantaDeferredInstallPrompt ?? null;
+    if (!promptEvent) return 'unavailable';
     setInstallPrompting(true);
     try {
-      await deferredPrompt.prompt();
-      const choice = await deferredPrompt.userChoice;
+      await promptEvent.prompt();
+      const choice = await promptEvent.userChoice;
       if (choice.outcome === 'accepted') {
+        window.__quantaDeferredInstallPrompt = null;
         setDeferredPrompt(null);
       }
       return choice.outcome;
@@ -257,6 +274,7 @@ export function usePwa({ onUpdateReady, onBackOnline, onInstalled }: UsePwaOptio
     isStandalone,
     canInstall: Boolean(deferredPrompt) && !isStandalone,
     isIosSafari: isIosSafari && !isStandalone,
+    installPlatform,
     installPrompting,
     swRegistered,
     updateReady,

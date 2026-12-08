@@ -109,20 +109,33 @@ export function detectStandaloneDisplayMode(win: Window | undefined = typeof win
   return mediaStandalone || iosStandalone;
 }
 
-export function detectIosSafari(
+export type InstallPlatform = 'ios-safari' | 'ios-chrome' | 'ios-other' | 'android' | 'desktop';
+
+export function detectInstallPlatform(
   nav: { userAgent: string; maxTouchPoints?: number; platform?: string } | undefined =
     typeof navigator !== 'undefined' ? navigator : undefined,
-): boolean {
-  if (!nav) return false;
+): InstallPlatform {
+  if (!nav) return 'desktop';
   const ua = nav.userAgent || '';
   const isIosDevice =
     /iPhone|iPad|iPod/i.test(ua) ||
     (nav.platform === 'MacIntel' && (nav.maxTouchPoints ?? 0) > 1);
-  if (!isIosDevice) return false;
-  // Exclude third-party iOS browsers (Chrome, Firefox, Edge, Opera, DuckDuckGo)
-  const isThirdPartyIosBrowser = /CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo/i.test(ua);
-  const isSafariEngine = /Safari/i.test(ua) && /AppleWebKit/i.test(ua);
-  return isSafariEngine && !isThirdPartyIosBrowser;
+  if (isIosDevice) {
+    if (/CriOS/i.test(ua)) return 'ios-chrome';
+    const isThirdPartyIosBrowser = /FxiOS|EdgiOS|OPiOS|DuckDuckGo|FBAN|FBAV|Instagram|Line\/|Twitter|GSA/i.test(ua);
+    const isSafariEngine = /Safari/i.test(ua) && /AppleWebKit/i.test(ua) && /Version\//i.test(ua);
+    if (isSafariEngine && !isThirdPartyIosBrowser) return 'ios-safari';
+    return 'ios-other';
+  }
+  if (/Android/i.test(ua)) return 'android';
+  return 'desktop';
+}
+
+export function detectIosSafari(
+  nav: { userAgent: string; maxTouchPoints?: number; platform?: string } | undefined =
+    typeof navigator !== 'undefined' ? navigator : undefined,
+): boolean {
+  return detectInstallPlatform(nav) === 'ios-safari';
 }
 
 export function syncThemeColorMeta(

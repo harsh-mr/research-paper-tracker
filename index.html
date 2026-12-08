@@ -85,6 +85,10 @@
         } catch (e) {
           document.documentElement.dataset.theme = 'light';
         }
+        window.addEventListener('beforeinstallprompt', function (e) {
+          e.preventDefault();
+          window.__quantaDeferredInstallPrompt = e;
+        });
       })();
     </script>
   </head>

@@ -263,7 +263,6 @@ export function DataSettingsModal({
                     Installed
                   </span>
                 ) : (
-                  (pwa.canInstall || pwa.isIosSafari) &&
                   onInstallApp && (
                     <button
                       type="button"

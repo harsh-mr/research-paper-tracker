@@ -9,6 +9,7 @@ import {
 import {
   THEME_COLOR_DARK,
   THEME_COLOR_LIGHT,
+  detectInstallPlatform,
   detectIosSafari,
   extractSharedImportInput,
   hasImportActionParam,
@@ -348,6 +349,43 @@ describe('PWA client helpers', () => {
     ).toBe(true);
   });
 
+  it('classifies mobile and desktop install platforms accurately', () => {
+    expect(
+      detectInstallPlatform({
+        userAgent:
+          'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1',
+      }),
+    ).toBe('ios-safari');
+
+    expect(
+      detectInstallPlatform({
+        userAgent:
+          'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.0.0 Mobile/15E148 Safari/604.1',
+      }),
+    ).toBe('ios-chrome');
+
+    expect(
+      detectInstallPlatform({
+        userAgent:
+          'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148',
+      }),
+    ).toBe('ios-other');
+
+    expect(
+      detectInstallPlatform({
+        userAgent:
+          'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+      }),
+    ).toBe('android');
+
+    expect(
+      detectInstallPlatform({
+        userAgent:
+          'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+      }),
+    ).toBe('desktop');
+  });
+
   it('syncs the theme-color meta element on theme changes', () => {
     document.head.innerHTML = '<meta name="theme-color" content="#ffffff" />';
     syncThemeColorMeta('dark', document);
@@ -410,6 +448,7 @@ describe('PWA manifest, icons, HTML, and headers contract', () => {
     expect(html).toContain('<link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />');
     expect(html).toContain('<meta name="apple-mobile-web-app-capable" content="yes" />');
     expect(html).toContain('<meta name="theme-color" content="#ffffff" />');
+    expect(html).toContain('__quantaDeferredInstallPrompt');
 
     const headers = fs.readFileSync(path.join(PUBLIC_DIR, '_headers'), 'utf8');
     expect(headers).toContain('/sw.js');
