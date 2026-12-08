@@ -1,6 +1,8 @@
-# Quanta Feed — Visual Research Paper Feed, Radar & Library
+# Quanta Feed — New AI Research Papers, Explained Visually
 
-**Live App:** https://papers.quantafeed.com/ (Cloudflare Pages: https://research-paper-tracker.pages.dev/)
+**Live app:** https://quantafeed.com/ (also served at https://papers.quantafeed.com/ and https://research-paper-tracker.pages.dev/)
+
+**Quanta Feed turns new AI research papers from arXiv and Hugging Face into plain-English visual briefings**: the problem, the method, key results against named baselines, and the limitations. It also has an arXiv radar, a local-first reading library with BibTeX export, and a citation graph. No account needed. Example briefing: [ORGWorld, explained](https://quantafeed.com/?paper=2612.04464).
 
 **Quanta Feed** is a visual-first research paper feed, automated arXiv radar, and personal reading library built with React, TypeScript, Vite, Vanilla CSS, and Cloudflare Pages Functions.
 
@@ -46,7 +48,12 @@ It pairs a scannable **Dynamic Visual Paper Deck Feed** (plain-English hook cove
   - `GET /api/decks` (`functions/api/decks.ts`) — serves cached dynamic multi-slide decks from GitHub `main` (`data/daily-decks.json`, `Cache-Control: public, max-age=300`).
   - `GET /api/arxiv` (`functions/api/arxiv.ts`) — allowlisted proxy to `https://export.arxiv.org/api/query` returning Atom XML (`Cache-Control: public, max-age=300`).
   - `GET /api/fetch-meta?url=...` (`functions/api/fetch-meta.ts`) — fetches external `https://` paper pages safely (blocks loopback/private/metadata IPs, enforces 8s timeout & 512 KB cap) and extracts Highwire `citation_*` / OpenGraph metadata.
-- Local Vite Dev Mirror (`vite.config.ts`): proxies `/api/trending` & `/api/arxiv`, serves local `data/daily-decks.json` at `/api/decks`, and runs `shared/metaParser.ts` at `/api/fetch-meta` during `npm run dev`.
+- Local Vite Dev Mirror (`vite.config.ts`): proxies `/api/trending` & `/api/arxiv`, serves local `data/daily-decks.json` at `/api/decks`, and runs `shared/metaParser.ts` at `/api/fetch-meta` and server-renders `/` and `/?paper=<arxivId>` with `shared/seo.ts` during `npm run dev`.
+- Search & AI answer engines (`shared/seo.ts`, `functions/_middleware.ts`):
+  - The SPA shell is rewritten per request so crawlers that don't run JavaScript still get real content. `/?paper=<arxivId>` gets the briefing's own `<title>`, meta description, self-referencing canonical on `https://quantafeed.com`, Open Graph/Twitter tags, `Article` + `ScholarlyArticle` JSON-LD, and the full briefing (gist, method steps, results table, limitations) as static HTML inside `#root`. `/` gets an intro and links to every current briefing. React's `createRoot` replaces the static markup on boot.
+  - The tags that change per URL live between `<!-- seo:start -->` and `<!-- seo:end -->` in `index.html`; keep those markers and the empty `<div id="root"></div>`.
+  - `GET /llms.txt` (`functions/llms.txt.ts`) lists the site and every current briefing for LLMs ([llmstxt.org](https://llmstxt.org/)). `GET /sitemap.xml` and `GET /robots.txt` are served by `functions/sitemap.xml.ts` and `functions/robots.txt.ts`.
+  - Share buttons copy `?paper=<arxivId>` links, so shared papers get their own preview card and point at the indexable URL.
 
 ## Local Development
 

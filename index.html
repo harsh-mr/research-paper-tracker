@@ -3,21 +3,60 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>Quanta Feed — Frontier Research Feed, Radar &amp; Library</title>
+    <!-- seo:start -->
+    <!-- Home defaults. functions/_middleware.ts swaps this block for /?paper=<arxivId> pages (shared/seo.ts). -->
+    <title>Quanta Feed — New AI Research Papers, Explained Visually</title>
     <meta
       name="description"
-      content="Fast-scanning visual research briefing feed, builder reality specs, side-by-side SOTA comparisons, automated arXiv radar, Markdown notes, and citation graph."
+      content="New AI research papers explained in plain English. Visual briefings with key results, methods and limitations, plus an arXiv radar and a reading library."
     />
     <link rel="canonical" href="https://quantafeed.com/" />
-    <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml" />
     <meta property="og:site_name" content="Quanta Feed" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://quantafeed.com/" />
-    <meta property="og:title" content="Quanta Feed — Frontier Research Feed, Radar &amp; Library" />
+    <meta property="og:title" content="Quanta Feed — New AI Research Papers, Explained Visually" />
     <meta
       property="og:description"
-      content="Fast-scanning visual research briefing feed, builder reality specs, side-by-side SOTA comparisons, automated arXiv radar, and citation graph."
+      content="New AI research papers explained in plain English. Visual briefings with key results, methods and limitations, plus an arXiv radar and a reading library."
     />
+    <meta property="og:image" content="https://quantafeed.com/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Quanta Feed: new AI research papers, explained visually" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Quanta Feed — New AI Research Papers, Explained Visually" />
+    <meta
+      name="twitter:description"
+      content="New AI research papers explained in plain English. Visual briefings with key results, methods and limitations, plus an arXiv radar and a reading library."
+    />
+    <meta name="twitter:image" content="https://quantafeed.com/og-image.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://quantafeed.com/#website",
+            "name": "Quanta Feed",
+            "url": "https://quantafeed.com/",
+            "description": "New AI research papers explained in plain English: visual briefings with key results, methods and limitations."
+          },
+          {
+            "@type": "WebApplication",
+            "name": "Quanta Feed",
+            "url": "https://quantafeed.com/",
+            "applicationCategory": "EducationalApplication",
+            "operatingSystem": "Any",
+            "isAccessibleForFree": true,
+            "description": "Turns new AI research papers from arXiv and Hugging Face into plain-English visual briefings, with an arXiv radar, a local-first reading library with BibTeX export, and a citation graph.",
+            "sameAs": ["https://github.com/harsh-mr/research-paper-tracker"]
+          }
+        ]
+      }
+    </script>
+    <!-- seo:end -->
+    <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml" />
+    <link rel="alternate" type="text/plain" title="llms.txt" href="/llms.txt" />
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#15171a" media="(prefers-color-scheme: dark)" />
     <link rel="manifest" href="/manifest.webmanifest" />

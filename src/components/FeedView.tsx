@@ -673,7 +673,7 @@ export function FeedView({
     );
   }, [visibleItems.length]);
 
-  // A shared #feed/<id> link always opens as a normal post; desktop stays Scroll | Swipe.
+  // A shared paper link (?paper=<id> or #feed/<id>) always opens as a normal post; desktop stays Scroll | Swipe.
   const effectiveViewMode: FeedViewMode = focusedArxivId
     ? 'scroll'
     : !isMobileViewport && viewMode === 'snap'
@@ -1112,7 +1112,8 @@ export function FeedView({
 
   const handleSharePaper = async (item: TrendingPaper) => {
     interactedSessionRef.current.add(item.arxivId);
-    const shareUrl = `${window.location.origin}${window.location.pathname}#feed/${encodeURIComponent(item.arxivId)}`;
+    // `?paper=` URLs are server-rendered with the paper's own title, preview card and canonical URL.
+    const shareUrl = `${window.location.origin}/?paper=${encodeURIComponent(item.arxivId)}`;
     const shareTitle = stripLatex(item.title);
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {

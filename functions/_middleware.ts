@@ -1,8 +1,31 @@
+import { loadDecksFile, renderSeoHtml } from '../shared/seo.ts';
+
 export const onRequest: PagesFunction = async (context) => {
   const url = new URL(context.request.url);
   if (url.hostname === 'www.quantafeed.com') {
     url.hostname = 'quantafeed.com';
     return Response.redirect(url.toString(), 301);
   }
-  return context.next();
+
+  // Only the app shell is rewritten: `/` and `/?paper=<arxivId>`.
+  if (context.request.method !== 'GET' || url.pathname !== '/') {
+    return context.next();
+  }
+
+  // The rewrite differs per query string, so never let a 304 skip it.
+  const headers = new Headers(context.request.headers);
+  headers.delete('if-none-match');
+  headers.delete('if-modified-since');
+  const response = await context.next(new Request(context.request, { headers }));
+  if (!response.ok || !(response.headers.get('content-type') ?? '').includes('text/html')) {
+    return response;
+  }
+
+  const [html, decks] = await Promise.all([response.text(), loadDecksFile()]);
+  const body = renderSeoHtml(html, url.searchParams.get('paper'), decks);
+
+  const outHeaders = new Headers(response.headers);
+  outHeaders.delete('content-length');
+  outHeaders.delete('etag');
+  return new Response(body, { status: response.status, headers: outHeaders });
 };
