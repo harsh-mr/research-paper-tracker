@@ -801,6 +801,11 @@ export function FeedView({
   // Reset Cards view to the top card when entering snap mode or switching feeds/filters
   // so card 0 is always mounted immediately on frame 1.
   useEffect(() => {
+    if (effectiveViewMode === 'snap' || effectiveViewMode === 'swipe') {
+      if (typeof window !== 'undefined' && window.scrollY > 0) {
+        window.scrollTo(0, 0);
+      }
+    }
     if (effectiveViewMode !== 'snap') return;
     setFocusedIndex(0);
     if (inshortsScrollerRef.current) {

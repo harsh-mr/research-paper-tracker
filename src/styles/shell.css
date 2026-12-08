@@ -1,7 +1,7 @@
 .app-shell {
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
+  min-height: 100%;
   width: 100%;
   background: var(--canvas);
   color: var(--ink);
@@ -544,6 +544,47 @@
 }
 
 @media (max-width: 767px) {
+  html:has(.feed-shell--snap),
+  html:has(.feed-shell--swipe),
+  body:has(.feed-shell--snap),
+  body:has(.feed-shell--swipe) {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior-y: none;
+  }
+
+  .app-shell:has(.feed-shell--snap),
+  .app-shell:has(.feed-shell--swipe) {
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+    padding-bottom: calc(54px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .app-shell:has(.feed-shell--snap) .topbar,
+  .app-shell:has(.feed-shell--swipe) .topbar,
+  .app-shell:has(.feed-shell--snap) .offline-banner,
+  .app-shell:has(.feed-shell--swipe) .offline-banner {
+    flex-shrink: 0;
+  }
+
+  .app-shell:has(.feed-shell--snap) .workspace-body,
+  .app-shell:has(.feed-shell--swipe) .workspace-body,
+  .app-shell:has(.feed-shell--snap) .workspace-split,
+  .app-shell:has(.feed-shell--swipe) .workspace-split,
+  .app-shell:has(.feed-shell--snap) .workspace-main,
+  .app-shell:has(.feed-shell--swipe) .workspace-main {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .app-shell:has(.feed-shell--snap) .workspace-main,
+  .app-shell:has(.feed-shell--swipe) .workspace-main {
+    display: flex;
+    flex-direction: column;
+  }
+
   .offline-banner-inner {
     padding: 6px 14px;
     font-size: 0.78rem;

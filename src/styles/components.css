@@ -6365,6 +6365,7 @@
   /* Auto-hiding mode bar (X / Substack style) */
   .feed-controls-bar {
     position: relative;
+    flex-shrink: 0;
     z-index: 32;
     max-height: 92px;
     opacity: 1;
@@ -6476,9 +6477,10 @@
   .feed-shell--swipe {
     display: flex;
     flex-direction: column;
+    flex: 1;
+    min-height: 0;
     width: 100%;
-    height: calc(100vh - 48px - 54px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
-    height: calc(100dvh - 48px - 54px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    height: 100%;
     overflow: hidden;
   }
 
@@ -7372,7 +7374,7 @@
   flex-shrink: 0;
 }
 
-.pwa-install-step strong {
+.pwa-install-step > div > strong {
   display: block;
   font-size: 0.88rem;
   color: var(--ink);
@@ -7383,6 +7385,11 @@
   display: block;
   font-size: 0.81rem;
   color: var(--ink-muted);
+}
+
+.pwa-install-step span strong {
+  color: var(--ink-secondary);
+  font-weight: 600;
 }
 
 
