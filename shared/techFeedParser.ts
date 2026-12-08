@@ -16,6 +16,7 @@ export interface RawTechFeedItem {
   githubRepo?: string;
   highlights?: string[];
   discussionHighlights?: Array<{ author: string; text: string }>;
+  deck?: unknown;
 }
 
 const EXCLUDE_TITLE_RE =

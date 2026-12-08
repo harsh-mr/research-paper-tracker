@@ -198,7 +198,7 @@ describe('seo rendering', () => {
   });
 
   it('names every AI lab blog the tech feed pulls in', () => {
-    const techFeed = fs.readFileSync(path.resolve(__dirname, '../../../functions/api/tech-feed.ts'), 'utf8');
+    const techFeed = fs.readFileSync(path.resolve(__dirname, '../../../scripts/fetch-tech-for-decks.mjs'), 'utf8');
     const start = techFeed.indexOf('const LAB_FEEDS');
     const block = techFeed.slice(start, techFeed.indexOf('];', start));
     const labNames = [...block.matchAll(/name: '([^']+)'/g)].map((m) => m[1]);

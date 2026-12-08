@@ -260,4 +260,30 @@ Mitigation requires applying the upstream net/ipv4 inet_csk_bind_conflict patch 
     const blogSlides = buildCarouselSlides(blogBrief);
     expect(blogSlides.some((s) => s.kind === 'visual')).toBe(true);
   });
+
+  it('validates all curated v2 editorial decks shipped in data/tech-decks.json', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const raw = JSON.parse(
+      fs.readFileSync(path.resolve(process.cwd(), 'data/tech-decks.json'), 'utf8'),
+    ) as { items: RawTechFeedItem[] };
+
+    expect(raw.items.length).toBeGreaterThanOrEqual(5);
+    const normalized = normalizeTechFeedItems(raw.items);
+    expect(normalized).toHaveLength(raw.items.length);
+
+    for (const item of normalized) {
+      expect(isTechFeedItem(item)).toBe(true);
+      expect(item.deck).toBeDefined();
+      const brief = extractPaperBriefing(item);
+      expect(brief.isCurated).toBe(true);
+      expect(brief.isV2).toBe(true);
+      const slides = buildCarouselSlides(brief);
+      expect(slides.length).toBeGreaterThanOrEqual(5);
+      expect(slides[0].kind).toBe('cover');
+      const last = slides[slides.length - 1];
+      expect(last.kind).toBe('outro');
+      expect(last.kind === 'outro' && (last.points?.length ?? 0)).toBeGreaterThanOrEqual(2);
+    }
+  });
 });

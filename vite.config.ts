@@ -6,21 +6,24 @@ import react from '@vitejs/plugin-react';
 import { extractMetadataFromHtml, validateExternalHttpsUrl } from './shared/metaParser.ts';
 import { extractArxivFiguresFromHtml, isValidArxivId } from './shared/arxivFigures.ts';
 import { renderSeoHtml } from './shared/seo.ts';
-import { buildTechFeedPayload } from './functions/api/tech-feed.ts';
 
 function devTechFeedPlugin(): Plugin {
   return {
     name: 'quanta-feed-dev-tech-feed',
     configureServer(server) {
-      server.middlewares.use('/api/tech-feed', async (_req, res) => {
+      server.middlewares.use('/api/tech-feed', (_req, res) => {
         res.statusCode = 200;
         res.setHeader('Content-Type', 'application/json; charset=utf-8');
         try {
-          const payload = await buildTechFeedPayload();
-          res.end(JSON.stringify(payload));
+          const techPath = path.resolve(process.cwd(), 'data/tech-decks.json');
+          if (fs.existsSync(techPath)) {
+            res.end(fs.readFileSync(techPath, 'utf8'));
+            return;
+          }
         } catch {
-          res.end(JSON.stringify({ updatedAt: new Date().toISOString(), items: [] }));
+          // fall through to empty payload
         }
+        res.end(JSON.stringify({ version: 1, updatedAt: '', items: [] }));
       });
     },
   };

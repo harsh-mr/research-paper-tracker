@@ -1,8 +1,9 @@
 import type { RawTechFeedItem } from '../../shared/techFeedParser';
-import type { PaperBullet, TrendingPaper } from '../types/paper';
+import type { PaperBullet, PaperDeck, TrendingPaper } from '../types/paper';
+import { isValidPaperDeck } from './deckBuilder';
 import { inferTopic, stripLatex } from './paperSummary';
 
-const TECH_FEED_CACHE_KEY = 'quanta_tech_feed_cache_v2';
+const TECH_FEED_CACHE_KEY = 'quanta_tech_feed_cache_v3';
 
 export function isTechFeedItem(
   item: Pick<TrendingPaper, 'sourceKind'> | null | undefined,
@@ -57,7 +58,6 @@ function buildTechBullets(
       pool.push({ label: inferInsightLabel(h, pool.length), text: h });
     }
   }
-  // If article was blocked from scraping, surface real top HN comments right in the main highlights
   if (pool.length < 3 && discussionHighlights.length > 0) {
     for (const d of discussionHighlights) {
       if (pool.length >= 3) break;
@@ -96,8 +96,9 @@ export function normalizeTechFeedItems(rawItems: RawTechFeedItem[]): TrendingPap
 
   for (const raw of rawItems) {
     if (!raw?.id || !raw?.title || !raw?.url) continue;
-    const cleanTitle = stripLatex(raw.title).trim();
-    const cleanSummary = stripLatex(raw.summary || '').trim();
+    const validDeck: PaperDeck | undefined = isValidPaperDeck(raw.deck) ? raw.deck : undefined;
+    const cleanTitle = stripLatex(validDeck?.paperTitle || raw.title).trim();
+    const cleanSummary = stripLatex(validDeck?.gist || raw.summary || '').trim();
     const highlights = Array.isArray(raw.highlights)
       ? raw.highlights.map((h) => stripLatex(h).trim()).filter((h) => h.length >= 35)
       : [];
@@ -109,9 +110,20 @@ export function normalizeTechFeedItems(rawItems: RawTechFeedItem[]): TrendingPap
       : [];
 
     const tags = Array.isArray(raw.tags) ? raw.tags.filter(Boolean) : [];
-    const topic = inferTechTopic(cleanTitle, `${cleanSummary} ${highlights.join(' ')}`, tags);
-    const mediaUrls =
-      raw.imageUrl && raw.imageUrl.startsWith('https://') ? [raw.imageUrl] : [];
+    const topic =
+      validDeck?.topic || inferTechTopic(cleanTitle, `${cleanSummary} ${highlights.join(' ')}`, tags);
+
+    const deckVisualUrls = validDeck
+      ? validDeck.slides
+          .filter((s): s is Extract<PaperDeck['slides'][number], { type: 'visual' }> => s.type === 'visual')
+          .map((s) => s.mediaUrl)
+      : [];
+    const mediaUrls = Array.from(
+      new Set([
+        ...deckVisualUrls,
+        ...(raw.imageUrl && raw.imageUrl.startsWith('https://') ? [raw.imageUrl] : []),
+      ]),
+    );
 
     const leadAbstract =
       cleanSummary ||
@@ -141,6 +153,7 @@ export function normalizeTechFeedItems(rawItems: RawTechFeedItem[]): TrendingPap
       pdfUrl: raw.url,
       topic,
       bullets,
+      deck: validDeck,
       sourceKind: raw.sourceKind,
       sourceName: raw.sourceName,
       discussionUrl: raw.discussionUrl,
