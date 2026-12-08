@@ -6224,3 +6224,507 @@
   }
 }
 
+/* ── Mobile Inshorts Snap Feed (Concept B Floating Rail), Auto-Hide Bar & Tall Triage ── */
+.feed-mode-code-short,
+.feed-view-menu-anchor {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .feed-mode-code-full {
+    display: none;
+  }
+
+  .feed-mode-code-short {
+    display: inline;
+  }
+
+  .feed-view-menu-anchor {
+    display: inline-flex;
+    position: relative;
+  }
+
+  /* Auto-hiding mode bar (X / Substack style) */
+  .feed-controls-bar {
+    position: relative;
+    z-index: 32;
+    max-height: 92px;
+    opacity: 1;
+    transform: translateY(0);
+    transition:
+      max-height 220ms var(--ease-out),
+      opacity 180ms ease,
+      transform 220ms var(--ease-out),
+      border-color 180ms ease;
+  }
+
+  .feed-controls-bar--mobile-hidden {
+    max-height: 0;
+    opacity: 0;
+    transform: translateY(-100%);
+    border-bottom-color: transparent;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .feed-mode-tabs {
+    gap: 12px;
+  }
+
+  .feed-view-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 30px;
+    padding: 0 9px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+
+  .feed-view-switch.active {
+    border-color: var(--accent-border);
+    background: var(--accent-soft);
+    color: var(--accent-hover);
+  }
+
+  .feed-view-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    width: 224px;
+    padding: 6px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+    box-shadow: var(--shadow-float);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    z-index: 65;
+  }
+
+  .feed-view-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--ink);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .feed-view-menu-item:active,
+  .feed-view-menu-item:hover {
+    background: var(--surface-subtle);
+  }
+
+  .feed-view-menu-item.active {
+    background: var(--accent-soft);
+  }
+
+  .feed-view-menu-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .feed-view-menu-text strong {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--ink);
+    line-height: 1.2;
+  }
+
+  .feed-view-menu-text small {
+    font-size: 11.5px;
+    color: var(--ink-muted);
+    line-height: 1.25;
+  }
+
+  .feed-view-menu-check {
+    color: var(--accent);
+    flex-shrink: 0;
+  }
+
+  /* Full-height mobile shells for Inshorts & Tall Triage */
+  .feed-shell--snap,
+  .feed-shell--swipe {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: calc(100vh - 48px - 54px - env(safe-area-inset-bottom, 0px));
+    height: calc(100dvh - 48px - 54px - env(safe-area-inset-bottom, 0px));
+    overflow: hidden;
+  }
+
+  .feed-shell--snap .feed-layout,
+  .feed-shell--swipe .feed-layout {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0;
+    gap: 0;
+  }
+
+  .feed-shell--snap .feed-stream,
+  .feed-shell--swipe .feed-stream {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+
+  /* Inshorts Vertical Snap Scroller */
+  .inshorts-scroller {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    overflow-y: auto;
+    scroll-snap-type: y mandatory;
+    overscroll-behavior-y: contain;
+    scrollbar-width: none;
+    background: var(--canvas);
+  }
+
+  .inshorts-scroller::-webkit-scrollbar {
+    display: none;
+  }
+
+  .inshorts-card {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .inshorts-card--skeleton {
+    padding: 18px;
+    gap: 14px;
+    background: var(--surface);
+  }
+
+  .inshorts-stage {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+    border-radius: 0;
+    container-type: inline-size;
+  }
+
+  .inshorts-stage .post-carousel-track {
+    height: 100%;
+    touch-action: pan-x pan-y;
+  }
+
+  .inshorts-stage .post-slide {
+    height: 100%;
+  }
+
+  /* Generous tall typography & right-rail safe clearance so Concept B never covers content */
+  .inshorts-stage .post-slide--cover {
+    padding: 40px 66px 56px 20px;
+    justify-content: space-between;
+    gap: clamp(16px, 3cqh, 28px);
+    background-image: linear-gradient(180deg, rgba(0, 0, 0, 0) 64%, rgba(0, 0, 0, 0.34) 100%);
+  }
+
+  .inshorts-stage .post-cover-top {
+    padding-right: 0;
+  }
+
+  .inshorts-stage .post-cover-main {
+    margin: auto 0;
+  }
+
+  .inshorts-stage .post-cover-headline {
+    font-size: clamp(1.5rem, 6.8cqw, 2.05rem);
+    line-height: 1.15;
+    padding-right: 0;
+  }
+
+  .inshorts-stage .post-cover-metric-val {
+    font-size: clamp(2rem, 10cqw, 3rem);
+  }
+
+  .inshorts-stage .post-cover-folio {
+    display: none;
+  }
+
+  .inshorts-stage .post-slide--bullets,
+  .inshorts-stage .post-slide--compare,
+  .inshorts-stage .post-slide--steps,
+  .inshorts-stage .post-slide--results,
+  .inshorts-stage .post-slide--equation,
+  .inshorts-stage .post-slide--catch,
+  .inshorts-stage .post-slide--outro,
+  .inshorts-stage .post-slide--outro-v2 {
+    padding: 40px 64px 26px 20px;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+
+  .inshorts-stage .post-slide--figure {
+    padding: 40px 62px 24px 18px;
+  }
+
+  .inshorts-stage .post-slide--video {
+    padding: 36px 0 0;
+  }
+
+  .inshorts-stage .post-slide-head {
+    padding-right: 8px;
+  }
+
+  /* Compact Cover Creator Byline (bottom-left) */
+  .inshorts-cover-byline {
+    position: absolute;
+    left: 18px;
+    right: 68px;
+    bottom: 16px;
+    z-index: 12;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    pointer-events: none;
+  }
+
+  .inshorts-byline-avatar {
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    object-fit: cover;
+    background: rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .inshorts-byline-text {
+    font-size: 12px;
+    font-weight: 550;
+    color: rgba(244, 246, 252, 0.84);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Concept B: Floating Right-Edge Reels/TikTok Action Rail */
+  .inshorts-rail {
+    position: absolute;
+    right: 10px;
+    bottom: 18px;
+    z-index: 18;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 9px;
+  }
+
+  .inshorts-rail-btn {
+    width: 42px;
+    height: 42px;
+    border-radius: 999px;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    cursor: pointer;
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    transition:
+      transform var(--duration-fast) var(--ease-out),
+      background var(--duration-fast) var(--ease-out),
+      color var(--duration-fast) var(--ease-out);
+  }
+
+  .inshorts-rail-btn:active {
+    transform: scale(0.92);
+  }
+
+  .inshorts-rail-btn--vote {
+    height: auto;
+    min-height: 46px;
+    padding: 7px 0;
+    gap: 2px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .inshorts-rail--dark .inshorts-rail-btn {
+    background: rgba(15, 20, 32, 0.58);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    color: #f8fafc;
+  }
+
+  .inshorts-rail--light .inshorts-rail-btn {
+    background: rgba(255, 255, 255, 0.88);
+    border: 1px solid rgba(20, 20, 19, 0.14);
+    color: #141413;
+    box-shadow: 0 4px 14px rgba(20, 20, 19, 0.1);
+  }
+
+  .inshorts-rail-btn.active {
+    color: var(--accent);
+    border-color: rgba(255, 106, 61, 0.55);
+  }
+
+  .inshorts-also-trending-page {
+    min-height: 100%;
+    scroll-snap-align: start;
+    background: var(--canvas);
+    padding: 16px 0 32px;
+  }
+
+  /* Tall Mobile Tinder Triage — fills full height with zero empty cream dead space */
+  .swipe-deck {
+    position: relative;
+    flex: 1;
+    height: 100%;
+    min-height: 0;
+    max-width: 100%;
+    width: 100%;
+    padding: 8px 10px 10px;
+    gap: 0;
+    justify-content: stretch;
+  }
+
+  .swipe-stack {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    height: auto;
+    aspect-ratio: auto;
+  }
+
+  .swipe-card {
+    border-radius: 22px;
+  }
+
+  .swipe-card-stage .post-slide--cover {
+    padding: 60px 22px 124px;
+    background-image: linear-gradient(180deg, rgba(0, 0, 0, 0) 50%, rgba(8, 12, 22, 0.82) 100%);
+  }
+
+  .swipe-card-stage .post-slide--bullets,
+  .swipe-card-stage .post-slide--compare,
+  .swipe-card-stage .post-slide--steps,
+  .swipe-card-stage .post-slide--results,
+  .swipe-card-stage .post-slide--equation,
+  .swipe-card-stage .post-slide--catch,
+  .swipe-card-stage .post-slide--outro,
+  .swipe-card-stage .post-slide--outro-v2 {
+    padding: 60px 22px 84px;
+  }
+
+  .swipe-caption {
+    bottom: 70px;
+  }
+
+  .swipe-actions {
+    position: relative;
+    margin-top: -62px;
+    z-index: 25;
+    gap: 14px;
+    padding: 6px 16px 12px;
+    pointer-events: none;
+  }
+
+  .swipe-actions > button {
+    pointer-events: auto;
+  }
+
+  .swipe-action {
+    width: 46px;
+    height: 46px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+  }
+
+  .swipe-action--must {
+    width: 42px;
+    height: 42px;
+  }
+
+  .swipe-action--ghost,
+  .swipe-action--spacer {
+    width: 36px;
+    height: 36px;
+  }
+
+  .swipe-hint {
+    position: absolute;
+    left: 20px;
+    right: 20px;
+    top: 58px;
+    z-index: 28;
+    background: rgba(20, 22, 28, 0.86);
+    color: #f4f5f8;
+    border-color: rgba(255, 255, 255, 0.16);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    border-radius: 12px;
+  }
+
+  .swipe-hint button {
+    color: #f4f5f8;
+  }
+
+  /* Native-feeling Bottom Sheet for Go Deeper Drawer on Mobile */
+  .deeper-backdrop {
+    align-items: flex-end;
+    justify-content: center;
+    z-index: 60;
+  }
+
+  .deeper-drawer {
+    position: relative;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    max-height: 86dvh;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 -12px 36px rgba(0, 0, 0, 0.28);
+  }
+
+  .deeper-drawer::before {
+    content: '';
+    display: block;
+    width: 38px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--border-strong);
+    margin: 9px auto 2px;
+    flex-shrink: 0;
+  }
+}
+
+

@@ -120,10 +120,13 @@ describe('swipe persistence', () => {
     window.localStorage.clear();
   });
 
-  it('round-trips the feed layout choice and defaults to scroll', () => {
+  it('round-trips the feed layout choice and supports a caller default', () => {
     expect(loadFeedViewMode()).toBe('scroll');
+    expect(loadFeedViewMode('snap')).toBe('snap');
+    saveFeedViewMode('snap');
+    expect(loadFeedViewMode()).toBe('snap');
     saveFeedViewMode('swipe');
-    expect(loadFeedViewMode()).toBe('swipe');
+    expect(loadFeedViewMode('snap')).toBe('swipe');
   });
 
   it('expires passed ids after three weeks and ignores junk', () => {

@@ -74,7 +74,10 @@ export function TopBar({
           <button
             type="button"
             className="topbar-brand"
-            onClick={() => onNavigateView('feed')}
+            onClick={() => {
+              onNavigateView('feed');
+              window.dispatchEvent(new CustomEvent('quanta:reveal-modes'));
+            }}
             aria-label="Quanta Feed home"
           >
             <span className="topbar-brand-mark" aria-hidden="true" />
