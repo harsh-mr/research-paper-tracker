@@ -7,10 +7,6 @@ export const onRequestGet: PagesFunction = async () => {
     <lastmod>${today}</lastmod>
   </sitemap>
   <sitemap>
-    <loc>https://papers.quantafeed.com/sitemap.xml</loc>
-    <lastmod>${today}</lastmod>
-  </sitemap>
-  <sitemap>
     <loc>https://security.quantafeed.com/sitemap.xml</loc>
     <lastmod>${today}</lastmod>
   </sitemap>
