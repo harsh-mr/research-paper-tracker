@@ -4949,58 +4949,112 @@
 }
 
 .swipe-card-stage .post-slide--cover {
-  /* Poster-style: the hook sits low on the card, like a name on a photo. */
-  justify-content: flex-end;
-  padding: 72px 26px 76px;
-  background-image: linear-gradient(180deg, rgba(0, 0, 0, 0) 30%, rgba(0, 0, 0, 0.34) 100%);
+  /* Keep content strictly between the top progress+pill safe zone (60px) and bottom caption (66px). */
+  justify-content: space-between;
+  padding: 60px 22px 66px;
+  gap: clamp(10px, 2.2cqh, 16px);
+  background-image: linear-gradient(180deg, rgba(0, 0, 0, 0) 56%, rgba(0, 0, 0, 0.42) 100%);
 }
 
-.swipe-card-stage .post-cover-headline {
-  padding-right: 0;
-  font-size: clamp(1.75rem, 4.8vw, 2.3rem);
-  -webkit-line-clamp: 5;
-}
-
-.swipe-card-stage .post-cover-metric-label {
-  -webkit-line-clamp: 2;
-}
-
-.swipe-card-stage .post-cover-gist {
-  -webkit-line-clamp: 3;
-}
-
+/* Swipe mode renders its own single top pill (.swipe-pill) and bottom source row (.swipe-caption). */
+.swipe-card-stage .post-cover-top,
+.swipe-card-stage .post-cover-folio,
 .swipe-card-stage .post-cover-overview,
 .swipe-card-stage .post-cover-cta {
   display: none;
 }
 
-.swipe-card-stage .post-slide--bullets,
-.swipe-card-stage .post-slide--compare {
-  padding: 64px 24px 22px;
+.swipe-card-stage .post-cover-main {
+  margin: auto 0;
+  min-height: 0;
+  gap: clamp(10px, 2.4cqh, 18px);
 }
 
-.swipe-card-stage .post-slide--outro {
-  padding: 62px 22px 20px;
+.swipe-card-stage .post-cover-headline {
+  padding-right: 0;
+  font-size: clamp(1.32rem, 5.8cqw, 1.98rem);
+  line-height: 1.14;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+}
+
+.swipe-card-stage .post-cover-metric {
+  gap: 6px 12px;
+  padding-top: clamp(8px, 2cqh, 14px);
+}
+
+.swipe-card-stage .post-cover-metric-val {
+  font-size: clamp(1.55rem, 7.6cqw, 2.35rem);
+}
+
+.swipe-card-stage .post-cover-metric-label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.swipe-card-stage .post-cover-metric-baseline {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.swipe-card-stage .post-cover-gist {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+.swipe-card-stage .post-cover-bottom {
+  flex-shrink: 0;
+  padding-top: 8px;
+  gap: 2px;
+}
+
+.swipe-card-stage .post-cover-paper-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+/* Interior slides (v1 + v2): reserve 60px top safe zone for .swipe-progress + .swipe-pill. */
+.swipe-card-stage .post-slide--bullets,
+.swipe-card-stage .post-slide--compare,
+.swipe-card-stage .post-slide--steps,
+.swipe-card-stage .post-slide--results,
+.swipe-card-stage .post-slide--equation,
+.swipe-card-stage .post-slide--catch,
+.swipe-card-stage .post-slide--outro,
+.swipe-card-stage .post-slide--outro-v2 {
+  padding: 60px 22px 20px;
+  overflow-y: auto;
 }
 
 .swipe-card-stage .post-slide--figure {
-  padding-top: 56px;
+  padding: 58px 20px 18px;
 }
 
 /* Overlays on the poster: one pill on top, the source along the bottom of the cover */
 .swipe-pill {
   position: absolute;
-  top: 26px;
+  top: 22px;
   left: 16px;
   z-index: 5;
-  max-width: calc(100% - 32px);
-  padding: 5px 11px;
+  max-width: calc(100% - 64px);
+  padding: 4px 10px;
   border-radius: 999px;
-  background: rgba(12, 12, 14, 0.5);
+  background: rgba(12, 12, 14, 0.56);
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
   color: #ffffff;
-  font-size: 12px;
+  font-size: 11.5px;
+  line-height: 1.3;
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
@@ -5015,15 +5069,15 @@
 
 .swipe-caption {
   position: absolute;
-  left: 26px;
+  left: 22px;
   right: 16px;
-  bottom: 20px;
+  bottom: 16px;
   z-index: 5;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  color: rgba(255, 255, 255, 0.86);
+  color: rgba(255, 255, 255, 0.88);
   font-size: 13px;
 }
 
@@ -5082,11 +5136,10 @@
   -webkit-user-drag: none;
 }
 
-/* Short, narrow posters (phones): tighten type so nothing is cut mid-line.
-   Wide desktop posters fit the default sizes even when short. */
-@container swipe-stage (max-height: 380px) and (max-width: 480px) {
+/* Short, narrow posters (phones): tighten type while preserving the 56px top safe zone. */
+@container swipe-stage (max-height: 450px) and (max-width: 480px) {
   .swipe-card-stage .post-slide--cover {
-    padding: 30px 22px 16px;
+    padding: 56px 20px 62px;
     gap: 8px;
   }
 
@@ -5095,35 +5148,49 @@
   }
 
   .swipe-card-stage .post-cover-headline {
-    font-size: clamp(1.32rem, 5.6cqw, 1.75rem);
+    font-size: clamp(1.2rem, 5.2cqw, 1.56rem);
     line-height: 1.14;
-    -webkit-line-clamp: 4;
-  }
-
-  .swipe-card-stage .post-cover-metric-val {
-    font-size: 1.6rem;
-  }
-
-  .swipe-card-stage .post-cover-metric-label {
-    font-size: 12.5px;
-    -webkit-line-clamp: 2;
-  }
-
-  .swipe-card-stage .post-cover-gist,
-  .swipe-card-stage .post-cover-overview {
-    font-size: 13px;
-    line-height: 1.4;
     -webkit-line-clamp: 3;
   }
 
-  .swipe-card-stage .post-cover-cta {
-    padding-top: 0;
+  .swipe-card-stage .post-cover-metric-val {
+    font-size: clamp(1.38rem, 6.8cqw, 1.85rem);
+  }
+
+  .swipe-card-stage .post-cover-metric-label {
+    font-size: 12px;
+    -webkit-line-clamp: 2;
+  }
+
+  .swipe-card-stage .post-cover-metric-baseline {
+    font-size: 10.5px;
+    -webkit-line-clamp: 1;
+  }
+
+  .swipe-card-stage .post-cover-gist {
+    font-size: 12.8px;
+    line-height: 1.38;
+    -webkit-line-clamp: 3;
+  }
+
+  .swipe-card-stage .post-cover-paper-title {
+    -webkit-line-clamp: 1;
   }
 
   .swipe-card-stage .post-slide--bullets,
   .swipe-card-stage .post-slide--compare,
-  .swipe-card-stage .post-slide--outro {
-    padding: 22px 18px 12px;
+  .swipe-card-stage .post-slide--steps,
+  .swipe-card-stage .post-slide--results,
+  .swipe-card-stage .post-slide--equation,
+  .swipe-card-stage .post-slide--catch,
+  .swipe-card-stage .post-slide--outro,
+  .swipe-card-stage .post-slide--outro-v2 {
+    padding: 56px 18px 14px;
+    gap: 8px;
+  }
+
+  .swipe-card-stage .post-slide--figure {
+    padding: 54px 16px 14px;
     gap: 8px;
   }
 
@@ -5134,8 +5201,8 @@
   .swipe-card-stage .post-slide--bullets .glance-bullet-copy,
   .swipe-card-stage .post-compare-text,
   .swipe-card-stage .post-outro-catch {
-    font-size: 12.8px;
-    line-height: 1.38;
+    font-size: 12.6px;
+    line-height: 1.36;
   }
 
   .swipe-card-stage .post-compare-rows {
@@ -5151,35 +5218,15 @@
   }
 }
 
-@container swipe-stage (max-height: 300px) and (max-width: 480px) {
-  .swipe-card-stage .post-cover-headline {
-    font-size: clamp(1.22rem, 5.2cqw, 1.5rem);
-    -webkit-line-clamp: 3;
-  }
-
-  .swipe-card-stage .post-cover-metric-val {
-    font-size: 1.45rem;
-  }
-
-  .swipe-card-stage .post-cover-gist,
-  .swipe-card-stage .post-cover-overview {
-    -webkit-line-clamp: 2;
+@container swipe-stage (max-height: 360px) and (max-width: 480px) {
+  .swipe-card-stage .post-cover-metric-baseline,
+  .swipe-card-stage .post-cover-bottom {
+    display: none;
   }
 
   .swipe-card-stage .post-slide-overview,
   .swipe-card-stage .post-bullets-takeaway {
     display: none;
-  }
-
-  .swipe-card-stage .post-slide--bullets,
-  .swipe-card-stage .post-slide--compare,
-  .swipe-card-stage .post-slide--outro {
-    padding: 20px 16px 8px;
-    gap: 6px;
-  }
-
-  .swipe-card-stage .post-slide--bullets .glance-bullets {
-    gap: 5px;
   }
 
   .swipe-card-stage .post-outro-limits {
@@ -5197,12 +5244,12 @@
   }
 }
 
-/* Story-style progress: white on posters and demo video, accent on paper slides */
+/* Story-style progress: white on dark slides, ink on light paper slides */
 .swipe-progress {
   position: absolute;
   top: 12px;
-  left: 12px;
-  right: 12px;
+  left: 14px;
+  right: 14px;
   z-index: 5;
   display: flex;
   gap: 3px;
@@ -5224,21 +5271,27 @@
 .swipe-card-stage:is(
     [data-slide-kind='bullets'],
     [data-slide-kind='compare'],
+    [data-slide-kind='steps'],
+    [data-slide-kind='results'],
+    [data-slide-kind='catch'],
     [data-slide-kind='outro'],
     [data-slide-kind='image']
   )
   .swipe-progress-seg {
-  background: color-mix(in srgb, var(--card-accent, var(--ink)) 20%, transparent);
+  background: color-mix(in srgb, var(--deck-ink, var(--card-accent, var(--ink))) 20%, transparent);
 }
 
 .swipe-card-stage:is(
     [data-slide-kind='bullets'],
     [data-slide-kind='compare'],
+    [data-slide-kind='steps'],
+    [data-slide-kind='results'],
+    [data-slide-kind='catch'],
     [data-slide-kind='outro'],
     [data-slide-kind='image']
   )
   .swipe-progress-seg.filled {
-  background: var(--card-accent, var(--ink));
+  background: var(--deck-ink, var(--card-accent, var(--ink)));
 }
 
 /* Demo clips are often white-framed: keep the bar legible and clear of the mute button */
@@ -5251,7 +5304,7 @@
 }
 
 .swipe-card-stage .post-video-mute {
-  top: 24px;
+  top: 22px;
   right: 14px;
   left: auto;
   z-index: 6;
@@ -5276,7 +5329,7 @@
 }
 
 .swipe-stamp--save {
-  top: 64px;
+  top: 60px;
   left: 18px;
   color: var(--ink);
   transform: rotate(-6deg);
@@ -5284,7 +5337,7 @@
 }
 
 .swipe-stamp--pass {
-  top: 64px;
+  top: 60px;
   right: 18px;
   color: var(--ink-muted);
   transform: rotate(6deg);
@@ -5292,27 +5345,30 @@
 }
 
 .swipe-stamp--must {
-  top: 64px;
+  top: 60px;
   left: 50%;
   color: var(--accent);
   transform: translateX(-50%) rotate(-3deg);
   opacity: var(--stamp-must, 0);
 }
 
-/* First-run hint on the top card */
+/* First-run hint on the top card: sits above the bottom caption so it never covers the headline */
 .swipe-hint {
   position: absolute;
   left: 14px;
   right: 14px;
-  top: 62px;
+  bottom: 60px;
   z-index: 7;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   padding: 7px 8px 7px 12px;
-  border-radius: 6px;
-  background: rgba(14, 15, 17, 0.86);
+  border-radius: 8px;
+  background: rgba(14, 15, 17, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
   color: #f3f2ec;
   font-size: 12.5px;
   line-height: 1.35;
