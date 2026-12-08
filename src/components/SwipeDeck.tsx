@@ -18,6 +18,8 @@ import {
 } from 'lucide-react';
 import type { TrendingPaper } from '../types/paper';
 import {
+  computeReadTime,
+  getDeckPalette,
   getTopicSlug,
   type CarouselSlide,
   type PaperBriefing,
@@ -455,6 +457,14 @@ export function SwipeDeck({
             const slideIdx = isTop ? activeSlide : 0;
             const slide = slides[slideIdx] ?? slides[0];
             const topicSlug = getTopicSlug(item.topic);
+            const palette = getDeckPalette(item.topic, item.arxivId);
+            const computedReadTime = computeReadTime(slides.length);
+            const slideKindAttr =
+              slide.kind === 'visual'
+                ? slide.mediaKind
+                : slide.kind === 'outro' && slide.points && slide.points.length > 0
+                  ? 'outro-v2'
+                  : slide.kind;
             const creator = item.orgName || item.authors[0] || 'arXiv preprint';
             const showAvatar = Boolean(
               item.orgAvatar &&
@@ -481,7 +491,21 @@ export function SwipeDeck({
                 ref={isTop ? (el) => void (topCardRef.current = el) : undefined}
                 className={className}
                 data-topic={topicSlug}
-                style={{ '--depth': depth, zIndex: 10 - idx } as CSSProperties}
+                style={
+                  {
+                    '--depth': depth,
+                    '--deck-deep': palette.deep,
+                    '--deck-deep-soft': palette.deepSoft,
+                    '--deck-paper': palette.paper,
+                    '--deck-paper-alt': palette.paperAlt,
+                    '--deck-ink': palette.ink,
+                    '--deck-ink-soft': palette.inkSoft,
+                    '--deck-glow': palette.glow,
+                    '--deck-mark': palette.mark,
+                    '--deck-hairline': palette.hairline,
+                    zIndex: 10 - idx,
+                  } as CSSProperties
+                }
                 aria-hidden={isTop ? undefined : true}
                 aria-roledescription={isTop ? 'swipe card' : undefined}
                 aria-label={
@@ -494,16 +518,18 @@ export function SwipeDeck({
                 onPointerUp={isTop ? handlePointerUp : undefined}
                 onPointerCancel={isTop ? handlePointerCancel : undefined}
               >
-                <div
-                  className="swipe-card-stage"
-                  data-slide-kind={slide.kind === 'visual' ? slide.mediaKind : slide.kind}
-                >
+                <div className="swipe-card-stage" data-slide-kind={slideKindAttr}>
                   <PaperSlide
                     key={`${item.arxivId}-${slideIdx}`}
                     slide={slide}
                     briefing={briefing}
                     isActive={isTop}
                     hasNext={false}
+                    arxivId={item.arxivId}
+                    displayTitle={item.title}
+                    slideCount={slides.length}
+                    readTime={computedReadTime}
+                    coverMotif={palette.motif}
                     onBrokenImage={onBrokenImage}
                     outroActions={
                       isTop ? (
