@@ -9,14 +9,17 @@ import {
 import {
   Bookmark,
   Code2,
+  ExternalLink,
   FileText,
   Info,
+  MessageSquare,
   Rows3,
   Star,
   Undo2,
   X,
 } from 'lucide-react';
 import type { TrendingPaper } from '../types/paper';
+import { isTechFeedItem } from '../services/techFeedApi';
 import {
   computeReadTime,
   getDeckPalette,
@@ -534,16 +537,40 @@ export function SwipeDeck({
                     outroActions={
                       isTop ? (
                         <>
-                          <a
-                            href={item.pdfUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="btn btn-secondary btn-sm"
-                            onClick={() => onOpenLink(item, 'open_pdf')}
-                          >
-                            <FileText size={13} />
-                            <span>Read PDF</span>
-                          </a>
+                          {isTechFeedItem(item) ? (
+                            <a
+                              href={item.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="btn btn-secondary btn-sm"
+                              onClick={() => onOpenLink(item, 'open_pdf')}
+                            >
+                              <ExternalLink size={13} />
+                              <span>Read Article</span>
+                            </a>
+                          ) : (
+                            <a
+                              href={item.pdfUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="btn btn-secondary btn-sm"
+                              onClick={() => onOpenLink(item, 'open_pdf')}
+                            >
+                              <FileText size={13} />
+                              <span>Read PDF</span>
+                            </a>
+                          )}
+                          {item.discussionUrl && (
+                            <a
+                              href={item.discussionUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="btn btn-secondary btn-sm"
+                            >
+                              <MessageSquare size={13} />
+                              <span>{item.numComments > 0 ? `HN (${item.numComments})` : 'HN Thread'}</span>
+                            </a>
+                          )}
                           {item.githubRepo && (
                             <a
                               href={item.githubRepo}

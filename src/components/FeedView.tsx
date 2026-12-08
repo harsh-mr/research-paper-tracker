@@ -19,6 +19,7 @@ import {
   Info,
   Layers,
   Layers2,
+  MessageSquare,
   Radar,
   RefreshCw,
   Send,
@@ -44,6 +45,7 @@ import {
   normalizeCanonicalArxivId,
   type PaperCommunityCounts,
 } from '../services/votesApi';
+import { isTechFeedItem } from '../services/techFeedApi';
 import { createDefaultTasteProfile } from '../data/seedData';
 import {
   buildCarouselSlides,
@@ -149,6 +151,7 @@ export interface FeedViewProps {
 }
 
 type FeedMode = 'trending' | 'demos' | 'code' | 'latest';
+type SourceFilter = 'all' | 'papers' | 'tech';
 type DeeperTab = 'builder' | 'visuals' | 'source';
 
 const TRACK_ORDER = [
@@ -200,6 +203,7 @@ export function FeedView({
 }: FeedViewProps) {
   const [activeTrack, setActiveTrack] = useState<string>('All');
   const [feedMode, setFeedMode] = useState<FeedMode>('trending');
+  const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all');
   const [focusedIndex, setFocusedIndex] = useState<number>(0);
 
   const tasteProfile = useMemo(
@@ -525,15 +529,20 @@ export function FeedView({
     onNotify('Restored hidden papers');
   }, [tasteProfile.mutedArxivIds, onUnmuteArxiv, onNotify]);
 
-  // Topic counts across items (pre-filter so users see frontier breakdown)
+  // Topic counts across items (scoped to active sourceFilter so topic pills stay accurate)
   const trackCounts = useMemo(() => {
     const counts = new Map<string, number>();
-    counts.set('All', items.length);
+    let total = 0;
     for (const item of items) {
+      const itemIsTech = isTechFeedItem(item);
+      if (sourceFilter === 'papers' && itemIsTech) continue;
+      if (sourceFilter === 'tech' && !itemIsTech) continue;
+      total += 1;
       counts.set(item.topic, (counts.get(item.topic) ?? 0) + 1);
     }
+    counts.set('All', total);
     return counts;
-  }, [items]);
+  }, [items, sourceFilter]);
 
   const visibleTracks = useMemo(
     () =>
@@ -542,6 +551,13 @@ export function FeedView({
       ),
     [trackCounts],
   );
+
+  // If the selected topic has no items under the newly chosen source filter, fall back to All
+  useEffect(() => {
+    if (activeTrack !== 'All' && (trackCounts.get(activeTrack) ?? 0) === 0) {
+      setActiveTrack('All');
+    }
+  }, [activeTrack, trackCounts]);
 
   const mutedKey = tasteProfile.mutedArxivIds.join(',');
 
@@ -565,6 +581,9 @@ export function FeedView({
     }
 
     const matchesTrackAndSearch = (item: TrendingPaper) => {
+      const itemIsTech = isTechFeedItem(item);
+      if (sourceFilter === 'papers' && itemIsTech) return false;
+      if (sourceFilter === 'tech' && !itemIsTech) return false;
       if (activeTrack !== 'All' && item.topic !== activeTrack) return false;
       const briefing = briefingsById.get(item.arxivId);
       if (feedMode === 'demos' && (!briefing || briefing.visuals.length === 0)) {
@@ -578,6 +597,8 @@ export function FeedView({
         item.title.toLowerCase().includes(q) ||
         item.topic.toLowerCase().includes(q) ||
         item.arxivId.toLowerCase().includes(q) ||
+        (item.sourceName ?? '').toLowerCase().includes(q) ||
+        (item.articleDomain ?? '').toLowerCase().includes(q) ||
         (item.orgName ?? '').toLowerCase().includes(q) ||
         item.authors.some((a) => a.toLowerCase().includes(q)) ||
         item.aiKeywords.some((k) => k.toLowerCase().includes(q)) ||
@@ -593,18 +614,42 @@ export function FeedView({
     const partitionCuratedFirst = (arr: TrendingPaper[]) => {
       const custom: TrendingPaper[] = [];
       const curated: TrendingPaper[] = [];
+      const tech: TrendingPaper[] = [];
       const rest: TrendingPaper[] = [];
       for (const item of arr) {
         if (isCustomItem(item)) {
           custom.push(item);
           reasons.set(item.arxivId, 'Added by you');
+        } else if (isTechFeedItem(item)) {
+          tech.push(item);
         } else if (briefingsById.get(item.arxivId)?.isCurated) {
           curated.push(item);
         } else {
           rest.push(item);
         }
       }
-      return [...custom, ...curated, ...rest];
+
+      if (sourceFilter === 'tech') {
+        return [...custom, ...tech];
+      }
+      if (sourceFilter === 'papers' || tech.length === 0) {
+        return [...custom, ...curated, ...rest];
+      }
+
+      // Unified "All" mode: interleave 1 high-signal Tech/HN/Lab card after every 2 papers
+      const papersStream = [...curated, ...rest];
+      const blended: TrendingPaper[] = [];
+      let pIdx = 0;
+      let tIdx = 0;
+      while (pIdx < papersStream.length || tIdx < tech.length) {
+        for (let k = 0; k < 2 && pIdx < papersStream.length; k++) {
+          blended.push(papersStream[pIdx++]);
+        }
+        if (tIdx < tech.length) {
+          blended.push(tech[tIdx++]);
+        }
+      }
+      return [...custom, ...blended];
     };
 
     if (feedMode === 'trending') {
@@ -658,6 +703,7 @@ export function FeedView({
     mutedKey,
     activeTrack,
     feedMode,
+    sourceFilter,
     searchQuery,
     focusedArxivId,
     customArxivSet,
@@ -1014,10 +1060,11 @@ export function FeedView({
     return () => window.removeEventListener('keydown', onEsc);
   }, [showViewOnboarding, dismissViewOnboarding]);
 
-  // Curated SOTA Head-to-Head matchups sorted by combined signal score
+  // Curated SOTA Head-to-Head matchups sorted by combined signal score (papers only)
   const smartMatchups = useMemo(() => {
     const byTopic = new Map<string, Array<{ item: TrendingPaper; score: number }>>();
-    for (const item of items) {
+    const paperItems = items.filter((it) => !isTechFeedItem(it));
+    for (const item of paperItems) {
       const brief = briefingsById.get(item.arxivId);
       const score = brief ? computeFeedSignalScore(item, brief) : item.upvotes * 2;
       const arr = byTopic.get(item.topic) ?? [];
@@ -1046,8 +1093,8 @@ export function FeedView({
     candidates.sort((x, y) => y.pairScore - x.pairScore);
     const pairs = candidates.slice(0, 3).map(({ topic, a, b }) => ({ topic, a, b }));
 
-    if (pairs.length === 0 && items.length >= 2) {
-      const top = [...items].sort((x, y) => {
+    if (pairs.length === 0 && paperItems.length >= 2) {
+      const top = [...paperItems].sort((x, y) => {
         const xb = briefingsById.get(x.arxivId);
         const yb = briefingsById.get(y.arxivId);
         const xs = xb ? computeFeedSignalScore(x, xb) : x.upvotes;
@@ -1125,13 +1172,19 @@ export function FeedView({
 
   const handleSharePaper = async (item: TrendingPaper) => {
     interactedSessionRef.current.add(item.arxivId);
-    const shareUrl = `${window.location.origin}${window.location.pathname}#feed/${encodeURIComponent(item.arxivId)}`;
+    const isTech = isTechFeedItem(item);
+    const shareUrl = isTech
+      ? item.url
+      : `${window.location.origin}${window.location.pathname}#feed/${encodeURIComponent(item.arxivId)}`;
     const shareTitle = stripLatex(item.title);
+    const shareText = isTech
+      ? `${shareTitle} (${item.sourceName || item.articleDomain || 'Quanta Feed'})`
+      : `${shareTitle} (arXiv:${item.arxivId})`;
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
         await navigator.share({
           title: shareTitle,
-          text: `${shareTitle} (arXiv:${item.arxivId})`,
+          text: shareText,
           url: shareUrl,
         });
         return;
@@ -1143,7 +1196,11 @@ export function FeedView({
     }
     try {
       await navigator.clipboard.writeText(shareUrl);
-      onNotify(`Copied feed link for arXiv:${item.arxivId}`);
+      onNotify(
+        isTech
+          ? `Copied link for ${item.sourceName || 'article'}`
+          : `Copied feed link for arXiv:${item.arxivId}`,
+      );
     } catch {
       onNotify(`Share link: ${shareUrl}`);
     }
@@ -1151,22 +1208,33 @@ export function FeedView({
 
   const handleCopyBibtex = async (item: TrendingPaper, paperTitle?: string) => {
     interactedSessionRef.current.add(item.arxivId);
+    const isTech = isTechFeedItem(item);
     const title = paperTitle || stripLatex(item.title);
     const year = Number((item.publishedDate || '').slice(0, 4)) || new Date().getFullYear();
     const key = generateBibtexKey(item.authors, year, title);
-    const authorsLine = item.authors.length > 0 ? item.authors.join(' and ') : 'Unknown';
-    const bib = [
-      `@article{${key},`,
-      `  title={${title}},`,
-      `  author={${authorsLine}},`,
-      `  journal={arXiv preprint arXiv:${item.arxivId}},`,
-      `  year={${year}},`,
-      `  url={${item.url}}`,
-      `}`,
-    ].join('\n');
+    const authorsLine = item.authors.length > 0 ? item.authors.join(' and ') : item.sourceName || 'Unknown';
+    const bib = isTech
+      ? [
+          `@misc{${key},`,
+          `  title={${title}},`,
+          `  author={${authorsLine}},`,
+          `  howpublished={${item.sourceName || item.articleDomain || 'Web'}},`,
+          `  year={${year}},`,
+          `  url={${item.url}}`,
+          `}`,
+        ].join('\n')
+      : [
+          `@article{${key},`,
+          `  title={${title}},`,
+          `  author={${authorsLine}},`,
+          `  journal={arXiv preprint arXiv:${item.arxivId}},`,
+          `  year={${year}},`,
+          `  url={${item.url}}`,
+          `}`,
+        ].join('\n');
     try {
       await navigator.clipboard.writeText(bib);
-      onNotify(`Copied BibTeX for arXiv:${item.arxivId}`);
+      onNotify(isTech ? 'Copied citation' : `Copied BibTeX for arXiv:${item.arxivId}`);
     } catch {
       onNotify('Unable to copy BibTeX to clipboard.');
     }
@@ -1359,11 +1427,48 @@ export function FeedView({
                 id="feed-mode-trending"
                 type="button"
                 role="tab"
-                aria-selected={feedMode === 'trending'}
-                className={`feed-mode-tab ${feedMode === 'trending' ? 'active' : ''}`}
-                onClick={() => setFeedMode('trending')}
+                aria-selected={feedMode === 'trending' && (!isMobileViewport || sourceFilter === 'all')}
+                className={`feed-mode-tab ${
+                  feedMode === 'trending' && (!isMobileViewport || sourceFilter === 'all')
+                    ? 'active'
+                    : ''
+                }`}
+                onClick={() => {
+                  setFeedMode('trending');
+                  if (isMobileViewport) setSourceFilter('all');
+                }}
               >
                 For you
+              </button>
+              <button
+                id="feed-mode-papers-mobile"
+                type="button"
+                role="tab"
+                aria-selected={isMobileViewport && sourceFilter === 'papers' && feedMode === 'trending'}
+                className={`feed-mode-tab feed-tab-mobile-only ${
+                  sourceFilter === 'papers' && feedMode === 'trending' ? 'active' : ''
+                }`}
+                onClick={() => {
+                  setSourceFilter('papers');
+                  setFeedMode('trending');
+                }}
+              >
+                Papers
+              </button>
+              <button
+                id="feed-mode-tech-mobile"
+                type="button"
+                role="tab"
+                aria-selected={isMobileViewport && sourceFilter === 'tech' && feedMode === 'trending'}
+                className={`feed-mode-tab feed-tab-mobile-only ${
+                  sourceFilter === 'tech' && feedMode === 'trending' ? 'active' : ''
+                }`}
+                onClick={() => {
+                  setSourceFilter('tech');
+                  setFeedMode('trending');
+                }}
+              >
+                Tech
               </button>
               <button
                 id="feed-mode-latest"
@@ -1371,7 +1476,10 @@ export function FeedView({
                 role="tab"
                 aria-selected={feedMode === 'latest'}
                 className={`feed-mode-tab ${feedMode === 'latest' ? 'active' : ''}`}
-                onClick={() => setFeedMode('latest')}
+                onClick={() => {
+                  setFeedMode('latest');
+                  if (isMobileViewport) setSourceFilter('all');
+                }}
               >
                 Latest
               </button>
@@ -1380,7 +1488,7 @@ export function FeedView({
                 type="button"
                 role="tab"
                 aria-selected={feedMode === 'demos'}
-                className={`feed-mode-tab ${feedMode === 'demos' ? 'active' : ''}`}
+                className={`feed-mode-tab feed-tab-desktop-only ${feedMode === 'demos' ? 'active' : ''}`}
                 onClick={() => setFeedMode('demos')}
               >
                 Demos
@@ -1390,7 +1498,7 @@ export function FeedView({
                 type="button"
                 role="tab"
                 aria-selected={feedMode === 'code'}
-                className={`feed-mode-tab ${feedMode === 'code' ? 'active' : ''}`}
+                className={`feed-mode-tab feed-tab-desktop-only ${feedMode === 'code' ? 'active' : ''}`}
                 onClick={() => setFeedMode('code')}
               >
                 <span className="feed-mode-code-full">With code</span>
@@ -1680,7 +1788,28 @@ export function FeedView({
 
           {/* Swipe mode is one card at a time: no topic filter row. */}
           {effectiveViewMode !== 'swipe' && (
-          <div className="topic-pill-strip" role="tablist" aria-label="Topics">
+          <div className="topic-pill-strip" role="tablist" aria-label="Topics and sources">
+            <div className="feed-source-switch" role="group" aria-label="Content source">
+              {(
+                [
+                  { id: 'all', label: 'All' },
+                  { id: 'papers', label: 'Papers' },
+                  { id: 'tech', label: 'Tech & HN' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  id={`feed-source-${opt.id}`}
+                  type="button"
+                  aria-pressed={sourceFilter === opt.id}
+                  className={`feed-source-btn ${sourceFilter === opt.id ? 'active' : ''}`}
+                  onClick={() => setSourceFilter(opt.id)}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            <span className="topic-strip-divider" aria-hidden="true" />
             {visibleTracks.map((track) => {
               const isAll = track === 'All';
               const slug = isAll ? undefined : getTopicSlug(track);
@@ -1712,7 +1841,13 @@ export function FeedView({
           {focusedArxivId && (
             <div className="feed-focus-banner">
               <span>
-                Focused shared paper <code>arXiv:{focusedArxivId}</code>
+                {/^(hn:|blog-|doi:|custom:)/i.test(focusedArxivId) ? (
+                  <>Focused shared briefing</>
+                ) : (
+                  <>
+                    Focused shared paper <code>arXiv:{focusedArxivId}</code>
+                  </>
+                )}
               </span>
               <button
                 type="button"
@@ -1832,13 +1967,17 @@ export function FeedView({
                     Clear search
                   </button>
                 )}
-                {activeTrack !== 'All' && (
+                {(activeTrack !== 'All' || sourceFilter !== 'all' || feedMode !== 'trending') && (
                   <button
                     type="button"
                     className="btn btn-primary btn-sm"
-                    onClick={() => setActiveTrack('All')}
+                    onClick={() => {
+                      setActiveTrack('All');
+                      setSourceFilter('all');
+                      setFeedMode('trending');
+                    }}
                   >
-                    Show all topics
+                    Reset filters
                   </button>
                 )}
               </div>
@@ -2014,16 +2153,41 @@ export function FeedView({
                               onBrokenImage={markImageBroken}
                               outroActions={
                                 <>
-                                  <a
-                                    href={item.pdfUrl}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="post-pill post-pill--primary"
-                                    onClick={() => fireSignal(item, 'open_pdf')}
-                                  >
-                                    <FileText size={13} />
-                                    <span>Read PDF</span>
-                                  </a>
+                                  {isTechFeedItem(item) ? (
+                                    <a
+                                      href={item.url}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="post-pill post-pill--primary"
+                                      onClick={() => fireSignal(item, 'open_pdf')}
+                                    >
+                                      <ExternalLink size={13} />
+                                      <span>Read Article</span>
+                                    </a>
+                                  ) : (
+                                    <a
+                                      href={item.pdfUrl}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="post-pill post-pill--primary"
+                                      onClick={() => fireSignal(item, 'open_pdf')}
+                                    >
+                                      <FileText size={13} />
+                                      <span>Read PDF</span>
+                                    </a>
+                                  )}
+                                  {item.discussionUrl && (
+                                    <a
+                                      href={item.discussionUrl}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="post-pill"
+                                      onClick={() => fireSignal(item, 'brief')}
+                                    >
+                                      <MessageSquare size={13} />
+                                      <span>{item.numComments > 0 ? `HN (${item.numComments})` : 'HN Thread'}</span>
+                                    </a>
+                                  )}
                                   {item.githubRepo && (
                                     <a
                                       href={item.githubRepo}
@@ -2036,14 +2200,16 @@ export function FeedView({
                                       <span>Code</span>
                                     </a>
                                   )}
-                                  <button
-                                    type="button"
-                                    className="post-pill"
-                                    onClick={() => toggleCompare(item.arxivId)}
-                                  >
-                                    <ArrowLeftRight size={13} />
-                                    <span>{isCompared ? 'Comparing' : 'Compare'}</span>
-                                  </button>
+                                  {!isTechFeedItem(item) && (
+                                    <button
+                                      type="button"
+                                      className="post-pill"
+                                      onClick={() => toggleCompare(item.arxivId)}
+                                    >
+                                      <ArrowLeftRight size={13} />
+                                      <span>{isCompared ? 'Comparing' : 'Compare'}</span>
+                                    </button>
+                                  )}
                                 </>
                               }
                             />
@@ -2127,19 +2293,53 @@ export function FeedView({
                             <Info size={17} />
                           </button>
 
-                          <a
-                            href={item.pdfUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inshorts-rail-btn"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              fireSignal(item, 'open_pdf');
-                            }}
-                            aria-label={`Open PDF for ${displayTitle}`}
-                          >
-                            <FileText size={16} />
-                          </a>
+                          {isTechFeedItem(item) ? (
+                            <a
+                              href={item.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inshorts-rail-btn"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                fireSignal(item, 'open_pdf');
+                              }}
+                              aria-label={`Read article: ${displayTitle}`}
+                              title="Read article"
+                            >
+                              <ExternalLink size={16} />
+                            </a>
+                          ) : (
+                            <a
+                              href={item.pdfUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inshorts-rail-btn"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                fireSignal(item, 'open_pdf');
+                              }}
+                              aria-label={`Open PDF for ${displayTitle}`}
+                            >
+                              <FileText size={16} />
+                            </a>
+                          )}
+
+                          {item.discussionUrl && (
+                            <a
+                              href={item.discussionUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inshorts-rail-btn"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                fireSignal(item, 'brief');
+                              }}
+                              aria-label={`Open Hacker News discussion (${item.numComments} comments)`}
+                              title="Hacker News discussion"
+                            >
+                              <MessageSquare size={15} />
+                            </a>
+                          )}
 
                           {item.githubRepo && (
                             <a
@@ -2208,12 +2408,13 @@ export function FeedView({
                     Clear search
                   </button>
                 )}
-                {(activeTrack !== 'All' || feedMode !== 'trending') && (
+                {(activeTrack !== 'All' || sourceFilter !== 'all' || feedMode !== 'trending') && (
                   <button
                     type="button"
                     className="btn btn-primary btn-sm"
                     onClick={() => {
                       setActiveTrack('All');
+                      setSourceFilter('all');
                       setFeedMode('trending');
                     }}
                   >
@@ -2327,7 +2528,11 @@ export function FeedView({
                         {formatRelativeAge(item.publishedDate)}
                         <span className="post-meta-verbose">
                           {' '}· {slides.length} slides, {computedReadTime} ·{' '}
-                          <span className="post-arxiv-tag">arXiv:{item.arxivId}</span>
+                          <span className="post-arxiv-tag">
+                            {isTechFeedItem(item)
+                              ? item.articleDomain || item.sourceName || 'Tech'
+                              : `arXiv:${item.arxivId}`}
+                          </span>
                         </span>
                         {reason && <span className="post-reason-tag"> · {reason}</span>}
                       </span>
@@ -2473,16 +2678,41 @@ export function FeedView({
                         onBrokenImage={markImageBroken}
                         outroActions={
                           <>
-                            <a
-                              href={item.pdfUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="post-pill post-pill--primary"
-                              onClick={() => fireSignal(item, 'open_pdf')}
-                            >
-                              <FileText size={13} />
-                              <span>Read PDF</span>
-                            </a>
+                            {isTechFeedItem(item) ? (
+                              <a
+                                href={item.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="post-pill post-pill--primary"
+                                onClick={() => fireSignal(item, 'open_pdf')}
+                              >
+                                <ExternalLink size={13} />
+                                <span>Read Article</span>
+                              </a>
+                            ) : (
+                              <a
+                                href={item.pdfUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="post-pill post-pill--primary"
+                                onClick={() => fireSignal(item, 'open_pdf')}
+                              >
+                                <FileText size={13} />
+                                <span>Read PDF</span>
+                              </a>
+                            )}
+                            {item.discussionUrl && (
+                              <a
+                                href={item.discussionUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="post-pill"
+                                onClick={() => fireSignal(item, 'brief')}
+                              >
+                                <MessageSquare size={13} />
+                                <span>{item.numComments > 0 ? `HN (${item.numComments})` : 'HN Thread'}</span>
+                              </a>
+                            )}
                             {item.githubRepo && (
                               <a
                                 href={item.githubRepo}
@@ -2495,31 +2725,35 @@ export function FeedView({
                                 <span>Code</span>
                               </a>
                             )}
-                            <a
-                              href={item.url}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="post-pill"
-                            >
-                              <ExternalLink size={13} />
-                              <span>arXiv</span>
-                            </a>
-                            <button
-                              type="button"
-                              className="post-pill"
-                              onClick={() => void handleCopyBibtex(item, displayTitle)}
-                            >
-                              <Copy size={13} />
-                              <span>Copy BibTeX</span>
-                            </button>
-                            <button
-                              type="button"
-                              className="post-pill"
-                              onClick={() => toggleCompare(item.arxivId)}
-                            >
-                              <ArrowLeftRight size={13} />
-                              <span>{isCompared ? 'Comparing' : 'Compare'}</span>
-                            </button>
+                            {!isTechFeedItem(item) && (
+                              <>
+                                <a
+                                  href={item.url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="post-pill"
+                                >
+                                  <ExternalLink size={13} />
+                                  <span>arXiv</span>
+                                </a>
+                                <button
+                                  type="button"
+                                  className="post-pill"
+                                  onClick={() => void handleCopyBibtex(item, displayTitle)}
+                                >
+                                  <Copy size={13} />
+                                  <span>Copy BibTeX</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  className="post-pill"
+                                  onClick={() => toggleCompare(item.arxivId)}
+                                >
+                                  <ArrowLeftRight size={13} />
+                                  <span>{isCompared ? 'Comparing' : 'Compare'}</span>
+                                </button>
+                              </>
+                            )}
                           </>
                         }
                       />
@@ -2598,19 +2832,52 @@ export function FeedView({
                         />
                       </button>
 
-                      <a
-                        href={item.pdfUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="post-action-link"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          fireSignal(item, 'open_pdf');
-                        }}
-                      >
-                        <FileText size={14} />
-                        <span>PDF</span>
-                      </a>
+                      {isTechFeedItem(item) ? (
+                        <a
+                          href={item.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="post-action-link"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            fireSignal(item, 'open_pdf');
+                          }}
+                        >
+                          <ExternalLink size={14} />
+                          <span>Read</span>
+                        </a>
+                      ) : (
+                        <a
+                          href={item.pdfUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="post-action-link"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            fireSignal(item, 'open_pdf');
+                          }}
+                        >
+                          <FileText size={14} />
+                          <span>PDF</span>
+                        </a>
+                      )}
+
+                      {item.discussionUrl && (
+                        <a
+                          href={item.discussionUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="post-action-link"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            fireSignal(item, 'brief');
+                          }}
+                          title="Open Hacker News discussion"
+                        >
+                          <MessageSquare size={14} />
+                          <span>{item.numComments > 0 ? `HN (${item.numComments})` : 'HN'}</span>
+                        </a>
+                      )}
 
                       {item.githubRepo && (
                         <a
@@ -2986,7 +3253,10 @@ export function FeedView({
                     <th>
                       <div className="compare-paper-head">
                         <span className="compare-paper-meta">
-                          {compareItemA.topic} · arXiv:{compareItemA.arxivId}
+                          {compareItemA.topic} ·{' '}
+                          {isTechFeedItem(compareItemA)
+                            ? compareItemA.sourceName || compareItemA.articleDomain || 'Tech'
+                            : `arXiv:${compareItemA.arxivId}`}
                         </span>
                         <strong>{compareBriefA.hookHeadline}</strong>
                       </div>
@@ -2994,7 +3264,10 @@ export function FeedView({
                     <th>
                       <div className="compare-paper-head">
                         <span className="compare-paper-meta">
-                          {compareItemB.topic} · arXiv:{compareItemB.arxivId}
+                          {compareItemB.topic} ·{' '}
+                          {isTechFeedItem(compareItemB)
+                            ? compareItemB.sourceName || compareItemB.articleDomain || 'Tech'
+                            : `arXiv:${compareItemB.arxivId}`}
                         </span>
                         <strong>{compareBriefB.hookHeadline}</strong>
                       </div>
@@ -3070,14 +3343,18 @@ export function FeedView({
                     <td>
                       <div className="compare-cell-actions">
                         <a
-                          href={compareItemA.pdfUrl}
+                          href={isTechFeedItem(compareItemA) ? compareItemA.url : compareItemA.pdfUrl}
                           target="_blank"
                           rel="noreferrer"
                           className="btn btn-secondary btn-sm"
                           onClick={() => fireSignal(compareItemA, 'open_pdf')}
                         >
-                          <FileText size={13} />
-                          <span>PDF</span>
+                          {isTechFeedItem(compareItemA) ? (
+                            <ExternalLink size={13} />
+                          ) : (
+                            <FileText size={13} />
+                          )}
+                          <span>{isTechFeedItem(compareItemA) ? 'Read' : 'PDF'}</span>
                         </a>
                         {compareItemA.githubRepo && (
                           <a
@@ -3114,14 +3391,18 @@ export function FeedView({
                     <td>
                       <div className="compare-cell-actions">
                         <a
-                          href={compareItemB.pdfUrl}
+                          href={isTechFeedItem(compareItemB) ? compareItemB.url : compareItemB.pdfUrl}
                           target="_blank"
                           rel="noreferrer"
                           className="btn btn-secondary btn-sm"
                           onClick={() => fireSignal(compareItemB, 'open_pdf')}
                         >
-                          <FileText size={13} />
-                          <span>PDF</span>
+                          {isTechFeedItem(compareItemB) ? (
+                            <ExternalLink size={13} />
+                          ) : (
+                            <FileText size={13} />
+                          )}
+                          <span>{isTechFeedItem(compareItemB) ? 'Read' : 'PDF'}</span>
                         </a>
                         {compareItemB.githubRepo && (
                           <a
@@ -3201,7 +3482,11 @@ export function FeedView({
               <div className="deeper-drawer-meta">
                 <span>{deeperItem.topic}</span>
                 <span>·</span>
-                <span>arXiv:{deeperItem.arxivId}</span>
+                <span>
+                  {isTechFeedItem(deeperItem)
+                    ? deeperItem.sourceName || deeperItem.articleDomain || 'Tech'
+                    : `arXiv:${deeperItem.arxivId}`}
+                </span>
                 <span>·</span>
                 <span>{formatShortDate(deeperItem.publishedDate)}</span>
               </div>
@@ -3223,16 +3508,45 @@ export function FeedView({
               )}
 
               <div className="deeper-quick-links">
-                <a
-                  href={deeperItem.pdfUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => fireSignal(deeperItem, 'open_pdf')}
-                >
-                  <FileText size={13} />
-                  <span>PDF</span>
-                </a>
+                {isTechFeedItem(deeperItem) ? (
+                  <a
+                    href={deeperItem.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => fireSignal(deeperItem, 'open_pdf')}
+                  >
+                    <ExternalLink size={13} />
+                    <span>Read Article</span>
+                  </a>
+                ) : (
+                  <a
+                    href={deeperItem.pdfUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => fireSignal(deeperItem, 'open_pdf')}
+                  >
+                    <FileText size={13} />
+                    <span>PDF</span>
+                  </a>
+                )}
+                {deeperItem.discussionUrl && (
+                  <a
+                    href={deeperItem.discussionUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => fireSignal(deeperItem, 'brief')}
+                  >
+                    <MessageSquare size={13} />
+                    <span>
+                      {deeperItem.numComments > 0
+                        ? `HN Thread (${deeperItem.numComments})`
+                        : 'HN Thread'}
+                    </span>
+                  </a>
+                )}
                 {deeperItem.githubRepo && (
                   <a
                     href={deeperItem.githubRepo}
@@ -3454,19 +3768,24 @@ export function FeedView({
                 <div className="deeper-visuals-list">
                   {deeperBriefing.visuals.length === 0 ? (
                     <div className="empty-state">
-                      <FileText size={24} />
-                      <h4>No author visuals attached</h4>
+                      {isTechFeedItem(deeperItem) ? <ExternalLink size={24} /> : <FileText size={24} />}
+                      <h4>
+                        {isTechFeedItem(deeperItem)
+                          ? 'No preview image attached'
+                          : 'No author visuals attached'}
+                      </h4>
                       <p>
-                        This paper has no curated HTML figures or demo videos yet. Open the PDF to
-                        inspect plots and tables.
+                        {isTechFeedItem(deeperItem)
+                          ? 'Open the original announcement to view charts, benchmarks, and screenshots.'
+                          : 'This paper has no curated HTML figures or demo videos yet. Open the PDF to inspect plots and tables.'}
                       </p>
                       <a
-                        href={deeperItem.pdfUrl}
+                        href={isTechFeedItem(deeperItem) ? deeperItem.url : deeperItem.pdfUrl}
                         target="_blank"
                         rel="noreferrer"
                         className="btn btn-primary btn-sm"
                       >
-                        Open PDF
+                        {isTechFeedItem(deeperItem) ? 'Read Article' : 'Open PDF'}
                       </a>
                     </div>
                   ) : (
@@ -3510,40 +3829,75 @@ export function FeedView({
               {deeperTab === 'source' && (
                 <div className="deeper-section-stack">
                   <section className="deeper-block">
-                    <h3>Authors</h3>
+                    <h3>{isTechFeedItem(deeperItem) ? 'Publisher & Author' : 'Authors'}</h3>
                     <p className="deeper-prose">
                       {deeperItem.authors.length > 0
                         ? deeperItem.authors.join(', ')
-                        : 'Authors unlisted'}
+                        : deeperItem.sourceName || 'Authors unlisted'}
                     </p>
                   </section>
 
                   <section className="deeper-block">
-                    <h3>Abstract</h3>
+                    <h3>{isTechFeedItem(deeperItem) ? 'Summary' : 'Abstract'}</h3>
                     <p className="deeper-prose">{deeperItem.abstract}</p>
                   </section>
 
                   <section className="deeper-block">
                     <h3>External Links</h3>
                     <div className="deeper-quick-links">
-                      <a
-                        href={deeperItem.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="btn btn-secondary btn-sm"
-                      >
-                        <ExternalLink size={13} />
-                        <span>arXiv Page</span>
-                      </a>
-                      <a
-                        href={`https://huggingface.co/papers/${deeperItem.arxivId}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="btn btn-secondary btn-sm"
-                      >
-                        <ExternalLink size={13} />
-                        <span>HF Discussion</span>
-                      </a>
+                      {isTechFeedItem(deeperItem) ? (
+                        <>
+                          <a
+                            href={deeperItem.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="btn btn-secondary btn-sm"
+                          >
+                            <ExternalLink size={13} />
+                            <span>
+                              {deeperItem.articleDomain
+                                ? `Read on ${deeperItem.articleDomain}`
+                                : 'Original Article'}
+                            </span>
+                          </a>
+                          {deeperItem.discussionUrl && (
+                            <a
+                              href={deeperItem.discussionUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="btn btn-secondary btn-sm"
+                            >
+                              <MessageSquare size={13} />
+                              <span>
+                                {deeperItem.numComments > 0
+                                  ? `HN Discussion (${deeperItem.numComments})`
+                                  : 'HN Discussion'}
+                              </span>
+                            </a>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          <a
+                            href={deeperItem.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="btn btn-secondary btn-sm"
+                          >
+                            <ExternalLink size={13} />
+                            <span>arXiv Page</span>
+                          </a>
+                          <a
+                            href={`https://huggingface.co/papers/${deeperItem.arxivId}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="btn btn-secondary btn-sm"
+                          >
+                            <ExternalLink size={13} />
+                            <span>HF Discussion</span>
+                          </a>
+                        </>
+                      )}
                     </div>
                   </section>
 

@@ -316,6 +316,7 @@ export function parseDailyDecksResponse(raw: unknown): Record<string, PaperDeck>
 }
 
 export function buildFallbackDeck(item: TrendingPaper): PaperDeck {
+  const isTech = item.sourceKind === 'hackernews' || item.sourceKind === 'lab_blog';
   const bullets = item.bullets
     .filter((b) => isNonEmptyString(b.label) && isNonEmptyString(b.text))
     .map((b) => ({
@@ -323,17 +324,21 @@ export function buildFallbackDeck(item: TrendingPaper): PaperDeck {
       text: b.text.trim(),
     }));
 
+  const sourceDetail = isTech
+    ? `Published ${item.publishedDate} via ${item.sourceName || 'Tech Feed'}${item.articleDomain ? ` (${item.articleDomain})` : ''}.`
+    : `Published ${item.publishedDate} on arXiv:${item.arxivId}.`;
+
   const slides: DeckSlide[] = [
     {
       type: 'bullets',
-      tag: item.topic,
+      tag: isTech ? item.sourceName || item.topic : item.topic,
       heading: item.title,
       bullets:
         bullets.length >= 2
           ? bullets
           : [
               { lead: 'Summary', text: item.aiSummary?.trim() || item.abstract.slice(0, 145) || item.title },
-              { lead: 'Source', text: `Published ${item.publishedDate} on arXiv:${item.arxivId}.` },
+              { lead: 'Source', text: sourceDetail },
             ],
     },
   ];
@@ -350,8 +355,16 @@ export function buildFallbackDeck(item: TrendingPaper): PaperDeck {
     const isVideo = isVideoMediaUrl(mediaUrl);
     slides.push({
       type: 'visual',
-      tag: isVideo ? 'Author Demo' : `Paper Visual ${idx + 1}`,
-      heading: isVideo ? 'Demo clip from the authors' : 'Visual preview from the paper',
+      tag: isVideo
+        ? 'Author Demo'
+        : isTech
+          ? `${item.sourceName || 'Tech'} Visual`
+          : `Paper Visual ${idx + 1}`,
+      heading: isVideo
+        ? 'Demo clip from the authors'
+        : isTech
+          ? 'Preview from the announcement'
+          : 'Visual preview from the paper',
       mediaUrl,
       mediaKind: isVideo ? 'video' : 'image',
       caption: item.aiSummary?.trim() || item.bullets[0]?.text || item.title,
@@ -614,6 +627,8 @@ export interface PaperBriefing {
   shortTitle: string;
   isCurated: boolean;
   isV2: boolean;
+  isTech?: boolean;
+  sourceTag?: string;
   paperTitle?: string;
   kind?: PaperKind;
   readTime: string;
@@ -834,6 +849,7 @@ function isDeckV2(deck: PaperDeck | undefined): boolean {
 }
 
 export function extractPaperBriefing(item: TrendingPaper): PaperBriefing {
+  const isTech = item.sourceKind === 'hackernews' || item.sourceKind === 'lab_blog';
   const isCurated = Boolean(item.deck);
   const v2 = isDeckV2(item.deck);
   const deck = item.deck ?? buildFallbackDeck(item);
@@ -866,8 +882,16 @@ export function extractPaperBriefing(item: TrendingPaper): PaperBriefing {
   const paperTitle = item.deck?.paperTitle?.trim() || undefined;
   const shortTitle = getShortPaperName(paperTitle || item.title);
   const hookHeadline = coverSlide?.heading.trim() || item.title;
-  const metric =
-    coverSlide?.metric ?? (!isCurated ? extractFallbackMetric(item.abstract, item.aiSummary) : undefined);
+  const fallbackMetric = !isCurated ? extractFallbackMetric(item.abstract, item.aiSummary) : undefined;
+  const hnMetric =
+    isTech && item.upvotes > 0
+      ? {
+          value: `${item.upvotes} pts`,
+          label: `${item.numComments} comments on ${item.sourceName || 'Hacker News'}`,
+          baseline: item.articleDomain ? `Source: ${item.articleDomain}` : undefined,
+        }
+      : undefined;
+  const metric = coverSlide?.metric ?? (isTech ? hnMetric ?? fallbackMetric : fallbackMetric);
   const gist = deck.gist.trim() || item.aiSummary?.trim() || item.title;
 
   let rawBullets: Array<{ lead: string; text: string }> = [];
@@ -916,8 +940,12 @@ export function extractPaperBriefing(item: TrendingPaper): PaperBriefing {
       const isVid = isVideoMediaUrl(u);
       rawVisuals.push({
         type: 'visual',
-        tag: isVid ? 'Author Demo' : 'Paper Visual',
-        heading: isVid ? 'Demo clip from the authors' : 'Visual from the paper',
+        tag: isVid ? 'Author Demo' : isTech ? `${item.sourceName || 'Tech'} Visual` : 'Paper Visual',
+        heading: isVid
+          ? 'Demo clip from the authors'
+          : isTech
+            ? 'Preview from the announcement'
+            : 'Visual from the paper',
         mediaUrl: u,
         mediaKind: isVid ? 'video' : 'image',
         caption: gist,
@@ -950,17 +978,29 @@ export function extractPaperBriefing(item: TrendingPaper): PaperBriefing {
       ? item.githubStars && item.githubStars > 0
         ? `Open on GitHub (${formatCompactStars(item.githubStars)}★)`
         : 'Open repo on GitHub'
-      : 'Paper only (no repo linked)');
+      : isTech
+        ? item.articleDomain
+          ? `Article on ${item.articleDomain}`
+          : item.sourceName || 'External announcement'
+        : 'Paper only (no repo linked)');
 
   const scope =
     customBuilder?.scope?.trim() ||
-    (item.orgName ? `${item.orgName} · ${item.topic}` : item.topic);
+    (isTech
+      ? `${item.sourceName || 'Tech'} · ${item.topic}`
+      : item.orgName
+        ? `${item.orgName} · ${item.topic}`
+        : item.topic);
 
   let baselineSummary = '';
   if (customBuilder?.baseline?.trim()) {
     baselineSummary = customBuilder.baseline.trim();
   } else if (compareSlide) {
     baselineSummary = `${compareSlide.before.label}: ${compareSlide.before.text}`;
+  } else if (isTech) {
+    baselineSummary = item.discussionUrl
+      ? `${item.upvotes} points · ${item.numComments} comments on ${item.sourceName || 'Hacker News'}`
+      : `Official ${item.sourceName || 'engineering'} announcement (${item.publishedDate})`;
   } else {
     const evalCandidate = abstractSentences.find(
       (s) =>
@@ -1024,7 +1064,11 @@ export function extractPaperBriefing(item: TrendingPaper): PaperBriefing {
   const mainCatch =
     customBuilder?.catch?.trim() ||
     limitations[0]?.lead ||
-    'Preprint — independent reproduction pending';
+    (isTech
+      ? item.sourceKind === 'hackernews'
+        ? `Community launch on ${item.sourceName || 'Hacker News'} — read the primary post & thread`
+        : `Official release post from ${item.sourceName || 'engineering blog'}`
+      : 'Preprint — independent reproduction pending');
 
   const slideCount = v2 ? deck.slides.length : Math.max(3, deck.slides.length);
   const readTime = computeReadTime(slideCount);
@@ -1033,6 +1077,8 @@ export function extractPaperBriefing(item: TrendingPaper): PaperBriefing {
     shortTitle,
     isCurated,
     isV2: v2,
+    isTech,
+    sourceTag: isTech ? item.sourceName || 'Tech' : undefined,
     paperTitle,
     kind: item.deck?.kind,
     readTime,
@@ -1326,11 +1372,15 @@ export function buildCarouselSlides(briefing: PaperBriefing): CarouselSlide[] {
   const slides: CarouselSlide[] = [
     {
       kind: 'cover',
-      tag: rawCover?.tag,
+      tag: rawCover?.tag || briefing.sourceTag,
       heading: briefing.hookHeadline,
       metric: briefing.metric,
       overview: coverOverview,
-      swipeCta: briefing.compare ? 'Swipe for the breakdown' : 'Swipe to see how it works',
+      swipeCta: briefing.isTech
+        ? 'Swipe for highlights'
+        : briefing.compare
+          ? 'Swipe for the breakdown'
+          : 'Swipe to see how it works',
     },
   ];
 
@@ -1356,7 +1406,8 @@ export function buildCarouselSlides(briefing: PaperBriefing): CarouselSlide[] {
     });
   } else if (bullets.length > 0) {
     // Keep all 2..4 bullets on one portrait slide instead of splitting into half-empty (1/2) slides
-    const rawTag = rawBullets?.tag?.trim() || 'How It Works';
+    const rawTag =
+      rawBullets?.tag?.trim() || (briefing.isTech ? 'Key Highlights' : 'How It Works');
     const rawHeading = rawBullets?.heading?.trim() || briefing.shortTitle;
     const dedupTag =
       rawTag.toLowerCase() === rawHeading.toLowerCase() ? 'Key Points' : rawTag;
@@ -1386,8 +1437,8 @@ export function buildCarouselSlides(briefing: PaperBriefing): CarouselSlide[] {
 
   slides.push({
     kind: 'outro',
-    tag: 'The Catch',
-    heading: 'Before you adopt it',
+    tag: briefing.isTech ? briefing.sourceTag || 'Announcement' : 'The Catch',
+    heading: briefing.isTech ? 'Read & discuss' : 'Before you adopt it',
     catchText: briefing.builder.catch,
     limitations: briefing.limitations.slice(0, 2),
     bestUsedWhen: briefing.bestUsedWhen,

@@ -204,7 +204,9 @@ export function PaperDetailPane({
         <div className="detail-header-top">
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}>
-              {paper.arxivId && <span className="mono-chip">arXiv:{paper.arxivId}</span>}
+              {paper.arxivId && !/^(hn:|blog-|doi:|custom:)/i.test(paper.arxivId) && (
+                <span className="mono-chip">arXiv:{paper.arxivId}</span>
+              )}
               {paper.doi && <span className="mono-chip">DOI:{paper.doi}</span>}
               <span className="mono-chip">{paper.publishedDate.slice(0, 10)}</span>
               {paper.venue && <span className="tag-chip">{paper.venue}</span>}

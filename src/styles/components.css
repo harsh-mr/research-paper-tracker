@@ -2249,6 +2249,53 @@
   display: none;
 }
 
+.feed-source-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 29px;
+  padding: 2px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  flex-shrink: 0;
+}
+
+.feed-source-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 23px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.feed-source-btn:hover {
+  color: var(--ink);
+}
+
+.feed-source-btn.active {
+  background: var(--ink);
+  color: var(--surface);
+}
+
+.topic-strip-divider {
+  width: 1px;
+  height: 16px;
+  background: var(--border);
+  flex-shrink: 0;
+  margin: 0 2px;
+}
+
 .topic-filter-pill {
   display: inline-flex;
   align-items: center;
@@ -5838,6 +5885,7 @@
 .tune-refresh-mobile,
 .mobile-active-topic-row,
 .feed-tune-dot,
+.feed-tab-mobile-only,
 .radar-action-label-mobile {
   display: none;
 }
@@ -5872,6 +5920,15 @@
     font-size: 13.5px;
     padding: 10px 0;
     flex-shrink: 0;
+  }
+
+  .feed-tab-mobile-only {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .feed-tab-desktop-only {
+    display: none;
   }
 
   .feed-modes-actions {
