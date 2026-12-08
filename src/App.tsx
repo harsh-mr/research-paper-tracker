@@ -400,8 +400,8 @@ export function App() {
             <div className="radar-subbar-inner">
               <div className="radar-subbar-meta">
                 <strong>arXiv Radar</strong>
-                <span className="radar-subbar-sep">·</span>
-                <span>
+                <span className="radar-subbar-sep radar-subbar-verbose">·</span>
+                <span className="radar-subbar-verbose">
                   {enabledWatchesCount} active {enabledWatchesCount === 1 ? 'watch' : 'watches'}
                 </span>
                 <span className="radar-subbar-sep">·</span>
@@ -421,7 +421,8 @@ export function App() {
                   onClick={() => setActiveView('watches')}
                 >
                   <SlidersHorizontal size={14} />
-                  <span>Configure Watches</span>
+                  <span className="radar-action-label">Configure Watches</span>
+                  <span className="radar-action-label-mobile">Watches</span>
                 </button>
                 <button
                   type="button"
@@ -433,7 +434,12 @@ export function App() {
                     size={14}
                     className={store.radarProgress.running ? 'spin-icon' : undefined}
                   />
-                  <span>{store.radarProgress.running ? 'Refreshing…' : 'Refresh Radar'}</span>
+                  <span className="radar-action-label">
+                    {store.radarProgress.running ? 'Refreshing…' : 'Refresh Radar'}
+                  </span>
+                  <span className="radar-action-label-mobile">
+                    {store.radarProgress.running ? '…' : 'Refresh'}
+                  </span>
                 </button>
               </div>
             </div>
@@ -769,6 +775,8 @@ export function App() {
                 onOpenImport={() => setImportOpen(true)}
                 onOpenFeed={() => setActiveView('feed')}
                 onLoadSampleLibrary={store.loadStarterPapers}
+                onChangeDisplayMode={setLibraryMode}
+                onExportBib={handleExportFilteredBib}
               />
             )}
 

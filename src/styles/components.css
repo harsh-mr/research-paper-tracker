@@ -5806,7 +5806,1060 @@
   }
 
   /* Make room for the Scroll/Swipe toggle so every feed mode tab stays visible. */
-  .feed-tune-btn > span:not(.feed-tune-badge) {
+  .feed-tune-btn > span:not(.feed-tune-badge):not(.feed-tune-dot) {
     display: none;
   }
 }
+
+/* ── Mobile / Android App Declutter (Desktop untouched) ── */
+.filter-strip-primary {
+  display: contents;
+}
+
+.mobile-filter-toggle,
+.mobile-library-tools,
+.tune-topics-mobile,
+.tune-refresh-mobile,
+.mobile-active-topic-row,
+.feed-tune-dot,
+.radar-action-label-mobile {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  /* Single-row calm Feed controls bar (hide permanent topic row & refresh icon) */
+  .feed-controls-bar {
+    border-bottom: 1px solid var(--border);
+  }
+
+  .feed-controls-inner {
+    padding: 0 14px;
+    gap: 0;
+  }
+
+  .feed-modes-row {
+    min-height: 40px;
+    gap: 6px;
+  }
+
+  .feed-mode-tabs {
+    gap: 14px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .feed-mode-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .feed-mode-tab {
+    font-size: 13.5px;
+    padding: 10px 0;
+    flex-shrink: 0;
+  }
+
+  .feed-modes-actions {
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .feed-view-switch {
+    height: 30px;
+    padding: 0 9px;
+    border-radius: 999px;
+    font-size: 12.5px;
+  }
+
+  .feed-tune-btn {
+    position: relative;
+    width: 32px;
+    height: 30px;
+    padding: 0;
+    justify-content: center;
+    border-radius: 999px;
+  }
+
+  .feed-tune-btn > span:not(.feed-tune-dot) {
+    display: none;
+  }
+
+  .feed-tune-dot {
+    display: block;
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--accent);
+  }
+
+  .feed-refresh-icon-btn,
+  .topic-pill-strip {
+    display: none;
+  }
+
+  .mobile-active-topic-row {
+    display: flex;
+    align-items: center;
+    padding: 0 0 8px;
+  }
+
+  .mobile-active-topic-row .topic-filter-pill {
+    gap: 6px;
+    height: 26px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+
+  .tune-popover {
+    right: 0;
+    width: min(320px, calc(100vw - 28px));
+    border-radius: 12px;
+    padding: 14px;
+  }
+
+  .tune-topics-mobile {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-bottom: 12px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tune-topic-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .tune-topic-chips .topic-filter-pill {
+    height: 28px;
+    padding: 0 10px;
+    font-size: 12.5px;
+  }
+
+  .tune-refresh-mobile {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-right: auto;
+    color: var(--ink-secondary);
+  }
+
+  /* Calm, un-duplicated mobile paper card masthead & footer */
+  .feed-stream {
+    gap: 8px;
+    background: var(--canvas);
+  }
+
+  .feed-post {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .post-header {
+    padding: 9px 14px;
+    gap: 10px;
+  }
+
+  .post-avatar {
+    width: 28px;
+    height: 28px;
+    font-size: 11px;
+  }
+
+  .post-creator-meta {
+    gap: 1px;
+  }
+
+  .post-creator-name {
+    font-size: 13.5px;
+  }
+
+  .post-creator-sub {
+    font-size: 12px;
+  }
+
+  .post-meta-verbose {
+    display: none;
+  }
+
+  .post-topic-pill {
+    border: 0;
+    background: transparent;
+    padding: 2px 0;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .post-dots,
+  .post-paper-title--cover {
+    display: none;
+  }
+
+  .post-footer {
+    padding: 6px 12px 10px;
+    gap: 6px;
+  }
+
+  .post-paper-title {
+    -webkit-line-clamp: 1;
+    font-size: 12.5px;
+    padding: 2px 2px 0;
+  }
+
+  .post-actions {
+    gap: 4px;
+  }
+
+  .post-actions-left {
+    gap: 2px;
+    flex-wrap: nowrap;
+  }
+
+  .post-action-btn,
+  .post-action-link {
+    height: 34px;
+    padding: 0 8px;
+    font-size: 13px;
+  }
+
+  .post-brief-btn {
+    height: 30px;
+    padding: 0 10px;
+    border-color: transparent;
+    background: var(--surface-subtle);
+    border-radius: 999px;
+    font-size: 12.5px;
+  }
+
+  .post-bookmark-btn {
+    min-width: 36px;
+    height: 34px;
+  }
+
+  /* Swipe Triage breathing room with slimmer header */
+  .swipe-deck {
+    max-width: min(560px, calc((100vh - 196px) * 0.8 + 16px));
+    max-width: min(560px, calc((100dvh - 196px) * 0.8 + 16px));
+    min-height: calc(100vh - 146px);
+    min-height: calc(100dvh - 146px);
+  }
+
+  /* Saved workspace: collapse 7 rows into 1 clean tab row + 1 scrollable filter row */
+  .saved-subnav-controls,
+  .saved-collections-bar {
+    display: none;
+  }
+
+  .saved-subnav-inner {
+    padding: 0 14px;
+  }
+
+  .saved-tabs {
+    gap: 16px;
+  }
+
+  .saved-tab {
+    padding: 10px 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    font-size: 13.5px;
+  }
+
+  .saved-tab:hover,
+  .saved-tab.active {
+    background: transparent;
+    border-color: transparent;
+  }
+
+  .saved-tab.active::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    background: var(--accent);
+  }
+
+  /* Radar subbar: single compact row */
+  .radar-subbar-inner {
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: 8px 14px;
+  }
+
+  .radar-subbar-meta {
+    gap: 6px;
+    font-size: 12.5px;
+    min-width: 0;
+  }
+
+  .radar-subbar-verbose,
+  .radar-action-label {
+    display: none;
+  }
+
+  .radar-action-label-mobile {
+    display: inline;
+  }
+
+  .radar-subbar-actions {
+    flex-wrap: nowrap;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  /* Library & Radar Filter Strip: 1 scrollable pill row + collapsible Filters drawer */
+  .filter-strip {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+  }
+
+  .filter-strip-primary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .filter-pills {
+    flex: 1;
+    min-width: 0;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 6px;
+    padding: 1px 16px 1px 0;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent);
+  }
+
+  .filter-pills::-webkit-scrollbar {
+    display: none;
+  }
+
+  .filter-pill {
+    flex-shrink: 0;
+    white-space: nowrap;
+    height: 30px;
+    padding: 0 11px;
+    font-size: 12.5px;
+  }
+
+  .mobile-filter-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 30px;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--ink-secondary);
+    font-size: 12.5px;
+    font-weight: 550;
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+
+  .mobile-filter-toggle.active {
+    border-color: var(--accent-border);
+    background: var(--accent-soft);
+    color: var(--accent-hover);
+  }
+
+  .mobile-filter-count {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .filter-controls {
+    display: none;
+  }
+
+  .filter-controls.mobile-open {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+  }
+
+  .filter-controls.mobile-open .select-inline {
+    flex: 1 1 calc(50% - 4px);
+    min-width: 130px;
+    height: 34px;
+    font-size: 13px;
+  }
+
+  .mobile-library-tools {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    padding-bottom: 8px;
+    margin-bottom: 2px;
+    border-bottom: 1px solid var(--border);
+  }
+}
+
+/* ── Mobile Inshorts Snap Feed (Concept B Floating Rail), Auto-Hide Bar & Tall Triage ── */
+.feed-mode-code-short,
+.feed-view-menu-anchor {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .feed-mode-code-full {
+    display: none;
+  }
+
+  .feed-mode-code-short {
+    display: inline;
+  }
+
+  .feed-view-menu-anchor {
+    display: inline-flex;
+    position: relative;
+  }
+
+  /* Auto-hiding mode bar (X / Substack style) */
+  .feed-controls-bar {
+    position: relative;
+    z-index: 32;
+    max-height: 92px;
+    opacity: 1;
+    transform: translateY(0);
+    transition:
+      max-height 220ms var(--ease-out),
+      opacity 180ms ease,
+      transform 220ms var(--ease-out),
+      border-color 180ms ease;
+  }
+
+  .feed-controls-bar--mobile-hidden {
+    max-height: 0;
+    opacity: 0;
+    transform: translateY(-100%);
+    border-bottom-color: transparent;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .feed-mode-tabs {
+    gap: 12px;
+  }
+
+  .feed-view-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 30px;
+    padding: 0 9px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+
+  .feed-view-switch.active {
+    border-color: var(--accent-border);
+    background: var(--accent-soft);
+    color: var(--accent-hover);
+  }
+
+  .feed-view-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    width: 224px;
+    padding: 6px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+    box-shadow: var(--shadow-float);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    z-index: 65;
+  }
+
+  .feed-view-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--ink);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .feed-view-menu-item:active,
+  .feed-view-menu-item:hover {
+    background: var(--surface-subtle);
+  }
+
+  .feed-view-menu-item.active {
+    background: var(--accent-soft);
+  }
+
+  .feed-view-menu-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .feed-view-menu-text strong {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--ink);
+    line-height: 1.2;
+  }
+
+  .feed-view-menu-text small {
+    font-size: 11.5px;
+    color: var(--ink-muted);
+    line-height: 1.25;
+  }
+
+  .feed-view-menu-check {
+    color: var(--accent);
+    flex-shrink: 0;
+  }
+
+  /* Full-height mobile shells for Inshorts & Tall Triage */
+  .feed-shell--snap,
+  .feed-shell--swipe {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: calc(100vh - 48px - 54px - env(safe-area-inset-bottom, 0px));
+    height: calc(100dvh - 48px - 54px - env(safe-area-inset-bottom, 0px));
+    overflow: hidden;
+  }
+
+  .feed-shell--snap .feed-layout,
+  .feed-shell--swipe .feed-layout {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0;
+    gap: 0;
+  }
+
+  .feed-shell--snap .feed-stream,
+  .feed-shell--swipe .feed-stream {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+
+  /* Inshorts Vertical Snap Scroller */
+  .inshorts-scroller {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    overflow-y: auto;
+    scroll-snap-type: y mandatory;
+    overscroll-behavior-y: contain;
+    scrollbar-width: none;
+    background: var(--canvas);
+  }
+
+  .inshorts-scroller::-webkit-scrollbar {
+    display: none;
+  }
+
+  .inshorts-card {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .inshorts-card--skeleton {
+    padding: 18px;
+    gap: 14px;
+    background: var(--surface);
+  }
+
+  .inshorts-stage {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+    border-radius: 0;
+    container-type: inline-size;
+  }
+
+  .inshorts-stage .post-carousel-track {
+    height: 100%;
+    touch-action: pan-x pan-y;
+  }
+
+  .inshorts-stage .post-slide {
+    height: 100%;
+  }
+
+  /* Generous tall typography & right-rail safe clearance so Concept B never covers content */
+  .inshorts-stage .post-slide--cover {
+    padding: 40px 66px 56px 20px;
+    justify-content: space-between;
+    gap: clamp(16px, 3cqh, 28px);
+    background-image: linear-gradient(180deg, rgba(0, 0, 0, 0) 64%, rgba(0, 0, 0, 0.34) 100%);
+  }
+
+  .inshorts-stage .post-cover-top {
+    padding-right: 0;
+  }
+
+  .inshorts-stage .post-cover-main {
+    margin: auto 0;
+  }
+
+  .inshorts-stage .post-cover-headline {
+    font-size: clamp(1.5rem, 6.8cqw, 2.05rem);
+    line-height: 1.15;
+    padding-right: 0;
+  }
+
+  .inshorts-stage .post-cover-metric-val {
+    font-size: clamp(2rem, 10cqw, 3rem);
+  }
+
+  .inshorts-stage .post-cover-folio {
+    display: none;
+  }
+
+  .inshorts-stage .post-slide--bullets,
+  .inshorts-stage .post-slide--compare,
+  .inshorts-stage .post-slide--steps,
+  .inshorts-stage .post-slide--results,
+  .inshorts-stage .post-slide--equation,
+  .inshorts-stage .post-slide--catch,
+  .inshorts-stage .post-slide--outro,
+  .inshorts-stage .post-slide--outro-v2 {
+    padding: 40px 64px 26px 20px;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+
+  .inshorts-stage .post-slide--figure {
+    padding: 40px 62px 24px 18px;
+  }
+
+  .inshorts-stage .post-slide--video {
+    padding: 36px 0 0;
+  }
+
+  .inshorts-stage .post-video-caption-bar {
+    padding-right: 68px;
+  }
+
+  .inshorts-stage .post-slide-head {
+    padding-right: 8px;
+  }
+
+  /* Compact Cover Creator Byline (bottom-left) */
+  .inshorts-cover-byline {
+    position: absolute;
+    left: 18px;
+    right: 68px;
+    bottom: 16px;
+    z-index: 12;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    pointer-events: none;
+  }
+
+  .inshorts-byline-avatar {
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    object-fit: cover;
+    background: rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .inshorts-byline-text {
+    font-size: 12px;
+    font-weight: 550;
+    color: rgba(244, 246, 252, 0.84);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Concept B: Floating Right-Edge Reels/TikTok Action Rail */
+  .inshorts-rail {
+    position: absolute;
+    right: 10px;
+    bottom: 18px;
+    z-index: 18;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 9px;
+  }
+
+  .inshorts-rail-btn {
+    width: 42px;
+    height: 42px;
+    border-radius: 999px;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    cursor: pointer;
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    transition:
+      transform var(--duration-fast) var(--ease-out),
+      background var(--duration-fast) var(--ease-out),
+      color var(--duration-fast) var(--ease-out);
+  }
+
+  .inshorts-rail-btn:active {
+    transform: scale(0.92);
+  }
+
+  .inshorts-rail-btn--vote {
+    height: auto;
+    min-height: 46px;
+    padding: 7px 0;
+    gap: 2px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .inshorts-rail--dark .inshorts-rail-btn {
+    background: rgba(15, 20, 32, 0.58);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    color: #f8fafc;
+  }
+
+  .inshorts-rail--light .inshorts-rail-btn {
+    background: rgba(255, 255, 255, 0.88);
+    border: 1px solid rgba(20, 20, 19, 0.14);
+    color: #141413;
+    box-shadow: 0 4px 14px rgba(20, 20, 19, 0.1);
+  }
+
+  .inshorts-rail-btn.active {
+    color: var(--accent);
+    border-color: rgba(255, 106, 61, 0.55);
+  }
+
+  .inshorts-also-trending-page {
+    min-height: 100%;
+    scroll-snap-align: start;
+    background: var(--canvas);
+    padding: 16px 0 32px;
+  }
+
+  /* Tall Mobile Tinder Triage — fills full height with zero empty cream dead space */
+  .swipe-deck {
+    position: relative;
+    flex: 1;
+    height: 100%;
+    min-height: 0;
+    max-width: 100%;
+    width: 100%;
+    padding: 8px 10px 10px;
+    gap: 0;
+    justify-content: stretch;
+  }
+
+  .swipe-stack {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    height: auto;
+    aspect-ratio: auto;
+  }
+
+  .swipe-card {
+    border-radius: 22px;
+  }
+
+  .swipe-card-stage .post-slide--cover {
+    padding: 60px 22px 124px;
+    background-image: linear-gradient(180deg, rgba(0, 0, 0, 0) 50%, rgba(8, 12, 22, 0.82) 100%);
+  }
+
+  .swipe-card-stage .post-slide--bullets,
+  .swipe-card-stage .post-slide--compare,
+  .swipe-card-stage .post-slide--steps,
+  .swipe-card-stage .post-slide--results,
+  .swipe-card-stage .post-slide--equation,
+  .swipe-card-stage .post-slide--catch,
+  .swipe-card-stage .post-slide--outro,
+  .swipe-card-stage .post-slide--outro-v2 {
+    padding: 60px 22px 84px;
+  }
+
+  .swipe-caption {
+    bottom: 70px;
+  }
+
+  .swipe-actions {
+    position: relative;
+    margin-top: -62px;
+    z-index: 25;
+    gap: 14px;
+    padding: 6px 16px 12px;
+    pointer-events: none;
+  }
+
+  .swipe-actions > button {
+    pointer-events: auto;
+  }
+
+  .swipe-action {
+    width: 46px;
+    height: 46px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+  }
+
+  .swipe-action--must {
+    width: 42px;
+    height: 42px;
+  }
+
+  .swipe-action--ghost,
+  .swipe-action--spacer {
+    width: 36px;
+    height: 36px;
+  }
+
+  .swipe-hint {
+    position: absolute;
+    left: 20px;
+    right: 20px;
+    top: 58px;
+    z-index: 28;
+    background: rgba(20, 22, 28, 0.86);
+    color: #f4f5f8;
+    border-color: rgba(255, 255, 255, 0.16);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    border-radius: 12px;
+  }
+
+  .swipe-hint button {
+    color: #f4f5f8;
+  }
+
+  /* Native-feeling Bottom Sheet for Go Deeper Drawer on Mobile */
+  .deeper-backdrop {
+    align-items: flex-end;
+    justify-content: center;
+    z-index: 60;
+  }
+
+  .deeper-drawer {
+    position: relative;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    max-height: 86dvh;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 -12px 36px rgba(0, 0, 0, 0.28);
+  }
+
+  .deeper-drawer::before {
+    content: '';
+    display: block;
+    width: 38px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--border-strong);
+    margin: 9px auto 2px;
+    flex-shrink: 0;
+  }
+
+  /* First-time mobile feed style chooser */
+  .view-onboarding-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    background: rgba(10, 11, 14, 0.56);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+
+  .view-onboarding-sheet {
+    width: 100%;
+    background: var(--surface);
+    color: var(--ink);
+    border-top: 1px solid var(--border);
+    border-radius: 22px 22px 0 0;
+    padding: 10px 16px calc(22px + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -14px 40px rgba(0, 0, 0, 0.28);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .view-onboarding-grab {
+    width: 38px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--border-strong);
+    margin: 0 auto;
+  }
+
+  .view-onboarding-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .view-onboarding-head h2 {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+
+  .view-onboarding-head p {
+    margin: 4px 0 0;
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--ink-muted);
+  }
+
+  .view-onboarding-options {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .view-onboarding-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 13px 14px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--canvas);
+    color: var(--ink);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color var(--duration-fast) var(--ease-out),
+      background var(--duration-fast) var(--ease-out);
+  }
+
+  .view-onboarding-card:active {
+    background: var(--surface-subtle);
+  }
+
+  .view-onboarding-card--featured {
+    border-color: var(--accent-border);
+    background: var(--accent-soft);
+  }
+
+  .view-onboarding-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--accent);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .view-onboarding-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .view-onboarding-copy strong {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 15px;
+    font-weight: 650;
+    color: var(--ink);
+  }
+
+  .view-onboarding-tag {
+    font-family: var(--font-sans);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+
+  .view-onboarding-copy small {
+    font-size: 12.5px;
+    line-height: 1.35;
+    color: var(--ink-secondary);
+  }
+}
+
+

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Quanta Feed</string>
+    <string name="offline_title">You\'re offline</string>
+    <string name="offline_message">Couldn\'t reach papers.quantafeed.com. Check your connection and try again.</string>
+    <string name="offline_retry">Try again</string>
+    <string name="press_back_again">Press back again to exit</string>
+    <string name="share_chooser_title">Share paper</string>
+    <string name="saved_file_toast">Saved %1$s to Downloads</string>
+    <string name="save_file_failed">Couldn\'t save %1$s</string>
+</resources>

@@ -12,3 +12,12 @@ dist/
 .impeccable/questions/
 .impeccable/config.local.json
 .gemini/
+
+# Android Gradle build outputs & local keystores
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/**/*.jks
+android/**/*.keystore
+

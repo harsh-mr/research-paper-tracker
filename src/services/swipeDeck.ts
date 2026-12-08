@@ -20,7 +20,7 @@ export interface SwipeDecision {
   at: number;
 }
 
-export type FeedViewMode = 'scroll' | 'swipe';
+export type FeedViewMode = 'scroll' | 'swipe' | 'snap';
 
 const VIEW_MODE_KEY = 'offprint.feed.view.v1';
 const PASSED_KEY = 'offprint.swipe.passed.v1';
@@ -140,9 +140,15 @@ function safeStorage(): Storage | null {
   }
 }
 
-export function loadFeedViewMode(): FeedViewMode {
+export function hasSavedFeedViewMode(): boolean {
   const raw = safeStorage()?.getItem(VIEW_MODE_KEY);
-  return raw === 'swipe' ? 'swipe' : 'scroll';
+  return raw === 'swipe' || raw === 'snap' || raw === 'scroll';
+}
+
+export function loadFeedViewMode(defaultMode: FeedViewMode = 'scroll'): FeedViewMode {
+  const raw = safeStorage()?.getItem(VIEW_MODE_KEY);
+  if (raw === 'swipe' || raw === 'snap' || raw === 'scroll') return raw;
+  return defaultMode;
 }
 
 export function saveFeedViewMode(mode: FeedViewMode): void {

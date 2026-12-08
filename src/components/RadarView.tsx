@@ -87,6 +87,9 @@ export function RadarView({
   const [previewEntry, setPreviewEntry] = useState<RadarEntry | null>(null);
   const [saveStatus, setSaveStatus] = useState<ReadingStatus>('to_read');
   const [saveCollectionId, setSaveCollectionId] = useState<string>('');
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+
+  const radarSecondaryFilterCount = (onlyNew ? 1 : 0) + (showDismissed ? 1 : 0);
 
   const watchMap = useMemo(() => new Map(watches.map((w) => [w.id, w])), [watches]);
 
@@ -251,30 +254,47 @@ export function RadarView({
     <div style={{ display: 'flex', height: '100%', minHeight: 0 }}>
       <div className="main-scroll">
         <div className="filter-strip">
-          <div className="filter-pills" role="group" aria-label="Filter by Radar Watch">
+          <div className="filter-strip-primary">
+            <div className="filter-pills" role="group" aria-label="Filter by Radar Watch">
+              <button
+                type="button"
+                className={`filter-pill ${selectedWatchId === 'all' ? 'active' : ''}`}
+                onClick={() => setSelectedWatchId('all')}
+              >
+                <span>All Watches</span>
+                <span className="mono">{entries.filter((e) => !dismissedSet.has(e.arxivId)).length}</span>
+              </button>
+              {watches.map((w) => (
+                <button
+                  key={w.id}
+                  type="button"
+                  className={`filter-pill ${selectedWatchId === w.id ? 'active' : ''}`}
+                  onClick={() => setSelectedWatchId(w.id)}
+                >
+                  <span className="watch-dot" style={{ backgroundColor: w.color }} />
+                  <span>{w.name}</span>
+                  <span className="mono">{watchCounts.get(w.id) ?? 0}</span>
+                </button>
+              ))}
+            </div>
+
             <button
               type="button"
-              className={`filter-pill ${selectedWatchId === 'all' ? 'active' : ''}`}
-              onClick={() => setSelectedWatchId('all')}
+              className={`mobile-filter-toggle ${
+                mobileFiltersOpen || radarSecondaryFilterCount > 0 ? 'active' : ''
+              }`}
+              aria-expanded={mobileFiltersOpen}
+              onClick={() => setMobileFiltersOpen((v) => !v)}
             >
-              <span>All Watches</span>
-              <span className="mono">{entries.filter((e) => !dismissedSet.has(e.arxivId)).length}</span>
+              <SlidersHorizontal size={14} />
+              <span>Filters</span>
+              {radarSecondaryFilterCount > 0 && (
+                <span className="mobile-filter-count">{radarSecondaryFilterCount}</span>
+              )}
             </button>
-            {watches.map((w) => (
-              <button
-                key={w.id}
-                type="button"
-                className={`filter-pill ${selectedWatchId === w.id ? 'active' : ''}`}
-                onClick={() => setSelectedWatchId(w.id)}
-              >
-                <span className="watch-dot" style={{ backgroundColor: w.color }} />
-                <span>{w.name}</span>
-                <span className="mono">{watchCounts.get(w.id) ?? 0}</span>
-              </button>
-            ))}
           </div>
 
-          <div className="filter-controls">
+          <div className={`filter-controls ${mobileFiltersOpen ? 'mobile-open' : ''}`}>
             <button
               type="button"
               className={`filter-pill ${onlyNew ? 'active' : ''}`}

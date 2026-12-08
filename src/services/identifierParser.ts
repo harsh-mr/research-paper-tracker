@@ -72,8 +72,14 @@ export function parseIdentifier(rawInput: string): ParsedIdentifier {
       }
 
       // arxiv.org / export.arxiv.org / alphaXiv / huggingface papers URLs
-      if (host === 'arxiv.org' || host === 'www.arxiv.org' || host === 'export.arxiv.org') {
-        const pathMatch = u.pathname.match(/^\/(?:abs|pdf|html|e-print)\/(.+?)(?:\.pdf)?\/?$/i);
+      if (
+        host === 'arxiv.org' ||
+        host === 'www.arxiv.org' ||
+        host === 'export.arxiv.org' ||
+        host === 'alphaxiv.org' ||
+        host === 'www.alphaxiv.org'
+      ) {
+        const pathMatch = u.pathname.match(/^\/(?:abs|pdf|html|e-print|overview)\/(.+?)(?:\.pdf)?\/?$/i);
         if (pathMatch?.[1]) {
           const candidate = pathMatch[1];
           if (NEW_ARXIV_RE.test(candidate) || OLD_ARXIV_RE.test(candidate)) {

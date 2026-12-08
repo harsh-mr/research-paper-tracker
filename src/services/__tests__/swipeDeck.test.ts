@@ -6,6 +6,7 @@ import {
   SWIPE_BATCH_SIZE,
   SWIPE_IGNORE_TARGET_SELECTOR,
   buildSwipeDeck,
+  hasSavedFeedViewMode,
   loadFeedViewMode,
   loadPassedIds,
   loadSwipeHintSeen,
@@ -120,10 +121,15 @@ describe('swipe persistence', () => {
     window.localStorage.clear();
   });
 
-  it('round-trips the feed layout choice and defaults to scroll', () => {
+  it('round-trips the feed layout choice and supports a caller default', () => {
+    expect(hasSavedFeedViewMode()).toBe(false);
     expect(loadFeedViewMode()).toBe('scroll');
+    expect(loadFeedViewMode('snap')).toBe('snap');
+    saveFeedViewMode('snap');
+    expect(hasSavedFeedViewMode()).toBe(true);
+    expect(loadFeedViewMode()).toBe('snap');
     saveFeedViewMode('swipe');
-    expect(loadFeedViewMode()).toBe('swipe');
+    expect(loadFeedViewMode('snap')).toBe('swipe');
   });
 
   it('expires passed ids after three weeks and ignores junk', () => {

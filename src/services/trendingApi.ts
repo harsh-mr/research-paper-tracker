@@ -216,15 +216,35 @@ export function mergeCuratedDecks(
     deckByLowerId.set((deck.arxivId || key).trim().toLowerCase(), deck);
   }
 
-  return items.map((item) => {
-    const match = deckByLowerId.get(item.arxivId.trim().toLowerCase());
+  const matchedIds = new Set<string>();
+  const merged = items.map((item) => {
+    const lowerId = item.arxivId.trim().toLowerCase();
+    const match = deckByLowerId.get(lowerId);
     if (!match) return item;
+    matchedIds.add(lowerId);
     return {
       ...item,
       topic: VALID_TOPICS.has(match.topic) ? match.topic : item.topic,
       deck: match,
     };
   });
+
+  // When Hugging Face Daily Papers rotates before today's curation runs, keep recent
+  // authored visual decks visible alongside the new papers so the visual feed never goes text-only.
+  if (matchedIds.size < 6 && deckByLowerId.size > matchedIds.size) {
+    const unmatchedDecks: Record<string, PaperDeck> = {};
+    for (const [lowerId, deck] of deckByLowerId.entries()) {
+      if (!matchedIds.has(lowerId)) {
+        unmatchedDecks[deck.arxivId || lowerId] = deck;
+      }
+    }
+    const extraCurated = buildFallbackTrendingFromDecks(unmatchedDecks);
+    if (extraCurated.length > 0) {
+      return [...extraCurated, ...merged];
+    }
+  }
+
+  return merged;
 }
 
 const TRENDING_CACHE_KEY = 'offprint_trending_cache_v1';
@@ -274,7 +294,7 @@ export function buildFallbackTrendingFromDecks(
 
     items.push({
       arxivId,
-      title: cover?.heading || `arXiv:${arxivId}`,
+      title: deck.paperTitle?.trim() || cover?.heading || `arXiv:${arxivId}`,
       abstract: deck.gist,
       aiKeywords: Array.from(
         new Set(

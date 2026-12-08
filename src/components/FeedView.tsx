@@ -6,6 +6,7 @@ import {
   Bookmark,
   BookmarkCheck,
   BookmarkPlus,
+  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -14,6 +15,8 @@ import {
   ExternalLink,
   FileText,
   Flame,
+  GalleryVerticalEnd,
+  Info,
   Layers,
   Layers2,
   Radar,
@@ -65,6 +68,7 @@ import {
   SWIPE_RERANK_EVERY,
   SWIPE_RERANK_NOTICE_MIN_LEFT,
   buildSwipeDeck,
+  hasSavedFeedViewMode,
   loadFeedViewMode,
   loadPassedIds,
   loadSwipeHintSeen,
@@ -236,8 +240,34 @@ export function FeedView({
     setBrokenImages((prev) => (prev.has(url) ? prev : new Set(prev).add(url)));
   }, []);
 
-  // Scroll (feed) vs Swipe (triage stack) layout over the same ranked list
-  const [viewMode, setViewMode] = useState<FeedViewMode>(() => loadFeedViewMode());
+  // Mobile viewport detection: default mobile to Inshorts ('snap'), desktop to 'scroll'
+  const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(max-width: 767px)').matches
+      : false,
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(max-width: 767px)');
+    const onChange = (ev: MediaQueryListEvent) => setIsMobileViewport(ev.matches);
+    setIsMobileViewport(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  // Inshorts (tall snap) vs Scroll vs Swipe (triage stack) layout over the same ranked list
+  const [viewMode, setViewMode] = useState<FeedViewMode>(() => {
+    const mobile =
+      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('(max-width: 767px)').matches
+        : false;
+    return loadFeedViewMode(mobile ? 'snap' : 'scroll');
+  });
+  const [viewMenuOpen, setViewMenuOpen] = useState<boolean>(false);
+  const [showViewOnboarding, setShowViewOnboarding] = useState<boolean>(
+    () => !hasSavedFeedViewMode(),
+  );
+  const [mobileModesHidden, setMobileModesHidden] = useState<boolean>(false);
   const [passedIds, setPassedIds] = useState<Record<string, number>>(() => loadPassedIds());
   const [swipeDecisions, setSwipeDecisions] = useState<SwipeDecision[]>([]);
   const [restoredCard, setRestoredCard] = useState<{
@@ -261,6 +291,9 @@ export function FeedView({
   const cardRefs = useRef<Map<string, HTMLElement>>(new Map());
   const carouselRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const tuneContainerRef = useRef<HTMLDivElement | null>(null);
+  const viewMenuRef = useRef<HTMLDivElement | null>(null);
+  const inshortsScrollerRef = useRef<HTMLDivElement | null>(null);
+  const lastMobileScrollTopRef = useRef<number>(0);
   const activeSlideRef = useRef<Record<string, number>>({});
   activeSlideRef.current = activeSlideById;
   const keyboardScrollUntilRef = useRef<number>(0);
@@ -325,6 +358,33 @@ export function FeedView({
       window.removeEventListener('keydown', onEsc);
     };
   }, [tuneOpen]);
+
+  useEffect(() => {
+    if (!viewMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (
+        viewMenuRef.current &&
+        !viewMenuRef.current.contains(e.target as Node)
+      ) {
+        setViewMenuOpen(false);
+      }
+    };
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setViewMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onEsc);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onEsc);
+    };
+  }, [viewMenuOpen]);
+
+  useEffect(() => {
+    const reveal = () => setMobileModesHidden(false);
+    window.addEventListener('quanta:reveal-modes', reveal);
+    return () => window.removeEventListener('quanta:reveal-modes', reveal);
+  }, []);
 
   const savedPaperByArxiv = useMemo(() => {
     const map = new Map<string, Paper>();
@@ -591,10 +651,9 @@ export function FeedView({
     focusedArxivId,
   ]);
 
-  // Coming back to Scroll after swiping: what you just triaged moves to the end, so the
-  // top of the feed shows new picks that reflect those swipes.
+  // Coming back to Scroll or Inshorts after swiping: what you just triaged moves to the end.
   const triagedKey =
-    viewMode === 'scroll' && !keepTriagedInPlace && !focusedArxivId
+    viewMode !== 'swipe' && !keepTriagedInPlace && !focusedArxivId
       ? swipeDecisions.map((d) => d.arxivId).join(',')
       : '';
   const visibleItems = useMemo(() => {
@@ -615,8 +674,53 @@ export function FeedView({
     );
   }, [visibleItems.length]);
 
-  // A shared #feed/<id> link always opens as a normal post.
-  const effectiveViewMode: FeedViewMode = focusedArxivId ? 'scroll' : viewMode;
+  // A shared #feed/<id> link always opens as a normal post; desktop stays Scroll | Swipe.
+  const effectiveViewMode: FeedViewMode = focusedArxivId
+    ? 'scroll'
+    : !isMobileViewport && viewMode === 'snap'
+      ? 'scroll'
+      : viewMode;
+
+  // Auto-hide the mobile mode switcher on downward scroll (X / Substack style)
+  useEffect(() => {
+    setMobileModesHidden(false);
+    lastMobileScrollTopRef.current = 0;
+  }, [effectiveViewMode, feedMode, activeTrack, isMobileViewport]);
+
+  useEffect(() => {
+    if (tuneOpen || viewMenuOpen) {
+      setMobileModesHidden(false);
+    }
+  }, [tuneOpen, viewMenuOpen]);
+
+  useEffect(() => {
+    if (!isMobileViewport || effectiveViewMode === 'swipe') return;
+
+    const handleScrollPosition = (top: number) => {
+      if (tuneOpen || viewMenuOpen) return;
+      const delta = top - lastMobileScrollTopRef.current;
+      if (top <= 18) {
+        setMobileModesHidden(false);
+      } else if (delta > 10 && top > 44) {
+        setMobileModesHidden(true);
+      } else if (delta < -10) {
+        setMobileModesHidden(false);
+      }
+      lastMobileScrollTopRef.current = top;
+    };
+
+    if (effectiveViewMode === 'snap') {
+      const scroller = inshortsScrollerRef.current;
+      if (!scroller) return;
+      const onScroll = () => handleScrollPosition(scroller.scrollTop);
+      scroller.addEventListener('scroll', onScroll, { passive: true });
+      return () => scroller.removeEventListener('scroll', onScroll);
+    }
+
+    const onWindowScroll = () => handleScrollPosition(window.scrollY || 0);
+    window.addEventListener('scroll', onWindowScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onWindowScroll);
+  }, [isMobileViewport, effectiveViewMode, tuneOpen, viewMenuOpen]);
 
   const itemByIdRef = useRef(itemById);
   itemByIdRef.current = itemById;
@@ -873,13 +977,30 @@ export function FeedView({
       setKeepTriagedInPlace(false);
       // The topic row is hidden while swiping, so never leave a filter applied out of sight.
       if (mode === 'swipe') setActiveTrack('All');
-      if (mode === 'scroll' && swipeDecisions.length > 0) {
+      setViewMenuOpen(false);
+      setShowViewOnboarding(false);
+      setMobileModesHidden(false);
+      if (mode !== 'swipe' && swipeDecisions.length > 0) {
         // Land on a feed that already reflects this session's swipes.
         refreshForYouSnapshot();
       }
     },
     [swipeDecisions.length, refreshForYouSnapshot],
   );
+
+  const dismissViewOnboarding = useCallback(() => {
+    saveFeedViewMode(effectiveViewMode);
+    setShowViewOnboarding(false);
+  }, [effectiveViewMode]);
+
+  useEffect(() => {
+    if (!showViewOnboarding) return;
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') dismissViewOnboarding();
+    };
+    window.addEventListener('keydown', onEsc);
+    return () => window.removeEventListener('keydown', onEsc);
+  }, [showViewOnboarding, dismissViewOnboarding]);
 
   // Curated SOTA Head-to-Head matchups sorted by combined signal score
   const smartMatchups = useMemo(() => {
@@ -993,6 +1114,21 @@ export function FeedView({
   const handleSharePaper = async (item: TrendingPaper) => {
     interactedSessionRef.current.add(item.arxivId);
     const shareUrl = `${window.location.origin}${window.location.pathname}#feed/${encodeURIComponent(item.arxivId)}`;
+    const shareTitle = stripLatex(item.title);
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: shareTitle,
+          text: `${shareTitle} (arXiv:${item.arxivId})`,
+          url: shareUrl,
+        });
+        return;
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          return;
+        }
+      }
+    }
     try {
       await navigator.clipboard.writeText(shareUrl);
       onNotify(`Copied feed link for arXiv:${item.arxivId}`);
@@ -1181,10 +1317,29 @@ export function FeedView({
       ? lightboxVisuals[lightboxState.visualIndex]
       : null;
 
+  const currentViewLabel =
+    effectiveViewMode === 'snap'
+      ? 'Cards'
+      : effectiveViewMode === 'swipe'
+        ? 'Triage'
+        : 'Scroll';
+
   return (
-    <div className="feed-shell">
-      {/* Mode Underline Tabs & Colored-Dot Topic Pills */}
-      <div className="feed-controls-bar">
+    <div
+      className={`feed-shell ${
+        effectiveViewMode === 'snap'
+          ? 'feed-shell--snap'
+          : effectiveViewMode === 'swipe'
+            ? 'feed-shell--swipe'
+            : ''
+      }`}
+    >
+      {/* Mode Underline Tabs & Colored-Dot Topic Pills (auto-hides on mobile downward scroll) */}
+      <div
+        className={`feed-controls-bar ${
+          mobileModesHidden ? 'feed-controls-bar--mobile-hidden' : ''
+        }`}
+      >
         <div className="feed-controls-inner">
           <div className="feed-modes-row">
             <div className="feed-mode-tabs" role="tablist" aria-label="Feed mode">
@@ -1226,7 +1381,8 @@ export function FeedView({
                 className={`feed-mode-tab ${feedMode === 'code' ? 'active' : ''}`}
                 onClick={() => setFeedMode('code')}
               >
-                With code
+                <span className="feed-mode-code-full">With code</span>
+                <span className="feed-mode-code-short">Code</span>
               </button>
             </div>
 
@@ -1236,8 +1392,8 @@ export function FeedView({
                   <button
                     id="feed-view-scroll"
                     type="button"
-                    className={`feed-view-toggle-btn ${viewMode === 'scroll' ? 'active' : ''}`}
-                    aria-pressed={viewMode === 'scroll'}
+                    className={`feed-view-toggle-btn ${effectiveViewMode === 'scroll' ? 'active' : ''}`}
+                    aria-pressed={effectiveViewMode === 'scroll'}
                     onClick={() => changeViewMode('scroll')}
                     title="Scroll the feed"
                   >
@@ -1247,8 +1403,8 @@ export function FeedView({
                   <button
                     id="feed-view-swipe"
                     type="button"
-                    className={`feed-view-toggle-btn ${viewMode === 'swipe' ? 'active' : ''}`}
-                    aria-pressed={viewMode === 'swipe'}
+                    className={`feed-view-toggle-btn ${effectiveViewMode === 'swipe' ? 'active' : ''}`}
+                    aria-pressed={effectiveViewMode === 'swipe'}
                     onClick={() => changeViewMode('swipe')}
                     title="Swipe to triage: right saves, left passes"
                   >
@@ -1258,17 +1414,76 @@ export function FeedView({
                 </div>
               )}
               {!focusedArxivId && (
-                <button
-                  id="feed-view-switch"
-                  type="button"
-                  className="feed-view-switch"
-                  onClick={() => changeViewMode(viewMode === 'swipe' ? 'scroll' : 'swipe')}
-                  aria-label={viewMode === 'swipe' ? 'Switch to scroll' : 'Switch to swipe'}
-                  title={viewMode === 'swipe' ? 'Scroll the feed' : 'Swipe to triage'}
-                >
-                  {viewMode === 'swipe' ? <Rows3 size={15} /> : <Layers2 size={15} />}
-                  <span>{viewMode === 'swipe' ? 'Scroll' : 'Swipe'}</span>
-                </button>
+                <div className="feed-view-menu-anchor" ref={viewMenuRef}>
+                  <button
+                    id="feed-view-switch"
+                    type="button"
+                    className={`feed-view-switch ${viewMenuOpen ? 'active' : ''}`}
+                    onClick={() => setViewMenuOpen((v) => !v)}
+                    aria-haspopup="menu"
+                    aria-expanded={viewMenuOpen}
+                    aria-label={`Feed view: ${currentViewLabel}. Change layout`}
+                  >
+                    {effectiveViewMode === 'snap' ? (
+                      <GalleryVerticalEnd size={14} />
+                    ) : effectiveViewMode === 'swipe' ? (
+                      <Layers2 size={14} />
+                    ) : (
+                      <Rows3 size={14} />
+                    )}
+                    <span>{currentViewLabel}</span>
+                    <ChevronDown size={12} />
+                  </button>
+
+                  {viewMenuOpen && (
+                    <div className="feed-view-menu" role="menu" aria-label="Choose mobile feed layout">
+                      <button
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={effectiveViewMode === 'snap'}
+                        className={`feed-view-menu-item ${effectiveViewMode === 'snap' ? 'active' : ''}`}
+                        onClick={() => changeViewMode('snap')}
+                      >
+                        <GalleryVerticalEnd size={15} />
+                        <span className="feed-view-menu-text">
+                          <strong>Cards</strong>
+                          <small>Full-screen snap cards</small>
+                        </span>
+                        {effectiveViewMode === 'snap' && <Check size={14} className="feed-view-menu-check" />}
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={effectiveViewMode === 'scroll'}
+                        className={`feed-view-menu-item ${effectiveViewMode === 'scroll' ? 'active' : ''}`}
+                        onClick={() => changeViewMode('scroll')}
+                      >
+                        <Rows3 size={15} />
+                        <span className="feed-view-menu-text">
+                          <strong>Scroll</strong>
+                          <small>Continuous paper feed</small>
+                        </span>
+                        {effectiveViewMode === 'scroll' && <Check size={14} className="feed-view-menu-check" />}
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={effectiveViewMode === 'swipe'}
+                        className={`feed-view-menu-item ${effectiveViewMode === 'swipe' ? 'active' : ''}`}
+                        onClick={() => changeViewMode('swipe')}
+                      >
+                        <Layers2 size={15} />
+                        <span className="feed-view-menu-text">
+                          <strong>Triage</strong>
+                          <small>Drag right to save, left to pass</small>
+                        </span>
+                        {effectiveViewMode === 'swipe' && <Check size={14} className="feed-view-menu-check" />}
+                      </button>
+                    </div>
+                  )}
+                </div>
               )}
 
               <div className="feed-tune-anchor" ref={tuneContainerRef}>
@@ -1276,12 +1491,14 @@ export function FeedView({
                   id="btn-feed-tune"
                   type="button"
                   className={`feed-tune-btn ${
-                    tuneOpen || tasteProfile.preset !== 'balanced' ? 'active' : ''
+                    tuneOpen || tasteProfile.preset !== 'balanced' || activeTrack !== 'All'
+                      ? 'active'
+                      : ''
                   }`}
                   aria-expanded={tuneOpen}
                   aria-haspopup="dialog"
                   onClick={() => setTuneOpen((v) => !v)}
-                  title="Tune your For You ranking"
+                  title="Filter & tune feed"
                 >
                   <SlidersHorizontal size={13} />
                   <span>Tune</span>
@@ -1290,15 +1507,49 @@ export function FeedView({
                       {tasteProfile.preset === 'builder' ? 'Builder' : 'Radar'}
                     </span>
                   )}
+                  {(activeTrack !== 'All' || tasteProfile.preset !== 'balanced') && (
+                    <span className="feed-tune-dot" aria-hidden="true" />
+                  )}
                 </button>
 
                 {tuneOpen && (
                   <div
                     className="tune-popover"
                     role="dialog"
-                    aria-label="Tune For You feed"
+                    aria-label="Filter and tune feed"
                     onClick={(e) => e.stopPropagation()}
                   >
+                    {effectiveViewMode !== 'swipe' && (
+                      <div className="tune-topics-mobile">
+                        <span className="tune-section-label">Topics</span>
+                        <div className="tune-topic-chips" role="tablist" aria-label="Topics">
+                          {visibleTracks.map((track) => {
+                            const isAll = track === 'All';
+                            const slug = isAll ? undefined : getTopicSlug(track);
+                            return (
+                              <button
+                                key={track}
+                                type="button"
+                                role="tab"
+                                aria-selected={activeTrack === track}
+                                data-topic={slug}
+                                className={`topic-filter-pill ${
+                                  isAll ? 'topic-filter-pill--all' : ''
+                                } ${activeTrack === track ? 'active' : ''}`}
+                                onClick={() => {
+                                  setActiveTrack(track);
+                                  setTuneOpen(false);
+                                }}
+                              >
+                                {!isAll && <span className="topic-dot" aria-hidden="true" />}
+                                <span>{isAll ? 'All' : track}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
                     <div className="tune-popover-head">
                       <span className="tune-popover-title">Tune For You</span>
                       <span className="tune-popover-meta">On-device · Private</span>
@@ -1348,6 +1599,18 @@ export function FeedView({
                     </div>
 
                     <div className="tune-popover-footer">
+                      <button
+                        type="button"
+                        className="tune-link-btn tune-refresh-mobile"
+                        disabled={loading}
+                        onClick={() => {
+                          handleRefreshClick();
+                          setTuneOpen(false);
+                        }}
+                      >
+                        <RefreshCw size={12} className={loading ? 'spin-icon' : undefined} />
+                        <span>{loading ? 'Refreshing…' : 'Refresh feed'}</span>
+                      </button>
                       {tasteProfile.mutedArxivIds.length > 0 && (
                         <button
                           type="button"
@@ -1386,6 +1649,22 @@ export function FeedView({
               </button>
             </div>
           </div>
+
+          {effectiveViewMode !== 'swipe' && activeTrack !== 'All' && (
+            <div className="mobile-active-topic-row">
+              <button
+                type="button"
+                className="topic-filter-pill active"
+                data-topic={getTopicSlug(activeTrack)}
+                onClick={() => setActiveTrack('All')}
+                aria-label={`Clear ${activeTrack} topic filter`}
+              >
+                <span className="topic-dot" aria-hidden="true" />
+                <span>{activeTrack}</span>
+                <X size={12} />
+              </button>
+            </div>
+          )}
 
           {/* Swipe mode is one card at a time: no topic filter row. */}
           {effectiveViewMode !== 'swipe' && (
@@ -1502,7 +1781,7 @@ export function FeedView({
               onOpenLink={fireSignal}
               onBrokenImage={markImageBroken}
               onSwitchToScroll={() => {
-                changeViewMode('scroll');
+                changeViewMode(isMobileViewport ? 'snap' : 'scroll');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
               onReviewPassed={handleReviewPassed}
@@ -1512,6 +1791,491 @@ export function FeedView({
             />
             </Suspense>
           )}
+
+          {effectiveViewMode === 'snap' && loading && items.length === 0 && (
+            <div className="inshorts-scroller" aria-busy="true">
+              <div className="inshorts-card inshorts-card--skeleton">
+                <div className="skel skel-meta" />
+                <div className="skel skel-plate" style={{ flex: 1 }} />
+              </div>
+            </div>
+          )}
+
+          {effectiveViewMode === 'snap' && !loading && visibleItems.length === 0 && (
+            <div className="empty-state" style={{ margin: '24px 14px' }}>
+              <Flame size={28} />
+              <h3>No matching briefings</h3>
+              <p>
+                {searchQuery.trim()
+                  ? `Nothing matched "${searchQuery.trim()}" in the current topic.`
+                  : 'Try switching back to All topics or For you mode.'}
+              </p>
+              <div style={{ display: 'flex', gap: 8 }}>
+                {searchQuery.trim() && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => onSearchChange('')}
+                  >
+                    Clear search
+                  </button>
+                )}
+                {activeTrack !== 'All' && (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => setActiveTrack('All')}
+                  >
+                    Show all topics
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {effectiveViewMode === 'snap' && visibleItems.length > 0 && (() => {
+            const curatedSnapItems = visibleItems.filter(
+              (it) => Boolean(it.deck && it.deck.slides.length > 0),
+            );
+            const uncuratedSnapItems = visibleItems.filter(
+              (it) => !(it.deck && it.deck.slides.length > 0),
+            );
+            const snapCards = curatedSnapItems.length > 0 ? curatedSnapItems : visibleItems;
+            const trailingAlsoTrending = curatedSnapItems.length > 0 ? uncuratedSnapItems : [];
+
+            return (
+              <div
+                ref={inshortsScrollerRef}
+                className="inshorts-scroller"
+                aria-label="Cards vertical paper feed"
+              >
+                {snapCards.map((item, idx) => {
+                  const briefing = briefingsById.get(item.arxivId) ?? extractPaperBriefing(item);
+                  const savedPaper = savedPaperByArxiv.get(item.arxivId.toLowerCase()) ?? null;
+                  const isSaved = Boolean(savedPaper) || savedArxivSet.has(item.arxivId.toLowerCase());
+                  const isLiked = likedSet.has(item.arxivId.toLowerCase());
+                  const canonicalId = normalizeCanonicalArxivId(item.arxivId);
+                  const community = canonicalId ? communityCounts[canonicalId] : undefined;
+                  const quantaFeedUpvotes = community?.upvotes ?? 0;
+                  const displayUpvotes = item.upvotes + (quantaFeedUpvotes > 0 ? quantaFeedUpvotes : isLiked ? 1 : 0);
+                  const creator = item.orgName || item.authors[0] || 'arXiv Preprint';
+                  const topicSlug = getTopicSlug(item.topic);
+                  const reason = reasonById.get(item.arxivId);
+                  const displayTitle = stripLatex(item.title);
+                  const showAvatarImage = Boolean(
+                    item.orgAvatar &&
+                      !item.orgAvatar.includes('gravatar.com') &&
+                      !brokenImages.has(item.orgAvatar),
+                  );
+                  const safeVisuals = briefing.visuals.filter(
+                    (v) => v.mediaKind === 'video' || !brokenImages.has(v.mediaUrl),
+                  );
+                  const slides =
+                    slidesById.get(item.arxivId) ??
+                    buildCarouselSlides({ ...briefing, visuals: safeVisuals });
+                  const activeSlide = Math.min(
+                    activeSlideById[item.arxivId] ?? 0,
+                    Math.max(0, slides.length - 1),
+                  );
+                  const computedReadTime = computeReadTime(slides.length);
+                  const palette = getDeckPalette(item.topic, item.arxivId);
+                  const deckStyle = {
+                    '--deck-deep': palette.deep,
+                    '--deck-deep-soft': palette.deepSoft,
+                    '--deck-paper': palette.paper,
+                    '--deck-paper-alt': palette.paperAlt,
+                    '--deck-ink': palette.ink,
+                    '--deck-ink-soft': palette.inkSoft,
+                    '--deck-glow': palette.glow,
+                    '--deck-mark': palette.mark,
+                    '--deck-hairline': palette.hairline,
+                  } as CSSProperties;
+                  const activeSlideObj = slides[activeSlide];
+                  const isDarkActiveSlide =
+                    activeSlideObj?.kind === 'cover' ||
+                    activeSlideObj?.kind === 'equation' ||
+                    (activeSlideObj?.kind === 'outro' && Boolean(activeSlideObj.points?.length)) ||
+                    (activeSlideObj?.kind === 'visual' && activeSlideObj.mediaKind === 'video');
+                  const authorLine =
+                    item.authors.length > 0
+                      ? `${item.authors[0]}${item.authors.length > 1 ? ' et al.' : ''}`
+                      : creator;
+                  const isCompared = compareIds.includes(item.arxivId);
+
+                  return (
+                    <article
+                      key={item.arxivId}
+                      data-arxiv-id={item.arxivId}
+                      data-topic={topicSlug}
+                      style={deckStyle}
+                      ref={(el) => {
+                        if (el) cardRefs.current.set(item.arxivId, el);
+                        else cardRefs.current.delete(item.arxivId);
+                      }}
+                      className="inshorts-card"
+                      onClick={() => setFocusedIndex(idx)}
+                    >
+                      <div
+                        className={`post-stage inshorts-stage ${
+                          isDarkActiveSlide ? 'post-stage--dark' : 'post-stage--light'
+                        }`}
+                        onClick={(e) => {
+                          if (slides.length <= 1) return;
+                          const target = e.target as HTMLElement | null;
+                          if (
+                            target?.closest(
+                              'button, a, video[controls], .inshorts-rail, .post-video-mute, [data-no-drag]',
+                            )
+                          ) {
+                            return;
+                          }
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          const relX = (e.clientX - rect.left) / Math.max(1, rect.width);
+                          if (relX < 0.28 && activeSlide > 0) {
+                            scrollToCardSlide(item.arxivId, activeSlide - 1);
+                          } else if (relX > 0.34 && relX < 0.84 && activeSlide < slides.length - 1) {
+                            scrollToCardSlide(item.arxivId, activeSlide + 1);
+                          }
+                        }}
+                      >
+                        {slides.length > 1 && (
+                          <div className="post-progress-bar" aria-hidden="true">
+                            {slides.map((_, sIdx) => (
+                              <span
+                                key={sIdx}
+                                className={`post-progress-seg ${
+                                  sIdx < activeSlide
+                                    ? 'is-done'
+                                    : sIdx === activeSlide
+                                      ? 'is-active'
+                                      : ''
+                                }`}
+                              />
+                            ))}
+                          </div>
+                        )}
+
+                        {slides.length > 1 && (
+                          <span className="post-slide-counter" aria-live="polite">
+                            {activeSlide + 1} / {slides.length}
+                          </span>
+                        )}
+
+                        <div
+                          ref={(el) => {
+                            if (el) carouselRefs.current.set(item.arxivId, el);
+                            else carouselRefs.current.delete(item.arxivId);
+                          }}
+                          className="post-carousel-track"
+                          onScroll={(e) => {
+                            if (Date.now() < (programmaticScrollUntilRef.current[item.arxivId] ?? 0)) {
+                              return;
+                            }
+                            const track = e.currentTarget;
+                            const width = track.clientWidth;
+                            if (!width) return;
+                            const nextIdx = Math.round(track.scrollLeft / width);
+                            if (activeSlideRef.current[item.arxivId] !== nextIdx) {
+                              setActiveSlideById((prev) => ({
+                                ...prev,
+                                [item.arxivId]: nextIdx,
+                              }));
+                              checkSlideSignals(item, nextIdx, slides);
+                            }
+                          }}
+                        >
+                          {slides.map((slide, sIdx) => (
+                            <PaperSlide
+                              key={sIdx}
+                              slide={slide}
+                              briefing={briefing}
+                              isActive={activeSlide === sIdx}
+                              hasNext={slides.length > 1}
+                              coverCtaLabel="Tap →"
+                              arxivId={item.arxivId}
+                              displayTitle={displayTitle}
+                              authorLine={authorLine}
+                              slideCount={slides.length}
+                              readTime={computedReadTime}
+                              coverMotif={palette.motif}
+                              onAdvance={() => scrollToCardSlide(item.arxivId, 1)}
+                              onZoomFigure={(mediaUrl) => {
+                                interactedSessionRef.current.add(item.arxivId);
+                                const imgIdx = safeVisuals
+                                  .filter((v) => v.mediaKind === 'image')
+                                  .findIndex((v) => v.mediaUrl === mediaUrl);
+                                setLightboxState({
+                                  arxivId: item.arxivId,
+                                  visualIndex: Math.max(0, imgIdx),
+                                });
+                              }}
+                              onBrokenImage={markImageBroken}
+                              outroActions={
+                                <>
+                                  <a
+                                    href={item.pdfUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="post-pill post-pill--primary"
+                                    onClick={() => fireSignal(item, 'open_pdf')}
+                                  >
+                                    <FileText size={13} />
+                                    <span>Read PDF</span>
+                                  </a>
+                                  {item.githubRepo && (
+                                    <a
+                                      href={item.githubRepo}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="post-pill"
+                                      onClick={() => fireSignal(item, 'open_code')}
+                                    >
+                                      <Code2 size={13} />
+                                      <span>Code</span>
+                                    </a>
+                                  )}
+                                  <button
+                                    type="button"
+                                    className="post-pill"
+                                    onClick={() => toggleCompare(item.arxivId)}
+                                  >
+                                    <ArrowLeftRight size={13} />
+                                    <span>{isCompared ? 'Comparing' : 'Compare'}</span>
+                                  </button>
+                                </>
+                              }
+                            />
+                          ))}
+                        </div>
+
+                        {/* Compact Creator Strip overlaid cleanly on Cover Slide */}
+                        {activeSlide === 0 && (
+                          <div className="inshorts-cover-byline">
+                            {showAvatarImage && item.orgAvatar ? (
+                              <img
+                                src={item.orgAvatar}
+                                alt={creator}
+                                className="inshorts-byline-avatar"
+                                loading="lazy"
+                                onError={() =>
+                                  setBrokenImages((prev) => new Set(prev).add(item.orgAvatar!))
+                                }
+                              />
+                            ) : (
+                              <span className="inshorts-byline-avatar" aria-hidden="true">
+                                {getMonogram(creator)}
+                              </span>
+                            )}
+                            <span className="inshorts-byline-text">
+                              {creator} · {formatRelativeAge(item.publishedDate)}
+                              {reason ? ` · ${reason}` : ''}
+                            </span>
+                          </div>
+                        )}
+
+                        {/* Concept B: Floating Right-Edge Reels/TikTok Action Rail */}
+                        <aside
+                          className={`inshorts-rail ${
+                            isDarkActiveSlide ? 'inshorts-rail--dark' : 'inshorts-rail--light'
+                          }`}
+                          aria-label="Paper actions"
+                        >
+                          <button
+                            type="button"
+                            className={`inshorts-rail-btn inshorts-rail-btn--vote ${isLiked ? 'active' : ''}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (!isLiked) fireSignal(item, 'upvote');
+                              onToggleLike(item.arxivId);
+                            }}
+                            aria-label={`Upvote ${displayTitle}`}
+                            aria-pressed={isLiked}
+                          >
+                            <ArrowUp size={16} strokeWidth={2.3} />
+                            <span>{displayUpvotes}</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            className={`inshorts-rail-btn ${isSaved ? 'active' : ''}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (savedPaper) {
+                                onOpenPaper(savedPaper.id);
+                              } else {
+                                fireSignal(item, 'save');
+                                onSaveItem(item);
+                              }
+                            }}
+                            aria-label={isSaved ? 'Open saved paper' : 'Save paper to library'}
+                          >
+                            {isSaved ? <BookmarkCheck size={17} /> : <Bookmark size={17} />}
+                          </button>
+
+                          <button
+                            type="button"
+                            className="inshorts-rail-btn"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              fireSignal(item, 'brief');
+                              openDeeperDrawer(item.arxivId, 'builder');
+                            }}
+                            aria-label={`Brief and details for ${displayTitle}`}
+                          >
+                            <Info size={17} />
+                          </button>
+
+                          <a
+                            href={item.pdfUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inshorts-rail-btn"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              fireSignal(item, 'open_pdf');
+                            }}
+                            aria-label={`Open PDF for ${displayTitle}`}
+                          >
+                            <FileText size={16} />
+                          </a>
+
+                          {item.githubRepo && (
+                            <a
+                              href={item.githubRepo}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inshorts-rail-btn"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                fireSignal(item, 'open_code');
+                              }}
+                              aria-label="Open GitHub repository"
+                            >
+                              <Code2 size={16} />
+                            </a>
+                          )}
+
+                          <button
+                            type="button"
+                            className="inshorts-rail-btn"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void handleSharePaper(item);
+                            }}
+                            aria-label={`Share ${displayTitle}`}
+                          >
+                            <Send size={15} />
+                          </button>
+                        </aside>
+                      </div>
+                    </article>
+                  );
+                })}
+
+                {trailingAlsoTrending.length > 0 && (
+                  <section className="inshorts-also-trending-page" aria-label="Also trending papers">
+                    <div className="also-trending-divider" role="heading" aria-level={2}>
+                      <div className="also-trending-divider-head">
+                        <span className="also-trending-title">Also trending</span>
+                        <span className="also-trending-count">
+                          {trailingAlsoTrending.length}{' '}
+                          {trailingAlsoTrending.length === 1 ? 'paper' : 'papers'}
+                        </span>
+                      </div>
+                      <p className="also-trending-sub">
+                        Not yet authored into full slide decks — open PDF, code, or Go Deeper to inspect.
+                      </p>
+                    </div>
+                    {trailingAlsoTrending.map((item) => {
+                      const savedPaper = savedPaperByArxiv.get(item.arxivId.toLowerCase()) ?? null;
+                      const isSaved =
+                        Boolean(savedPaper) || savedArxivSet.has(item.arxivId.toLowerCase());
+                      const creator = item.orgName || item.authors[0] || 'arXiv Preprint';
+                      const topicSlug = getTopicSlug(item.topic);
+                      const displayTitle = stripLatex(item.title);
+                      const rawSummary = stripLatex(item.aiSummary || item.abstract || '').trim();
+                      const cleanSummary = rawSummary ? trimAtWordBoundary(rawSummary, 165) : '';
+                      return (
+                        <article key={item.arxivId} className="also-trending-row">
+                          <div className="also-trending-meta">
+                            <span className="also-trending-topic" data-topic={topicSlug}>
+                              <span className="topic-dot" aria-hidden="true" />
+                              {item.topic}
+                            </span>
+                            <span className="also-trending-dot" aria-hidden="true">·</span>
+                            <span className="also-trending-creator">{creator}</span>
+                            <span className="also-trending-dot" aria-hidden="true">·</span>
+                            <span className="also-trending-age">{formatRelativeAge(item.publishedDate)}</span>
+                          </div>
+                          <button
+                            type="button"
+                            className="also-trending-headline"
+                            onClick={() => openDeeperDrawer(item.arxivId, 'builder')}
+                          >
+                            {displayTitle}
+                          </button>
+                          {cleanSummary && <p className="also-trending-summary">{cleanSummary}</p>}
+                          <div className="also-trending-actions">
+                            <div className="also-trending-actions-left">
+                              <a
+                                href={item.pdfUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="also-trending-link"
+                                onClick={() => fireSignal(item, 'open_pdf')}
+                              >
+                                <FileText size={13} />
+                                <span>PDF</span>
+                              </a>
+                              {item.githubRepo && (
+                                <a
+                                  href={item.githubRepo}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="also-trending-link"
+                                  onClick={() => fireSignal(item, 'open_code')}
+                                >
+                                  <Code2 size={13} />
+                                  <span>
+                                    {item.githubStars && item.githubStars > 0
+                                      ? `${formatCompactStars(item.githubStars)}★`
+                                      : 'Code'}
+                                  </span>
+                                </a>
+                              )}
+                              <button
+                                type="button"
+                                className="also-trending-link"
+                                onClick={() => openDeeperDrawer(item.arxivId, 'builder')}
+                              >
+                                <span>Go Deeper</span>
+                                <ArrowUpRight size={13} />
+                              </button>
+                            </div>
+                            <button
+                              type="button"
+                              className={`post-bookmark-btn ${isSaved ? 'saved' : ''}`}
+                              onClick={() => {
+                                if (savedPaper) {
+                                  onOpenPaper(savedPaper.id);
+                                } else {
+                                  fireSignal(item, 'save');
+                                  onSaveItem(item);
+                                }
+                              }}
+                              aria-label={isSaved ? 'Open saved paper' : 'Save paper to library'}
+                            >
+                              {isSaved ? <BookmarkCheck size={15} /> : <Bookmark size={15} />}
+                            </button>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </section>
+                )}
+              </div>
+            );
+          })()}
 
           {effectiveViewMode === 'scroll' && loading && items.length === 0 && (
             <div className="feed-skeleton-list" aria-busy="true">
@@ -1561,7 +2325,20 @@ export function FeedView({
             </div>
           )}
 
-          {effectiveViewMode === 'scroll' && visibleItems.map((item, idx) => {
+          {effectiveViewMode === 'scroll' && (() => {
+            const hasCuratedInScroll = visibleItems.some((it) =>
+              Boolean(briefingsById.get(it.arxivId)?.isCurated),
+            );
+            const isFullDeckInScroll = (it: TrendingPaper): boolean => {
+              const b = briefingsById.get(it.arxivId);
+              if (!b) return false;
+              return hasCuratedInScroll ? b.isCurated : b.visuals.length > 0;
+            };
+            const uncuratedCount = visibleItems.reduce(
+              (acc, it) => acc + (isFullDeckInScroll(it) ? 0 : 1),
+              0,
+            );
+            return visibleItems.map((item, idx) => {
             const briefing = briefingsById.get(item.arxivId)!;
             const topicSlug = getTopicSlug(item.topic);
             const savedPaper = savedPaperByArxiv.get(item.arxivId.toLowerCase());
@@ -1582,17 +2359,14 @@ export function FeedView({
               feedMode === 'trending' ? reasonById.get(item.arxivId) : undefined;
             const displayTitle = briefing.paperTitle || stripLatex(item.title);
             const creator = item.orgName || item.authors[0] || 'arXiv preprint';
+            const showAsFullDeck = isFullDeckInScroll(item);
             const prevItem = idx > 0 ? visibleItems[idx - 1] : undefined;
             const isFirstAlsoTrending =
-              !briefing.isCurated &&
-              (idx === 0 || Boolean(prevItem && briefingsById.get(prevItem.arxivId)?.isCurated));
+              !showAsFullDeck &&
+              (idx === 0 || Boolean(prevItem && isFullDeckInScroll(prevItem)));
 
-            // Uncurated papers render as clean, compact editorial rows under "Also trending"
-            if (!briefing.isCurated) {
-              const uncuratedCount = visibleItems.reduce(
-                (acc, it) => acc + (briefingsById.get(it.arxivId)?.isCurated ? 0 : 1),
-                0,
-              );
+            // Uncurated papers without full visual decks render cleanly under "Also trending"
+            if (!showAsFullDeck) {
               const rawSummary = stripLatex(
                 item.aiSummary?.trim() || item.abstract?.trim() || '',
               );
@@ -1803,9 +2577,11 @@ export function FeedView({
                     <div className="post-creator-meta">
                       <span className="post-creator-name">{creator}</span>
                       <span className="post-creator-sub">
-                        {formatRelativeAge(item.publishedDate)} · {slides.length} slides,{' '}
-                        {computedReadTime} ·{' '}
-                        <span className="post-arxiv-tag">arXiv:{item.arxivId}</span>
+                        {formatRelativeAge(item.publishedDate)}
+                        <span className="post-meta-verbose">
+                          {' '}· {slides.length} slides, {computedReadTime} ·{' '}
+                          <span className="post-arxiv-tag">arXiv:{item.arxivId}</span>
+                        </span>
                         {reason && <span className="post-reason-tag"> · {reason}</span>}
                       </span>
                     </div>
@@ -2007,7 +2783,7 @@ export function FeedView({
 
                   <button
                     type="button"
-                    className="post-paper-title"
+                    className={`post-paper-title ${activeSlide === 0 ? 'post-paper-title--cover' : ''}`}
                     onClick={(e) => {
                       e.stopPropagation();
                       openDeeperDrawer(item.arxivId, 'builder');
@@ -2190,7 +2966,8 @@ export function FeedView({
                 )}
               </article>
             );
-          })}
+          });
+          })()}
         </section>
 
         {/* Desktop Frontier Rail */}
@@ -3170,6 +3947,86 @@ export function FeedView({
             {activeLightboxVisual.caption && (
               <p className="figure-lightbox-caption">{activeLightboxVisual.caption}</p>
             )}
+          </div>
+        </div>
+      )}
+
+      {isMobileViewport && !focusedArxivId && showViewOnboarding && (
+        <div
+          className="view-onboarding-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="view-onboarding-title"
+          onClick={dismissViewOnboarding}
+        >
+          <div className="view-onboarding-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="view-onboarding-grab" aria-hidden="true" />
+            <div className="view-onboarding-head">
+              <div>
+                <h2 id="view-onboarding-title">Choose your feed style</h2>
+                <p>Pick how you want to browse papers — switch anytime from the top bar.</p>
+              </div>
+              <button
+                type="button"
+                className="btn-icon"
+                aria-label="Keep default Cards view"
+                onClick={dismissViewOnboarding}
+              >
+                <X size={17} />
+              </button>
+            </div>
+
+            <div className="view-onboarding-options">
+              <button
+                type="button"
+                className="view-onboarding-card view-onboarding-card--featured"
+                onClick={() => changeViewMode('snap')}
+              >
+                <span className="view-onboarding-icon" aria-hidden="true">
+                  <GalleryVerticalEnd size={20} />
+                </span>
+                <span className="view-onboarding-copy">
+                  <strong>
+                    Cards <span className="view-onboarding-tag">Recommended</span>
+                  </strong>
+                  <small>
+                    Full-screen tall cards. Swipe up for the next paper, tap sides for slides.
+                  </small>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                className="view-onboarding-card"
+                onClick={() => changeViewMode('scroll')}
+              >
+                <span className="view-onboarding-icon" aria-hidden="true">
+                  <Rows3 size={20} />
+                </span>
+                <span className="view-onboarding-copy">
+                  <strong>Scroll</strong>
+                  <small>
+                    Classic continuous feed for skimming decks, inline briefs, and trending rows.
+                  </small>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                className="view-onboarding-card"
+                onClick={() => changeViewMode('swipe')}
+              >
+                <span className="view-onboarding-icon" aria-hidden="true">
+                  <Layers2 size={20} />
+                </span>
+                <span className="view-onboarding-copy">
+                  <strong>Triage</strong>
+                  <small>
+                    Drag right to save or left to pass — actively trains your For you ranking.
+                  </small>
+                </span>
+              </button>
+            </div>
           </div>
         </div>
       )}

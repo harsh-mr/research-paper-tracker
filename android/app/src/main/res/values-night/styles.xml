@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.QuantaFeed" parent="android:Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/qf_canvas</item>
+        <item name="android:statusBarColor">@color/qf_surface</item>
+        <item name="android:navigationBarColor">@color/qf_surface</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:colorAccent">@color/qf_accent</item>
+    </style>
+
+    <style name="Theme.QuantaFeed.Splash" parent="Theme.QuantaFeed">
+        <item name="android:windowBackground">@drawable/splash_window</item>
+    </style>
+</resources>
