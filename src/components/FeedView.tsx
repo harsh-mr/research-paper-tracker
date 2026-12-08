@@ -52,7 +52,6 @@ import {
   extractPaperBriefing,
   getDeckPalette,
   getTopicSlug,
-  trimAtWordBoundary,
   type CarouselSlide,
   type PaperBriefing,
 } from '../services/deckBuilder';
@@ -1833,23 +1832,13 @@ export function FeedView({
             </div>
           )}
 
-          {effectiveViewMode === 'snap' && visibleItems.length > 0 && (() => {
-            const curatedSnapItems = visibleItems.filter(
-              (it) => Boolean(it.deck && it.deck.slides.length > 0),
-            );
-            const uncuratedSnapItems = visibleItems.filter(
-              (it) => !(it.deck && it.deck.slides.length > 0),
-            );
-            const snapCards = curatedSnapItems.length > 0 ? curatedSnapItems : visibleItems;
-            const trailingAlsoTrending = curatedSnapItems.length > 0 ? uncuratedSnapItems : [];
-
-            return (
+          {effectiveViewMode === 'snap' && visibleItems.length > 0 && (
               <div
                 ref={inshortsScrollerRef}
                 className="inshorts-scroller"
                 aria-label="Cards vertical paper feed"
               >
-                {snapCards.map((item, idx) => {
+                {visibleItems.map((item, idx) => {
                   const briefing = briefingsById.get(item.arxivId) ?? extractPaperBriefing(item);
                   const savedPaper = savedPaperByArxiv.get(item.arxivId.toLowerCase()) ?? null;
                   const isSaved = Boolean(savedPaper) || savedArxivSet.has(item.arxivId.toLowerCase());
@@ -2171,111 +2160,8 @@ export function FeedView({
                     </article>
                   );
                 })}
-
-                {trailingAlsoTrending.length > 0 && (
-                  <section className="inshorts-also-trending-page" aria-label="Also trending papers">
-                    <div className="also-trending-divider" role="heading" aria-level={2}>
-                      <div className="also-trending-divider-head">
-                        <span className="also-trending-title">Also trending</span>
-                        <span className="also-trending-count">
-                          {trailingAlsoTrending.length}{' '}
-                          {trailingAlsoTrending.length === 1 ? 'paper' : 'papers'}
-                        </span>
-                      </div>
-                      <p className="also-trending-sub">
-                        Not yet authored into full slide decks — open PDF, code, or Go Deeper to inspect.
-                      </p>
-                    </div>
-                    {trailingAlsoTrending.map((item) => {
-                      const savedPaper = savedPaperByArxiv.get(item.arxivId.toLowerCase()) ?? null;
-                      const isSaved =
-                        Boolean(savedPaper) || savedArxivSet.has(item.arxivId.toLowerCase());
-                      const creator = item.orgName || item.authors[0] || 'arXiv Preprint';
-                      const topicSlug = getTopicSlug(item.topic);
-                      const displayTitle = stripLatex(item.title);
-                      const rawSummary = stripLatex(item.aiSummary || item.abstract || '').trim();
-                      const cleanSummary = rawSummary ? trimAtWordBoundary(rawSummary, 165) : '';
-                      return (
-                        <article key={item.arxivId} className="also-trending-row">
-                          <div className="also-trending-meta">
-                            <span className="also-trending-topic" data-topic={topicSlug}>
-                              <span className="topic-dot" aria-hidden="true" />
-                              {item.topic}
-                            </span>
-                            <span className="also-trending-dot" aria-hidden="true">·</span>
-                            <span className="also-trending-creator">{creator}</span>
-                            <span className="also-trending-dot" aria-hidden="true">·</span>
-                            <span className="also-trending-age">{formatRelativeAge(item.publishedDate)}</span>
-                          </div>
-                          <button
-                            type="button"
-                            className="also-trending-headline"
-                            onClick={() => openDeeperDrawer(item.arxivId, 'builder')}
-                          >
-                            {displayTitle}
-                          </button>
-                          {cleanSummary && <p className="also-trending-summary">{cleanSummary}</p>}
-                          <div className="also-trending-actions">
-                            <div className="also-trending-actions-left">
-                              <a
-                                href={item.pdfUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="also-trending-link"
-                                onClick={() => fireSignal(item, 'open_pdf')}
-                              >
-                                <FileText size={13} />
-                                <span>PDF</span>
-                              </a>
-                              {item.githubRepo && (
-                                <a
-                                  href={item.githubRepo}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="also-trending-link"
-                                  onClick={() => fireSignal(item, 'open_code')}
-                                >
-                                  <Code2 size={13} />
-                                  <span>
-                                    {item.githubStars && item.githubStars > 0
-                                      ? `${formatCompactStars(item.githubStars)}★`
-                                      : 'Code'}
-                                  </span>
-                                </a>
-                              )}
-                              <button
-                                type="button"
-                                className="also-trending-link"
-                                onClick={() => openDeeperDrawer(item.arxivId, 'builder')}
-                              >
-                                <span>Go Deeper</span>
-                                <ArrowUpRight size={13} />
-                              </button>
-                            </div>
-                            <button
-                              type="button"
-                              className={`post-bookmark-btn ${isSaved ? 'saved' : ''}`}
-                              onClick={() => {
-                                if (savedPaper) {
-                                  onOpenPaper(savedPaper.id);
-                                } else {
-                                  fireSignal(item, 'save');
-                                  onSaveItem(item);
-                                }
-                              }}
-                              aria-label={isSaved ? 'Open saved paper' : 'Save paper to library'}
-                            >
-                              {isSaved ? <BookmarkCheck size={15} /> : <Bookmark size={15} />}
-                            </button>
-                          </div>
-                        </article>
-                      );
-                    })}
-                  </section>
-                )}
               </div>
-            );
-          })()}
+          )}
 
           {effectiveViewMode === 'scroll' && loading && items.length === 0 && (
             <div className="feed-skeleton-list" aria-busy="true">
@@ -2325,21 +2211,8 @@ export function FeedView({
             </div>
           )}
 
-          {effectiveViewMode === 'scroll' && (() => {
-            const hasCuratedInScroll = visibleItems.some((it) =>
-              Boolean(briefingsById.get(it.arxivId)?.isCurated),
-            );
-            const isFullDeckInScroll = (it: TrendingPaper): boolean => {
-              const b = briefingsById.get(it.arxivId);
-              if (!b) return false;
-              return hasCuratedInScroll ? b.isCurated : b.visuals.length > 0;
-            };
-            const uncuratedCount = visibleItems.reduce(
-              (acc, it) => acc + (isFullDeckInScroll(it) ? 0 : 1),
-              0,
-            );
-            return visibleItems.map((item, idx) => {
-            const briefing = briefingsById.get(item.arxivId)!;
+          {effectiveViewMode === 'scroll' && visibleItems.map((item, idx) => {
+            const briefing = briefingsById.get(item.arxivId) ?? extractPaperBriefing(item);
             const topicSlug = getTopicSlug(item.topic);
             const savedPaper = savedPaperByArxiv.get(item.arxivId.toLowerCase());
             const isSaved =
@@ -2359,145 +2232,6 @@ export function FeedView({
               feedMode === 'trending' ? reasonById.get(item.arxivId) : undefined;
             const displayTitle = briefing.paperTitle || stripLatex(item.title);
             const creator = item.orgName || item.authors[0] || 'arXiv preprint';
-            const showAsFullDeck = isFullDeckInScroll(item);
-            const prevItem = idx > 0 ? visibleItems[idx - 1] : undefined;
-            const isFirstAlsoTrending =
-              !showAsFullDeck &&
-              (idx === 0 || Boolean(prevItem && isFullDeckInScroll(prevItem)));
-
-            // Uncurated papers without full visual decks render cleanly under "Also trending"
-            if (!showAsFullDeck) {
-              const rawSummary = stripLatex(
-                item.aiSummary?.trim() || item.abstract?.trim() || '',
-              );
-              const cleanSummary =
-                rawSummary &&
-                rawSummary.toLowerCase() !== displayTitle.toLowerCase()
-                  ? trimAtWordBoundary(rawSummary, 165)
-                  : '';
-
-              return (
-                <div key={item.arxivId} className="also-trending-entry-wrap">
-                  {isFirstAlsoTrending && (
-                    <div className="also-trending-divider" role="heading" aria-level={2}>
-                      <div className="also-trending-divider-head">
-                        <span className="also-trending-title">Also trending</span>
-                        <span className="also-trending-count">
-                          {uncuratedCount} {uncuratedCount === 1 ? 'paper' : 'papers'}
-                        </span>
-                      </div>
-                      <p className="also-trending-sub">
-                        Not yet authored into full slide decks — open PDF, code, or Go Deeper to inspect.
-                      </p>
-                    </div>
-                  )}
-
-                  <article
-                    data-arxiv-id={item.arxivId}
-                    data-topic={topicSlug}
-                    ref={(el) => {
-                      if (el) cardRefs.current.set(item.arxivId, el);
-                      else cardRefs.current.delete(item.arxivId);
-                    }}
-                    className={`also-trending-row ${isFocused ? 'focused' : ''}`}
-                    onClick={() => setFocusedIndex(idx)}
-                  >
-                    <div className="also-trending-meta">
-                      <span className="also-trending-topic" data-topic={topicSlug}>
-                        <span className="topic-dot" aria-hidden="true" />
-                        {item.topic}
-                      </span>
-                      <span className="also-trending-dot" aria-hidden="true">·</span>
-                      <span className="also-trending-creator">{creator}</span>
-                      <span className="also-trending-dot" aria-hidden="true">·</span>
-                      <span className="also-trending-arxiv">arXiv:{item.arxivId}</span>
-                      <span className="also-trending-dot" aria-hidden="true">·</span>
-                      <span className="also-trending-age">{formatRelativeAge(item.publishedDate)}</span>
-                    </div>
-
-                    <button
-                      type="button"
-                      className="also-trending-headline"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        openDeeperDrawer(item.arxivId, 'builder');
-                      }}
-                    >
-                      {displayTitle}
-                    </button>
-
-                    {cleanSummary && (
-                      <p className="also-trending-summary">{cleanSummary}</p>
-                    )}
-
-                    <div className="also-trending-actions">
-                      <div className="also-trending-actions-left">
-                        <a
-                          href={item.pdfUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="also-trending-link"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            fireSignal(item, 'open_pdf');
-                          }}
-                        >
-                          <FileText size={13} />
-                          <span>PDF</span>
-                        </a>
-                        {item.githubRepo && (
-                          <a
-                            href={item.githubRepo}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="also-trending-link"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              fireSignal(item, 'open_code');
-                            }}
-                          >
-                            <Code2 size={13} />
-                            <span>
-                              {item.githubStars && item.githubStars > 0
-                                ? `${formatCompactStars(item.githubStars)}★`
-                                : 'Code'}
-                            </span>
-                          </a>
-                        )}
-                        <button
-                          type="button"
-                          className="also-trending-link"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openDeeperDrawer(item.arxivId, 'builder');
-                          }}
-                        >
-                          <span>Go Deeper</span>
-                          <ArrowUpRight size={13} />
-                        </button>
-                      </div>
-
-                      <button
-                        type="button"
-                        className={`post-bookmark-btn ${isSaved ? 'saved' : ''}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (savedPaper) {
-                            onOpenPaper(savedPaper.id);
-                          } else {
-                            fireSignal(item, 'save');
-                            onSaveItem(item);
-                          }
-                        }}
-                        aria-label={isSaved ? 'Open saved paper' : 'Save paper to library'}
-                      >
-                        {isSaved ? <BookmarkCheck size={15} /> : <Bookmark size={15} />}
-                      </button>
-                    </div>
-                  </article>
-                </div>
-              );
-            }
 
             const showAvatarImage = Boolean(
               item.orgAvatar &&
@@ -2986,8 +2720,7 @@ export function FeedView({
                 )}
               </article>
             );
-          });
-          })()}
+          })}
         </section>
 
         {/* Desktop Frontier Rail */}
