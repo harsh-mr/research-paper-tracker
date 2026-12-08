@@ -18,11 +18,36 @@ import { stripLatex } from '../src/services/paperSummary.ts';
 export const SITE_ORIGIN = 'https://quantafeed.com';
 export const SITE_NAME = 'Quanta Feed';
 export const DEFAULT_OG_IMAGE = `${SITE_ORIGIN}/og-image.png`;
-export const DEFAULT_OG_IMAGE_ALT = 'Quanta Feed: new AI research papers, explained visually';
+export const DEFAULT_OG_IMAGE_ALT =
+  'Quanta Feed: new AI research, explained visually. Paper briefings, AI lab blogs and Hacker News.';
+/** Home page <title>; index.html must match (checked in seo.test.ts). */
+export const SITE_TITLE = 'Quanta Feed — AI Papers, Lab Blogs & Hacker News, Explained Visually';
+/** Home page meta description; index.html must match (checked in seo.test.ts). */
+export const SITE_DESCRIPTION =
+  'New AI research papers explained in plain English, plus posts from AI labs like Anthropic, OpenAI and Google DeepMind and top Hacker News stories.';
 export const DECKS_RAW_URL =
   'https://raw.githubusercontent.com/harsh-mr/research-paper-tracker/main/data/daily-decks.json';
 export const SITE_SUMMARY =
-  'Quanta Feed turns new AI research papers from arXiv and Hugging Face into plain-English visual briefings: the problem, the method, key results against named baselines, and the limitations. It also has an arXiv radar, a local-first reading library with BibTeX export, and a citation graph. No account needed.';
+  'Quanta Feed is a visual feed for keeping up with AI. It turns new research papers from arXiv and Hugging Face Daily Papers into plain-English briefings (the problem, the method, key results against named baselines, and the limitations), and mixes in official AI lab blog posts and top Hacker News stories as visual cards. It also has an arXiv radar, a local-first reading library with BibTeX export, and a citation graph. No account needed.';
+
+/**
+ * What the feed pulls in. The lab list mirrors `LAB_FEEDS` in functions/api/tech-feed.ts
+ * (seo.test.ts fails if a lab is added there but not named here).
+ */
+export const FEED_SOURCES: ReadonlyArray<{ name: string; detail: string }> = [
+  {
+    name: 'Research papers',
+    detail: 'new arXiv papers trending on Hugging Face Daily Papers, with curated plain-English briefings',
+  },
+  {
+    name: 'AI lab blogs',
+    detail: 'official posts from Anthropic, OpenAI, Google DeepMind, Hugging Face and Cloudflare',
+  },
+  {
+    name: 'Hacker News',
+    detail: 'front-page stories and popular recent Show HN launches',
+  },
+];
 
 /** Markers in index.html around the tags that change per URL. */
 export const SEO_START = '<!-- seo:start -->';
@@ -303,8 +328,10 @@ export function renderHomeBody(decks: PaperDeck[]): string {
   return [
     STATIC_STYLE,
     '<main class="qf-static">',
-    `<h1>${SITE_NAME}: new AI research papers, explained visually</h1>`,
+    `<h1>${SITE_NAME}: AI papers, lab blogs and Hacker News, explained visually</h1>`,
     `<p>${escapeHtml(SITE_SUMMARY)}</p>`,
+    '<h2>What the feed covers</h2>',
+    `<ul>${FEED_SOURCES.map((s) => `<li><strong>${escapeHtml(s.name)}:</strong> ${escapeHtml(s.detail)}</li>`).join('')}</ul>`,
     '<h2>Latest paper briefings</h2>',
     `<ul>${items}</ul>`,
     '</main>',
@@ -358,6 +385,10 @@ export function renderLlmsTxt(file: DailyDecksFile | null | undefined): string {
     '',
     `> ${SITE_SUMMARY}`,
     '',
+    '## What the feed covers',
+    '',
+    ...FEED_SOURCES.map((s) => `- ${s.name}: ${s.detail}`),
+    '',
     `Each briefing page below is server-rendered HTML with the paper's one-line gist, method steps, results table with baselines, and limitations.${updated}`,
     '',
     '## Paper briefings',
@@ -368,7 +399,7 @@ export function renderLlmsTxt(file: DailyDecksFile | null | undefined): string {
     '',
     '## About',
     '',
-    `- [${SITE_NAME}](${SITE_ORIGIN}/): the visual paper feed, arXiv radar and reading library`,
+    `- [${SITE_NAME}](${SITE_ORIGIN}/): the visual feed of papers, AI lab blogs and Hacker News, plus the arXiv radar and reading library`,
     '- [Source code](https://github.com/harsh-mr/research-paper-tracker): React, TypeScript and Cloudflare Pages Functions',
     '',
   ];

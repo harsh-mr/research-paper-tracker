@@ -36,6 +36,7 @@ import { ImportModal } from './components/ImportModal';
 import { DataSettingsModal } from './components/DataSettingsModal';
 import { KeyboardHelpModal } from './components/KeyboardHelpModal';
 import { ToastStack } from './components/Toast';
+import { SITE_TITLE } from '../shared/seo';
 
 const COLLECTION_COLORS = [
   '#d64218',
@@ -196,7 +197,7 @@ export function App() {
     if (linkedPaper !== null && !keepLinkedPaper) {
       params.delete('paper');
       // The server rendered this page with the shared paper's title; restore the app title.
-      document.title = 'Quanta Feed — New AI Research Papers, Explained Visually';
+      document.title = SITE_TITLE;
     }
     const search = params.toString();
     // `/?paper=<id>` already names the focused paper, so skip the redundant `#feed/<id>`.

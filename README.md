@@ -1,8 +1,8 @@
-# Quanta Feed — New AI Research Papers, Explained Visually
+# Quanta Feed — AI Papers, Lab Blogs & Hacker News, Explained Visually
 
 **Live app:** https://quantafeed.com/ (`papers.quantafeed.com` and `www.quantafeed.com` 301-redirect here; Cloudflare Pages: https://research-paper-tracker.pages.dev/)
 
-**Quanta Feed turns new AI research papers from arXiv and Hugging Face into plain-English visual briefings**: the problem, the method, key results against named baselines, and the limitations. It also has an arXiv radar, a local-first reading library with BibTeX export, and a citation graph. No account needed. Example briefing: [ORGWorld, explained](https://quantafeed.com/?paper=2612.04464).
+**Quanta Feed is a visual feed for keeping up with AI.** It turns new research papers from arXiv and Hugging Face Daily Papers into plain-English briefings (the problem, the method, key results against named baselines, and the limitations), and mixes in official posts from the Anthropic, OpenAI, Google DeepMind, Hugging Face and Cloudflare blogs plus top Hacker News stories. It also has an arXiv radar, a local-first reading library with BibTeX export, and a citation graph. No account needed. Example briefing: [ORGWorld, explained](https://quantafeed.com/?paper=2612.04464).
 
 **Quanta Feed** is a visual-first research paper feed, automated arXiv radar, and personal reading library built with React, TypeScript, Vite, Vanilla CSS, and Cloudflare Pages Functions.
 
@@ -12,8 +12,10 @@ It pairs a scannable **Dynamic Visual Paper Deck Feed** (plain-English hook cove
 
 - **Dynamic Paper Deck Feed (`FeedView`)**
   - Vertical centered stream combining live Hugging Face Daily Papers with curated dynamic multi-slide decks (`data/daily-decks.json`) — zero PDF Page-1 screenshots.
-  - Supports variable slide types (`cover`, `bullets`, `compare`, `visual`, `catch`), swipe/pill/arrow slide navigation, auto-playing MP4 demo videos via `IntersectionObserver`, GitHub repository & star pills, local upvotes, shareable `#feed/<arxivId>` links, and 1-tap Save to Library.
+  - Supports variable slide types (`cover`, `bullets`, `compare`, `visual`, `catch`), swipe/pill/arrow slide navigation, auto-playing MP4 demo videos via `IntersectionObserver`, GitHub repository & star pills, local upvotes, shareable `?paper=<arxivId>` links (server-rendered per paper; `#feed/<arxivId>` still works), and 1-tap Save to Library.
   - Supports desktop `j`/`k`/`←`/`→`/`s`/`l`/`o` navigation and a 5-tab mobile bottom navigation bar.
+- **AI Lab Blogs & Hacker News (`All | Papers | Tech & HN` source switch in the Feed)**
+  - Official posts from the Anthropic, OpenAI, Google DeepMind, Hugging Face and Cloudflare blogs, interleaved 1:1 with Hacker News front-page stories and popular recent Show HN launches, rendered as the same visual cards (`functions/api/tech-feed.ts`, `shared/techFeedParser.ts`). These cards share their source URL.
 - **Swipe Triage (`Scroll | Swipe` toggle in the Feed)**
   - The same ranked list, as a card stack in batches of 15: drag right or press `→` to save (To Read), drag left or `←` to pass, the star button or `↑` for a high-priority must-read; tap the sides of the card (or `Space`) to step through its slides, `z` to undo, `o` for details. A one-time hint on the first card explains tap vs drag.
   - Swipes are explicit taste signals (`save`, `must_read`, `swipe_pass`) on the same on-device profile that ranks **For you**. A pass lands mostly on the paper's keywords and creator (−1.5) and only lightly on its broad topic (−0.5). The rest of the stack re-ranks every 4 swipes, and papers you just triaged move to the end of the scroll feed you return to. Undo restores the taste profile as it was before that swipe. Saved and passed papers drop out of the stack (passes persist locally for 21 days); the layout choice is remembered. The stack is lazy-loaded, so Scroll-only users don't download it.
@@ -46,9 +48,10 @@ It pairs a scannable **Dynamic Visual Paper Deck Feed** (plain-English hook cove
 - Cloudflare Pages Functions (`functions/api/`):
   - `GET /api/trending` (`functions/api/trending.ts`) — allowlisted proxy to `https://huggingface.co/api/daily_papers` returning visual paper metadata, demo media URLs, and AI summaries (`Cache-Control: public, max-age=300`).
   - `GET /api/decks` (`functions/api/decks.ts`) — serves cached dynamic multi-slide decks from GitHub `main` (`data/daily-decks.json`, `Cache-Control: public, max-age=300`).
+  - `GET /api/tech-feed` (`functions/api/tech-feed.ts`) — aggregates the AI lab blog RSS feeds and Hacker News (Algolia API) into normalized feed cards (`Cache-Control: public, max-age=600`).
   - `GET /api/arxiv` (`functions/api/arxiv.ts`) — allowlisted proxy to `https://export.arxiv.org/api/query` returning Atom XML (`Cache-Control: public, max-age=300`).
   - `GET /api/fetch-meta?url=...` (`functions/api/fetch-meta.ts`) — fetches external `https://` paper pages safely (blocks loopback/private/metadata IPs, enforces 8s timeout & 512 KB cap) and extracts Highwire `citation_*` / OpenGraph metadata.
-- Local Vite Dev Mirror (`vite.config.ts`): proxies `/api/trending` & `/api/arxiv`, serves local `data/daily-decks.json` at `/api/decks`, and runs `shared/metaParser.ts` at `/api/fetch-meta` and server-renders `/` and `/?paper=<arxivId>` with `shared/seo.ts` during `npm run dev`.
+- Local Vite Dev Mirror (`vite.config.ts`): proxies `/api/trending` & `/api/arxiv`, serves local `data/daily-decks.json` at `/api/decks`, builds `/api/tech-feed` live, and runs `shared/metaParser.ts` at `/api/fetch-meta` and server-renders `/` and `/?paper=<arxivId>` with `shared/seo.ts` during `npm run dev`.
 - Search & AI answer engines (`shared/seo.ts`, `functions/_middleware.ts`):
   - The SPA shell is rewritten per request so crawlers that don't run JavaScript still get real content. `/?paper=<arxivId>` gets the briefing's own `<title>`, meta description, self-referencing canonical on `https://quantafeed.com`, Open Graph/Twitter tags, `Article` + `ScholarlyArticle` JSON-LD, and the full briefing (gist, method steps, results table, limitations) as static HTML inside `#root`. `/` gets an intro and links to every current briefing. React's `createRoot` replaces the static markup on boot.
   - The tags that change per URL live between `<!-- seo:start -->` and `<!-- seo:end -->` in `index.html`; keep those markers and the empty `<div id="root"></div>`.
@@ -72,7 +75,9 @@ npm run build
 
 ## Deploying to Cloudflare Pages
 
-Connect this repository to **Cloudflare Pages** with:
+**CI/CD:** `.github/workflows/ci.yml` runs typecheck, unit tests, deck validation (`scripts/validate-decks.mjs`) and the production build on every pull request and push to `main`. Pushes to `main` then deploy `dist` to the `research-paper-tracker` Pages project with Wrangler, once the `CLOUDFLARE_API_TOKEN` repository secret and the `CLOUDFLARE_ACCOUNT_ID` repository variable are set.
+
+Or connect this repository to **Cloudflare Pages** with:
 - **Framework preset**: `Vite`
 - **Build command**: `npm run build`
 - **Build output directory**: `dist`

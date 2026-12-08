@@ -3,8 +3,12 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { DailyDecksFile, PaperDeck } from '../../types/paper';
 import {
+  DEFAULT_OG_IMAGE_ALT,
+  FEED_SOURCES,
   SEO_END,
   SEO_START,
+  SITE_DESCRIPTION,
+  SITE_TITLE,
   findDeck,
   injectSeo,
   jsonLdScript,
@@ -112,7 +116,9 @@ describe('seo rendering', () => {
   it('lists current briefings newest first on the home page and keeps the home head', () => {
     const html = renderSeoHtml(SHELL, null, file);
     expect(html).toContain('<title>Home title</title>');
-    expect(html).toContain('<h1>Quanta Feed: new AI research papers, explained visually</h1>');
+    expect(html).toContain('<h1>Quanta Feed: AI papers, lab blogs and Hacker News, explained visually</h1>');
+    expect(html).toContain('<h2>What the feed covers</h2>');
+    expect(html).toContain('<strong>Hacker News:</strong>');
     const newer = html.indexOf('href="/?paper=2612.00001"');
     const older = html.indexOf('href="/?paper=2611.99999"');
     expect(newer).toBeGreaterThan(-1);
@@ -138,6 +144,8 @@ describe('seo rendering', () => {
     const txt = renderLlmsTxt(file);
     expect(txt.startsWith('# Quanta Feed\n\n> ')).toBe(true);
     expect(txt).toContain('Briefings last updated 2026-12-07.');
+    expect(txt).toContain('## What the feed covers');
+    expect(txt).toContain('- AI lab blogs: official posts from Anthropic, OpenAI, Google DeepMind, Hugging Face and Cloudflare');
     expect(txt).toContain('- [Agents <b>at</b> Work: A k-Step Benchmark](https://quantafeed.com/?paper=2612.00001): Open model costs $3.47/day');
   });
 
@@ -160,7 +168,7 @@ describe('seo rendering', () => {
     const onlySvg: PaperDeck = { ...svgFirst, slides: [deck.slides[0], svgFirst.slides[1]] };
     const fallback = renderSeoHtml(SHELL, '2612.00001', { ...file, decks: { '2612.00001': onlySvg } });
     expect(fallback).toContain('<meta property="og:image" content="https://quantafeed.com/og-image.png" />');
-    expect(fallback).toContain('<meta name="twitter:image:alt" content="Quanta Feed: new AI research papers, explained visually" />');
+    expect(fallback).toContain(`<meta name="twitter:image:alt" content="${DEFAULT_OG_IMAGE_ALT}" />`);
     expect(fallback).not.toMatch(/(og|twitter):image" content="[^"]*\.svg/);
   });
 
@@ -178,6 +186,25 @@ describe('seo rendering', () => {
   it('escapes brackets in llms.txt link labels', () => {
     const bracketed = { ...file, decks: { x: { ...deck, paperTitle: 'Agents [v2] at Work' } } };
     expect(renderLlmsTxt(bracketed)).toContain('- [Agents \\[v2\\] at Work](https://quantafeed.com/?paper=2612.00001)');
+  });
+
+  it('keeps index.html copy in sync with the shared constants', () => {
+    const indexHtml = fs.readFileSync(path.resolve(__dirname, '../../../index.html'), 'utf8');
+    const decode = (v: string) => v.replaceAll('&amp;', '&');
+    expect(decode(indexHtml.match(/<title>([^<]*)<\/title>/)?.[1] ?? '')).toBe(SITE_TITLE);
+    expect(indexHtml.match(/name="description"\s+content="([^"]*)"/)?.[1]).toBe(SITE_DESCRIPTION);
+    expect(indexHtml.match(/property="og:image:alt" content="([^"]*)"/)?.[1]).toBe(DEFAULT_OG_IMAGE_ALT);
+    expect(SITE_DESCRIPTION.length).toBeLessThanOrEqual(160);
+  });
+
+  it('names every AI lab blog the tech feed pulls in', () => {
+    const techFeed = fs.readFileSync(path.resolve(__dirname, '../../../functions/api/tech-feed.ts'), 'utf8');
+    const start = techFeed.indexOf('const LAB_FEEDS');
+    const block = techFeed.slice(start, techFeed.indexOf('];', start));
+    const labNames = [...block.matchAll(/name: '([^']+)'/g)].map((m) => m[1]);
+    expect(labNames.length).toBeGreaterThan(0);
+    const labCopy = FEED_SOURCES.find((src) => src.name === 'AI lab blogs')?.detail ?? '';
+    for (const name of labNames) expect(labCopy).toContain(name);
   });
 
   it('keeps the real index.html compatible with the rewrite', () => {
