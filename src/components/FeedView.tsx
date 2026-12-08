@@ -155,6 +155,14 @@ type FeedMode = 'trending' | 'demos' | 'code' | 'latest';
 type SourceFilter = 'all' | 'papers' | 'tech';
 type DeeperTab = 'builder' | 'visuals' | 'source';
 
+/**
+ * Cards this many positions either side of the focused one render their full
+ * slides; the rest keep only their shell and same-size empty slides. Mounting
+ * every card's figures, demo videos, KaTeX and cover art at once ran phones out
+ * of memory ("Can't open this page" in mobile Chrome).
+ */
+const FEED_RENDER_WINDOW = 3;
+
 const TRACK_ORDER = [
   'All',
   'Agents',
@@ -2073,6 +2081,7 @@ export function FeedView({
                       ? `${item.authors[0]}${item.authors.length > 1 ? ' et al.' : ''}`
                       : creator;
                   const isCompared = compareIds.includes(item.arxivId);
+                  const isDormant = Math.abs(idx - focusedIndex) > FEED_RENDER_WINDOW;
 
                   return (
                     <article
@@ -2084,7 +2093,7 @@ export function FeedView({
                         if (el) cardRefs.current.set(item.arxivId, el);
                         else cardRefs.current.delete(item.arxivId);
                       }}
-                      className="inshorts-card"
+                      className={`inshorts-card${isDormant ? ' inshorts-card--dormant' : ''}`}
                       onClick={() => setFocusedIndex(idx)}
                     >
                       <div
@@ -2161,6 +2170,7 @@ export function FeedView({
                               key={sIdx}
                               slide={slide}
                               briefing={briefing}
+                              dormant={isDormant}
                               isActive={activeSlide === sIdx}
                               hasNext={slides.length > 1}
                               coverCtaLabel="Tap →"
@@ -2472,6 +2482,7 @@ export function FeedView({
               : item.upvotes + (isLiked ? 1 : 0);
             const isCompared = compareIds.includes(item.arxivId);
             const isFocused = idx === focusedIndex;
+            const isDormant = Math.abs(idx - focusedIndex) > FEED_RENDER_WINDOW;
             const isBriefOpen = expandedBriefIds.has(item.arxivId);
             const reason =
               feedMode === 'trending' ? reasonById.get(item.arxivId) : undefined;
@@ -2687,6 +2698,7 @@ export function FeedView({
                         key={sIdx}
                         slide={slide}
                         briefing={briefing}
+                        dormant={isDormant}
                         isActive={activeSlide === sIdx}
                         hasNext={slides.length > 1}
                         arxivId={item.arxivId}

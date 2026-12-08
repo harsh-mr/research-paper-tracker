@@ -153,6 +153,12 @@ export interface PaperSlideProps {
   slideCount?: number;
   readTime?: string;
   coverMotif?: CoverMotif;
+  /**
+   * Render only an empty, same-size placeholder. The feed sets this for cards far
+   * from the one being read, so it doesn't keep every card's figures, videos,
+   * equations and cover art in memory at once (that crashed mobile Chrome).
+   */
+  dormant?: boolean;
 }
 
 /** One slide of a paper's editorial deck, shared by the scroll feed and the swipe stack. */
@@ -172,7 +178,12 @@ export function PaperSlide({
   slideCount,
   readTime,
   coverMotif = 'orbit',
+  dormant = false,
 }: PaperSlideProps) {
+  if (dormant) {
+    return <div className="post-slide post-slide--dormant" aria-hidden="true" />;
+  }
+
   const titleText = displayTitle || briefing.paperTitle || briefing.shortTitle;
   const totalSlides = slideCount ?? briefing.slideCount;
   const readLabel = readTime || briefing.readTime;
