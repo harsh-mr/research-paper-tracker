@@ -4991,6 +4991,10 @@
   font-size: clamp(1.55rem, 7.6cqw, 2.35rem);
 }
 
+.swipe-card-stage .post-cover-metric-meta {
+  flex: 1 1 220px;
+}
+
 .swipe-card-stage .post-cover-metric-label {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -5354,27 +5358,19 @@
   opacity: var(--stamp-must, 0);
 }
 
-/* First-run hint on the top card: sits above the bottom caption so it never covers the headline */
+/* First-run hint below the triage buttons so it never covers any card text */
 .swipe-hint {
-  position: absolute;
-  left: 14px;
-  right: 14px;
-  bottom: 60px;
-  z-index: 7;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   padding: 7px 8px 7px 12px;
-  border-radius: 8px;
-  background: rgba(14, 15, 17, 0.9);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  color: #f3f2ec;
-  font-size: 12.5px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--ink-secondary);
+  font-size: 12px;
   line-height: 1.35;
-  cursor: default;
 }
 
 .swipe-hint-close {
@@ -5385,14 +5381,15 @@
   width: 24px;
   height: 24px;
   border: 0;
-  border-radius: 4px;
+  border-radius: 6px;
   background: transparent;
-  color: inherit;
+  color: var(--ink-muted);
   cursor: pointer;
 }
 
 .swipe-hint-close:hover {
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--surface-hover);
+  color: var(--ink);
 }
 
 .swipe-card--skeleton {
@@ -5747,11 +5744,18 @@
     padding: 0 7px;
   }
 
+  .feed-layout:has(.swipe-deck) {
+    padding: 0 0 60px;
+  }
+
   .swipe-deck {
-    /* Match Scroll mode's 4:5 poster on phones while keeping the actions above the bottom nav. */
+    /* Match Scroll mode's 4:5 poster on phones while balancing card + buttons between header and nav. */
     max-width: min(560px, calc((100vh - 216px) * 0.8 + 16px));
     max-width: min(560px, calc((100dvh - 216px) * 0.8 + 16px));
-    padding: 8px 8px 0;
+    min-height: calc(100vh - 166px);
+    min-height: calc(100dvh - 166px);
+    justify-content: center;
+    padding: 8px 8px 14px;
     gap: 12px;
   }
 
