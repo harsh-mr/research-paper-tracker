@@ -14,6 +14,8 @@ export interface RawTechFeedItem {
   tags: string[];
   imageUrl?: string;
   githubRepo?: string;
+  highlights?: string[];
+  discussionHighlights?: Array<{ author: string; text: string }>;
 }
 
 const EXCLUDE_TITLE_RE =
@@ -34,6 +36,12 @@ const NOISE_IMAGE_RE =
 const BOILERPLATE_DESC_RE =
   /^(?:we['’]re on a journey to advance and democratize artificial intelligence|a blog post by .+ on hugging face|anthropic is an ai safety and research company)/i;
 
+const BOILERPLATE_PARA_RE =
+  /\b(?:cookie|cookies|privacy policy|terms of service|terms of use|subscribe to our|newsletter|sign up|sign in|log in|create an account|all rights reserved|copyright ©|javascript is required|enable javascript|accept all|manage preferences|share this article|copy link|follow us on|table of contents|skip to (?:main )?content|click here to|you are using an outdated browser|loading\.{2,}|join our discord|read more articles)\b/i;
+
+const HN_META_COMMENT_RE =
+  /\b(?:flagged|paywall|archive\.is|archive\.ph|archive\.today|wayback|mirror:|hug of death|title was changed|edited the title|repost|duplicate of|mods please|karma|upvote|downvote|dead link|404)\b/i;
+
 export function decodeXmlEntities(raw: string): string {
   return raw
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
@@ -41,7 +49,11 @@ export function decodeXmlEntities(raw: string): string {
     .replace(/&lt;/gi, '<')
     .replace(/&gt;/gi, '>')
     .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;|&#x27;/gi, "'")
+    .replace(/&#39;|&apos;|&#x27;|&rsquo;|&lsquo;/gi, "'")
+    .replace(/&rdquo;|&ldquo;/gi, '"')
+    .replace(/&mdash;/gi, '—')
+    .replace(/&ndash;/gi, '–')
+    .replace(/&hellip;/gi, '…')
     .replace(/&#(\d+);/g, (_m, n) => {
       const code = Number.parseInt(n, 10);
       return Number.isFinite(code) && code > 0 && code < 0x10ffff ? String.fromCodePoint(code) : '';
@@ -256,6 +268,206 @@ export function extractHeadPreview(
   const description =
     candidateDesc && !BOILERPLATE_DESC_RE.test(candidateDesc) ? candidateDesc : undefined;
   return { description, imageUrl: resolvedImage };
+}
+
+function tokenSet(text: string): Set<string> {
+  return new Set(
+    text
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .split(/\s+/)
+      .filter((w) => w.length >= 4),
+  );
+}
+
+function isNearDuplicate(a: string, b: string): boolean {
+  const sa = tokenSet(a);
+  const sb = tokenSet(b);
+  if (sa.size < 3 || sb.size < 3) return false;
+  let shared = 0;
+  for (const w of sa) if (sb.has(w)) shared++;
+  const union = sa.size + sb.size - shared;
+  return shared / Math.min(sa.size, sb.size) >= 0.72 || shared / union >= 0.55;
+}
+
+function trimToSentence(raw: string, maxLen = 225): string {
+  const clean = raw.replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxLen) return clean;
+  const sentences = clean.split(/(?<=[.!?])\s+/).filter(Boolean);
+  let out = '';
+  for (const s of sentences) {
+    const next = out ? `${out} ${s}` : s;
+    if (next.length <= maxLen) {
+      out = next;
+    } else if (!out) {
+      const cut = s.slice(0, maxLen - 1);
+      const lastSpace = cut.lastIndexOf(' ');
+      return `${(lastSpace > 80 ? cut.slice(0, lastSpace) : cut).replace(/[,;:\s]+$/, '')}…`;
+    } else {
+      break;
+    }
+  }
+  return out;
+}
+
+/**
+ * Extracts OpenGraph preview metadata plus up to 6 high-signal body prose insights
+ * directly from an article's HTML (<article> / <main> / <p> / <li>).
+ */
+export function extractArticleInsights(
+  html: string,
+  pageUrl: string,
+  title = '',
+  maxHighlights = 6,
+): { description?: string; imageUrl?: string; highlights: string[] } {
+  const head = extractHeadPreview(html, pageUrl);
+
+  // Narrow to primary article container when available
+  const articleMatch = html.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i);
+  const mainMatch = html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i);
+  const bodyMatch = html.match(/<body\b[^>]*>([\s\S]*?)<\/body>/i);
+
+  let scope =
+    (articleMatch?.[1] && articleMatch[1].length > 400 ? articleMatch[1] : '') ||
+    (mainMatch?.[1] && mainMatch[1].length > 400 ? mainMatch[1] : '') ||
+    bodyMatch?.[1] ||
+    html;
+
+  // Strip non-prose chrome & raw code dumps
+  scope = scope
+    .replace(/<(?:script|style|noscript|svg|nav|header|footer|aside|form|pre|table)\b[\s\S]*?<\/(?:script|style|noscript|svg|nav|header|footer|aside|form|pre|table)>/gi, ' ');
+
+  const rawBlocks: string[] = [];
+  const blockRe = /<(?:p|li)\b[^>]*>([\s\S]*?)<\/(?:p|li)>/gi;
+  let m: RegExpExecArray | null;
+  while ((m = blockRe.exec(scope)) !== null && rawBlocks.length < 48) {
+    const txt = stripHtmlToText(m[1]).replace(/\s+/g, ' ').trim();
+    if (txt.length < 58 || txt.length > 720) continue;
+    // Skip URL dumps, boilerplate, and pure code/brace lines
+    if (txt.replace(/https?:\/\/\S+/gi, '').trim().length < 48) continue;
+    if (BOILERPLATE_PARA_RE.test(txt) || BOILERPLATE_DESC_RE.test(txt)) continue;
+    if (/[{};]{3,}|^\s*(?:import |const |function |class |SELECT |CREATE )/i.test(txt)) continue;
+    // Must contain real prose words (at least 9 words)
+    if (txt.split(/\s+/).length < 9) continue;
+    rawBlocks.push(txt);
+  }
+
+  // Fallback for plain-text security advisories & mailing lists wrapped in <pre> (e.g. openwall.com)
+  if (rawBlocks.length === 0) {
+    const preMatch = html.match(/<pre\b[^>]*>([\s\S]*?)<\/pre>/i);
+    if (preMatch?.[1]) {
+      const preText = decodeXmlEntities(preMatch[1]).replace(/<[^>]+>/g, '');
+      const preParas = preText.split(/\r?\n\s*\r?\n/);
+      for (const p of preParas) {
+        if (rawBlocks.length >= 24) break;
+        const txt = p.replace(/\s+/g, ' ').trim();
+        if (txt.length < 65 || txt.length > 720) continue;
+        if (/^(?:Date:|From:|To:|Subject:|Message-ID:|Signed-off-by:|---|===|diff --git)/i.test(txt)) continue;
+        if (/[{};]{3,}|^\s*(?:#include|int |void |struct |static |return )/.test(txt)) continue;
+        if (txt.replace(/https?:\/\/\S+/gi, '').trim().length < 50) continue;
+        if (txt.split(/\s+/).length < 10) continue;
+        rawBlocks.push(txt);
+      }
+    }
+  }
+
+  // Score candidate paragraphs so concrete, informative lead takeaways rise to the top
+  const scored = rawBlocks.map((txt, idx) => {
+    let score = idx < 6 ? 18 - idx * 2 : 4;
+    if (/\d+(?:\.\d+)?%|\d+x\b|\bCVE-\d{4}|\b\d{4}\b|\b\d+\s*(?:ms|s|GB|MB|KB|TB|M|B|K|px|bits)\b/i.test(txt)) {
+      score += 10;
+    }
+    if (/\b(?:because|allows|enables|reduces|improves|introduces|vulnerability|bypass|protocol|architecture|benchmark|latency|memory|model|release|open-source|mitigat|patch|deploy|encrypt|quantum)\b/i.test(txt)) {
+      score += 7;
+    }
+    if (txt.length >= 95 && txt.length <= 260) score += 5;
+    return { txt: trimToSentence(txt, 225), idx, score };
+  });
+
+  scored.sort((a, b) => b.score - a.score || a.idx - b.idx);
+
+  const selected: Array<{ txt: string; idx: number }> = [];
+  const anchors = [title, head.description].filter((s): s is string => Boolean(s));
+
+  for (const cand of scored) {
+    if (selected.length >= maxHighlights) break;
+    if (anchors.some((a) => isNearDuplicate(cand.txt, a))) continue;
+    if (selected.some((s) => isNearDuplicate(cand.txt, s.txt))) continue;
+    selected.push({ txt: cand.txt, idx: cand.idx });
+  }
+
+  // Preserve reading order from the article so the deck tells a coherent story
+  selected.sort((a, b) => a.idx - b.idx);
+  const highlights = selected.map((s) => s.txt);
+
+  return {
+    description: head.description || highlights[0],
+    imageUrl: head.imageUrl,
+    highlights,
+  };
+}
+
+export interface HnItemChild {
+  author?: string | null;
+  text?: string | null;
+  children?: HnItemChild[];
+}
+
+/**
+ * Extracts top substantive community insights from Algolia's /api/v1/items/:id children tree.
+ */
+export function extractHnDiscussionHighlights(
+  children: HnItemChild[] | undefined,
+  limit = 3,
+): Array<{ author: string; text: string }> {
+  if (!Array.isArray(children) || children.length === 0) return [];
+
+  const candidates: Array<{ author: string; text: string; score: number }> = [];
+
+  for (const child of children.slice(0, 22)) {
+    const author = child?.author?.trim();
+    const rawText = child?.text?.trim();
+    if (!author || !rawText) continue;
+
+    // Split on paragraphs and drop quoted "> ..." lines
+    const cleanedParas = rawText
+      .replace(/<p>/gi, '\n')
+      .split('\n')
+      .map((line) => stripHtmlToText(line).trim())
+      .filter((line) => line.length >= 25 && !line.startsWith('>'));
+
+    const combined = cleanedParas.join(' ').replace(/\s+/g, ' ').trim();
+    if (combined.length < 85) continue;
+    if (combined.replace(/https?:\/\/\S+/gi, '').trim().length < 70) continue;
+    if (HN_META_COMMENT_RE.test(combined)) continue;
+    if (/^(?:why (?:do )?people|you really couldn't|good lord|lol\b|lmao\b|honestly,? i just)/i.test(combined)) {
+      continue;
+    }
+
+    const replyCount = Array.isArray(child.children) ? child.children.length : 0;
+    const hasTechSubstance =
+      /\d+(?:\.\d+)?%|\b(?:kernel|linux|tcp|udp|socket|port|tls|ssh|cve|bug|patch|benchmark|latency|memory|model|api|rust|postgres|browser|security|exploit|overflow|protocol|design|trade-?off|production|compiler|crypto|quantum|cipher|decoder|codec|server|client|sandbox|agent|prompt|llm|weights|training)\b/i.test(
+        combined,
+      );
+    let score = replyCount * 4 + (combined.length >= 115 && combined.length <= 420 ? 12 : 4);
+    if (hasTechSubstance) score += 14;
+
+    candidates.push({
+      author,
+      text: trimToSentence(combined, 210),
+      score,
+    });
+  }
+
+  candidates.sort((a, b) => b.score - a.score);
+
+  const out: Array<{ author: string; text: string }> = [];
+  for (const cand of candidates) {
+    if (out.length >= limit) break;
+    if (out.some((o) => isNearDuplicate(o.text, cand.text))) continue;
+    out.push({ author: cand.author, text: cand.text });
+  }
+  return out;
 }
 
 export function buildTechSlug(prefix: string, raw: string): string {

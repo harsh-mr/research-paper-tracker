@@ -302,6 +302,10 @@ export interface TrendingPaper {
   discussionUrl?: string;
   /** Clean host domain of the linked article (e.g. 'blog.cloudflare.com'). */
   articleDomain?: string;
+  /** Extracted key article takeaways for rich multi-slide tech/blog briefings. */
+  highlights?: string[];
+  /** Top community engineering insights from Hacker News discussion threads. */
+  discussionHighlights?: Array<{ author: string; text: string }>;
 }
 
 export type TastePreset = 'balanced' | 'builder' | 'radar';

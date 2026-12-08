@@ -2,7 +2,7 @@ import type { RawTechFeedItem } from '../../shared/techFeedParser';
 import type { PaperBullet, TrendingPaper } from '../types/paper';
 import { inferTopic, stripLatex } from './paperSummary';
 
-const TECH_FEED_CACHE_KEY = 'quanta_tech_feed_cache_v1';
+const TECH_FEED_CACHE_KEY = 'quanta_tech_feed_cache_v2';
 
 export function isTechFeedItem(
   item: Pick<TrendingPaper, 'sourceKind'> | null | undefined,
@@ -22,40 +22,73 @@ function inferTechTopic(title: string, summary: string, tags: string[]): string 
   return inferred;
 }
 
-function buildTechBullets(raw: RawTechFeedItem, cleanSummary: string): PaperBullet[] {
-  const sentences = cleanSummary
-    ? cleanSummary
-        .split(/(?<=[.!?])\s+/)
-        .map((s) => s.trim())
-        .filter((s) => s.length >= 24)
-    : [];
+function inferInsightLabel(text: string, idx: number): string {
+  if (/\b(?:vulnerabilit|exploit|rce|cve|patch|mitigat|hijack|attack|malicious|overflow|security)\b/i.test(text)) {
+    return 'Security impact';
+  }
+  if (/\d+(?:\.\d+)?%|\d+x\b|\b\d+\s*(?:ms|s|GB|MB|KB|px|bits|years|days|months)\b/i.test(text)) {
+    return 'Key numbers';
+  }
+  if (/\b(?:how |works by|architecture|pipeline|protocol|algorithm|uses |built on|written in|powered by|decoder|kernel|compiler)\b/i.test(text)) {
+    return 'How it works';
+  }
+  if (/\b(?:open-source|github|mit |apache|release|available|deploy|launch|support|standard)\b/i.test(text)) {
+    return 'Availability';
+  }
+  if (idx === 0) return 'Core finding';
+  if (idx === 1) return 'Technical detail';
+  return 'Takeaway';
+}
 
-  const first =
-    sentences[0] ||
-    (raw.sourceKind === 'hackernews'
-      ? `Featured on ${raw.sourceName} from ${raw.articleDomain} with ${raw.points} points and ${raw.numComments} comments.`
-      : `Official announcement from ${raw.sourceName} published on ${raw.articleDomain}.`);
+function buildTechBullets(
+  raw: RawTechFeedItem,
+  cleanSummary: string,
+  highlights: string[],
+  discussionHighlights: Array<{ author: string; text: string }>,
+): PaperBullet[] {
+  const pool: Array<{ label: string; text: string }> = [];
 
-  const second =
-    sentences[1] ||
-    (raw.githubRepo
-      ? `Includes linked open-source code at ${raw.githubRepo.replace(/^https?:\/\//, '')}.`
-      : raw.sourceKind === 'hackernews'
-        ? `Live community discussion on Hacker News (${raw.numComments} comments) covering implications and engineering trade-offs.`
-        : `Published by ${raw.authors[0] || raw.sourceName} on ${raw.publishedDate}.`);
+  if (cleanSummary && cleanSummary.length >= 45) {
+    pool.push({ label: 'Overview', text: cleanSummary });
+  }
+  for (const h of highlights) {
+    if (pool.length >= 4) break;
+    if (h && !pool.some((p) => p.text.slice(0, 48).toLowerCase() === h.slice(0, 48).toLowerCase())) {
+      pool.push({ label: inferInsightLabel(h, pool.length), text: h });
+    }
+  }
+  // If article was blocked from scraping, surface real top HN comments right in the main highlights
+  if (pool.length < 3 && discussionHighlights.length > 0) {
+    for (const d of discussionHighlights) {
+      if (pool.length >= 3) break;
+      pool.push({ label: `@${d.author} on HN`, text: d.text });
+    }
+  }
 
-  const third =
-    raw.sourceKind === 'hackernews'
-      ? `Source: ${raw.articleDomain}${raw.authors[0] ? ` · Submitted by ${raw.authors[0]}` : ''} · ${raw.points} HN points.`
-      : raw.points > 0
-        ? `Published by ${raw.sourceName} · ${raw.points} points (${raw.numComments} comments) on Hacker News.`
-        : `Official ${raw.sourceName} engineering & research feed · ${raw.articleDomain}.`;
+  if (pool.length === 0) {
+    pool.push({
+      label: 'Summary',
+      text:
+        raw.sourceKind === 'hackernews'
+          ? `Featured on ${raw.sourceName} from ${raw.articleDomain} with ${raw.points} points and ${raw.numComments} comments.`
+          : `Official announcement from ${raw.sourceName} published on ${raw.articleDomain}.`,
+    });
+  }
+  if (pool.length === 1) {
+    pool.push({
+      label: raw.githubRepo ? 'Open Source' : 'Source',
+      text: raw.githubRepo
+        ? `Includes open-source code repository at ${raw.githubRepo.replace(/^https?:\/\//, '')}.`
+        : `Published on ${raw.articleDomain}${raw.numComments > 0 ? ` · ${raw.numComments} comments on Hacker News` : ''}.`,
+    });
+  }
 
-  return [
-    { kind: 'what', label: 'Summary', text: first },
-    { kind: 'how', label: raw.githubRepo && !sentences[1] ? 'Code' : 'Details', text: second },
-    { kind: 'signal', label: 'Source', text: third },
-  ];
+  const kinds: Array<'what' | 'how' | 'signal'> = ['what', 'how', 'signal'];
+  return pool.slice(0, 4).map((entry, idx) => ({
+    kind: kinds[Math.min(idx, 2)],
+    label: entry.label,
+    text: entry.text,
+  }));
 }
 
 export function normalizeTechFeedItems(rawItems: RawTechFeedItem[]): TrendingPaper[] {
@@ -65,24 +98,36 @@ export function normalizeTechFeedItems(rawItems: RawTechFeedItem[]): TrendingPap
     if (!raw?.id || !raw?.title || !raw?.url) continue;
     const cleanTitle = stripLatex(raw.title).trim();
     const cleanSummary = stripLatex(raw.summary || '').trim();
+    const highlights = Array.isArray(raw.highlights)
+      ? raw.highlights.map((h) => stripLatex(h).trim()).filter((h) => h.length >= 35)
+      : [];
+    const discussionHighlights = Array.isArray(raw.discussionHighlights)
+      ? raw.discussionHighlights
+          .filter((d) => d?.author && d?.text)
+          .map((d) => ({ author: d.author.trim(), text: stripLatex(d.text).trim() }))
+          .filter((d) => d.text.length >= 35)
+      : [];
+
     const tags = Array.isArray(raw.tags) ? raw.tags.filter(Boolean) : [];
-    const topic = inferTechTopic(cleanTitle, cleanSummary, tags);
+    const topic = inferTechTopic(cleanTitle, `${cleanSummary} ${highlights.join(' ')}`, tags);
     const mediaUrls =
       raw.imageUrl && raw.imageUrl.startsWith('https://') ? [raw.imageUrl] : [];
 
-    const fallbackSummary =
+    const leadAbstract =
       cleanSummary ||
+      highlights[0] ||
+      discussionHighlights[0]?.text ||
       (raw.sourceKind === 'hackernews'
         ? `Featured on ${raw.sourceName} (${raw.points} points, ${raw.numComments} comments) from ${raw.articleDomain}.`
         : `Official announcement published on ${raw.sourceName} (${raw.articleDomain}).`);
 
-    const bullets = buildTechBullets(raw, cleanSummary);
+    const bullets = buildTechBullets(raw, cleanSummary, highlights, discussionHighlights);
 
     results.push({
       arxivId: raw.id,
       title: cleanTitle,
-      abstract: fallbackSummary,
-      aiSummary: cleanSummary || undefined,
+      abstract: leadAbstract,
+      aiSummary: cleanSummary || highlights[0] || undefined,
       aiKeywords: tags,
       authors: Array.isArray(raw.authors) ? raw.authors : [],
       publishedDate: raw.publishedDate || new Date().toISOString().slice(0, 10),
@@ -100,6 +145,8 @@ export function normalizeTechFeedItems(rawItems: RawTechFeedItem[]): TrendingPap
       sourceName: raw.sourceName,
       discussionUrl: raw.discussionUrl,
       articleDomain: raw.articleDomain,
+      highlights: highlights.length > 0 ? highlights : undefined,
+      discussionHighlights: discussionHighlights.length > 0 ? discussionHighlights : undefined,
     });
   }
 

@@ -48,36 +48,52 @@ export function DeckResultsTable({
     return Math.max(12, Math.min(100, Math.round(ratio * 100)));
   };
 
+  // Compute proportional grid tracks from column content lengths so wide cells (e.g. "$253.52 / 5h 28m") never collide
+  const colWeights = columns.map((col, cIdx) => {
+    const cleanHeader = col.label.replace(/\s*[↑↓]\s*$/u, '').trim();
+    const maxValLen = rows.reduce((acc, r) => Math.max(acc, (r.values[cIdx] ?? '').length), 0);
+    const effectiveLen = Math.max(maxValLen, Math.min(12, cleanHeader.length * 0.72));
+    return Number(Math.max(0.82, Math.min(1.65, effectiveLen / 7.5)).toFixed(2));
+  });
+  const methodWeight = columns.length >= 3 ? '1.35fr' : '1.55fr';
+  const gridTemplate = `minmax(0, ${methodWeight}) ${colWeights.map((w) => `minmax(0, ${w}fr)`).join(' ')}`;
+
   return (
     <div className={`deck-results-wrap deck-results-wrap--${variant}`}>
-      <div className="deck-results-table" role="table">
+      <div
+        className={`deck-results-table ${columns.length >= 3 ? 'deck-results-table--dense' : ''}`}
+        role="table"
+      >
         <div
           className="deck-results-head"
           role="row"
           style={{
-            gridTemplateColumns: `minmax(0, 1.55fr) repeat(${columns.length}, minmax(0, 1fr))`,
+            gridTemplateColumns: gridTemplate,
           }}
         >
           <span role="columnheader" className="deck-results-th deck-results-th--method">
             Method
           </span>
-          {columns.map((col, cIdx) => (
-            <span key={cIdx} role="columnheader" className="deck-results-th deck-results-th--num">
-              {col.label}
-              {col.better === 'higher' && (
-                <span className="deck-results-dir" aria-label="higher is better">
-                  {' '}
-                  ↑
-                </span>
-              )}
-              {col.better === 'lower' && (
-                <span className="deck-results-dir" aria-label="lower is better">
-                  {' '}
-                  ↓
-                </span>
-              )}
-            </span>
-          ))}
+          {columns.map((col, cIdx) => {
+            const cleanLabel = col.label.replace(/\s*[↑↓]\s*$/u, '').trim();
+            return (
+              <span key={cIdx} role="columnheader" className="deck-results-th deck-results-th--num">
+                {cleanLabel}
+                {col.better === 'higher' && (
+                  <span className="deck-results-dir" aria-label="higher is better">
+                    {' '}
+                    ↑
+                  </span>
+                )}
+                {col.better === 'lower' && (
+                  <span className="deck-results-dir" aria-label="lower is better">
+                    {' '}
+                    ↓
+                  </span>
+                )}
+              </span>
+            );
+          })}
         </div>
 
         <div className="deck-results-body" role="rowgroup">
@@ -87,7 +103,7 @@ export function DeckResultsTable({
               role="row"
               className={`deck-results-row ${row.highlight ? 'deck-results-row--highlight' : ''}`}
               style={{
-                gridTemplateColumns: `minmax(0, 1.55fr) repeat(${columns.length}, minmax(0, 1fr))`,
+                gridTemplateColumns: gridTemplate,
               }}
             >
               <div role="cell" className="deck-results-method">

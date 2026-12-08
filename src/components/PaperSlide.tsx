@@ -198,17 +198,22 @@ export function PaperSlide({
           <h2 className="post-cover-headline">{slide.heading}</h2>
 
           {slide.metric ? (
-            <div className="post-cover-metric">
-              <strong className="post-cover-metric-val">{slide.metric.value}</strong>
-              <div className="post-cover-metric-meta">
-                <span className="post-cover-metric-label">{slide.metric.label}</span>
-                {slide.metric.baseline && (
-                  <span className="post-cover-metric-baseline">
-                    {slide.metric.baseline}
-                  </span>
-                )}
+            <>
+              <div className="post-cover-metric">
+                <strong className="post-cover-metric-val">{slide.metric.value}</strong>
+                <div className="post-cover-metric-meta">
+                  <span className="post-cover-metric-label">{slide.metric.label}</span>
+                  {slide.metric.baseline && (
+                    <span className="post-cover-metric-baseline">
+                      {slide.metric.baseline}
+                    </span>
+                  )}
+                </div>
               </div>
-            </div>
+              {slide.overview && (
+                <p className="post-cover-subgist">{slide.overview}</p>
+              )}
+            </>
           ) : (
             <p className="post-cover-gist">{slide.overview || briefing.gist}</p>
           )}
@@ -531,6 +536,15 @@ export function PaperSlide({
         <div className="post-best-used">
           <span className="post-best-used-label">Why it matters</span>
           <p className="post-best-used-text">{slide.whyItMatters}</p>
+        </div>
+      )}
+
+      {outroActions && (
+        <div
+          className="post-outro-pills post-outro-pills--light"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {outroActions}
         </div>
       )}
 

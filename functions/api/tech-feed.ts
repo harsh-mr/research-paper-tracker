@@ -1,12 +1,14 @@
 import {
   buildTechSlug,
+  extractArticleInsights,
   extractDomain,
   extractGithubRepo,
-  extractHeadPreview,
+  extractHnDiscussionHighlights,
   isHighSignalTechStory,
   normalizeIsoDate,
   parseRssItems,
   stripHtmlToText,
+  type HnItemChild,
   type RawTechFeedItem,
 } from '../../shared/techFeedParser.ts';
 
@@ -241,35 +243,72 @@ async function fetchLabBlogStories(): Promise<RawTechFeedItem[]> {
   return items.slice(0, 14);
 }
 
-async function enrichMissingPreviews(items: RawTechFeedItem[]): Promise<RawTechFeedItem[]> {
-  const targets = items.filter(
-    (it) =>
-      (!it.summary || !it.imageUrl) &&
-      it.url.startsWith('https://') &&
-      !/^https?:\/\/(?:news\.ycombinator\.com|twitter\.com|x\.com)\//i.test(it.url),
-  );
-  // Enrich up to 22 items in parallel with a strict 2.2s timeout per page
-  const batch = targets.slice(0, 22);
-  const previewById = new Map<string, { description?: string; imageUrl?: string }>();
+async function enrichArticleAndDiscussion(items: RawTechFeedItem[]): Promise<RawTechFeedItem[]> {
+  // Keep subrequest count safely under Cloudflare Workers' 50-subrequest limit:
+  // 7 discovery calls + up to 16 article HTML fetches + up to 9 HN item calls = <= 32 subrequests.
+  const articleTargets = items
+    .filter(
+      (it) =>
+        it.url.startsWith('https://') &&
+        !/^https?:\/\/(?:news\.ycombinator\.com|twitter\.com|x\.com)\//i.test(it.url),
+    )
+    .slice(0, 16);
 
-  await Promise.allSettled(
-    batch.map(async (item) => {
-      const res = await fetchTextWithTimeout(item.url, 2_200, 36 * 1024, 'text/html');
+  const hnTargets = items
+    .filter((it) => it.discussionUrl && it.numComments > 0)
+    .slice(0, 9);
+
+  const articleById = new Map<
+    string,
+    { description?: string; imageUrl?: string; highlights: string[] }
+  >();
+  const discussionById = new Map<string, Array<{ author: string; text: string }>>();
+
+  await Promise.allSettled([
+    ...articleTargets.map(async (item) => {
+      const res = await fetchTextWithTimeout(item.url, 3_000, 200 * 1024, 'text/html');
       if (!res) return;
-      const preview = extractHeadPreview(res.text, res.finalUrl);
-      if (preview.description || preview.imageUrl) {
-        previewById.set(item.id, preview);
+      const extracted = extractArticleInsights(res.text, res.finalUrl, item.title, 6);
+      if (extracted.description || extracted.imageUrl || extracted.highlights.length > 0) {
+        articleById.set(item.id, extracted);
       }
     }),
-  );
+    ...hnTargets.map(async (item) => {
+      const idMatch = item.discussionUrl?.match(/[?&]id=(\d+)/);
+      if (!idMatch?.[1]) return;
+      const res = await fetchTextWithTimeout(
+        `https://hn.algolia.com/api/v1/items/${idMatch[1]}`,
+        2_400,
+        96 * 1024,
+        'application/json',
+      );
+      if (!res) return;
+      try {
+        const parsed = JSON.parse(res.text) as { children?: HnItemChild[] };
+        const comments = extractHnDiscussionHighlights(parsed.children, 3);
+        if (comments.length > 0) {
+          discussionById.set(item.id, comments);
+        }
+      } catch {
+        // ignore malformed JSON
+      }
+    }),
+  ]);
 
   return items.map((item) => {
-    const p = previewById.get(item.id);
-    if (!p) return item;
+    const art = articleById.get(item.id);
+    const disc = discussionById.get(item.id);
+    const summary =
+      item.summary && item.summary.length >= 60
+        ? item.summary
+        : art?.description || item.summary || '';
+    const highlights = art?.highlights && art.highlights.length > 0 ? art.highlights : item.highlights;
     return {
       ...item,
-      summary: item.summary || p.description || '',
-      imageUrl: item.imageUrl || p.imageUrl,
+      summary,
+      imageUrl: item.imageUrl || art?.imageUrl,
+      highlights,
+      discussionHighlights: disc && disc.length > 0 ? disc : item.discussionHighlights,
     };
   });
 }
@@ -312,7 +351,7 @@ export async function buildTechFeedPayload(): Promise<{
     combined.push(h);
   }
 
-  // Interleave blogs & HN cleanly: top blogs + top HN so both shine near the top
+  // Interleave blogs & HN cleanly: top 9 blogs + top 9 HN so every card gets full article + HN enrichment
   const labs = combined.filter((i) => i.sourceKind === 'lab_blog');
   const hns = combined.filter((i) => i.sourceKind === 'hackernews');
   const interleaved: RawTechFeedItem[] = [];
@@ -322,7 +361,7 @@ export async function buildTechFeedPayload(): Promise<{
     if (hns[i]) interleaved.push(hns[i]);
   }
 
-  const enriched = await enrichMissingPreviews(interleaved.slice(0, 24));
+  const enriched = await enrichArticleAndDiscussion(interleaved.slice(0, 18));
   return {
     updatedAt: new Date().toISOString(),
     items: enriched,

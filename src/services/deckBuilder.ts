@@ -679,6 +679,16 @@ export interface PaperBriefing {
   bestUsedWhen?: string;
   whyItMatters: string;
   outroPoints?: string[];
+  extraBulletsSlide?: {
+    tag: string;
+    heading: string;
+    bullets: Array<{ lead: string; text: string }>;
+  };
+  discussionSteps?: {
+    tag: string;
+    heading: string;
+    steps: Array<{ title: string; text: string }>;
+  };
   rawDeckSlides?: DeckSlide[];
   builder: {
     code: string;
@@ -915,11 +925,49 @@ export function extractPaperBriefing(item: TrendingPaper): PaperBriefing {
     ? rawBullets.map((b) => ({ lead: b.lead.trim(), text: b.text.trim() }))
     : rawBullets.map((b) => ({
         lead: b.lead.trim(),
-        text: trimAtWordBoundary(stripFallbackBulletBoilerplate(b.text), 108),
+        text: trimAtWordBoundary(
+          isTech ? b.text.trim() : stripFallbackBulletBoilerplate(b.text),
+          isTech ? 220 : 165,
+        ),
       }));
 
   const glanceBullets = normalizedBullets.slice(0, 3);
   const allBullets = normalizedBullets;
+
+  // For Tech/HN articles with deeper extracted prose beyond the main slide, build a second "Deep Dive" slide
+  let extraBulletsSlide: PaperBriefing['extraBulletsSlide'];
+  if (isTech && Array.isArray(item.highlights) && item.highlights.length > 0) {
+    const usedTexts = allBullets.map((b) => b.text);
+    const remaining = item.highlights.filter(
+      (h) => !usedTexts.some((u) => textOverlaps(h, u)) && !textOverlaps(h, item.title),
+    );
+    if (remaining.length >= 2) {
+      extraBulletsSlide = {
+        tag: 'Inside the Post',
+        heading: 'Deeper technical details',
+        bullets: remaining.slice(0, 3).map((txt, idx) => ({
+          lead: idx === 0 ? 'Detail' : idx === 1 ? 'Context' : 'Takeaway',
+          text: trimAtWordBoundary(txt, 220),
+        })),
+      };
+    }
+  }
+
+  // For HN stories with substantive engineering comments, build a dedicated "HN Discussion" slide
+  let discussionSteps: PaperBriefing['discussionSteps'];
+  if (isTech && Array.isArray(item.discussionHighlights) && item.discussionHighlights.length >= 2) {
+    const alreadyShownInMain = allBullets.some((b) => b.lead.startsWith('@'));
+    if (!alreadyShownInMain) {
+      discussionSteps = {
+        tag: 'HN Discussion',
+        heading: 'What engineers are pointing out',
+        steps: item.discussionHighlights.slice(0, 3).map((d) => ({
+          title: `@${d.author}`,
+          text: trimAtWordBoundary(d.text, 210),
+        })),
+      };
+    }
+  }
 
   // Collect clean visuals from deck.slides + any unused author mediaUrls (NEVER thumbnailUrl)
   const rawVisuals: DeckVisualSlide[] = [];
@@ -968,7 +1016,7 @@ export function extractPaperBriefing(item: TrendingPaper): PaperBriefing {
 
   const limitations = catchSlide?.limitations ?? [];
   const bestUsedWhen = catchSlide?.bestUsedWhen?.trim() || undefined;
-  const outroPoints = outroSlide?.points?.map((p) => p.trim()).filter(Boolean);
+  let outroPoints = outroSlide?.points?.map((p) => p.trim()).filter(Boolean);
   const abstractSentences = splitCleanSentences(item.abstract);
 
   const customBuilder = item.deck?.builder;
@@ -1066,11 +1114,64 @@ export function extractPaperBriefing(item: TrendingPaper): PaperBriefing {
     limitations[0]?.lead ||
     (isTech
       ? item.sourceKind === 'hackernews'
-        ? `Community launch on ${item.sourceName || 'Hacker News'} — read the primary post & thread`
+        ? `Community discussion on ${item.sourceName || 'Hacker News'} — verify claims in the primary post & thread`
         : `Official release post from ${item.sourceName || 'engineering blog'}`
       : 'Preprint — independent reproduction pending');
 
-  const slideCount = v2 ? deck.slides.length : Math.max(3, deck.slides.length);
+  // Synthesize crisp dark outro-v2 takeaways for Tech/HN & uncurated fallback cards so the final slide
+  // always delivers bottom-line insight + prominent Read / HN / Code / PDF action pills.
+  if (!outroPoints || outroPoints.length === 0) {
+    if (isTech) {
+      const synth: string[] = [];
+      const addUnique = (candidate?: string) => {
+        const clean = candidate?.trim();
+        if (!clean || clean.length < 24) return;
+        if (synth.some((s) => textOverlaps(s, clean))) return;
+        synth.push(trimAtWordBoundary(clean, 170));
+      };
+      addUnique(item.highlights?.[item.highlights.length - 1]);
+      addUnique(gist);
+      if (item.discussionHighlights?.[0]) {
+        addUnique(`HN take (@${item.discussionHighlights[0].author}): ${item.discussionHighlights[0].text}`);
+      }
+      if (item.githubRepo) {
+        addUnique(`Source code is linked directly on GitHub (${item.githubRepo.replace(/^https?:\/\//, '')}).`);
+      } else if (item.discussionUrl) {
+        addUnique(
+          `Read the original post on ${item.articleDomain || 'the publisher site'} or jump into the ${item.numComments}-comment Hacker News thread below.`,
+        );
+      } else {
+        addUnique(
+          `Read the full ${item.sourceName || 'official'} write-up on ${item.articleDomain || 'the original post'} for complete details.`,
+        );
+      }
+      outroPoints = synth.slice(0, 3);
+    } else if (!isCurated) {
+      const synth: string[] = [];
+      if (whyItMatters) synth.push(trimAtWordBoundary(whyItMatters, 165));
+      else if (gist) synth.push(trimAtWordBoundary(gist, 165));
+      if (baselineSummary && !baselineSummary.startsWith('See abstract')) {
+        synth.push(trimAtWordBoundary(baselineSummary, 165));
+      }
+      synth.push(
+        item.githubRepo
+          ? 'Open the PDF or linked GitHub repo below to inspect benchmarks and code.'
+          : 'Preprint — open the full PDF below to inspect figures, ablations, and baselines.',
+      );
+      outroPoints = synth.slice(0, 3);
+    }
+  }
+
+  const slideCount = v2
+    ? deck.slides.length
+    : Math.max(
+        3,
+        2 +
+          orderedVisuals.slice(0, 2).length +
+          (extraBulletsSlide ? 1 : 0) +
+          (discussionSteps ? 1 : 0) +
+          1,
+      );
   const readTime = computeReadTime(slideCount);
 
   return {
@@ -1112,6 +1213,8 @@ export function extractPaperBriefing(item: TrendingPaper): PaperBriefing {
     bestUsedWhen,
     whyItMatters,
     outroPoints,
+    extraBulletsSlide,
+    discussionSteps,
     rawDeckSlides: isCurated ? deck.slides : undefined,
     builder: {
       code,
@@ -1352,12 +1455,13 @@ export function buildCarouselSlides(briefing: PaperBriefing): CarouselSlide[] {
     return slides;
   }
 
-  // v1 curated & fallback path (backward compatible; no half-empty bullet splitting or duplicated kicker/heading)
+  // v1 curated & fallback path (backward compatible; dense insights + dark outro-v2 takeaways & action pills)
   const coverOverview =
     briefing.gist &&
     !textOverlaps(briefing.gist, briefing.hookHeadline) &&
-    !(briefing.metric && textOverlaps(briefing.gist, briefing.metric.label))
-      ? trimAtWordBoundary(briefing.gist, 145)
+    !(briefing.metric && textOverlaps(briefing.gist, briefing.metric.label)) &&
+    !/^(?:featured on|official announcement published on)/i.test(briefing.gist)
+      ? trimAtWordBoundary(briefing.gist, briefing.isTech ? 165 : 145)
       : !briefing.metric
         ? briefing.gist
         : undefined;
@@ -1377,7 +1481,7 @@ export function buildCarouselSlides(briefing: PaperBriefing): CarouselSlide[] {
       metric: briefing.metric,
       overview: coverOverview,
       swipeCta: briefing.isTech
-        ? 'Swipe for highlights'
+        ? 'Swipe for insights'
         : briefing.compare
           ? 'Swipe for the breakdown'
           : 'Swipe to see how it works',
@@ -1400,15 +1504,16 @@ export function buildCarouselSlides(briefing: PaperBriefing): CarouselSlide[] {
     slides.push({
       kind: 'bullets',
       tag: 'Overview',
-      heading: briefing.shortTitle,
+      heading: briefing.isTech ? 'What you need to know' : briefing.shortTitle,
       bullets: [{ lead: 'Core idea', text: briefing.gist }],
       startIndex: 0,
     });
   } else if (bullets.length > 0) {
-    // Keep all 2..4 bullets on one portrait slide instead of splitting into half-empty (1/2) slides
     const rawTag =
-      rawBullets?.tag?.trim() || (briefing.isTech ? 'Key Highlights' : 'How It Works');
-    const rawHeading = rawBullets?.heading?.trim() || briefing.shortTitle;
+      rawBullets?.tag?.trim() || (briefing.isTech ? 'Key Insights' : 'How It Works');
+    const rawHeading =
+      rawBullets?.heading?.trim() ||
+      (briefing.isTech ? 'What you need to know' : briefing.shortTitle);
     const dedupTag =
       rawTag.toLowerCase() === rawHeading.toLowerCase() ? 'Key Points' : rawTag;
     slides.push({
@@ -1435,10 +1540,30 @@ export function buildCarouselSlides(briefing: PaperBriefing): CarouselSlide[] {
     });
   }
 
+  if (briefing.extraBulletsSlide) {
+    slides.push({
+      kind: 'bullets',
+      tag: briefing.extraBulletsSlide.tag,
+      heading: briefing.extraBulletsSlide.heading,
+      bullets: briefing.extraBulletsSlide.bullets,
+      startIndex: bullets.length,
+    });
+  }
+
+  if (briefing.discussionSteps) {
+    slides.push({
+      kind: 'steps',
+      tag: briefing.discussionSteps.tag,
+      heading: briefing.discussionSteps.heading,
+      steps: briefing.discussionSteps.steps,
+    });
+  }
+
   slides.push({
     kind: 'outro',
-    tag: briefing.isTech ? briefing.sourceTag || 'Announcement' : 'The Catch',
-    heading: briefing.isTech ? 'Read & discuss' : 'Before you adopt it',
+    tag: briefing.isTech ? briefing.sourceTag || 'Announcement' : 'Takeaways',
+    heading: briefing.isTech ? 'Read & discuss' : 'Key takeaways & links',
+    points: briefing.outroPoints,
     catchText: briefing.builder.catch,
     limitations: briefing.limitations.slice(0, 2),
     bestUsedWhen: briefing.bestUsedWhen,

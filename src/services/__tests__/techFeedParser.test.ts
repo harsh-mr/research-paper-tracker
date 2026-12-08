@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildTechSlug,
+  extractArticleInsights,
   extractGithubRepo,
   extractHeadPreview,
+  extractHnDiscussionHighlights,
   isHighSignalTechStory,
   parseRssItems,
   type RawTechFeedItem,
@@ -118,6 +120,59 @@ describe('techFeedParser', () => {
     });
   });
 
+  it('extracts substantive article body highlights and plain-text advisories while filtering boilerplate', () => {
+    const articleHtml = `<html><head>
+      <meta property="og:image" content="https://example.com/hero.png" />
+    </head><body>
+      <nav><p>Sign up for our newsletter and accept all cookies to continue browsing.</p></nav>
+      <article>
+        <p>We discovered an unpatched heap buffer overflow in the custom H.264 decoder&rsquo;s slice parser that enables remote code execution without user interaction.</p>
+        <p>By crafting a 128-byte NAL unit with overlapping reference frames, attackers bypass ASLR and achieve 94% reliable control over the decoder thread.</p>
+        <p>Patching the bounds check adds under 0.3 ms latency per frame and closes the entire class of out-of-bounds writes across Linux and macOS clients.</p>
+      </article>
+    </body></html>`;
+
+    const extracted = extractArticleInsights(articleHtml, 'https://example.com/post', 'H.264 RCE');
+    expect(extracted.imageUrl).toBe('https://example.com/hero.png');
+    expect(extracted.highlights.length).toBeGreaterThanOrEqual(2);
+    expect(extracted.highlights.join(' ')).toContain("decoder's slice parser");
+    expect(extracted.highlights.join(' ')).not.toContain('cookies');
+
+    const advisoryHtml = `<html><body><pre>
+Date: Mon, 7 Dec 2026 12:00:00 +0000
+From: researcher@example.org
+
+Unprivileged local users can hijack ephemeral TCP ports on Linux kernels since 4.11 because SO_REUSEADDR conflict checks skip bound sockets in specific namespace states.
+
+Mitigation requires applying the upstream net/ipv4 inet_csk_bind_conflict patch or restricting unprivileged user namespaces on multi-tenant hosts.
+    </pre></body></html>`;
+    const adv = extractArticleInsights(advisoryHtml, 'https://openwall.com/advisory', 'Linux TCP');
+    expect(adv.highlights.length).toBeGreaterThanOrEqual(2);
+    expect(adv.highlights[0]).toContain('SO_REUSEADDR');
+  });
+
+  it('extracts technical Hacker News comments and skips snarky or meta comments', () => {
+    const comments = extractHnDiscussionHighlights([
+      {
+        author: 'snark',
+        text: "Why do people keep posting this? Honestly I don't even read these anymore and it's behind a paywall.",
+      },
+      {
+        author: 'kernel_dev',
+        text: '<p>The root cause is that inet_csk_bind_conflict skips matching sockets when SO_REUSEPORT is toggled after listen, allowing another process to steal incoming TCP handshakes.</p>',
+        children: [{ author: 'reply1', text: 'Good catch' }],
+      },
+      {
+        author: 'sec_eng',
+        text: '<p>We verified the mitigation on Linux 6.12 production nodes with zero measurable latency overhead on p99 socket bind times.</p>',
+      },
+    ]);
+
+    expect(comments).toHaveLength(2);
+    expect(comments[0].author).toBe('kernel_dev');
+    expect(comments[1].author).toBe('sec_eng');
+  });
+
   it('extracts valid GitHub repos and builds clean synthetic slugs', () => {
     expect(extractGithubRepo('https://github.com/vllm-project/vllm/releases/tag/v1.0')).toBe(
       'https://github.com/vllm-project/vllm',
@@ -128,7 +183,7 @@ describe('techFeedParser', () => {
     );
   });
 
-  it('normalizes HN and Lab Blog items into source-aware carousel decks without arXiv artifacts', () => {
+  it('normalizes HN and Lab Blog items into insight-rich multi-slide decks with dark outro-v2 points', () => {
     const rawItems: RawTechFeedItem[] = [
       {
         id: 'hn:43210987',
@@ -145,6 +200,20 @@ describe('techFeedParser', () => {
         numComments: 128,
         tags: ['show_hn', 'systems'],
         githubRepo: 'https://github.com/example/zig-vec',
+        highlights: [
+          'Stores quantized HNSW graph edges directly inside SQLite virtual table pages with zero deserialization copies.',
+          'Runs 10M-vector cosine queries in 8.4 ms p95 on a single NVMe SSD without keeping the index resident in RAM.',
+        ],
+        discussionHighlights: [
+          {
+            author: 'db_hacker',
+            text: 'Memory-mapping the graph inside SQLite pages solves the biggest operational headache of keeping vector indexes synced with relational transactions.',
+          },
+          {
+            author: 'zig_fan',
+            text: 'SIMD dot-product kernels compile cleanly across ARM64 and x86-64 with a 180 KB static shared library.',
+          },
+        ],
       },
       {
         id: 'blog-anthropic:claude-code-2',
@@ -172,12 +241,16 @@ describe('techFeedParser', () => {
     expect(hnBrief.sourceTag).toBe('Hacker News');
     expect(hnBrief.metric?.value).toBe('412 pts');
     expect(hnBrief.builder.scope).not.toContain('arXiv');
+    expect(hnBrief.outroPoints && hnBrief.outroPoints.length).toBeGreaterThanOrEqual(2);
     const hnSlides = buildCarouselSlides(hnBrief);
     expect(hnSlides[0].kind).toBe('cover');
-    expect(hnSlides[hnSlides.length - 1]).toMatchObject({
+    expect(hnSlides.some((s) => s.kind === 'steps' && s.tag === 'HN Discussion')).toBe(true);
+    const hnOutro = hnSlides[hnSlides.length - 1];
+    expect(hnOutro).toMatchObject({
       kind: 'outro',
       heading: 'Read & discuss',
     });
+    expect(hnOutro.kind === 'outro' && (hnOutro.points?.length ?? 0)).toBeGreaterThanOrEqual(2);
 
     const blogBrief = extractPaperBriefing(normalized[1]);
     expect(blogBrief.sourceTag).toBe('Anthropic');
