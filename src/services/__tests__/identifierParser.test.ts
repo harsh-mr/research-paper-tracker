@@ -33,6 +33,14 @@ describe('identifierParser', () => {
       kind: 'arxiv',
       id: '2402.17764',
     });
+    expect(parseIdentifier('https://www.alphaxiv.org/abs/2305.18290')).toEqual({
+      kind: 'arxiv',
+      id: '2305.18290',
+    });
+    expect(parseIdentifier('https://alphaxiv.org/overview/2402.17764')).toEqual({
+      kind: 'arxiv',
+      id: '2402.17764',
+    });
   });
 
   it('parses DOIs and generic HTTPS URLs', () => {

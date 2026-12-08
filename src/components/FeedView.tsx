@@ -68,6 +68,7 @@ import {
   SWIPE_RERANK_EVERY,
   SWIPE_RERANK_NOTICE_MIN_LEFT,
   buildSwipeDeck,
+  hasSavedFeedViewMode,
   loadFeedViewMode,
   loadPassedIds,
   loadSwipeHintSeen,
@@ -263,6 +264,9 @@ export function FeedView({
     return loadFeedViewMode(mobile ? 'snap' : 'scroll');
   });
   const [viewMenuOpen, setViewMenuOpen] = useState<boolean>(false);
+  const [showViewOnboarding, setShowViewOnboarding] = useState<boolean>(
+    () => !hasSavedFeedViewMode(),
+  );
   const [mobileModesHidden, setMobileModesHidden] = useState<boolean>(false);
   const [passedIds, setPassedIds] = useState<Record<string, number>>(() => loadPassedIds());
   const [swipeDecisions, setSwipeDecisions] = useState<SwipeDecision[]>([]);
@@ -974,6 +978,7 @@ export function FeedView({
       // The topic row is hidden while swiping, so never leave a filter applied out of sight.
       if (mode === 'swipe') setActiveTrack('All');
       setViewMenuOpen(false);
+      setShowViewOnboarding(false);
       setMobileModesHidden(false);
       if (mode !== 'swipe' && swipeDecisions.length > 0) {
         // Land on a feed that already reflects this session's swipes.
@@ -982,6 +987,20 @@ export function FeedView({
     },
     [swipeDecisions.length, refreshForYouSnapshot],
   );
+
+  const dismissViewOnboarding = useCallback(() => {
+    saveFeedViewMode(effectiveViewMode);
+    setShowViewOnboarding(false);
+  }, [effectiveViewMode]);
+
+  useEffect(() => {
+    if (!showViewOnboarding) return;
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') dismissViewOnboarding();
+    };
+    window.addEventListener('keydown', onEsc);
+    return () => window.removeEventListener('keydown', onEsc);
+  }, [showViewOnboarding, dismissViewOnboarding]);
 
   // Curated SOTA Head-to-Head matchups sorted by combined signal score
   const smartMatchups = useMemo(() => {
@@ -1300,7 +1319,7 @@ export function FeedView({
 
   const currentViewLabel =
     effectiveViewMode === 'snap'
-      ? 'Inshorts'
+      ? 'Cards'
       : effectiveViewMode === 'swipe'
         ? 'Triage'
         : 'Scroll';
@@ -1427,7 +1446,7 @@ export function FeedView({
                       >
                         <GalleryVerticalEnd size={15} />
                         <span className="feed-view-menu-text">
-                          <strong>Inshorts</strong>
+                          <strong>Cards</strong>
                           <small>Full-screen snap cards</small>
                         </span>
                         {effectiveViewMode === 'snap' && <Check size={14} className="feed-view-menu-check" />}
@@ -1828,7 +1847,7 @@ export function FeedView({
               <div
                 ref={inshortsScrollerRef}
                 className="inshorts-scroller"
-                aria-label="Inshorts vertical paper feed"
+                aria-label="Cards vertical paper feed"
               >
                 {snapCards.map((item, idx) => {
                   const briefing = briefingsById.get(item.arxivId) ?? extractPaperBriefing(item);
@@ -2306,7 +2325,20 @@ export function FeedView({
             </div>
           )}
 
-          {effectiveViewMode === 'scroll' && visibleItems.map((item, idx) => {
+          {effectiveViewMode === 'scroll' && (() => {
+            const hasCuratedInScroll = visibleItems.some((it) =>
+              Boolean(briefingsById.get(it.arxivId)?.isCurated),
+            );
+            const isFullDeckInScroll = (it: TrendingPaper): boolean => {
+              const b = briefingsById.get(it.arxivId);
+              if (!b) return false;
+              return hasCuratedInScroll ? b.isCurated : b.visuals.length > 0;
+            };
+            const uncuratedCount = visibleItems.reduce(
+              (acc, it) => acc + (isFullDeckInScroll(it) ? 0 : 1),
+              0,
+            );
+            return visibleItems.map((item, idx) => {
             const briefing = briefingsById.get(item.arxivId)!;
             const topicSlug = getTopicSlug(item.topic);
             const savedPaper = savedPaperByArxiv.get(item.arxivId.toLowerCase());
@@ -2327,17 +2359,14 @@ export function FeedView({
               feedMode === 'trending' ? reasonById.get(item.arxivId) : undefined;
             const displayTitle = briefing.paperTitle || stripLatex(item.title);
             const creator = item.orgName || item.authors[0] || 'arXiv preprint';
+            const showAsFullDeck = isFullDeckInScroll(item);
             const prevItem = idx > 0 ? visibleItems[idx - 1] : undefined;
             const isFirstAlsoTrending =
-              !briefing.isCurated &&
-              (idx === 0 || Boolean(prevItem && briefingsById.get(prevItem.arxivId)?.isCurated));
+              !showAsFullDeck &&
+              (idx === 0 || Boolean(prevItem && isFullDeckInScroll(prevItem)));
 
-            // Uncurated papers render as clean, compact editorial rows under "Also trending"
-            if (!briefing.isCurated) {
-              const uncuratedCount = visibleItems.reduce(
-                (acc, it) => acc + (briefingsById.get(it.arxivId)?.isCurated ? 0 : 1),
-                0,
-              );
+            // Uncurated papers without full visual decks render cleanly under "Also trending"
+            if (!showAsFullDeck) {
               const rawSummary = stripLatex(
                 item.aiSummary?.trim() || item.abstract?.trim() || '',
               );
@@ -2937,7 +2966,8 @@ export function FeedView({
                 )}
               </article>
             );
-          })}
+          });
+          })()}
         </section>
 
         {/* Desktop Frontier Rail */}
@@ -3917,6 +3947,86 @@ export function FeedView({
             {activeLightboxVisual.caption && (
               <p className="figure-lightbox-caption">{activeLightboxVisual.caption}</p>
             )}
+          </div>
+        </div>
+      )}
+
+      {isMobileViewport && !focusedArxivId && showViewOnboarding && (
+        <div
+          className="view-onboarding-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="view-onboarding-title"
+          onClick={dismissViewOnboarding}
+        >
+          <div className="view-onboarding-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="view-onboarding-grab" aria-hidden="true" />
+            <div className="view-onboarding-head">
+              <div>
+                <h2 id="view-onboarding-title">Choose your feed style</h2>
+                <p>Pick how you want to browse papers — switch anytime from the top bar.</p>
+              </div>
+              <button
+                type="button"
+                className="btn-icon"
+                aria-label="Keep default Cards view"
+                onClick={dismissViewOnboarding}
+              >
+                <X size={17} />
+              </button>
+            </div>
+
+            <div className="view-onboarding-options">
+              <button
+                type="button"
+                className="view-onboarding-card view-onboarding-card--featured"
+                onClick={() => changeViewMode('snap')}
+              >
+                <span className="view-onboarding-icon" aria-hidden="true">
+                  <GalleryVerticalEnd size={20} />
+                </span>
+                <span className="view-onboarding-copy">
+                  <strong>
+                    Cards <span className="view-onboarding-tag">Recommended</span>
+                  </strong>
+                  <small>
+                    Full-screen tall cards. Swipe up for the next paper, tap sides for slides.
+                  </small>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                className="view-onboarding-card"
+                onClick={() => changeViewMode('scroll')}
+              >
+                <span className="view-onboarding-icon" aria-hidden="true">
+                  <Rows3 size={20} />
+                </span>
+                <span className="view-onboarding-copy">
+                  <strong>Scroll</strong>
+                  <small>
+                    Classic continuous feed for skimming decks, inline briefs, and trending rows.
+                  </small>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                className="view-onboarding-card"
+                onClick={() => changeViewMode('swipe')}
+              >
+                <span className="view-onboarding-icon" aria-hidden="true">
+                  <Layers2 size={20} />
+                </span>
+                <span className="view-onboarding-copy">
+                  <strong>Triage</strong>
+                  <small>
+                    Drag right to save or left to pass — actively trains your For you ranking.
+                  </small>
+                </span>
+              </button>
+            </div>
           </div>
         </div>
       )}

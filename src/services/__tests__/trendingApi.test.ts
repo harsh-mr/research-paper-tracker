@@ -3,6 +3,7 @@ import type { PaperDeck } from '../../types/paper';
 import {
   buildFallbackTrendingFromDecks,
   buildOrderedMediaSlides,
+  mergeCuratedDecks,
   normalizeDailyPapersResponse,
 } from '../trendingApi';
 
@@ -118,5 +119,28 @@ describe('trendingApi', () => {
       deck: sampleDeck,
     });
     expect(fallback[0].bullets).toHaveLength(2);
+  });
+
+  it('keeps recent authored visual decks visible when live trending papers rotate with zero overlap', () => {
+    const live = normalizeDailyPapersResponse(SAMPLE_RESPONSE);
+    const recentDeck: PaperDeck = {
+      arxivId: '2612.04464',
+      generatedAt: '2026-12-07T18:30:00Z',
+      topic: 'Agents',
+      gist: 'ORGWorld benchmarks 18 frontier AI agents.',
+      builder: {
+        code: 'Open on GitHub (SecondAct-AI/ORGWorld)',
+        scope: '56 workdays',
+        baseline: '69.6% Pass@1',
+        catch: 'Fixed-script coworkers',
+      },
+      slides: [
+        { type: 'cover', tag: 'Agents', heading: 'Can an AI agent finish a full company workday?' },
+      ],
+    };
+
+    const merged = mergeCuratedDecks(live, { '2612.04464': recentDeck });
+    expect(merged.map((m) => m.arxivId)).toEqual(['2612.04464', '2612.05419']);
+    expect(merged[0].deck?.arxivId).toBe('2612.04464');
   });
 });

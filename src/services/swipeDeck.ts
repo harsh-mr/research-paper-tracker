@@ -140,6 +140,11 @@ function safeStorage(): Storage | null {
   }
 }
 
+export function hasSavedFeedViewMode(): boolean {
+  const raw = safeStorage()?.getItem(VIEW_MODE_KEY);
+  return raw === 'swipe' || raw === 'snap' || raw === 'scroll';
+}
+
 export function loadFeedViewMode(defaultMode: FeedViewMode = 'scroll'): FeedViewMode {
   const raw = safeStorage()?.getItem(VIEW_MODE_KEY);
   if (raw === 'swipe' || raw === 'snap' || raw === 'scroll') return raw;
