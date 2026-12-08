@@ -614,20 +614,6 @@ export function SwipeDeck({
                     </div>
                   )}
 
-                  {isTop && slideIdx === 0 && showHint && !dragging && !exiting && (
-                    <div className="swipe-hint" data-no-drag role="note">
-                      <span>Tap the sides for slides · Drag left to pass, right to save</span>
-                      <button
-                        type="button"
-                        className="swipe-hint-close"
-                        onClick={onDismissHint}
-                        aria-label="Dismiss hint"
-                      >
-                        <X size={13} />
-                      </button>
-                    </div>
-                  )}
-
                   {isTop && (
                     <>
                       <span className="swipe-stamp swipe-stamp--save" aria-hidden="true">
@@ -688,6 +674,20 @@ export function SwipeDeck({
         </button>
         <span className="swipe-action swipe-action--spacer" aria-hidden="true" />
       </div>
+
+      {showHint && (
+        <div className="swipe-hint" role="note">
+          <span>Tap the sides for slides · Drag left to pass, right to save</span>
+          <button
+            type="button"
+            className="swipe-hint-close"
+            onClick={onDismissHint}
+            aria-label="Dismiss hint"
+          >
+            <X size={13} />
+          </button>
+        </div>
+      )}
     </div>
   );
 }
