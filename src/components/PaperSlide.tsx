@@ -24,15 +24,16 @@ export function CarouselVideo({
   const [muted, setMuted] = useState(true);
   const [inView, setInView] = useState(false);
   const [playing, setPlaying] = useState(false);
-  const [hasActivated, setHasActivated] = useState(isActiveSlide);
+
+  const isDrawer = variant === 'drawer';
+  const shouldMountVideo = isDrawer || isActiveSlide;
 
   useEffect(() => {
-    if (isActiveSlide) {
-      setHasActivated(true);
+    if (!shouldMountVideo) {
+      setInView(false);
+      setPlaying(false);
+      return;
     }
-  }, [isActiveSlide]);
-
-  useEffect(() => {
     const el = videoRef.current;
     if (!el || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(
@@ -45,9 +46,10 @@ export function CarouselVideo({
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [hasActivated]);
+  }, [shouldMountVideo]);
 
   useEffect(() => {
+    if (!shouldMountVideo) return;
     const el = videoRef.current;
     if (!el) return;
     if (inView && isActiveSlide) {
@@ -55,7 +57,19 @@ export function CarouselVideo({
     } else {
       el.pause();
     }
-  }, [inView, isActiveSlide]);
+  }, [shouldMountVideo, inView, isActiveSlide]);
+
+  // Explicitly release AVPlayer / CoreMedia buffers when the video unmounts on iOS WebKit.
+  useEffect(() => {
+    if (!shouldMountVideo) return;
+    const el = videoRef.current;
+    return () => {
+      if (!el) return;
+      el.pause();
+      el.removeAttribute('src');
+      el.load();
+    };
+  }, [shouldMountVideo, src]);
 
   const togglePlayback = () => {
     const el = videoRef.current;
@@ -68,7 +82,26 @@ export function CarouselVideo({
   };
 
   const effectiveSrc = !posterUrl && !src.includes('#') ? `${src}#t=0.1` : src;
-  const isDrawer = variant === 'drawer';
+
+  if (!shouldMountVideo) {
+    return (
+      <div className="post-video-stage">
+        {posterUrl && (
+          <img
+            src={posterUrl}
+            alt={label}
+            loading="lazy"
+            decoding="async"
+            style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
+          />
+        )}
+        <span className="post-video-play-indicator" aria-hidden="true">
+          <Play size={18} fill="currentColor" />
+        </span>
+        <span className="post-video-badge">{label}</span>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -93,7 +126,7 @@ export function CarouselVideo({
         muted={muted}
         loop
         playsInline
-        preload={hasActivated ? 'auto' : 'metadata'}
+        preload="metadata"
         aria-label={label}
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
@@ -189,6 +222,7 @@ export function PaperSlide({
   const readLabel = readTime || briefing.readTime;
   const isSyntheticId = !arxivId || /^(?:hn:|blog-|doi:|custom:)/i.test(arxivId);
   const folioLabel = isSyntheticId ? briefing.sourceTag || '' : `arXiv:${arxivId}`;
+  const activeClass = isActive ? ' post-slide--active' : '';
 
   if (slide.kind === 'cover') {
     return (
@@ -261,7 +295,7 @@ export function PaperSlide({
 
   if (slide.kind === 'compare') {
     return (
-      <div className="post-slide post-slide--compare">
+      <div className={`post-slide post-slide--compare${activeClass}`}>
         <div className="post-slide-head">
           <span className="post-slide-kicker">{slide.tag}</span>
           <h3 className="post-slide-heading">{slide.heading}</h3>
@@ -284,7 +318,7 @@ export function PaperSlide({
 
   if (slide.kind === 'steps') {
     return (
-      <div className="post-slide post-slide--steps">
+      <div className={`post-slide post-slide--steps${activeClass}`}>
         <div className="post-slide-head">
           <span className="post-slide-kicker">{slide.tag}</span>
           <h3 className="post-slide-heading">{slide.heading}</h3>
@@ -309,7 +343,7 @@ export function PaperSlide({
 
   if (slide.kind === 'results') {
     return (
-      <div className="post-slide post-slide--results">
+      <div className={`post-slide post-slide--results${activeClass}`}>
         <div className="post-slide-head">
           <span className="post-slide-kicker">{slide.tag}</span>
           <h3 className="post-slide-heading">{slide.heading}</h3>
@@ -328,7 +362,7 @@ export function PaperSlide({
 
   if (slide.kind === 'equation') {
     return (
-      <div className="post-slide post-slide--equation">
+      <div className={`post-slide post-slide--equation${activeClass}`}>
         <div className="post-slide-head post-slide-head--dark">
           <span className="post-slide-kicker">{slide.tag}</span>
           <h3 className="post-slide-heading">{slide.heading}</h3>
@@ -356,7 +390,7 @@ export function PaperSlide({
 
   if (slide.kind === 'bullets') {
     return (
-      <div className="post-slide post-slide--bullets">
+      <div className={`post-slide post-slide--bullets${activeClass}`}>
         <div className="post-slide-head">
           {slide.tag && slide.tag.trim().toLowerCase() !== slide.heading.trim().toLowerCase() && (
             <span className="post-slide-kicker">{slide.tag}</span>
@@ -408,6 +442,7 @@ export function PaperSlide({
           src={slide.mediaUrl}
           alt={slide.caption || slide.heading}
           loading="lazy"
+          decoding="async"
           draggable={false}
           onError={() => onBrokenImage(slide.mediaUrl)}
         />
@@ -447,7 +482,7 @@ export function PaperSlide({
 
   if (slide.kind === 'catch') {
     return (
-      <div className="post-slide post-slide--catch">
+      <div className={`post-slide post-slide--catch${activeClass}`}>
         <div className="post-slide-head">
           <span className="post-slide-kicker">{slide.tag}</span>
           <h3 className="post-slide-heading">{slide.heading}</h3>
@@ -486,7 +521,7 @@ export function PaperSlide({
   // Outro slide: v2 dark "Why it matters" takeaways OR v1 combined catch + whyItMatters
   if (slide.points && slide.points.length > 0) {
     return (
-      <div className="post-slide post-slide--outro-v2">
+      <div className={`post-slide post-slide--outro-v2${activeClass}`}>
         <div className="post-slide-head post-slide-head--dark">
           <span className="post-slide-kicker">{slide.tag || 'Takeaways'}</span>
           <h3 className="post-slide-heading">{slide.heading || 'Why it matters'}</h3>
@@ -515,7 +550,7 @@ export function PaperSlide({
 
   // v1 outro fallback — always renders whyItMatters even when limitations exist
   return (
-    <div className="post-slide post-slide--catch">
+    <div className={`post-slide post-slide--catch${activeClass}`}>
       <div className="post-slide-head">
         <span className="post-slide-kicker">{slide.tag || 'The Catch'}</span>
         <h3 className="post-slide-heading">{slide.heading || 'Before you adopt it'}</h3>

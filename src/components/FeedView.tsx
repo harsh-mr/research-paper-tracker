@@ -166,11 +166,16 @@ type DeeperTab = 'builder' | 'visuals' | 'source';
 
 /**
  * Cards this many positions either side of the focused one render their full
- * slides; the rest keep only their shell and same-size empty slides. Mounting
- * every card's figures, demo videos, KaTeX and cover art at once ran phones out
- * of memory ("Can't open this page" in mobile Chrome).
+ * stage; the rest keep only a lightweight placeholder. Mounting every card's
+ * nested scroll containers, figures, demo videos, KaTeX and cover art at once
+ * exhausted iOS WebKit memory ("Can't open this page" in mobile Chrome).
  */
-const FEED_RENDER_WINDOW = 3;
+const FEED_RENDER_WINDOW = 2;
+/**
+ * Full-screen Cards view shows one 100%-height card at a time, so only the
+ * previous, current, and next cards mount inner DOM and horizontal scrollers.
+ */
+const SNAP_RENDER_WINDOW = 1;
 
 const TRACK_ORDER = [
   'All',
@@ -786,11 +791,22 @@ export function FeedView({
       ? 'scroll'
       : viewMode;
 
-  // Auto-hide the mobile mode switcher on downward scroll (X / Substack style)
+  // Auto-hide the mobile mode switcher on downward scroll (Scroll view only — collapsing it
+  // in full-screen Cards view resizes the scroll-snap container and shifts every snap offset).
   useEffect(() => {
     setMobileModesHidden(false);
     lastMobileScrollTopRef.current = 0;
-  }, [effectiveViewMode, feedMode, activeTrack, isMobileViewport]);
+  }, [effectiveViewMode, feedMode, activeTrack, sourceFilter, isMobileViewport]);
+
+  // Reset Cards view to the top card when entering snap mode or switching feeds/filters
+  // so card 0 is always mounted immediately on frame 1.
+  useEffect(() => {
+    if (effectiveViewMode !== 'snap') return;
+    setFocusedIndex(0);
+    if (inshortsScrollerRef.current) {
+      inshortsScrollerRef.current.scrollTop = 0;
+    }
+  }, [effectiveViewMode, feedMode, activeTrack, sourceFilter]);
 
   useEffect(() => {
     if (tuneOpen || viewMenuOpen) {
@@ -799,7 +815,7 @@ export function FeedView({
   }, [tuneOpen, viewMenuOpen]);
 
   useEffect(() => {
-    if (!isMobileViewport || effectiveViewMode === 'swipe') return;
+    if (!isMobileViewport || effectiveViewMode !== 'scroll') return;
 
     const handleScrollPosition = (top: number) => {
       if (tuneOpen || viewMenuOpen) return;
@@ -814,18 +830,43 @@ export function FeedView({
       lastMobileScrollTopRef.current = top;
     };
 
-    if (effectiveViewMode === 'snap') {
-      const scroller = inshortsScrollerRef.current;
-      if (!scroller) return;
-      const onScroll = () => handleScrollPosition(scroller.scrollTop);
-      scroller.addEventListener('scroll', onScroll, { passive: true });
-      return () => scroller.removeEventListener('scroll', onScroll);
-    }
-
     const onWindowScroll = () => handleScrollPosition(window.scrollY || 0);
     window.addEventListener('scroll', onWindowScroll, { passive: true });
     return () => window.removeEventListener('scroll', onWindowScroll);
   }, [isMobileViewport, effectiveViewMode, tuneOpen, viewMenuOpen]);
+
+  // Keep focusedIndex synced during fast vertical flings in Cards (snap) view so the
+  // ±1 render window always tracks the visible card immediately.
+  useEffect(() => {
+    if (effectiveViewMode !== 'snap' || visibleItems.length === 0) return;
+    const scroller = inshortsScrollerRef.current;
+    if (!scroller) return;
+
+    let rafId: number | null = null;
+    const syncIndex = () => {
+      rafId = null;
+      if (Date.now() < keyboardScrollUntilRef.current) return;
+      const cardHeight = scroller.clientHeight;
+      if (cardHeight <= 0) return;
+      const nextIdx = Math.max(
+        0,
+        Math.min(visibleItems.length - 1, Math.round(scroller.scrollTop / cardHeight)),
+      );
+      setFocusedIndex((prev) => (prev === nextIdx ? prev : nextIdx));
+    };
+
+    const onScroll = () => {
+      if (rafId === null) {
+        rafId = window.requestAnimationFrame(syncIndex);
+      }
+    };
+
+    scroller.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      scroller.removeEventListener('scroll', onScroll);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+    };
+  }, [effectiveViewMode, visibleItems.length]);
 
   const itemByIdRef = useRef(itemById);
   itemByIdRef.current = itemById;
@@ -843,6 +884,7 @@ export function FeedView({
       indexById.set(item.arxivId, idx);
     });
 
+    const isSnap = effectiveViewMode === 'snap';
     const observer = new IntersectionObserver(
       (entries) => {
         const now = Date.now();
@@ -910,13 +952,19 @@ export function FeedView({
         }
 
         if (bestIdx >= 0 && now >= keyboardScrollUntilRef.current) {
-          setFocusedIndex(bestIdx);
+          setFocusedIndex((prev) => (prev === bestIdx ? prev : bestIdx));
         }
       },
-      {
-        rootMargin: '-28% 0px -48% 0px',
-        threshold: 0.1,
-      },
+      isSnap
+        ? {
+            root: inshortsScrollerRef.current,
+            rootMargin: '0px',
+            threshold: 0.5,
+          }
+        : {
+            rootMargin: '-28% 0px -48% 0px',
+            threshold: 0.1,
+          },
     );
 
     for (const item of visibleItems) {
@@ -1326,6 +1374,28 @@ export function FeedView({
     },
     [itemById, slidesById, checkSlideSignals],
   );
+
+  // Restore saved horizontal slide offset when a previously dormant card mounts its track.
+  const attachCarouselTrack = useCallback((arxivId: string, el: HTMLDivElement | null) => {
+    if (!el) {
+      carouselRefs.current.delete(arxivId);
+      return;
+    }
+    const prevEl = carouselRefs.current.get(arxivId);
+    carouselRefs.current.set(arxivId, el);
+    if (prevEl === el) return;
+    const savedSlide = activeSlideRef.current[arxivId] ?? 0;
+    if (savedSlide <= 0) return;
+    const restore = () => {
+      const width = el.clientWidth;
+      if (width > 0) {
+        programmaticScrollUntilRef.current[arxivId] = Date.now() + 200;
+        el.scrollLeft = savedSlide * width;
+      }
+    };
+    if (el.clientWidth > 0) restore();
+    else window.requestAnimationFrame(restore);
+  }, []);
 
   const toggleBrief = useCallback((arxivId: string) => {
     setExpandedBriefIds((prev) => {
@@ -2119,6 +2189,25 @@ export function FeedView({
                 aria-label="Cards vertical paper feed"
               >
                 {visibleItems.map((item, idx) => {
+                  const palette = getDeckPalette(item.topic, item.arxivId);
+                  const isDormant = Math.abs(idx - focusedIndex) > SNAP_RENDER_WINDOW;
+
+                  if (isDormant) {
+                    return (
+                      <article
+                        key={item.arxivId}
+                        data-arxiv-id={item.arxivId}
+                        ref={(el) => {
+                          if (el) cardRefs.current.set(item.arxivId, el);
+                          else cardRefs.current.delete(item.arxivId);
+                        }}
+                        className="inshorts-card inshorts-card--dormant"
+                        style={{ background: palette.deep }}
+                        aria-hidden="true"
+                      />
+                    );
+                  }
+
                   const briefing = briefingsById.get(item.arxivId) ?? extractPaperBriefing(item);
                   const savedPaper = savedPaperByArxiv.get(item.arxivId.toLowerCase()) ?? null;
                   const isSaved = Boolean(savedPaper) || savedArxivSet.has(item.arxivId.toLowerCase());
@@ -2147,7 +2236,6 @@ export function FeedView({
                     Math.max(0, slides.length - 1),
                   );
                   const computedReadTime = computeReadTime(slides.length);
-                  const palette = getDeckPalette(item.topic, item.arxivId);
                   const deckStyle = {
                     '--deck-deep': palette.deep,
                     '--deck-deep-soft': palette.deepSoft,
@@ -2170,7 +2258,8 @@ export function FeedView({
                       ? `${item.authors[0]}${item.authors.length > 1 ? ' et al.' : ''}`
                       : creator;
                   const isCompared = compareIds.includes(item.arxivId);
-                  const isDormant = Math.abs(idx - focusedIndex) > FEED_RENDER_WINDOW;
+                  const isFocused = idx === focusedIndex;
+                  const slideWindow = isFocused ? 1 : 0;
 
                   return (
                     <article
@@ -2182,7 +2271,7 @@ export function FeedView({
                         if (el) cardRefs.current.set(item.arxivId, el);
                         else cardRefs.current.delete(item.arxivId);
                       }}
-                      className={`inshorts-card${isDormant ? ' inshorts-card--dormant' : ''}`}
+                      className="inshorts-card"
                       onClick={() => setFocusedIndex(idx)}
                     >
                       <div
@@ -2232,10 +2321,7 @@ export function FeedView({
                         )}
 
                         <div
-                          ref={(el) => {
-                            if (el) carouselRefs.current.set(item.arxivId, el);
-                            else carouselRefs.current.delete(item.arxivId);
-                          }}
+                          ref={(el) => attachCarouselTrack(item.arxivId, el)}
                           className="post-carousel-track"
                           onScroll={(e) => {
                             if (Date.now() < (programmaticScrollUntilRef.current[item.arxivId] ?? 0)) {
@@ -2254,106 +2340,109 @@ export function FeedView({
                             }
                           }}
                         >
-                          {slides.map((slide, sIdx) => (
-                            <PaperSlide
-                              key={sIdx}
-                              slide={slide}
-                              briefing={briefing}
-                              dormant={isDormant}
-                              isActive={activeSlide === sIdx}
-                              hasNext={slides.length > 1}
-                              coverCtaLabel="Tap →"
-                              arxivId={item.arxivId}
-                              displayTitle={displayTitle}
-                              authorLine={authorLine}
-                              slideCount={slides.length}
-                              readTime={computedReadTime}
-                              coverMotif={palette.motif}
-                              onAdvance={() => scrollToCardSlide(item.arxivId, 1)}
-                              onZoomFigure={(mediaUrl) => {
-                                interactedSessionRef.current.add(item.arxivId);
-                                const imgIdx = safeVisuals
-                                  .filter((v) => v.mediaKind === 'image')
-                                  .findIndex((v) => v.mediaUrl === mediaUrl);
-                                setLightboxState({
-                                  arxivId: item.arxivId,
-                                  visualIndex: Math.max(0, imgIdx),
-                                });
-                              }}
-                              onBrokenImage={markImageBroken}
-                              outroActions={
-                                <>
-                                  {isTechFeedItem(item) ? (
-                                    <a
-                                      href={item.url}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                      className="post-pill post-pill--primary"
-                                      onClick={() => fireSignal(item, 'open_pdf')}
-                                    >
-                                      <ExternalLink size={13} />
-                                      <span>Read Article</span>
-                                    </a>
-                                  ) : (
-                                    <a
-                                      href={item.pdfUrl}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                      className="post-pill post-pill--primary"
-                                      onClick={() => fireSignal(item, 'open_pdf')}
-                                    >
-                                      <FileText size={13} />
-                                      <span>Read PDF</span>
-                                    </a>
-                                  )}
-                                  {item.discussionUrl && (
-                                    <a
-                                      href={item.discussionUrl}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                      className="post-pill"
-                                      onClick={() => fireSignal(item, 'brief')}
-                                    >
-                                      <MessageSquare size={13} />
-                                      <span>{item.numComments > 0 ? `HN (${item.numComments})` : 'HN Thread'}</span>
-                                    </a>
-                                  )}
-                                  {item.githubRepo && (
-                                    <a
-                                      href={item.githubRepo}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                      className="post-pill"
-                                      onClick={() => fireSignal(item, 'open_code')}
-                                    >
-                                      <Code2 size={13} />
-                                      <span>Code</span>
-                                    </a>
-                                  )}
-                                  {!isTechFeedItem(item) && (
+                          {slides.map((slide, sIdx) => {
+                            const isSlideDormant = Math.abs(sIdx - activeSlide) > slideWindow;
+                            return (
+                              <PaperSlide
+                                key={sIdx}
+                                slide={slide}
+                                briefing={briefing}
+                                dormant={isSlideDormant}
+                                isActive={isFocused && activeSlide === sIdx}
+                                hasNext={slides.length > 1}
+                                coverCtaLabel="Tap →"
+                                arxivId={item.arxivId}
+                                displayTitle={displayTitle}
+                                authorLine={authorLine}
+                                slideCount={slides.length}
+                                readTime={computedReadTime}
+                                coverMotif={palette.motif}
+                                onAdvance={() => scrollToCardSlide(item.arxivId, 1)}
+                                onZoomFigure={(mediaUrl) => {
+                                  interactedSessionRef.current.add(item.arxivId);
+                                  const imgIdx = safeVisuals
+                                    .filter((v) => v.mediaKind === 'image')
+                                    .findIndex((v) => v.mediaUrl === mediaUrl);
+                                  setLightboxState({
+                                    arxivId: item.arxivId,
+                                    visualIndex: Math.max(0, imgIdx),
+                                  });
+                                }}
+                                onBrokenImage={markImageBroken}
+                                outroActions={
+                                  <>
+                                    {isTechFeedItem(item) ? (
+                                      <a
+                                        href={item.url}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="post-pill post-pill--primary"
+                                        onClick={() => fireSignal(item, 'open_pdf')}
+                                      >
+                                        <ExternalLink size={13} />
+                                        <span>Read Article</span>
+                                      </a>
+                                    ) : (
+                                      <a
+                                        href={item.pdfUrl}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="post-pill post-pill--primary"
+                                        onClick={() => fireSignal(item, 'open_pdf')}
+                                      >
+                                        <FileText size={13} />
+                                        <span>Read PDF</span>
+                                      </a>
+                                    )}
+                                    {item.discussionUrl && (
+                                      <a
+                                        href={item.discussionUrl}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="post-pill"
+                                        onClick={() => fireSignal(item, 'brief')}
+                                      >
+                                        <MessageSquare size={13} />
+                                        <span>{item.numComments > 0 ? `HN (${item.numComments})` : 'HN Thread'}</span>
+                                      </a>
+                                    )}
+                                    {item.githubRepo && (
+                                      <a
+                                        href={item.githubRepo}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="post-pill"
+                                        onClick={() => fireSignal(item, 'open_code')}
+                                      >
+                                        <Code2 size={13} />
+                                        <span>Code</span>
+                                      </a>
+                                    )}
+                                    {!isTechFeedItem(item) && (
+                                      <button
+                                        type="button"
+                                        className="post-pill"
+                                        onClick={() => toggleCompare(item.arxivId)}
+                                      >
+                                        <ArrowLeftRight size={13} />
+                                        <span>{isCompared ? 'Comparing' : 'Compare'}</span>
+                                      </button>
+                                    )}
                                     <button
                                       type="button"
                                       className="post-pill"
-                                      onClick={() => toggleCompare(item.arxivId)}
+                                      onClick={() =>
+                                        void handleSharePaper(item, activeSlide, slides.length)
+                                      }
                                     >
-                                      <ArrowLeftRight size={13} />
-                                      <span>{isCompared ? 'Comparing' : 'Compare'}</span>
+                                      <Share2 size={13} />
+                                      <span>Share</span>
                                     </button>
-                                  )}
-                                  <button
-                                    type="button"
-                                    className="post-pill"
-                                    onClick={() =>
-                                      void handleSharePaper(item, activeSlide, slides.length)
-                                    }
-                                  >
-                                    <Share2 size={13} />
-                                    <span>Share</span>
-                                  </button>
-                                </>
-                              }
-                            />
-                          ))}
+                                  </>
+                                }
+                              />
+                            );
+                          })}
                         </div>
 
                         {/* Compact Creator Strip overlaid cleanly on Cover Slide */}
@@ -2365,6 +2454,7 @@ export function FeedView({
                                 alt={creator}
                                 className="inshorts-byline-avatar"
                                 loading="lazy"
+                                decoding="async"
                                 onError={() =>
                                   setBrokenImages((prev) => new Set(prev).add(item.orgAvatar!))
                                 }
@@ -2697,6 +2787,7 @@ export function FeedView({
                         alt={creator}
                         className="post-avatar"
                         loading="lazy"
+                        decoding="async"
                         onError={() =>
                           setBrokenImages((prev) => new Set(prev).add(item.orgAvatar!))
                         }
@@ -2742,6 +2833,9 @@ export function FeedView({
                 </header>
 
                 {/* 4:5 Portrait Editorial Carousel Stage */}
+                {isDormant ? (
+                  <div className="post-stage post-stage--dormant" aria-hidden="true" />
+                ) : (
                 <div
                   className={`post-stage ${isDarkActiveSlide ? 'post-stage--dark' : 'post-stage--light'}`}
                   onClick={(e) => {
@@ -2816,10 +2910,7 @@ export function FeedView({
                   )}
 
                   <div
-                    ref={(el) => {
-                      if (el) carouselRefs.current.set(item.arxivId, el);
-                      else carouselRefs.current.delete(item.arxivId);
-                    }}
+                    ref={(el) => attachCarouselTrack(item.arxivId, el)}
                     className="post-carousel-track"
                     onScroll={(e) => {
                       if (Date.now() < (programmaticScrollUntilRef.current[item.arxivId] ?? 0)) {
@@ -2838,126 +2929,130 @@ export function FeedView({
                       }
                     }}
                   >
-                    {slides.map((slide, sIdx) => (
-                      <PaperSlide
-                        key={sIdx}
-                        slide={slide}
-                        briefing={briefing}
-                        dormant={isDormant}
-                        isActive={activeSlide === sIdx}
-                        hasNext={slides.length > 1}
-                        arxivId={item.arxivId}
-                        displayTitle={displayTitle}
-                        authorLine={authorLine}
-                        slideCount={slides.length}
-                        readTime={computedReadTime}
-                        coverMotif={palette.motif}
-                        onAdvance={() => scrollToCardSlide(item.arxivId, 1)}
-                        onZoomFigure={(mediaUrl) => {
-                          interactedSessionRef.current.add(item.arxivId);
-                          const imgIdx = safeVisuals
-                            .filter((v) => v.mediaKind === 'image')
-                            .findIndex((v) => v.mediaUrl === mediaUrl);
-                          setLightboxState({
-                            arxivId: item.arxivId,
-                            visualIndex: Math.max(0, imgIdx),
-                          });
-                        }}
-                        onBrokenImage={markImageBroken}
-                        outroActions={
-                          <>
-                            {isTechFeedItem(item) ? (
-                              <a
-                                href={item.url}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="post-pill post-pill--primary"
-                                onClick={() => fireSignal(item, 'open_pdf')}
-                              >
-                                <ExternalLink size={13} />
-                                <span>Read Article</span>
-                              </a>
-                            ) : (
-                              <a
-                                href={item.pdfUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="post-pill post-pill--primary"
-                                onClick={() => fireSignal(item, 'open_pdf')}
-                              >
-                                <FileText size={13} />
-                                <span>Read PDF</span>
-                              </a>
-                            )}
-                            {item.discussionUrl && (
-                              <a
-                                href={item.discussionUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="post-pill"
-                                onClick={() => fireSignal(item, 'brief')}
-                              >
-                                <MessageSquare size={13} />
-                                <span>{item.numComments > 0 ? `HN (${item.numComments})` : 'HN Thread'}</span>
-                              </a>
-                            )}
-                            {item.githubRepo && (
-                              <a
-                                href={item.githubRepo}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="post-pill"
-                                onClick={() => fireSignal(item, 'open_code')}
-                              >
-                                <Code2 size={13} />
-                                <span>Code</span>
-                              </a>
-                            )}
-                            {!isTechFeedItem(item) && (
-                              <>
+                    {slides.map((slide, sIdx) => {
+                      const isSlideDormant = Math.abs(sIdx - activeSlide) > (isFocused ? 1 : 0);
+                      return (
+                        <PaperSlide
+                          key={sIdx}
+                          slide={slide}
+                          briefing={briefing}
+                          dormant={isSlideDormant}
+                          isActive={isFocused && activeSlide === sIdx}
+                          hasNext={slides.length > 1}
+                          arxivId={item.arxivId}
+                          displayTitle={displayTitle}
+                          authorLine={authorLine}
+                          slideCount={slides.length}
+                          readTime={computedReadTime}
+                          coverMotif={palette.motif}
+                          onAdvance={() => scrollToCardSlide(item.arxivId, 1)}
+                          onZoomFigure={(mediaUrl) => {
+                            interactedSessionRef.current.add(item.arxivId);
+                            const imgIdx = safeVisuals
+                              .filter((v) => v.mediaKind === 'image')
+                              .findIndex((v) => v.mediaUrl === mediaUrl);
+                            setLightboxState({
+                              arxivId: item.arxivId,
+                              visualIndex: Math.max(0, imgIdx),
+                            });
+                          }}
+                          onBrokenImage={markImageBroken}
+                          outroActions={
+                            <>
+                              {isTechFeedItem(item) ? (
                                 <a
                                   href={item.url}
                                   target="_blank"
                                   rel="noreferrer"
-                                  className="post-pill"
+                                  className="post-pill post-pill--primary"
+                                  onClick={() => fireSignal(item, 'open_pdf')}
                                 >
                                   <ExternalLink size={13} />
-                                  <span>arXiv</span>
+                                  <span>Read Article</span>
                                 </a>
-                                <button
-                                  type="button"
-                                  className="post-pill"
-                                  onClick={() => void handleCopyBibtex(item, displayTitle)}
+                              ) : (
+                                <a
+                                  href={item.pdfUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="post-pill post-pill--primary"
+                                  onClick={() => fireSignal(item, 'open_pdf')}
                                 >
-                                  <Copy size={13} />
-                                  <span>Copy BibTeX</span>
-                                </button>
-                                <button
-                                  type="button"
+                                  <FileText size={13} />
+                                  <span>Read PDF</span>
+                                </a>
+                              )}
+                              {item.discussionUrl && (
+                                <a
+                                  href={item.discussionUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
                                   className="post-pill"
-                                  onClick={() => toggleCompare(item.arxivId)}
+                                  onClick={() => fireSignal(item, 'brief')}
                                 >
-                                  <ArrowLeftRight size={13} />
-                                  <span>{isCompared ? 'Comparing' : 'Compare'}</span>
-                                </button>
-                              </>
-                            )}
-                            <button
-                              type="button"
-                              className="post-pill"
-                              onClick={() =>
-                                void handleSharePaper(item, activeSlide, slides.length)
-                              }
-                            >
-                              <Share2 size={13} />
-                              <span>Share</span>
-                            </button>
-                          </>
-                        }
-                      />
-                    ))}
+                                  <MessageSquare size={13} />
+                                  <span>{item.numComments > 0 ? `HN (${item.numComments})` : 'HN Thread'}</span>
+                                </a>
+                              )}
+                              {item.githubRepo && (
+                                <a
+                                  href={item.githubRepo}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="post-pill"
+                                  onClick={() => fireSignal(item, 'open_code')}
+                                >
+                                  <Code2 size={13} />
+                                  <span>Code</span>
+                                </a>
+                              )}
+                              {!isTechFeedItem(item) && (
+                                <>
+                                  <a
+                                    href={item.url}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="post-pill"
+                                  >
+                                    <ExternalLink size={13} />
+                                    <span>arXiv</span>
+                                  </a>
+                                  <button
+                                    type="button"
+                                    className="post-pill"
+                                    onClick={() => void handleCopyBibtex(item, displayTitle)}
+                                  >
+                                    <Copy size={13} />
+                                    <span>Copy BibTeX</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="post-pill"
+                                    onClick={() => toggleCompare(item.arxivId)}
+                                  >
+                                    <ArrowLeftRight size={13} />
+                                    <span>{isCompared ? 'Comparing' : 'Compare'}</span>
+                                  </button>
+                                </>
+                              )}
+                              <button
+                                type="button"
+                                className="post-pill"
+                                onClick={() =>
+                                  void handleSharePaper(item, activeSlide, slides.length)
+                                }
+                              >
+                                <Share2 size={13} />
+                                <span>Share</span>
+                              </button>
+                            </>
+                          }
+                        />
+                      );
+                    })}
                   </div>
                 </div>
+                )}
 
                 {/* Pagination Dots + Title + Action Bar */}
                 <div className="post-footer">

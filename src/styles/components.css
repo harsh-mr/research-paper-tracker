@@ -2575,6 +2575,10 @@
   container-name: slide-stage;
 }
 
+.post-stage--dormant {
+  container-type: normal;
+}
+
 .post-progress-bar {
   position: absolute;
   top: 8px;
@@ -6509,7 +6513,6 @@
     min-height: 0;
     width: 100%;
     overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
     scroll-snap-type: y mandatory;
     overscroll-behavior-y: contain;
     scrollbar-width: none;
@@ -6522,6 +6525,7 @@
 
   .inshorts-card {
     position: relative;
+    flex-shrink: 0;
     width: 100%;
     height: 100%;
     scroll-snap-align: start;
@@ -6560,7 +6564,7 @@
   .inshorts-stage .post-slide--cover {
     padding: 40px 66px 56px 20px;
     justify-content: space-between;
-    gap: clamp(16px, 3cqh, 28px);
+    gap: clamp(16px, 2.8svh, 28px);
     background-image: linear-gradient(180deg, rgba(0, 0, 0, 0) 64%, rgba(0, 0, 0, 0.34) 100%);
   }
 
@@ -6595,6 +6599,10 @@
   .inshorts-stage .post-slide--outro,
   .inshorts-stage .post-slide--outro-v2 {
     padding: 40px 64px 26px 20px;
+  }
+
+  /* Only the active visible interior slide allocates an inner vertical scroll container on iOS. */
+  .inshorts-stage .post-slide--active {
     overflow-y: auto;
     scrollbar-width: none;
   }
@@ -6674,8 +6682,6 @@
     justify-content: center;
     text-decoration: none;
     cursor: pointer;
-    -webkit-backdrop-filter: blur(12px);
-    backdrop-filter: blur(12px);
     transition:
       transform var(--duration-fast) var(--ease-out),
       background var(--duration-fast) var(--ease-out),
@@ -6684,12 +6690,6 @@
 
   .inshorts-rail-btn:active {
     transform: scale(0.92);
-  }
-
-  /* Off-screen cards: a blur layer per rail button (~400 of them) exhausted GPU memory on phones. */
-  .inshorts-card--dormant .inshorts-rail-btn {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
   }
 
   .inshorts-rail-btn--vote {
@@ -6704,13 +6704,13 @@
   }
 
   .inshorts-rail--dark .inshorts-rail-btn {
-    background: rgba(15, 20, 32, 0.58);
-    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(15, 20, 32, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.2);
     color: #f8fafc;
   }
 
   .inshorts-rail--light .inshorts-rail-btn {
-    background: rgba(255, 255, 255, 0.88);
+    background: rgba(255, 255, 255, 0.94);
     border: 1px solid rgba(20, 20, 19, 0.14);
     color: #141413;
     box-shadow: 0 4px 14px rgba(20, 20, 19, 0.1);
