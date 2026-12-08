@@ -1924,7 +1924,7 @@ export function FeedView({
                           const target = e.target as HTMLElement | null;
                           if (
                             target?.closest(
-                              'button, a, video[controls], .inshorts-rail, .post-video-mute, [data-no-drag]',
+                              'button, a, video[controls], .inshorts-rail, .post-video-mute, .post-video-play-btn, [data-no-drag]',
                             )
                           ) {
                             return;
@@ -1933,7 +1933,7 @@ export function FeedView({
                           const relX = (e.clientX - rect.left) / Math.max(1, rect.width);
                           if (relX < 0.28 && activeSlide > 0) {
                             scrollToCardSlide(item.arxivId, activeSlide - 1);
-                          } else if (relX > 0.34 && relX < 0.84 && activeSlide < slides.length - 1) {
+                          } else if (relX >= 0.28 && relX < 0.86 && activeSlide < slides.length - 1) {
                             scrollToCardSlide(item.arxivId, activeSlide + 1);
                           }
                         }}
@@ -2603,7 +2603,27 @@ export function FeedView({
                 </header>
 
                 {/* 4:5 Portrait Editorial Carousel Stage */}
-                <div className={`post-stage ${isDarkActiveSlide ? 'post-stage--dark' : 'post-stage--light'}`}>
+                <div
+                  className={`post-stage ${isDarkActiveSlide ? 'post-stage--dark' : 'post-stage--light'}`}
+                  onClick={(e) => {
+                    if (slides.length <= 1) return;
+                    const target = e.target as HTMLElement | null;
+                    if (
+                      target?.closest(
+                        'button, a, video[controls], .post-carousel-arrow, .post-video-mute, .post-video-play-btn, [data-no-drag]',
+                      )
+                    ) {
+                      return;
+                    }
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const relX = (e.clientX - rect.left) / Math.max(1, rect.width);
+                    if (relX < 0.28 && activeSlide > 0) {
+                      scrollToCardSlide(item.arxivId, activeSlide - 1);
+                    } else if (relX >= 0.28 && activeSlide < slides.length - 1) {
+                      scrollToCardSlide(item.arxivId, activeSlide + 1);
+                    }
+                  }}
+                >
                   {/* Segmented top progress bar */}
                   {slides.length > 1 && (
                     <div className="post-progress-bar" aria-hidden="true">

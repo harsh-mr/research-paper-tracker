@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">Quanta Feed</string>
     <string name="offline_title">You\'re offline</string>
-    <string name="offline_message">Couldn\'t reach papers.quantafeed.com. Check your connection and try again.</string>
+    <string name="offline_message">Couldn\'t reach quantafeed.com. Check your connection and try again.</string>
     <string name="offline_retry">Try again</string>
     <string name="press_back_again">Press back again to exit</string>
     <string name="share_chooser_title">Share paper</string>

@@ -22,7 +22,7 @@ export interface SwipeDecision {
 
 export type FeedViewMode = 'scroll' | 'swipe' | 'snap';
 
-const VIEW_MODE_KEY = 'offprint.feed.view.v1';
+const VIEW_MODE_KEY = 'quanta.feed.view.v2';
 const PASSED_KEY = 'offprint.swipe.passed.v1';
 const PASSED_MAX_ENTRIES = 600;
 const PASSED_TTL_MS = 21 * 86_400_000;

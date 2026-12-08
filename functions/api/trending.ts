@@ -71,7 +71,7 @@ export const onRequestGet: PagesFunction = async ({ request, waitUntil }) => {
       method: 'GET',
       signal: controller.signal,
       headers: {
-        'User-Agent': 'QuantaFeed/1.0 (+https://papers.quantafeed.com)',
+        'User-Agent': 'QuantaFeed/1.0 (+https://quantafeed.com)',
         Accept: 'application/json',
       },
     });

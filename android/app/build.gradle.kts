@@ -14,7 +14,7 @@ android {
         versionCode = 4
         versionName = "1.0.3"
 
-        buildConfigField("String", "APP_URL", "\"https://papers.quantafeed.com/\"")
+        buildConfigField("String", "APP_URL", "\"https://quantafeed.com/\"")
     }
 
     buildFeatures {

@@ -59,6 +59,11 @@ interface ParsedHash {
 }
 
 function parseLocationHash(): ParsedHash {
+  const searchParams = new URLSearchParams(window.location.search);
+  const queryPaper = searchParams.get('paper')?.trim();
+  if (queryPaper) {
+    return { view: 'feed', focusedArxivId: queryPaper };
+  }
   const raw = window.location.hash.replace(/^#/, '').trim();
   if (!raw || raw === 'feed') return { view: 'feed' };
   if (raw.startsWith('feed/')) {

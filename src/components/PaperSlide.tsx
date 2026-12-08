@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ChevronRight, Play, Volume2, VolumeX, ZoomIn } from 'lucide-react';
+import { ChevronRight, Pause, Play, Volume2, VolumeX, ZoomIn } from 'lucide-react';
 import type { CarouselSlide, CoverMotif, PaperBriefing } from '../services/deckBuilder';
 import { DeckCoverArt } from './DeckCoverArt';
 import { DeckResultsTable } from './DeckResultsTable';
@@ -57,25 +57,34 @@ export function CarouselVideo({
     }
   }, [inView, isActiveSlide]);
 
+  const togglePlayback = () => {
+    const el = videoRef.current;
+    if (!el) return;
+    if (el.paused) {
+      el.play().catch(() => {});
+    } else {
+      el.pause();
+    }
+  };
+
   const effectiveSrc = !posterUrl && !src.includes('#') ? `${src}#t=0.1` : src;
+  const isDrawer = variant === 'drawer';
 
   return (
     <div
       className={
-        variant === 'drawer'
+        isDrawer
           ? 'exhibition-plate exhibition-plate--video'
           : 'post-video-stage'
       }
-      onClick={(e) => {
-        e.stopPropagation();
-        const el = videoRef.current;
-        if (!el) return;
-        if (el.paused) {
-          el.play().catch(() => {});
-        } else {
-          el.pause();
-        }
-      }}
+      onClick={
+        isDrawer
+          ? (e) => {
+              e.stopPropagation();
+              togglePlayback();
+            }
+          : undefined
+      }
     >
       <video
         ref={videoRef}
@@ -89,7 +98,7 @@ export function CarouselVideo({
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
       />
-      {!playing && (
+      {isDrawer && !playing && (
         <span className="post-video-play-indicator" aria-hidden="true">
           <Play size={18} fill="currentColor" />
         </span>
@@ -105,6 +114,19 @@ export function CarouselVideo({
       >
         {muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
       </button>
+      {!isDrawer && (
+        <button
+          type="button"
+          className="post-video-play-btn"
+          onClick={(e) => {
+            e.stopPropagation();
+            togglePlayback();
+          }}
+          aria-label={playing ? 'Pause demo clip' : 'Play demo clip'}
+        >
+          {playing ? <Pause size={13} /> : <Play size={13} fill="currentColor" />}
+        </button>
+      )}
       <span className="post-video-badge">{label}</span>
     </div>
   );

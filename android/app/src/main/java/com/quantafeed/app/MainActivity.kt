@@ -531,6 +531,8 @@ class MainActivity : Activity() {
         private const val BACK_EXIT_WINDOW_MS = 2000L
 
         private val ALLOWED_HOSTS = setOf(
+            "quantafeed.com",
+            "www.quantafeed.com",
             "papers.quantafeed.com",
             "research-paper-tracker.pages.dev",
         )

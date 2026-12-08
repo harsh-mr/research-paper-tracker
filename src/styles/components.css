@@ -3459,7 +3459,12 @@
   pointer-events: none;
 }
 
-.post-video-mute {
+.post-video-stage video {
+  pointer-events: none;
+}
+
+.post-video-mute,
+.post-video-play-btn {
   position: absolute;
   top: 22px;
   left: 14px;
@@ -3474,6 +3479,10 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
+}
+
+.post-video-play-btn {
+  left: 48px;
 }
 
 .post-video-badge {
@@ -5316,6 +5325,13 @@
   z-index: 6;
 }
 
+.swipe-card-stage .post-video-play-btn {
+  top: 22px;
+  right: 48px;
+  left: auto;
+  z-index: 6;
+}
+
 /* Decision stamps, driven by drag distance: small, typographic, hairline-framed */
 .swipe-stamp {
   position: absolute;
@@ -6395,6 +6411,7 @@
     min-height: 0;
     width: 100%;
     overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
     scroll-snap-type: y mandatory;
     overscroll-behavior-y: contain;
     scrollbar-width: none;
