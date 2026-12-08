@@ -710,6 +710,7 @@ export function App() {
                 tasteProfile={store.tasteProfile}
                 savedArxivSet={store.savedArxivSet}
                 likedSet={store.likedSet}
+                customArxivSet={store.customArxivSet}
                 communityCounts={store.communityCounts}
                 communityVotesEnabled={store.communityVotesEnabled}
                 unreadRadarCount={store.unreadRadarCount}
@@ -900,6 +901,23 @@ export function App() {
           collections={workspace.collections}
           onClose={() => setImportOpen(false)}
           onAddPaper={store.addPaper}
+          onAddToMyFeed={(draft, options) => {
+            const card = store.addCustomFeedPaper(draft);
+            store.addPaper(draft, options);
+            setImportOpen(false);
+            setFocusedFeedArxivId(null);
+            setSelectedPaperId(null);
+            setActiveView('feed');
+            requestAnimationFrame(() => {
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+              const scroller = document.querySelector('.inshorts-scroller');
+              if (scroller) scroller.scrollTop = 0;
+            });
+            store.pushToast({
+              tone: 'success',
+              message: `Added "${card.title.slice(0, 48)}${card.title.length > 48 ? '…' : ''}" to your feed (only visible on this device).`,
+            });
+          }}
           findDuplicate={store.findDuplicatePaper}
           onOpenExisting={(id) => {
             setImportOpen(false);
