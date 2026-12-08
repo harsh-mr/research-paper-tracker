@@ -39,6 +39,9 @@ It pairs a scannable **Dynamic Visual Paper Deck Feed** (plain-English hook cove
   - Interactive SVG network plotting saved papers left-to-right by publication year, colored by reading status, with neighborhood highlighting on hover and zoom/filter controls.
 - **Local Ownership & Backup**
   - Persists all state locally in **IndexedDB** (with automatic `localStorage` fallback). Export or restore full workspace JSON backups anytime, and optionally clear starter example papers in one click.
+- **Installable Progressive Web App (PWA)**
+  - Full Web App Manifest (`public/manifest.webmanifest`) with Archival Stone & Signal Vermilion standard/maskable icons, iOS `apple-touch-icon`, dynamic light/dark `theme-color`, app shortcuts (`Feed`, `Radar`, `Library`, `Import`), and Web Share Target (`/?share=1`) to import shared URLs/arXiv links directly.
+  - Build-versioned Service Worker (`shared/pwaSw.ts` → `dist/sw.js`) precaches the app shell and core chunks/fonts, caches `/api/decks`, `/api/tech-feed`, `/api/trending`, and viewed paper figures for offline reading, surfaces a live offline indicator, and prompts cleanly when a new deploy is ready to reload.
 
 ## Architecture
 

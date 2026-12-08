@@ -1,11 +1,14 @@
 import { useState } from 'react';
-import { AlertCircle, Download, Trash2, Upload, X } from 'lucide-react';
+import { AlertCircle, Check, Download, RefreshCw, Smartphone, Trash2, Upload, X } from 'lucide-react';
 import type { AppSettings, WorkspaceBackup, WorkspaceState } from '../types/paper';
 import { papersToBibtex } from '../services/bibtex';
 import { createBackupPayload, validateBackupJson } from '../services/storage';
+import type { PwaState } from '../state/usePwa';
 
 interface DataSettingsModalProps {
   workspace: WorkspaceState;
+  pwa?: PwaState;
+  onInstallApp?: () => void;
   onClose: () => void;
   onRestoreBackup: (backup: WorkspaceBackup, mode: 'merge' | 'replace') => void;
   onRemoveStarterPapers: () => void;
@@ -15,6 +18,8 @@ interface DataSettingsModalProps {
 
 export function DataSettingsModal({
   workspace,
+  pwa,
+  onInstallApp,
   onClose,
   onRestoreBackup,
   onRemoveStarterPapers,
@@ -23,6 +28,7 @@ export function DataSettingsModal({
 }: DataSettingsModalProps) {
   const [restoreMode, setRestoreMode] = useState<'merge' | 'replace'>('merge');
   const [error, setError] = useState('');
+  const [updateCheckNote, setUpdateCheckNote] = useState('');
 
   const starterCount = workspace.papers.filter((p) => p.isStarter).length;
 
@@ -61,6 +67,19 @@ export function DataSettingsModal({
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Invalid backup file.');
+    }
+  };
+
+  const handleCheckUpdate = async () => {
+    if (!pwa) return;
+    setUpdateCheckNote('');
+    const result = await pwa.checkForUpdate();
+    if (result === 'updated') {
+      setUpdateCheckNote('Update ready — click Reload to update.');
+    } else if (result === 'up_to_date') {
+      setUpdateCheckNote('You are on the latest version.');
+    } else {
+      setUpdateCheckNote('Could not check right now.');
     }
   };
 
@@ -193,6 +212,110 @@ export function DataSettingsModal({
               <option value={24}>Every 24 hours</option>
             </select>
           </div>
+
+          {pwa && (
+            <div
+              style={{
+                padding: 12,
+                border: '1px solid var(--border)',
+                borderRadius: 'var(--radius-md)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 10,
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                  flexWrap: 'wrap',
+                }}
+              >
+                <div>
+                  <strong style={{ fontSize: '0.9rem', display: 'block' }}>
+                    App &amp; Offline Access (PWA)
+                  </strong>
+                  <span style={{ fontSize: '0.8rem', color: 'var(--ink-muted)' }}>
+                    {pwa.isStandalone
+                      ? 'Running as an installed app · Library & cached briefings available offline.'
+                      : !pwa.isOnline
+                        ? 'Currently offline · Serving cached briefings & local library.'
+                        : pwa.swRegistered
+                          ? 'Offline cache active · Install for a full-screen app window & Share Target.'
+                          : 'Install from your browser menu for a standalone reading window.'}
+                  </span>
+                </div>
+
+                {pwa.isStandalone ? (
+                  <span
+                    className="badge"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 5,
+                      color: 'var(--status-done-ink)',
+                      background: 'var(--status-done-bg)',
+                    }}
+                  >
+                    <Check size={12} strokeWidth={2.2} />
+                    Installed
+                  </span>
+                ) : (
+                  (pwa.canInstall || pwa.isIosSafari) &&
+                  onInstallApp && (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-primary"
+                      disabled={pwa.installPrompting}
+                      onClick={() => {
+                        onClose();
+                        onInstallApp();
+                      }}
+                    >
+                      <Smartphone size={14} strokeWidth={1.85} />
+                      <span>{pwa.installPrompting ? 'Installing…' : 'Install App'}</span>
+                    </button>
+                  )
+                )}
+              </div>
+
+              {(pwa.updateReady || pwa.swRegistered) && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  {pwa.updateReady ? (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-primary"
+                      onClick={pwa.applyUpdate}
+                    >
+                      <RefreshCw size={13} strokeWidth={1.85} />
+                      <span>Reload to update</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-secondary"
+                      disabled={pwa.checkingUpdate || !pwa.isOnline}
+                      onClick={() => void handleCheckUpdate()}
+                    >
+                      <RefreshCw
+                        size={13}
+                        strokeWidth={1.85}
+                        className={pwa.checkingUpdate ? 'spin-icon' : undefined}
+                      />
+                      <span>{pwa.checkingUpdate ? 'Checking…' : 'Check for updates'}</span>
+                    </button>
+                  )}
+                  {updateCheckNote && (
+                    <span style={{ fontSize: '0.8rem', color: 'var(--ink-muted)' }}>
+                      {updateCheckNote}
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
           {starterCount > 0 ? (
             <div

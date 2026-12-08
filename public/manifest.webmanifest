@@ -1,18 +1,85 @@
 {
+  "id": "/",
   "name": "Quanta Feed",
   "short_name": "Quanta Feed",
-  "description": "Fast-scanning visual AI research briefing feed, Swipe Triage, arXiv radar, and personal reading library.",
+  "description": "AI research papers, lab blogs & Hacker News explained visually — with Swipe Triage, arXiv Radar, and an offline reading library.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
   "background_color": "#f6f5f0",
   "theme_color": "#ffffff",
+  "categories": ["education", "news", "productivity"],
   "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
     {
       "src": "/favicon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
     }
-  ]
+  ],
+  "shortcuts": [
+    {
+      "name": "Daily Feed",
+      "short_name": "Feed",
+      "description": "Browse today's visual AI paper & lab briefings",
+      "url": "/#feed",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "arXiv Radar",
+      "short_name": "Radar",
+      "description": "Scan your automated arXiv category & keyword watches",
+      "url": "/#radar",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Saved Library",
+      "short_name": "Library",
+      "description": "Open your offline reading queue, notes, and BibTeX library",
+      "url": "/#library",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Import Paper",
+      "short_name": "Import",
+      "description": "Import a paper by arXiv ID, DOI, URL, or BibTeX",
+      "url": "/?action=import",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ],
+  "share_target": {
+    "action": "/?share=1",
+    "method": "GET",
+    "params": {
+      "title": "share_title",
+      "text": "share_text",
+      "url": "share_url"
+    }
+  }
 }

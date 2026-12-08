@@ -5812,13 +5812,13 @@
   }
 
   .compare-dock {
-    bottom: 70px;
+    bottom: calc(70px + env(safe-area-inset-bottom, 0px));
     width: calc(100vw - 24px);
     flex-wrap: wrap;
   }
 
   .toast-stack {
-    bottom: 72px;
+    bottom: calc(72px + env(safe-area-inset-bottom, 0px));
     left: 12px;
     right: 12px;
     max-width: none;
@@ -6477,8 +6477,8 @@
     display: flex;
     flex-direction: column;
     width: 100%;
-    height: calc(100vh - 48px - 54px - env(safe-area-inset-bottom, 0px));
-    height: calc(100dvh - 48px - 54px - env(safe-area-inset-bottom, 0px));
+    height: calc(100vh - 48px - 54px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    height: calc(100dvh - 48px - 54px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
     overflow: hidden;
   }
 
@@ -7339,6 +7339,50 @@
     border-radius: 16px 16px 0 0;
     padding-bottom: max(12px, env(safe-area-inset-bottom));
   }
+}
+
+/* ── PWA iOS Install Guide Steps ── */
+.pwa-install-steps {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pwa-install-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+}
+
+.pwa-install-step-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.pwa-install-step strong {
+  display: block;
+  font-size: 0.88rem;
+  color: var(--ink);
+  margin-bottom: 2px;
+}
+
+.pwa-install-step span {
+  display: block;
+  font-size: 0.81rem;
+  color: var(--ink-muted);
 }
 
 

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Database,
+  Download,
   HelpCircle,
   Moon,
   MoreHorizontal,
@@ -26,6 +27,9 @@ interface TopBarProps {
   onOpenDataSettings: () => void;
   onOpenShortcuts: () => void;
   onOpenImport: () => void;
+  canInstallDesktop?: boolean;
+  canInstallMobile?: boolean;
+  onInstallApp?: () => void;
 }
 
 export function TopBar({
@@ -41,6 +45,9 @@ export function TopBar({
   onOpenDataSettings,
   onOpenShortcuts,
   onOpenImport,
+  canInstallDesktop = false,
+  canInstallMobile = false,
+  onInstallApp,
 }: TopBarProps) {
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -192,6 +199,19 @@ export function TopBar({
               {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
             </button>
 
+            {canInstallDesktop && onInstallApp && (
+              <button
+                id="btn-install-pwa"
+                type="button"
+                className="btn-icon topbar-icon-btn topbar-hide-mobile"
+                onClick={onInstallApp}
+                aria-label="Install Quanta Feed app"
+                title="Install Quanta Feed app"
+              >
+                <Download size={16} />
+              </button>
+            )}
+
             <button
               id="btn-data-settings"
               type="button"
@@ -253,6 +273,20 @@ export function TopBar({
                     <Plus size={16} strokeWidth={2} />
                     <span>Import paper</span>
                   </button>
+                  {canInstallMobile && onInstallApp && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="topbar-more-item"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        onInstallApp();
+                      }}
+                    >
+                      <Download size={15} strokeWidth={1.85} />
+                      <span>Install app</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     role="menuitem"

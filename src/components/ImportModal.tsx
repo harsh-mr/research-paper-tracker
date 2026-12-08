@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   AlertCircle,
   Check,
@@ -39,6 +39,8 @@ import { PaperSlide } from './PaperSlide';
 
 interface ImportModalProps {
   collections: Collection[];
+  initialInput?: string;
+  autoFetch?: boolean;
   onClose: () => void;
   onAddPaper: (
     draft: Omit<FetchedPaperDraft, 'sourceLabel'> & Partial<Pick<FetchedPaperDraft, 'sourceLabel'>>,
@@ -54,6 +56,8 @@ type ImportTab = 'fetch' | 'bibtex' | 'manual';
 
 export function ImportModal({
   collections,
+  initialInput,
+  autoFetch = false,
   onClose,
   onAddPaper,
   onAddToMyFeed,
@@ -64,7 +68,8 @@ export function ImportModal({
   const [tab, setTab] = useState<ImportTab>('fetch');
 
   // Auto-fetch & instant card preview state
-  const [identifierInput, setIdentifierInput] = useState('');
+  const [identifierInput, setIdentifierInput] = useState(() => initialInput?.trim() ?? '');
+  const autoFetchedRef = useRef(false);
   const [fetching, setFetching] = useState(false);
   const [fetchError, setFetchError] = useState('');
   const [draft, setDraft] = useState<FetchedPaperDraft | null>(null);
@@ -171,6 +176,13 @@ export function ImportModal({
       setFetching(false);
     }
   };
+
+  useEffect(() => {
+    const trimmed = initialInput?.trim();
+    if (!autoFetch || !trimmed || autoFetchedRef.current) return;
+    autoFetchedRef.current = true;
+    void runFetch(trimmed);
+  }, [autoFetch, initialInput]);
 
   const buildEditedDraftAndOptions = () => {
     if (!draft || !draft.title.trim()) return null;

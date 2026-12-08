@@ -7,6 +7,11 @@ import { extractMetadataFromHtml, validateExternalHttpsUrl } from './shared/meta
 import { extractArxivFiguresFromHtml, isValidArxivId } from './shared/arxivFigures.ts';
 import { renderSeoHtml } from './shared/seo.ts';
 import { resolveTechPostById } from './functions/api/post.ts';
+import {
+  computeBuildCacheVersion,
+  renderServiceWorkerSource,
+  selectPrecacheUrls,
+} from './shared/pwaSw.ts';
 
 function devPostPlugin(): Plugin {
   return {
@@ -200,6 +205,23 @@ function devFetchMetaPlugin(): Plugin {
   };
 }
 
+function pwaServiceWorkerPlugin(): Plugin {
+  return {
+    name: 'quanta-feed-pwa-sw',
+    apply: 'build',
+    generateBundle(_options, bundle) {
+      const precacheUrls = selectPrecacheUrls(Object.keys(bundle));
+      const version = computeBuildCacheVersion(precacheUrls);
+      const source = renderServiceWorkerSource({ version, precacheUrls });
+      this.emitFile({
+        type: 'asset',
+        fileName: 'sw.js',
+        source,
+      });
+    },
+  };
+}
+
 export default defineConfig({
   plugins: [
     react(),
@@ -209,6 +231,7 @@ export default defineConfig({
     devTechFeedPlugin(),
     devSeoPlugin(),
     devPostPlugin(),
+    pwaServiceWorkerPlugin(),
   ],
   server: {
     proxy: {

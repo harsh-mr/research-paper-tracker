@@ -13,6 +13,7 @@ import {
   RefreshCw,
   SlidersHorizontal,
   Trash2,
+  WifiOff,
   X,
 } from 'lucide-react';
 import type {
@@ -25,6 +26,13 @@ import type {
   TrendingPaper,
 } from './types/paper';
 import { useTrackerStore, type AddPaperOptions } from './state/useTrackerStore';
+import { usePwa } from './state/usePwa';
+import {
+  extractSharedImportInput,
+  hasImportActionParam,
+  stripPwaLaunchParams,
+  syncThemeColorMeta,
+} from './services/pwa';
 import { papersToBibtex } from './services/bibtex';
 import {
   buildPostShareUrl,
@@ -41,6 +49,7 @@ import { CitationGraphView } from './components/CitationGraphView';
 import { WatchesView } from './components/WatchesView';
 import { PaperDetailPane } from './components/PaperDetailPane';
 import { ImportModal } from './components/ImportModal';
+import { InstallGuideModal } from './components/InstallGuideModal';
 import { DataSettingsModal } from './components/DataSettingsModal';
 import { KeyboardHelpModal } from './components/KeyboardHelpModal';
 import { SharePostSheet } from './components/SharePostSheet';
@@ -118,11 +127,59 @@ export function App() {
   const [sortBy, setSortBy] = useState<LibrarySortField>('updated');
   const [libraryMode, setLibraryMode] = useState<LibraryDisplayMode>('list');
 
+  const initialLaunch = useMemo(() => {
+    const search = typeof window !== 'undefined' ? window.location.search : '';
+    const sharedInput = extractSharedImportInput(search);
+    const importAction = hasImportActionParam(search);
+    return {
+      sharedInput: sharedInput ?? '',
+      openImport: Boolean(sharedInput) || importAction,
+    };
+  }, []);
+
   // Modals
-  const [importOpen, setImportOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(initialLaunch.openImport);
+  const [sharedImportInput, setSharedImportInput] = useState(initialLaunch.sharedInput);
   const [dataSettingsOpen, setDataSettingsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [shareTarget, setShareTarget] = useState<ShareablePost | null>(null);
+  const [installGuideOpen, setInstallGuideOpen] = useState(false);
+
+  const applyPwaUpdateRef = useRef<() => void>(() => {});
+  const pwa = usePwa({
+    onUpdateReady: () => {
+      store.pushToast({
+        tone: 'info',
+        message: 'A new version of Quanta Feed is ready.',
+        actionLabel: 'Reload',
+        onAction: () => applyPwaUpdateRef.current(),
+        persistent: true,
+      });
+    },
+    onBackOnline: () => {
+      store.pushToast({
+        tone: 'info',
+        message: 'Back online.',
+        actionLabel: 'Refresh',
+        onAction: () => void store.refreshTrending(),
+      });
+    },
+    onInstalled: () => {
+      store.pushToast({
+        tone: 'success',
+        message: 'Quanta Feed installed on this device.',
+      });
+    },
+  });
+  applyPwaUpdateRef.current = pwa.applyUpdate;
+
+  const handleInstallApp = useCallback(() => {
+    if (pwa.canInstall) {
+      void pwa.promptInstall();
+    } else if (pwa.isIosSafari) {
+      setInstallGuideOpen(true);
+    }
+  }, [pwa.canInstall, pwa.isIosSafari, pwa.promptInstall]);
 
   // Inline collections CRUD inside Saved -> Library
   const [newColOpen, setNewColOpen] = useState(false);
@@ -133,8 +190,18 @@ export function App() {
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
+  // Strip one-shot PWA launch params (`?share=1&...`, `?action=import`) after reading them
+  useEffect(() => {
+    const cleaned = stripPwaLaunchParams(window.location);
+    const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (cleaned !== current) {
+      window.history.replaceState(null, '', cleaned);
+    }
+  }, []);
+
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
+    syncThemeColorMeta(theme);
     try {
       localStorage.setItem('offprint_theme', theme);
     } catch {
@@ -386,7 +453,8 @@ export function App() {
     });
   }, [filteredLibraryPapers, workspace.papers, store]);
 
-  const isAnyModalOpen = importOpen || dataSettingsOpen || shortcutsOpen || Boolean(shareTarget);
+  const isAnyModalOpen =
+    importOpen || dataSettingsOpen || shortcutsOpen || installGuideOpen || Boolean(shareTarget);
 
   const feedItems = useMemo(() => {
     if (!resolvedSharedPost) return store.trendingPapers;
@@ -414,6 +482,7 @@ export function App() {
         }
         if (importOpen) {
           setImportOpen(false);
+          setSharedImportInput('');
           return;
         }
         if (dataSettingsOpen) {
@@ -422,6 +491,10 @@ export function App() {
         }
         if (shortcutsOpen) {
           setShortcutsOpen(false);
+          return;
+        }
+        if (installGuideOpen) {
+          setInstallGuideOpen(false);
           return;
         }
         if (selectedPaperId && (activeView === 'library' || activeView === 'graph')) {
@@ -446,7 +519,15 @@ export function App() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [shareTarget, importOpen, dataSettingsOpen, shortcutsOpen, selectedPaperId, activeView]);
+  }, [
+    shareTarget,
+    importOpen,
+    dataSettingsOpen,
+    shortcutsOpen,
+    installGuideOpen,
+    selectedPaperId,
+    activeView,
+  ]);
 
   const isSavedSection =
     activeView === 'library' || activeView === 'graph' || activeView === 'watches';
@@ -494,9 +575,20 @@ export function App() {
         onOpenDataSettings={() => setDataSettingsOpen(true)}
         onOpenShortcuts={() => setShortcutsOpen(true)}
         onOpenImport={() => setImportOpen(true)}
+        canInstallDesktop={pwa.canInstall}
+        canInstallMobile={pwa.canInstall || pwa.isIosSafari}
+        onInstallApp={handleInstallApp}
       />
 
       <div className="workspace-body">
+        {!pwa.isOnline && (
+          <div className="offline-banner" role="status" aria-live="polite">
+            <div className="offline-banner-inner">
+              <WifiOff size={14} strokeWidth={1.9} aria-hidden="true" />
+              <span>Offline mode — Browsing cached briefings and local library</span>
+            </div>
+          </div>
+        )}
         {activeView === 'radar' && (
           <div className="radar-subbar">
             <div className="radar-subbar-inner">
@@ -992,12 +1084,18 @@ export function App() {
       {importOpen && (
         <ImportModal
           collections={workspace.collections}
-          onClose={() => setImportOpen(false)}
+          initialInput={sharedImportInput}
+          autoFetch={Boolean(sharedImportInput)}
+          onClose={() => {
+            setImportOpen(false);
+            setSharedImportInput('');
+          }}
           onAddPaper={store.addPaper}
           onAddToMyFeed={(draft, options) => {
             const card = store.addCustomFeedPaper(draft);
             store.addPaper(draft, options);
             setImportOpen(false);
+            setSharedImportInput('');
             setFocusedFeedArxivId(null);
             setFocusedFeedSlideIndex(null);
             setSelectedPaperId(null);
@@ -1015,6 +1113,7 @@ export function App() {
           findDuplicate={store.findDuplicatePaper}
           onOpenExisting={(id) => {
             setImportOpen(false);
+            setSharedImportInput('');
             handleOpenPaper(id);
           }}
           onNotify={(message) => store.pushToast({ tone: 'success', message })}
@@ -1024,6 +1123,8 @@ export function App() {
       {dataSettingsOpen && (
         <DataSettingsModal
           workspace={workspace}
+          pwa={pwa}
+          onInstallApp={handleInstallApp}
           onClose={() => setDataSettingsOpen(false)}
           onRestoreBackup={store.restoreBackup}
           onRemoveStarterPapers={store.removeStarterPapers}
@@ -1041,6 +1142,8 @@ export function App() {
           onNotify={(message) => store.pushToast({ tone: 'success', message })}
         />
       )}
+
+      {installGuideOpen && <InstallGuideModal onClose={() => setInstallGuideOpen(false)} />}
 
       <ToastStack toasts={store.toasts} onDismiss={store.dismissToast} />
     </div>

@@ -39,6 +39,7 @@ import {
   fetchCuratedDecks,
   fetchTrendingPapers,
   mergeCuratedDecks,
+  normalizeArxivId,
   readCachedTrendingPapers,
   writeCachedTrendingPapers,
 } from '../services/trendingApi';
@@ -48,7 +49,11 @@ import {
   postCommunityAction,
   type PaperCommunityCounts,
 } from '../services/votesApi';
-import { fetchTechFeedItems, isTechFeedItem } from '../services/techFeedApi';
+import {
+  fetchTechFeedItems,
+  isTechFeedItem,
+  readCachedTechFeedItems,
+} from '../services/techFeedApi';
 import { loadWorkspace, saveWorkspace } from '../services/storage';
 
 export interface ToastMessage {
@@ -57,6 +62,7 @@ export interface ToastMessage {
   tone: 'info' | 'success' | 'error';
   actionLabel?: string;
   onAction?: () => void;
+  persistent?: boolean;
 }
 
 function makeId(prefix: string): string {
@@ -130,7 +136,16 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
   const pinnedArxivIdsRef = useRef<string[]>(linkedArxivId ? [linkedArxivId] : []);
   const [workspace, setWorkspace] = useState<WorkspaceState>(() => createInitialWorkspaceState());
   const [hydrated, setHydrated] = useState(false);
-  const [trendingPapers, setTrendingPapers] = useState<TrendingPaper[]>([]);
+  const [trendingPapers, setTrendingPapers] = useState<TrendingPaper[]>(() => {
+    const cached = [...readCachedTrendingPapers(), ...readCachedTechFeedItems()];
+    if (cached.length === 0) return [];
+    if (linkedArxivId) {
+      const target = normalizeArxivId(linkedArxivId);
+      const hasLinked = cached.some((item) => normalizeArxivId(item.arxivId) === target);
+      if (!hasLinked) return [];
+    }
+    return cached;
+  });
   const [curatedDecks, setCuratedDecks] = useState<Record<string, PaperDeck>>({});
   const [customFeedPapers, setCustomFeedPapers] = useState<TrendingPaper[]>(() =>
     readCustomFeedPapers(),
@@ -164,10 +179,16 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
   const pushToast = useCallback(
     (toast: Omit<ToastMessage, 'id'>) => {
       const id = makeId('toast');
-      setToasts((prev) => [...prev.slice(-1), { ...toast, id }]);
-      setTimeout(() => {
-        setToasts((prev) => prev.filter((t) => t.id !== id));
-      }, 4500);
+      setToasts((prev) => {
+        const persistent = prev.filter((t) => t.persistent).slice(-1);
+        const ephemeral = prev.filter((t) => !t.persistent).slice(-1);
+        return [...persistent, ...ephemeral, { ...toast, id }];
+      });
+      if (!toast.persistent) {
+        setTimeout(() => {
+          setToasts((prev) => prev.filter((t) => t.id !== id));
+        }, 4500);
+      }
     },
     [],
   );
