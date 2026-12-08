@@ -27,7 +27,11 @@ import {
   STARTER_PAPERS,
 } from '../data/seedData';
 import { generateBibtexKey } from '../services/bibtex';
-import { fetchWatchEntries, type FetchedPaperDraft } from '../services/paperApis';
+import {
+  fetchedDraftToTrendingPaper,
+  fetchWatchEntries,
+  type FetchedPaperDraft,
+} from '../services/paperApis';
 import { applyTasteSignal, recordPapersSeen } from '../services/feedRanker';
 import {
   buildFallbackTrendingFromDecks,
@@ -91,10 +95,37 @@ export interface AddPaperOptions {
   notes?: string;
 }
 
+const CUSTOM_FEED_KEY = 'quanta.custom_feed_papers.v1';
+const CUSTOM_FEED_LIMIT = 30;
+
+function readCustomFeedPapers(): TrendingPaper[] {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return [];
+    const raw = window.localStorage.getItem(CUSTOM_FEED_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as TrendingPaper[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeCustomFeedPapers(items: TrendingPaper[]): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.setItem(CUSTOM_FEED_KEY, JSON.stringify(items.slice(0, CUSTOM_FEED_LIMIT)));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
 export function useTrackerStore() {
   const [workspace, setWorkspace] = useState<WorkspaceState>(() => createInitialWorkspaceState());
   const [hydrated, setHydrated] = useState(false);
   const [trendingPapers, setTrendingPapers] = useState<TrendingPaper[]>([]);
+  const [customFeedPapers, setCustomFeedPapers] = useState<TrendingPaper[]>(() =>
+    readCustomFeedPapers(),
+  );
   const [trendingLoading, setTrendingLoading] = useState(true);
   const [trendingError, setTrendingError] = useState('');
   const [radarProgress, setRadarProgress] = useState<RadarRefreshProgress>({
@@ -1210,13 +1241,65 @@ export function useTrackerStore() {
     return counts;
   }, [workspace.papers]);
 
+  const addCustomFeedPaper = useCallback((draft: FetchedPaperDraft): TrendingPaper => {
+    const card = fetchedDraftToTrendingPaper(draft);
+    const key = card.arxivId.toLowerCase().trim();
+    setCustomFeedPapers((prev) => {
+      const next = [card, ...prev.filter((p) => p.arxivId.toLowerCase().trim() !== key)].slice(
+        0,
+        CUSTOM_FEED_LIMIT,
+      );
+      writeCustomFeedPapers(next);
+      return next;
+    });
+    return card;
+  }, []);
+
+  const removeCustomFeedPaper = useCallback((arxivId: string) => {
+    const key = arxivId.toLowerCase().trim();
+    setCustomFeedPapers((prev) => {
+      const next = prev.filter((p) => p.arxivId.toLowerCase().trim() !== key);
+      writeCustomFeedPapers(next);
+      return next;
+    });
+  }, []);
+
+  const customArxivSet = useMemo(
+    () => new Set(customFeedPapers.map((p) => p.arxivId.toLowerCase().trim())),
+    [customFeedPapers],
+  );
+
+  const combinedTrendingPapers = useMemo(() => {
+    if (customFeedPapers.length === 0) return trendingPapers;
+    const trendingByKey = new Map(
+      trendingPapers.map((p) => [p.arxivId.toLowerCase().trim(), p] as const),
+    );
+    const pinned: TrendingPaper[] = [];
+    const pinnedKeys = new Set<string>();
+    for (const custom of customFeedPapers) {
+      const key = custom.arxivId.toLowerCase().trim();
+      if (pinnedKeys.has(key)) continue;
+      pinnedKeys.add(key);
+      // If today's global feed already has an authored v2 deck for this paper, reuse that richer deck!
+      const existing = trendingByKey.get(key);
+      pinned.push(existing?.deck ? existing : custom);
+    }
+    const rest = trendingPapers.filter(
+      (p) => !pinnedKeys.has(p.arxivId.toLowerCase().trim()),
+    );
+    return [...pinned, ...rest];
+  }, [customFeedPapers, trendingPapers]);
+
   const tasteProfile = workspace.tasteProfile ?? createDefaultTasteProfile();
 
   return {
     workspace,
     tasteProfile,
     hydrated,
-    trendingPapers,
+    trendingPapers: combinedTrendingPapers,
+    customArxivSet,
+    addCustomFeedPaper,
+    removeCustomFeedPaper,
     trendingLoading,
     trendingError,
     refreshTrending,

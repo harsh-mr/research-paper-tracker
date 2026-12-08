@@ -1,5 +1,18 @@
-import { useMemo, useState } from 'react';
-import { AlertCircle, Check, FileUp, Link2, Loader2, Plus, X } from 'lucide-react';
+import { useMemo, useRef, useState, type CSSProperties } from 'react';
+import {
+  AlertCircle,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  FileUp,
+  Flame,
+  Link2,
+  Loader2,
+  Lock,
+  Plus,
+  X,
+} from 'lucide-react';
 import {
   PRIORITY_LABELS,
   STATUS_LABELS,
@@ -9,8 +22,20 @@ import {
   type ReadingStatus,
 } from '../types/paper';
 import { parseBibtex, type ParsedBibtexEntry } from '../services/bibtex';
-import { fetchPaperMetadata, type FetchedPaperDraft } from '../services/paperApis';
+import {
+  fetchedDraftToTrendingPaper,
+  fetchPaperMetadata,
+  type FetchedPaperDraft,
+} from '../services/paperApis';
+import {
+  buildCarouselSlides,
+  computeReadTime,
+  extractPaperBriefing,
+  getDeckPalette,
+} from '../services/deckBuilder';
+import { stripLatex } from '../services/paperSummary';
 import type { AddPaperOptions } from '../state/useTrackerStore';
+import { PaperSlide } from './PaperSlide';
 
 interface ImportModalProps {
   collections: Collection[];
@@ -19,6 +44,7 @@ interface ImportModalProps {
     draft: Omit<FetchedPaperDraft, 'sourceLabel'> & Partial<Pick<FetchedPaperDraft, 'sourceLabel'>>,
     options?: AddPaperOptions,
   ) => { paper: Paper; duplicate: boolean };
+  onAddToMyFeed?: (draft: FetchedPaperDraft, options?: AddPaperOptions) => void;
   findDuplicate: (candidate: { arxivId?: string; doi?: string; title?: string }) => Paper | undefined;
   onOpenExisting: (paperId: string) => void;
   onNotify: (msg: string) => void;
@@ -30,13 +56,14 @@ export function ImportModal({
   collections,
   onClose,
   onAddPaper,
+  onAddToMyFeed,
   findDuplicate,
   onOpenExisting,
   onNotify,
 }: ImportModalProps) {
   const [tab, setTab] = useState<ImportTab>('fetch');
 
-  // Auto-fetch state
+  // Auto-fetch & instant card preview state
   const [identifierInput, setIdentifierInput] = useState('');
   const [fetching, setFetching] = useState(false);
   const [fetchError, setFetchError] = useState('');
@@ -46,6 +73,10 @@ export function ImportModal({
   const [draftPriority, setDraftPriority] = useState<Priority>('medium');
   const [draftTags, setDraftTags] = useState('');
   const [draftCollectionId, setDraftCollectionId] = useState('');
+  const [showEditDetails, setShowEditDetails] = useState(false);
+  const [previewSlideIdx, setPreviewSlideIdx] = useState(0);
+  const [brokenPreviewImages, setBrokenPreviewImages] = useState<Set<string>>(() => new Set());
+  const previewTrackRef = useRef<HTMLDivElement | null>(null);
 
   // BibTeX batch import state
   const [bibRaw, setBibRaw] = useState('');
@@ -77,6 +108,48 @@ export function ImportModal({
     return findDuplicate(draft);
   }, [draft, findDuplicate]);
 
+  const previewCard = useMemo(() => {
+    if (!draft) return null;
+    const authors = draftAuthorsText
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const item = fetchedDraftToTrendingPaper({
+      ...draft,
+      authors: authors.length > 0 ? authors : draft.authors,
+    });
+    const briefing = extractPaperBriefing(item);
+    const safeVisuals = briefing.visuals.filter(
+      (v) => v.mediaKind === 'video' || !brokenPreviewImages.has(v.mediaUrl),
+    );
+    const slides = buildCarouselSlides({ ...briefing, visuals: safeVisuals });
+    const palette = getDeckPalette(item.topic, item.arxivId);
+    const displayTitle = briefing.paperTitle || stripLatex(item.title);
+    const authorLine =
+      item.authors.length > 0
+        ? `${item.authors[0]}${item.authors.length > 1 ? ' et al.' : ''}`
+        : item.orgName || 'arXiv Preprint';
+    return {
+      item,
+      briefing,
+      slides,
+      palette,
+      displayTitle,
+      authorLine,
+      readTime: computeReadTime(slides.length),
+    };
+  }, [draft, draftAuthorsText, brokenPreviewImages]);
+
+  const scrollPreviewTo = (idx: number) => {
+    if (!previewCard) return;
+    const clamped = Math.max(0, Math.min(idx, previewCard.slides.length - 1));
+    setPreviewSlideIdx(clamped);
+    const track = previewTrackRef.current;
+    if (track) {
+      track.scrollTo({ left: clamped * track.clientWidth, behavior: 'smooth' });
+    }
+  };
+
   const runFetch = async (overrideInput?: string) => {
     const query = (overrideInput ?? identifierInput).trim();
     if (!query) return;
@@ -84,6 +157,9 @@ export function ImportModal({
     setFetching(true);
     setFetchError('');
     setDraft(null);
+    setPreviewSlideIdx(0);
+    setShowEditDetails(false);
+    setBrokenPreviewImages(new Set());
     try {
       const result = await fetchPaperMetadata(query);
       setDraft(result);
@@ -96,9 +172,8 @@ export function ImportModal({
     }
   };
 
-  const handleSaveFetched = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!draft || !draft.title.trim()) return;
+  const buildEditedDraftAndOptions = () => {
+    if (!draft || !draft.title.trim()) return null;
     const authors = draftAuthorsText
       .split(',')
       .map((s) => s.trim())
@@ -107,16 +182,22 @@ export function ImportModal({
       .split(',')
       .map((s) => s.trim().toLowerCase())
       .filter(Boolean);
-
-    const { paper, duplicate } = onAddPaper(
-      { ...draft, authors },
-      {
+    return {
+      editedDraft: { ...draft, authors: authors.length > 0 ? authors : draft.authors },
+      options: {
         status: draftStatus,
         priority: draftPriority,
         tags,
         collectionIds: draftCollectionId ? [draftCollectionId] : [],
-      },
-    );
+      } as AddPaperOptions,
+    };
+  };
+
+  const handleSaveFetched = (e: React.FormEvent) => {
+    e.preventDefault();
+    const built = buildEditedDraftAndOptions();
+    if (!built) return;
+    const { paper, duplicate } = onAddPaper(built.editedDraft, built.options);
 
     if (duplicate) {
       onNotify('Paper is already in your Library — opening existing record.');
@@ -125,8 +206,20 @@ export function ImportModal({
       return;
     }
 
-    onNotify(`Imported "${paper.title.slice(0, 52)}${paper.title.length > 52 ? '...' : ''}"`);
+    onNotify(`Saved "${paper.title.slice(0, 52)}${paper.title.length > 52 ? '...' : ''}" to Library`);
     onOpenExisting(paper.id);
+    onClose();
+  };
+
+  const handleAddFetchedToMyFeed = () => {
+    const built = buildEditedDraftAndOptions();
+    if (!built) return;
+    if (onAddToMyFeed) {
+      onAddToMyFeed(built.editedDraft, built.options);
+      return;
+    }
+    const { paper } = onAddPaper(built.editedDraft, built.options);
+    onNotify(`Added "${paper.title.slice(0, 52)}"`);
     onClose();
   };
 
@@ -222,7 +315,7 @@ export function ImportModal({
       <div className="modal-card">
         <div className="modal-header">
           <h2 id="import-modal-title" className="modal-title">
-            Import Research Paper
+            Add Paper as Card Deck
           </h2>
           <button
             type="button"
@@ -241,7 +334,7 @@ export function ImportModal({
             className={`detail-tab ${tab === 'fetch' ? 'active' : ''}`}
             onClick={() => setTab('fetch')}
           >
-            Auto-Fetch (arXiv / DOI / URL)
+            Instant Card (arXiv / DOI / URL)
           </button>
           <button
             type="button"
@@ -272,7 +365,7 @@ export function ImportModal({
                 style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
               >
                 <label htmlFor="import-identifier-input" className="field-label" style={{ marginBottom: 0 }}>
-                  Paste an arXiv ID, DOI, Hugging Face paper link, or HTTPS paper URL
+                  Paste any arXiv ID, arXiv / alphaXiv / Hugging Face link, DOI, or paper URL
                 </label>
                 <div style={{ display: 'flex', gap: 8 }}>
                   <input
@@ -295,7 +388,7 @@ export function ImportModal({
                     ) : (
                       <Link2 size={15} strokeWidth={1.75} />
                     )}
-                    <span>{fetching ? 'Fetching...' : 'Fetch'}</span>
+                    <span>{fetching ? 'Building...' : 'Preview Card'}</span>
                   </button>
                 </div>
 
@@ -323,154 +416,291 @@ export function ImportModal({
                 </div>
               )}
 
-              {draft && (
-                <form id="fetched-draft-form" onSubmit={handleSaveFetched} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '8px 12px',
-                      borderRadius: 'var(--radius-md)',
-                      background: 'var(--surface-subtle)',
-                      border: '1px solid var(--border)',
-                    }}
-                  >
-                    <span style={{ fontSize: '0.82rem', fontWeight: 600 }}>
-                      Resolved via {draft.sourceLabel}
-                    </span>
-                    <div style={{ display: 'flex', gap: 6 }}>
-                      {draft.arxivId && <span className="mono-chip">arXiv:{draft.arxivId}</span>}
-                      {draft.doi && <span className="mono-chip">DOI:{draft.doi}</span>}
-                    </div>
-                  </div>
+              {draft && previewCard && (() => {
+                const { slides, briefing, palette, displayTitle, authorLine, readTime, item } = previewCard;
+                const activeIdx = Math.min(previewSlideIdx, Math.max(0, slides.length - 1));
+                const activeSlideObj = slides[activeIdx];
+                const isDarkSlide =
+                  activeSlideObj?.kind === 'cover' ||
+                  activeSlideObj?.kind === 'equation' ||
+                  (activeSlideObj?.kind === 'outro' && Boolean(activeSlideObj.points?.length)) ||
+                  (activeSlideObj?.kind === 'visual' && activeSlideObj.mediaKind === 'video');
+                const deckStyle = {
+                  '--deck-deep': palette.deep,
+                  '--deck-deep-soft': palette.deepSoft,
+                  '--deck-paper': palette.paper,
+                  '--deck-paper-alt': palette.paperAlt,
+                  '--deck-ink': palette.ink,
+                  '--deck-ink-soft': palette.inkSoft,
+                  '--deck-glow': palette.glow,
+                  '--deck-mark': palette.mark,
+                  '--deck-hairline': palette.hairline,
+                } as CSSProperties;
 
-                  {duplicateForDraft && (
-                    <div className="status-banner" style={{ marginBottom: 0 }}>
-                      <span>This paper is already in your Library.</span>
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        onClick={() => {
-                          onOpenExisting(duplicateForDraft.id);
-                          onClose();
+                return (
+                  <form id="fetched-draft-form" onSubmit={handleSaveFetched} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                    <div className="import-deck-preview-wrap" style={deckStyle}>
+                      <div
+                        className={`post-stage import-deck-stage ${
+                          isDarkSlide ? 'post-stage--dark' : 'post-stage--light'
+                        }`}
+                        onClick={(e) => {
+                          if (slides.length <= 1) return;
+                          const target = e.target as HTMLElement | null;
+                          if (target?.closest('button, a, video[controls], .post-carousel-arrow')) {
+                            return;
+                          }
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          const relX = (e.clientX - rect.left) / Math.max(1, rect.width);
+                          if (relX < 0.28 && activeIdx > 0) {
+                            scrollPreviewTo(activeIdx - 1);
+                          } else if (relX >= 0.28 && activeIdx < slides.length - 1) {
+                            scrollPreviewTo(activeIdx + 1);
+                          }
                         }}
                       >
-                        Open Existing
-                      </button>
+                        {slides.length > 1 && (
+                          <div className="post-progress-bar" aria-hidden="true">
+                            {slides.map((_, sIdx) => (
+                              <span
+                                key={sIdx}
+                                className={`post-progress-seg ${
+                                  sIdx < activeIdx
+                                    ? 'is-done'
+                                    : sIdx === activeIdx
+                                      ? 'is-active'
+                                      : ''
+                                }`}
+                              />
+                            ))}
+                          </div>
+                        )}
+
+                        {slides.length > 1 && (
+                          <span className="post-slide-counter" aria-live="polite">
+                            {activeIdx + 1} / {slides.length}
+                          </span>
+                        )}
+
+                        {slides.length > 1 && activeIdx > 0 && (
+                          <button
+                            type="button"
+                            className="post-carousel-arrow post-carousel-arrow--prev"
+                            aria-label="Previous preview slide"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              scrollPreviewTo(activeIdx - 1);
+                            }}
+                          >
+                            <ChevronLeft size={16} />
+                          </button>
+                        )}
+
+                        {slides.length > 1 && activeIdx < slides.length - 1 && (
+                          <button
+                            type="button"
+                            className="post-carousel-arrow post-carousel-arrow--next"
+                            aria-label="Next preview slide"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              scrollPreviewTo(activeIdx + 1);
+                            }}
+                          >
+                            <ChevronRight size={16} />
+                          </button>
+                        )}
+
+                        <div
+                          ref={previewTrackRef}
+                          className="post-carousel-track"
+                          onScroll={(e) => {
+                            const track = e.currentTarget;
+                            if (!track.clientWidth) return;
+                            const next = Math.round(track.scrollLeft / track.clientWidth);
+                            if (next !== previewSlideIdx) setPreviewSlideIdx(next);
+                          }}
+                        >
+                          {slides.map((slide, sIdx) => (
+                            <PaperSlide
+                              key={sIdx}
+                              slide={slide}
+                              briefing={briefing}
+                              isActive={activeIdx === sIdx}
+                              hasNext={slides.length > 1}
+                              arxivId={item.arxivId}
+                              displayTitle={displayTitle}
+                              authorLine={authorLine}
+                              slideCount={slides.length}
+                              readTime={readTime}
+                              coverMotif={palette.motif}
+                              onAdvance={() => scrollPreviewTo(1)}
+                              onBrokenImage={(url) =>
+                                setBrokenPreviewImages((prev) => new Set(prev).add(url))
+                              }
+                            />
+                          ))}
+                        </div>
+                      </div>
                     </div>
-                  )}
 
-                  <div>
-                    <label className="field-label">Title</label>
-                    <input
-                      type="text"
-                      className="input"
-                      value={draft.title}
-                      onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-                      required
-                    />
-                  </div>
+                    <div className="import-privacy-note">
+                      <Lock size={13} strokeWidth={1.9} />
+                      <span>
+                        <strong>Only in your feed</strong> — stays privately on this device (resolved via {draft.sourceLabel}
+                        {draft.mediaUrls && draft.mediaUrls.length > 0
+                          ? ` · ${draft.mediaUrls.length} figure${draft.mediaUrls.length === 1 ? '' : 's'} extracted`
+                          : ''}
+                        ).
+                      </span>
+                    </div>
 
-                  <div>
-                    <label className="field-label">Authors (comma-separated)</label>
-                    <input
-                      type="text"
-                      className="input"
-                      value={draftAuthorsText}
-                      onChange={(e) => setDraftAuthorsText(e.target.value)}
-                    />
-                  </div>
+                    {duplicateForDraft && (
+                      <div className="status-banner" style={{ marginBottom: 0 }}>
+                        <span>Already in your Saved Library.</span>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => {
+                            onOpenExisting(duplicateForDraft.id);
+                            onClose();
+                          }}
+                        >
+                          Open Saved
+                        </button>
+                      </div>
+                    )}
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '100px 1fr', gap: 10 }}>
-                    <div>
-                      <label className="field-label">Year</label>
-                      <input
-                        type="number"
-                        className="input"
-                        value={draft.year}
-                        onChange={(e) => setDraft({ ...draft, year: Number(e.target.value) || 2026 })}
+                    <button
+                      type="button"
+                      className="import-details-toggle"
+                      aria-expanded={showEditDetails}
+                      onClick={() => setShowEditDetails((v) => !v)}
+                    >
+                      <span>Edit details, status &amp; tags</span>
+                      <ChevronDown
+                        size={15}
+                        style={{
+                          transform: showEditDetails ? 'rotate(180deg)' : 'none',
+                          transition: 'transform 160ms ease',
+                        }}
                       />
-                    </div>
-                    <div>
-                      <label className="field-label">Venue / Source</label>
-                      <input
-                        type="text"
-                        className="input"
-                        value={draft.venue}
-                        onChange={(e) => setDraft({ ...draft, venue: e.target.value })}
-                      />
-                    </div>
-                  </div>
+                    </button>
 
-                  <div>
-                    <label className="field-label">Abstract</label>
-                    <textarea
-                      className="textarea"
-                      rows={3}
-                      value={draft.abstract}
-                      onChange={(e) => setDraft({ ...draft, abstract: e.target.value })}
-                    />
-                  </div>
+                    {showEditDetails && (
+                      <div className="import-details-fields">
+                        <div>
+                          <label className="field-label">Title</label>
+                          <input
+                            type="text"
+                            className="input"
+                            value={draft.title}
+                            onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+                            required
+                          />
+                        </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
-                    <div>
-                      <label className="field-label">Status</label>
-                      <select
-                        className="select"
-                        value={draftStatus}
-                        onChange={(e) => setDraftStatus(e.target.value as ReadingStatus)}
-                      >
-                        {(Object.keys(STATUS_LABELS) as ReadingStatus[]).map((s) => (
-                          <option key={s} value={s}>
-                            {STATUS_LABELS[s]}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="field-label">Priority</label>
-                      <select
-                        className="select"
-                        value={draftPriority}
-                        onChange={(e) => setDraftPriority(e.target.value as Priority)}
-                      >
-                        {(Object.keys(PRIORITY_LABELS) as Priority[]).map((p) => (
-                          <option key={p} value={p}>
-                            {PRIORITY_LABELS[p]}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="field-label">Collection</label>
-                      <select
-                        className="select"
-                        value={draftCollectionId}
-                        onChange={(e) => setDraftCollectionId(e.target.value)}
-                      >
-                        <option value="">None</option>
-                        {collections.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
+                        <div>
+                          <label className="field-label">Authors (comma-separated)</label>
+                          <input
+                            type="text"
+                            className="input"
+                            value={draftAuthorsText}
+                            onChange={(e) => setDraftAuthorsText(e.target.value)}
+                          />
+                        </div>
 
-                  <div>
-                    <label className="field-label">Tags (comma-separated)</label>
-                    <input
-                      type="text"
-                      className="input"
-                      placeholder="e.g. rlhf, alignment, cs.lg"
-                      value={draftTags}
-                      onChange={(e) => setDraftTags(e.target.value)}
-                    />
-                  </div>
-                </form>
-              )}
+                        <div style={{ display: 'grid', gridTemplateColumns: '100px 1fr', gap: 10 }}>
+                          <div>
+                            <label className="field-label">Year</label>
+                            <input
+                              type="number"
+                              className="input"
+                              value={draft.year}
+                              onChange={(e) => setDraft({ ...draft, year: Number(e.target.value) || 2026 })}
+                            />
+                          </div>
+                          <div>
+                            <label className="field-label">Venue / Source</label>
+                            <input
+                              type="text"
+                              className="input"
+                              value={draft.venue}
+                              onChange={(e) => setDraft({ ...draft, venue: e.target.value })}
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="field-label">Abstract</label>
+                          <textarea
+                            className="textarea"
+                            rows={3}
+                            value={draft.abstract}
+                            onChange={(e) => setDraft({ ...draft, abstract: e.target.value })}
+                          />
+                        </div>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
+                          <div>
+                            <label className="field-label">Status</label>
+                            <select
+                              className="select"
+                              value={draftStatus}
+                              onChange={(e) => setDraftStatus(e.target.value as ReadingStatus)}
+                            >
+                              {(Object.keys(STATUS_LABELS) as ReadingStatus[]).map((s) => (
+                                <option key={s} value={s}>
+                                  {STATUS_LABELS[s]}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div>
+                            <label className="field-label">Priority</label>
+                            <select
+                              className="select"
+                              value={draftPriority}
+                              onChange={(e) => setDraftPriority(e.target.value as Priority)}
+                            >
+                              {(Object.keys(PRIORITY_LABELS) as Priority[]).map((p) => (
+                                <option key={p} value={p}>
+                                  {PRIORITY_LABELS[p]}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div>
+                            <label className="field-label">Collection</label>
+                            <select
+                              className="select"
+                              value={draftCollectionId}
+                              onChange={(e) => setDraftCollectionId(e.target.value)}
+                            >
+                              <option value="">None</option>
+                              {collections.map((c) => (
+                                <option key={c.id} value={c.id}>
+                                  {c.name}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="field-label">Tags (comma-separated)</label>
+                          <input
+                            type="text"
+                            className="input"
+                            placeholder="e.g. rlhf, alignment, cs.lg"
+                            value={draftTags}
+                            onChange={(e) => setDraftTags(e.target.value)}
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </form>
+                );
+              })()}
             </>
           )}
 
@@ -724,15 +954,26 @@ export function ImportModal({
           </button>
 
           {tab === 'fetch' && draft && (
-            <button
-              type="submit"
-              form="fetched-draft-form"
-              id="btn-confirm-add-fetched"
-              className="btn btn-primary"
-            >
-              <Check size={15} strokeWidth={1.75} />
-              <span>Add to Library</span>
-            </button>
+            <>
+              <button
+                type="submit"
+                form="fetched-draft-form"
+                id="btn-confirm-add-fetched"
+                className="btn"
+              >
+                <Check size={15} strokeWidth={1.75} />
+                <span>Save Only</span>
+              </button>
+              <button
+                type="button"
+                id="btn-confirm-add-to-feed"
+                className="btn btn-primary"
+                onClick={handleAddFetchedToMyFeed}
+              >
+                <Flame size={15} strokeWidth={1.85} />
+                <span>Add to My Feed</span>
+              </button>
+            </>
           )}
 
           {tab === 'bibtex' && parsedBibEntries.length > 0 && (

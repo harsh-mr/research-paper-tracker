@@ -4,6 +4,54 @@ import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { extractMetadataFromHtml, validateExternalHttpsUrl } from './shared/metaParser.ts';
+import { extractArxivFiguresFromHtml, isValidArxivId } from './shared/arxivFigures.ts';
+
+function devPaperVisualsPlugin(): Plugin {
+  return {
+    name: 'quanta-feed-dev-paper-visuals',
+    configureServer(server) {
+      server.middlewares.use('/api/paper-visuals', async (req, res) => {
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        try {
+          const reqUrl = new URL(req.url ?? '', 'http://localhost');
+          const rawId = (reqUrl.searchParams.get('id') ?? '').trim();
+          if (!rawId || !isValidArxivId(rawId)) {
+            res.statusCode = 400;
+            res.end(JSON.stringify({ visuals: [] }));
+            return;
+          }
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 3500);
+          try {
+            const targetUrl = `https://arxiv.org/html/${encodeURIComponent(rawId)}`;
+            const upstream = await fetch(targetUrl, {
+              redirect: 'follow',
+              signal: controller.signal,
+              headers: {
+                'User-Agent': 'QuantaFeed/1.0 (dev)',
+                Accept: 'text/html, application/xhtml+xml',
+              },
+            });
+            if (!upstream.ok) {
+              res.statusCode = 200;
+              res.end(JSON.stringify({ visuals: [] }));
+              return;
+            }
+            const html = (await upstream.text()).slice(0, 384 * 1024);
+            const visuals = extractArxivFiguresFromHtml(html, upstream.url || targetUrl, 2);
+            res.statusCode = 200;
+            res.end(JSON.stringify({ visuals }));
+          } finally {
+            clearTimeout(timer);
+          }
+        } catch {
+          res.statusCode = 200;
+          res.end(JSON.stringify({ visuals: [] }));
+        }
+      });
+    },
+  };
+}
 
 function devDecksPlugin(): Plugin {
   return {
@@ -83,7 +131,7 @@ function devFetchMetaPlugin(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), devDecksPlugin(), devFetchMetaPlugin()],
+  plugins: [react(), devDecksPlugin(), devFetchMetaPlugin(), devPaperVisualsPlugin()],
   server: {
     proxy: {
       '/api/arxiv': {

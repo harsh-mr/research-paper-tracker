@@ -1,6 +1,7 @@
-import type { RadarEntry, RadarWatch } from '../types/paper';
+import type { RadarEntry, RadarWatch, TrendingPaper } from '../types/paper';
 import { buildArxivQuery, parseArxivAtom } from './arxivParser';
 import { parseIdentifier, stripArxivVersion } from './identifierParser';
+import { distillThreeBullets, inferTopic, stripLatex } from './paperSummary';
 
 export interface FetchedPaperDraft {
   title: string;
@@ -15,8 +16,74 @@ export interface FetchedPaperDraft {
   doi?: string;
   url: string;
   pdfUrl?: string;
+  mediaUrls?: string[];
   referenceDois?: string[];
   sourceLabel: string;
+}
+
+async function fetchArxivVisuals(canonicalId: string): Promise<string[]> {
+  try {
+    const res = await fetch(`/api/paper-visuals?id=${encodeURIComponent(canonicalId)}`, {
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) return [];
+    const data = (await res.json()) as { visuals?: Array<{ url?: string }> };
+    return (data.visuals ?? [])
+      .map((v) => v.url?.trim() ?? '')
+      .filter((u) => u.startsWith('https://'));
+  } catch {
+    return [];
+  }
+}
+
+export function fetchedDraftToTrendingPaper(draft: FetchedPaperDraft): TrendingPaper {
+  const cleanTitle = stripLatex(draft.title || 'Untitled paper').trim() || 'Untitled paper';
+  const cleanAbstract = stripLatex(draft.abstract || '').trim();
+  const fallbackId =
+    draft.arxivId?.trim() ||
+    (draft.doi?.trim() ? `doi:${draft.doi.trim().toLowerCase()}` : '') ||
+    `custom:${cleanTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40) || 'paper'}`;
+  const keywords = Array.from(
+    new Set(
+      [draft.primaryCategory, ...draft.categories]
+        .filter((v): v is string => typeof v === 'string' && v.trim().length > 0),
+    ),
+  );
+  const topic = inferTopic(cleanTitle, cleanAbstract, keywords);
+  const mediaUrls = (draft.mediaUrls ?? []).filter((u) => u.startsWith('https://'));
+  const githubMatch = `${cleanAbstract} ${draft.url}`.match(
+    /https?:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+/i,
+  );
+  const githubRepo = githubMatch ? githubMatch[0].replace(/[.,;)]+$/, '') : undefined;
+
+  const bullets = distillThreeBullets({
+    title: cleanTitle,
+    abstract: cleanAbstract,
+    aiKeywords: keywords,
+    githubRepo,
+    upvotes: 0,
+    orgName: draft.venue || draft.authors[0],
+    hasDemoVideo: false,
+  });
+
+  return {
+    arxivId: fallbackId,
+    title: cleanTitle,
+    abstract: cleanAbstract,
+    aiKeywords: keywords,
+    authors: draft.authors,
+    publishedDate: draft.publishedDate || `${draft.year || new Date().getFullYear()}-01-01`,
+    upvotes: 0,
+    numComments: 0,
+    thumbnailUrl: '',
+    mediaUrls,
+    orgName: draft.venue?.trim() || draft.authors[0] || 'Added by you',
+    githubRepo,
+    url: draft.url,
+    pdfUrl: draft.pdfUrl || draft.url,
+    topic,
+    bullets,
+  };
 }
 
 function stripJatsXml(raw: string): string {
@@ -67,6 +134,7 @@ export async function fetchWatchEntries(watch: RadarWatch): Promise<RadarEntry[]
 
 async function fetchArxivById(arxivId: string): Promise<FetchedPaperDraft> {
   const canonicalId = stripArxivVersion(arxivId);
+  const visualsPromise = fetchArxivVisuals(canonicalId);
   try {
     const params = new URLSearchParams({
       id_list: canonicalId,
@@ -78,6 +146,7 @@ async function fetchArxivById(arxivId: string): Promise<FetchedPaperDraft> {
       const entries = parseArxivAtom(xml);
       if (entries.length > 0) {
         const entry = entries[0];
+        const mediaUrls = await visualsPromise;
         return {
           title: entry.title,
           authors: entry.authors,
@@ -91,6 +160,7 @@ async function fetchArxivById(arxivId: string): Promise<FetchedPaperDraft> {
           doi: entry.doi,
           url: entry.url,
           pdfUrl: entry.pdfUrl,
+          mediaUrls,
           sourceLabel: 'arXiv API',
         };
       }
@@ -138,6 +208,7 @@ async function fetchArxivById(arxivId: string): Promise<FetchedPaperDraft> {
 
   const year = attrs.publicationYear ?? new Date().getFullYear();
   const publishedDate = attrs.dates?.[0]?.date?.slice(0, 10) || `${year}-01-01`;
+  const mediaUrls = await visualsPromise;
 
   return {
     title: attrs.titles[0].title,
@@ -151,6 +222,7 @@ async function fetchArxivById(arxivId: string): Promise<FetchedPaperDraft> {
     doi: attrs.doi ?? `10.48550/arXiv.${canonicalId}`,
     url: `https://arxiv.org/abs/${canonicalId}`,
     pdfUrl: `https://arxiv.org/pdf/${canonicalId}`,
+    mediaUrls,
     sourceLabel: 'DataCite (arXiv DOI)',
   };
 }

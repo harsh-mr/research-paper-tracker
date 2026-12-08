@@ -115,6 +115,7 @@ export interface FeedViewProps {
   tasteProfile?: TasteProfile;
   savedArxivSet: Set<string>;
   likedSet: Set<string>;
+  customArxivSet?: Set<string>;
   communityCounts?: Record<string, PaperCommunityCounts>;
   communityVotesEnabled?: boolean;
   unreadRadarCount?: number;
@@ -171,6 +172,7 @@ export function FeedView({
   tasteProfile: propTasteProfile,
   savedArxivSet,
   likedSet,
+  customArxivSet,
   communityCounts = {},
   communityVotesEnabled = false,
   unreadRadarCount = 0,
@@ -585,14 +587,24 @@ export function FeedView({
       );
     };
 
+    const isCustomItem = (it: TrendingPaper) =>
+      Boolean(customArxivSet?.has(it.arxivId.toLowerCase().trim()));
+
     const partitionCuratedFirst = (arr: TrendingPaper[]) => {
+      const custom: TrendingPaper[] = [];
       const curated: TrendingPaper[] = [];
       const rest: TrendingPaper[] = [];
       for (const item of arr) {
-        if (briefingsById.get(item.arxivId)?.isCurated) curated.push(item);
-        else rest.push(item);
+        if (isCustomItem(item)) {
+          custom.push(item);
+          reasons.set(item.arxivId, 'Added by you');
+        } else if (briefingsById.get(item.arxivId)?.isCurated) {
+          curated.push(item);
+        } else {
+          rest.push(item);
+        }
       }
-      return [...curated, ...rest];
+      return [...custom, ...curated, ...rest];
     };
 
     if (feedMode === 'trending') {
@@ -609,7 +621,7 @@ export function FeedView({
         if (liveMutedSet.has(entry.item.arxivId.toLowerCase().trim())) continue;
         if (!matchesTrackAndSearch(entry.item)) continue;
         filtered.push(entry.item);
-        if (entry.reason) {
+        if (entry.reason && !isCustomItem(entry.item)) {
           reasons.set(entry.item.arxivId, entry.reason);
         }
       }
@@ -648,6 +660,7 @@ export function FeedView({
     feedMode,
     searchQuery,
     focusedArxivId,
+    customArxivSet,
   ]);
 
   // Coming back to Scroll or Inshorts after swiping: what you just triaged moves to the end.
