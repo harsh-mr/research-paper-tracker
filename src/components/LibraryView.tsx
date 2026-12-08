@@ -1,5 +1,16 @@
 import { useState } from 'react';
-import { BookOpen, Copy, FileText, GitFork, StickyNote, X } from 'lucide-react';
+import {
+  BookOpen,
+  Copy,
+  Download,
+  FileText,
+  GitFork,
+  Kanban,
+  List,
+  SlidersHorizontal,
+  StickyNote,
+  X,
+} from 'lucide-react';
 import {
   PRIORITY_LABELS,
   STATUS_LABELS,
@@ -43,6 +54,8 @@ interface LibraryViewProps {
   onOpenImport: () => void;
   onOpenFeed?: () => void;
   onLoadSampleLibrary?: () => void;
+  onChangeDisplayMode?: (mode: LibraryDisplayMode) => void;
+  onExportBib?: () => void;
 }
 
 const ALL_STATUSES: ReadingStatus[] = ['to_read', 'reading', 'skimmed', 'done'];
@@ -83,19 +96,23 @@ export function LibraryView({
   onOpenImport,
   onOpenFeed,
   onLoadSampleLibrary,
+  onChangeDisplayMode,
+  onExportBib,
 }: LibraryViewProps) {
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dragOverCol, setDragOverCol] = useState<ReadingStatus | null>(null);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   const collectionMap = new Map(collections.map((c) => [c.id, c]));
 
-  const hasActiveFilters =
-    statusFilter !== 'all' ||
-    priorityFilter !== 'all' ||
-    minRatingFilter > 0 ||
-    tagFilter !== 'all' ||
-    collectionFilter !== 'all' ||
-    onlyHasNotes;
+  const secondaryFilterCount =
+    (priorityFilter !== 'all' ? 1 : 0) +
+    (minRatingFilter > 0 ? 1 : 0) +
+    (tagFilter !== 'all' ? 1 : 0) +
+    (collectionFilter !== 'all' ? 1 : 0) +
+    (onlyHasNotes ? 1 : 0);
+
+  const hasActiveFilters = statusFilter !== 'all' || secondaryFilterCount > 0;
 
   const linkCountForPaper = (paperId: string) =>
     links.filter((l) => l.fromPaperId === paperId || l.toPaperId === paperId).length;
@@ -108,28 +125,81 @@ export function LibraryView({
 
   return (
     <div className="main-scroll">
+      {(allPapersCount > 0 || hasActiveFilters) && (
       <div className="filter-strip">
-        <div className="filter-pills" role="group" aria-label="Filter by reading status">
-          <button
-            type="button"
-            className={`filter-pill ${statusFilter === 'all' ? 'active' : ''}`}
+        <div className="filter-strip-primary">
+          <div className="filter-pills" role="group" aria-label="Filter by reading status">
+            <button
+              type="button"
+              className={`filter-pill ${statusFilter === 'all' ? 'active' : ''}`}
             onClick={() => onChangeStatusFilter('all')}
           >
             <span>All ({allPapersCount})</span>
           </button>
-          {ALL_STATUSES.map((st) => (
-            <button
-              key={st}
-              type="button"
-              className={`filter-pill ${statusFilter === st ? 'active' : ''}`}
-              onClick={() => onChangeStatusFilter(st)}
-            >
-              <span>{STATUS_LABELS[st]}</span>
-            </button>
-          ))}
+            {ALL_STATUSES.map((st) => (
+              <button
+                key={st}
+                type="button"
+                className={`filter-pill ${statusFilter === st ? 'active' : ''}`}
+                onClick={() => onChangeStatusFilter(st)}
+              >
+                <span>{STATUS_LABELS[st]}</span>
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            className={`mobile-filter-toggle ${
+              mobileFiltersOpen || secondaryFilterCount > 0 ? 'active' : ''
+            }`}
+            aria-expanded={mobileFiltersOpen}
+            onClick={() => setMobileFiltersOpen((v) => !v)}
+          >
+            <SlidersHorizontal size={14} />
+            <span>Filters</span>
+            {secondaryFilterCount > 0 && (
+              <span className="mobile-filter-count">{secondaryFilterCount}</span>
+            )}
+          </button>
         </div>
 
-        <div className="filter-controls">
+        <div className={`filter-controls ${mobileFiltersOpen ? 'mobile-open' : ''}`}>
+          {(onChangeDisplayMode || onExportBib) && (
+            <div className="mobile-library-tools">
+              {onChangeDisplayMode && (
+                <div className="segmented" role="group" aria-label="Library view mode">
+                  <button
+                    type="button"
+                    className={`segmented-btn ${displayMode === 'list' ? 'active' : ''}`}
+                    onClick={() => onChangeDisplayMode('list')}
+                  >
+                    <List size={14} />
+                    <span>List</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`segmented-btn ${displayMode === 'board' ? 'active' : ''}`}
+                    onClick={() => onChangeDisplayMode('board')}
+                  >
+                    <Kanban size={14} />
+                    <span>Pipeline</span>
+                  </button>
+                </div>
+              )}
+              {onExportBib && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={onExportBib}
+                >
+                  <Download size={14} />
+                  <span>Export .bib</span>
+                </button>
+              )}
+            </div>
+          )}
+
           <select
             className="select-inline"
             aria-label="Filter by priority"
@@ -214,6 +284,7 @@ export function LibraryView({
           )}
         </div>
       </div>
+      )}
 
       {papers.length === 0 ? (
         <div className="empty-state">

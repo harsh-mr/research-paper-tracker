@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Database,
   HelpCircle,
   Moon,
+  MoreHorizontal,
   Plus,
   Search,
   Sun,
@@ -42,9 +43,29 @@ export function TopBar({
   onOpenImport,
 }: TopBarProps) {
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const mobileMenuRef = useRef<HTMLDivElement | null>(null);
   const isSearchOpenMobile = mobileSearchOpen || searchQuery.length > 0;
   const isSavedActive =
     activeView === 'library' || activeView === 'graph' || activeView === 'watches';
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (mobileMenuRef.current && !mobileMenuRef.current.contains(e.target as Node)) {
+        setMobileMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [mobileMenuOpen]);
 
   return (
     <header className="topbar">
@@ -171,7 +192,7 @@ export function TopBar({
             <button
               id="btn-data-settings"
               type="button"
-              className="btn-icon topbar-icon-btn"
+              className="btn-icon topbar-icon-btn topbar-hide-mobile"
               onClick={onOpenDataSettings}
               aria-label="Data and Backup"
               title="Data & Backup"
@@ -193,12 +214,57 @@ export function TopBar({
             <button
               id="open-import-btn"
               type="button"
-              className="btn btn-primary btn-sm topbar-import-btn"
+              className="btn btn-primary btn-sm topbar-import-btn topbar-hide-mobile"
               onClick={onOpenImport}
             >
               <Plus size={15} strokeWidth={2.2} />
               <span className="topbar-import-label">Import</span>
             </button>
+
+            <div className="topbar-more-anchor" ref={mobileMenuRef}>
+              <button
+                id="btn-mobile-more"
+                type="button"
+                className={`btn-icon topbar-icon-btn topbar-mobile-more-btn ${
+                  mobileMenuOpen ? 'active' : ''
+                }`}
+                onClick={() => setMobileMenuOpen((v) => !v)}
+                aria-label="More options"
+                aria-expanded={mobileMenuOpen}
+                aria-haspopup="menu"
+              >
+                <MoreHorizontal size={18} />
+              </button>
+
+              {mobileMenuOpen && (
+                <div className="topbar-more-menu" role="menu" aria-label="Workspace actions">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="topbar-more-item"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      onOpenImport();
+                    }}
+                  >
+                    <Plus size={16} strokeWidth={2} />
+                    <span>Import paper</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="topbar-more-item"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      onOpenDataSettings();
+                    }}
+                  >
+                    <Database size={15} strokeWidth={1.8} />
+                    <span>Data &amp; Backup</span>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>

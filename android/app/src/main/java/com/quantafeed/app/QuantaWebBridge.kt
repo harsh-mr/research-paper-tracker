@@ -203,7 +203,7 @@ class QuantaWebBridge(
                   return true;
                 }
                 var overlay = document.querySelector(
-                  '.figure-lightbox-backdrop, .modal-backdrop, .deeper-backdrop, .deeper-drawer, .detail-pane, .tune-popover'
+                  '.figure-lightbox-backdrop, .modal-backdrop, .deeper-backdrop, .deeper-drawer, .detail-pane, .tune-popover, .topbar-more-menu'
                 );
                 if (overlay) {
                   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));

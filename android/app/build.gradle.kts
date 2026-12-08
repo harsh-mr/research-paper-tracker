@@ -11,14 +11,22 @@ android {
         applicationId = "com.quantafeed.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
 
         buildConfigField("String", "APP_URL", "\"https://papers.quantafeed.com/\"")
     }
 
     buildFeatures {
         buildConfig = true
+    }
+
+    signingConfigs {
+        getByName("debug") {
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
+        }
     }
 
     buildTypes {
@@ -43,6 +51,9 @@ android {
                     storePassword = System.getenv("QUANTA_STORE_PASSWORD") ?: ""
                     keyAlias = System.getenv("QUANTA_KEY_ALIAS") ?: ""
                     keyPassword = System.getenv("QUANTA_KEY_PASSWORD") ?: ""
+                    enableV1Signing = true
+                    enableV2Signing = true
+                    enableV3Signing = true
                 }
             } else {
                 signingConfigs.getByName("debug")

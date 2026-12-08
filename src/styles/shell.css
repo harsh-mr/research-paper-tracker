@@ -254,6 +254,50 @@
   display: none;
 }
 
+.topbar-more-anchor {
+  display: none;
+  position: relative;
+}
+
+.topbar-more-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 184px;
+  padding: 5px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow-float);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 60;
+}
+
+.topbar-more-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 11px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.topbar-more-item:hover,
+.topbar-more-item:active {
+  background: var(--surface-subtle);
+}
+
 .topbar-icon-btn.active {
   background: var(--surface-subtle);
   color: var(--ink);
@@ -326,6 +370,10 @@
 }
 
 @media (max-width: 767px) {
+  .topbar {
+    height: 48px;
+  }
+
   .topbar-nav {
     display: none;
   }
@@ -335,11 +383,29 @@
     gap: 10px;
   }
 
+  .topbar-brand-mark {
+    width: 7px;
+    height: 15px;
+  }
+
   .topbar-brand-wordmark {
-    font-size: 18px;
+    font-size: 17.5px;
+  }
+
+  .topbar-actions {
+    gap: 2px;
+  }
+
+  .topbar-icon-btn {
+    width: 36px;
+    height: 36px;
   }
 
   .topbar-icon-btn.topbar-mobile-search-toggle {
+    display: inline-flex;
+  }
+
+  .topbar-more-anchor {
     display: inline-flex;
   }
 
@@ -370,25 +436,24 @@
 
   .search-input {
     padding-right: 30px;
+    height: 38px;
+    font-size: 14px;
   }
 
   .search-kbd,
   .topbar-hide-mobile,
-  .topbar-icon-btn.topbar-hide-mobile {
+  .topbar-icon-btn.topbar-hide-mobile,
+  .topbar-import-btn.topbar-hide-mobile {
     display: none;
-  }
-
-  .topbar-import-btn {
-    padding: 0 10px;
   }
 
   .saved-subnav-inner,
   .radar-subbar-inner {
-    padding: 8px 12px;
+    padding: 6px 14px;
   }
 
   .main-scroll {
-    padding: 14px 12px 84px;
+    padding: 12px 14px 80px;
   }
 
   .mobile-bottom-nav {
@@ -401,7 +466,7 @@
     z-index: 45;
     background: var(--surface);
     border-top: 1px solid var(--border);
-    height: calc(58px + env(safe-area-inset-bottom, 0px));
+    height: calc(54px + env(safe-area-inset-bottom, 0px));
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 

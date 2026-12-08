@@ -1291,12 +1291,14 @@ export function FeedView({
                   id="btn-feed-tune"
                   type="button"
                   className={`feed-tune-btn ${
-                    tuneOpen || tasteProfile.preset !== 'balanced' ? 'active' : ''
+                    tuneOpen || tasteProfile.preset !== 'balanced' || activeTrack !== 'All'
+                      ? 'active'
+                      : ''
                   }`}
                   aria-expanded={tuneOpen}
                   aria-haspopup="dialog"
                   onClick={() => setTuneOpen((v) => !v)}
-                  title="Tune your For You ranking"
+                  title="Filter & tune feed"
                 >
                   <SlidersHorizontal size={13} />
                   <span>Tune</span>
@@ -1305,15 +1307,49 @@ export function FeedView({
                       {tasteProfile.preset === 'builder' ? 'Builder' : 'Radar'}
                     </span>
                   )}
+                  {(activeTrack !== 'All' || tasteProfile.preset !== 'balanced') && (
+                    <span className="feed-tune-dot" aria-hidden="true" />
+                  )}
                 </button>
 
                 {tuneOpen && (
                   <div
                     className="tune-popover"
                     role="dialog"
-                    aria-label="Tune For You feed"
+                    aria-label="Filter and tune feed"
                     onClick={(e) => e.stopPropagation()}
                   >
+                    {effectiveViewMode !== 'swipe' && (
+                      <div className="tune-topics-mobile">
+                        <span className="tune-section-label">Topics</span>
+                        <div className="tune-topic-chips" role="tablist" aria-label="Topics">
+                          {visibleTracks.map((track) => {
+                            const isAll = track === 'All';
+                            const slug = isAll ? undefined : getTopicSlug(track);
+                            return (
+                              <button
+                                key={track}
+                                type="button"
+                                role="tab"
+                                aria-selected={activeTrack === track}
+                                data-topic={slug}
+                                className={`topic-filter-pill ${
+                                  isAll ? 'topic-filter-pill--all' : ''
+                                } ${activeTrack === track ? 'active' : ''}`}
+                                onClick={() => {
+                                  setActiveTrack(track);
+                                  setTuneOpen(false);
+                                }}
+                              >
+                                {!isAll && <span className="topic-dot" aria-hidden="true" />}
+                                <span>{isAll ? 'All' : track}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
                     <div className="tune-popover-head">
                       <span className="tune-popover-title">Tune For You</span>
                       <span className="tune-popover-meta">On-device · Private</span>
@@ -1363,6 +1399,18 @@ export function FeedView({
                     </div>
 
                     <div className="tune-popover-footer">
+                      <button
+                        type="button"
+                        className="tune-link-btn tune-refresh-mobile"
+                        disabled={loading}
+                        onClick={() => {
+                          handleRefreshClick();
+                          setTuneOpen(false);
+                        }}
+                      >
+                        <RefreshCw size={12} className={loading ? 'spin-icon' : undefined} />
+                        <span>{loading ? 'Refreshing…' : 'Refresh feed'}</span>
+                      </button>
                       {tasteProfile.mutedArxivIds.length > 0 && (
                         <button
                           type="button"
@@ -1401,6 +1449,22 @@ export function FeedView({
               </button>
             </div>
           </div>
+
+          {effectiveViewMode !== 'swipe' && activeTrack !== 'All' && (
+            <div className="mobile-active-topic-row">
+              <button
+                type="button"
+                className="topic-filter-pill active"
+                data-topic={getTopicSlug(activeTrack)}
+                onClick={() => setActiveTrack('All')}
+                aria-label={`Clear ${activeTrack} topic filter`}
+              >
+                <span className="topic-dot" aria-hidden="true" />
+                <span>{activeTrack}</span>
+                <X size={12} />
+              </button>
+            </div>
+          )}
 
           {/* Swipe mode is one card at a time: no topic filter row. */}
           {effectiveViewMode !== 'swipe' && (
@@ -1818,9 +1882,11 @@ export function FeedView({
                     <div className="post-creator-meta">
                       <span className="post-creator-name">{creator}</span>
                       <span className="post-creator-sub">
-                        {formatRelativeAge(item.publishedDate)} · {slides.length} slides,{' '}
-                        {computedReadTime} ·{' '}
-                        <span className="post-arxiv-tag">arXiv:{item.arxivId}</span>
+                        {formatRelativeAge(item.publishedDate)}
+                        <span className="post-meta-verbose">
+                          {' '}· {slides.length} slides, {computedReadTime} ·{' '}
+                          <span className="post-arxiv-tag">arXiv:{item.arxivId}</span>
+                        </span>
                         {reason && <span className="post-reason-tag"> · {reason}</span>}
                       </span>
                     </div>
@@ -2022,7 +2088,7 @@ export function FeedView({
 
                   <button
                     type="button"
-                    className="post-paper-title"
+                    className={`post-paper-title ${activeSlide === 0 ? 'post-paper-title--cover' : ''}`}
                     onClick={(e) => {
                       e.stopPropagation();
                       openDeeperDrawer(item.arxivId, 'builder');
