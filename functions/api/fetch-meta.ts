@@ -33,7 +33,7 @@ export const onRequestGet: PagesFunction = async ({ request }) => {
       redirect: 'follow',
       signal: controller.signal,
       headers: {
-        'User-Agent': 'OffprintPaperTracker/1.0 (+https://github.com/harsh-mr/research-paper-tracker)',
+        'User-Agent': 'QuantaFeed/1.0 (+https://github.com/harsh-mr/research-paper-tracker)',
         Accept: 'text/html, application/xhtml+xml',
       },
     });

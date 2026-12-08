@@ -1,6 +1,6 @@
-# Offprint — AI Research Feed, Engineering Triage & Citation Workspace
+# Quanta Feed — AI Research Feed, Engineering Triage & Citation Workspace
 
-Offprint (`https://papers.quantafeed.com`) turns daily AI research drops into fast, 2-second scannable briefings while preserving deep reproducibility specs, side-by-side SOTA comparisons, and a local-first research library.
+Quanta Feed (`https://papers.quantafeed.com`) turns daily AI research drops into fast, 2-second scannable briefings while preserving deep reproducibility specs, side-by-side SOTA comparisons, and a local-first research library.
 
 ## Core Capabilities (v2)
 

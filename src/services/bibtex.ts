@@ -328,7 +328,7 @@ export function formatCitation(paper: Paper, style: 'apa' | 'ieee'): string {
 export function exportDigestMarkdown(
   entries: RadarEntry[],
   watches: RadarWatch[],
-  heading = 'Offprint arXiv Radar Digest',
+  heading = 'Quanta Feed arXiv Radar Digest',
 ): string {
   const watchMap = new Map(watches.map((w) => [w.id, w.name]));
   const lines: string[] = [

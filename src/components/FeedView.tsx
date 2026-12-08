@@ -1570,10 +1570,10 @@ export function FeedView({
             const isLiked = likedSet.has(item.arxivId);
             const canonicalId = normalizeCanonicalArxivId(item.arxivId);
             const counts = canonicalId ? communityCounts[canonicalId] : undefined;
-            const offprintUpvotes = counts?.upvotes ?? 0;
-            const offprintSaves = counts?.saves ?? 0;
+            const quantaFeedUpvotes = counts?.upvotes ?? 0;
+            const quantaFeedSaves = counts?.saves ?? 0;
             const displayUpvotes = communityVotesEnabled
-              ? item.upvotes + offprintUpvotes
+              ? item.upvotes + quantaFeedUpvotes
               : item.upvotes + (isLiked ? 1 : 0);
             const isCompared = compareIds.includes(item.arxivId);
             const isFocused = idx === focusedIndex;
@@ -2029,8 +2029,8 @@ export function FeedView({
                         aria-label={`Upvote ${displayTitle}`}
                         aria-pressed={isLiked}
                         title={
-                          communityVotesEnabled && offprintUpvotes > 0
-                            ? `${item.upvotes} on Hugging Face · ${offprintUpvotes} on Offprint`
+                          communityVotesEnabled && quantaFeedUpvotes > 0
+                            ? `${item.upvotes} on Hugging Face · ${quantaFeedUpvotes} on Quanta Feed`
                             : undefined
                         }
                       >
@@ -2120,8 +2120,8 @@ export function FeedView({
                       title={isSaved ? 'Open in Saved Library' : 'Save paper'}
                     >
                       {isSaved ? <BookmarkCheck size={17} /> : <Bookmark size={17} />}
-                      {communityVotesEnabled && offprintSaves > 0 && (
-                        <span className="post-bookmark-count">{offprintSaves}</span>
+                      {communityVotesEnabled && quantaFeedSaves > 0 && (
+                        <span className="post-bookmark-count">{quantaFeedSaves}</span>
                       )}
                     </button>
                   </footer>

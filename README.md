@@ -1,8 +1,8 @@
-# Offprint — Visual Research Paper Feed, Radar & Library
+# Quanta Feed — Visual Research Paper Feed, Radar & Library
 
 **Live App:** https://papers.quantafeed.com/ (Cloudflare Pages: https://research-paper-tracker.pages.dev/)
 
-**Offprint** is a visual-first research paper feed, automated arXiv radar, and personal reading library built with React, TypeScript, Vite, Vanilla CSS, and Cloudflare Pages Functions.
+**Quanta Feed** is a visual-first research paper feed, automated arXiv radar, and personal reading library built with React, TypeScript, Vite, Vanilla CSS, and Cloudflare Pages Functions.
 
 It pairs a scannable **Dynamic Visual Paper Deck Feed** (plain-English hook covers, variable 2–4 bullet breakdowns, before/after comparisons, verified `arxiv.org/html` figures, author demo videos, and limitations) with a full personal research workflow — arXiv watchlists, auto-fetch import, reading pipeline, sanitized Markdown notes, typed citation graphs, and BibTeX/JSON portability.
 

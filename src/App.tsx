@@ -290,7 +290,7 @@ export function App() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `offprint-library-${new Date().toISOString().slice(0, 10)}.bib`;
+    a.download = `quanta-feed-library-${new Date().toISOString().slice(0, 10)}.bib`;
     a.click();
     URL.revokeObjectURL(url);
     store.pushToast({

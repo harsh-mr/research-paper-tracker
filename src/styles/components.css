@@ -1718,12 +1718,12 @@
   }
 }
 
-/* Offprint v2 — Editorial Feed, Subnavs, Compare & Go Deeper */
+/* Quanta Feed v2 — Editorial Feed, Subnavs, Compare & Go Deeper */
 .spin-icon {
-  animation: offprintSpin 1s linear infinite;
+  animation: quantaFeedSpin 1s linear infinite;
 }
 
-@keyframes offprintSpin {
+@keyframes quantaFeedSpin {
   from {
     transform: rotate(0deg);
   }

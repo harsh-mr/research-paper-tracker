@@ -49,7 +49,7 @@ export const onRequestGet: PagesFunction = async ({ request }) => {
       method: 'GET',
       signal: controller.signal,
       headers: {
-        'User-Agent': 'OffprintPaperTracker/1.0 (https://github.com/harsh-mr/research-paper-tracker)',
+        'User-Agent': 'QuantaFeed/1.0 (https://github.com/harsh-mr/research-paper-tracker)',
         Accept: 'application/atom+xml, application/xml, text/xml',
       },
     });

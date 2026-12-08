@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Fetches source material for Offprint deck authors.
+ * Fetches source material for Quanta Feed deck authors.
  *
  * Default mode: today's trending Hugging Face Daily Papers that are not yet in
  * data/daily-decks.json. `--ids` mode: specific arXiv IDs (for re-authoring),
@@ -25,7 +25,7 @@ import path from 'node:path';
 const HF_DAILY_ENDPOINT = 'https://huggingface.co/api/daily_papers?limit=60';
 const HF_PAPER_ENDPOINT = 'https://huggingface.co/api/papers/';
 const ARXIV_API_ENDPOINT = 'https://export.arxiv.org/api/query';
-const USER_AGENT = 'OffprintPaperTracker/1.0 (+https://papers.quantafeed.com)';
+const USER_AGENT = 'QuantaFeed/1.0 (+https://papers.quantafeed.com)';
 const SUPPORTED_MEDIA_RE = /\.(mp4|webm|png|jpe?g|webp|gif)(\?.*)?$/i;
 const VALID_IMAGE_MIME_RE = /^image\/(png|jpe?g|webp|gif|svg\+xml)\b/i;
 

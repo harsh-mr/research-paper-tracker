@@ -54,10 +54,10 @@ export function TopBar({
             type="button"
             className="topbar-brand"
             onClick={() => onNavigateView('feed')}
-            aria-label="Offprint home"
+            aria-label="Quanta Feed home"
           >
             <span className="topbar-brand-mark" aria-hidden="true" />
-            <span className="topbar-brand-wordmark">Offprint</span>
+            <span className="topbar-brand-wordmark">Quanta Feed</span>
           </button>
 
           <nav className="topbar-nav" aria-label="Primary navigation">

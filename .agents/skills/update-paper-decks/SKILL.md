@@ -4,7 +4,7 @@ description: Fetches today's uncached trending AI research papers from Hugging F
 ---
 # Update Daily Paper Decks (`papers.quantafeed.com`)
 
-Automatically author and publish rich **Schema v2** editorial briefing decks (8–12 slides) served on **Offprint** (`https://papers.quantafeed.com/api/decks`) directly inside `/home/antigravity/harsh-mr/research-paper-tracker` — with zero external API keys.
+Automatically author and publish rich **Schema v2** editorial briefing decks (8–12 slides) served on **Quanta Feed** (`https://papers.quantafeed.com/api/decks`) directly inside `/home/antigravity/harsh-mr/research-paper-tracker` — with zero external API keys.
 
 ## Workflow
 

@@ -200,7 +200,7 @@ export function PaperSlide({
             </p>
           </div>
           <div className="post-cover-folio">
-            <span>{folioLabel ? `Offprint · ${folioLabel}` : 'Offprint'}</span>
+            <span>{folioLabel ? `Quanta Feed · ${folioLabel}` : 'Quanta Feed'}</span>
             {hasNext && onAdvance && (
               <button
                 type="button"
@@ -467,7 +467,7 @@ export function PaperSlide({
         )}
         {folioLabel && (
           <span className="post-slide-folio post-slide-folio--dark">
-            Offprint · {folioLabel}
+            Quanta Feed · {folioLabel}
           </span>
         )}
       </div>

@@ -1,4 +1,4 @@
-# Offprint — Design System (v3)
+# Quanta Feed — Design System (v3)
 
 **Aesthetic:** *Archival Stone & Signal Vermilion* — editorial 4:5 portrait paper decks with per-paper color palettes, benchmark tables, equations, and guided figures, paired with deep reproducibility specs (`Go Deeper` + `Side-by-Side SOTA Compare`).
 

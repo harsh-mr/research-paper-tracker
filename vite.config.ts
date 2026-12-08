@@ -7,7 +7,7 @@ import { extractMetadataFromHtml, validateExternalHttpsUrl } from './shared/meta
 
 function devDecksPlugin(): Plugin {
   return {
-    name: 'offprint-dev-decks',
+    name: 'quanta-feed-dev-decks',
     configureServer(server) {
       server.middlewares.use('/api/decks', (_req, res) => {
         res.statusCode = 200;
@@ -29,7 +29,7 @@ function devDecksPlugin(): Plugin {
 
 function devFetchMetaPlugin(): Plugin {
   return {
-    name: 'offprint-dev-fetch-meta',
+    name: 'quanta-feed-dev-fetch-meta',
     configureServer(server) {
       server.middlewares.use('/api/fetch-meta', async (req, res) => {
         try {
@@ -50,7 +50,7 @@ function devFetchMetaPlugin(): Plugin {
               redirect: 'follow',
               signal: controller.signal,
               headers: {
-                'User-Agent': 'OffprintPaperTracker/1.0 (dev)',
+                'User-Agent': 'QuantaFeed/1.0 (dev)',
                 Accept: 'text/html, application/xhtml+xml',
               },
             });

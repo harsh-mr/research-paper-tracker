@@ -34,7 +34,7 @@ export function DataSettingsModal({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `offprint-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `quanta-feed-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -45,7 +45,7 @@ export function DataSettingsModal({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `offprint-library-${new Date().toISOString().slice(0, 10)}.bib`;
+    a.download = `quanta-feed-library-${new Date().toISOString().slice(0, 10)}.bib`;
     a.click();
     URL.revokeObjectURL(url);
   };
