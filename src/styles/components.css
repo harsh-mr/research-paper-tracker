@@ -6686,6 +6686,12 @@
     transform: scale(0.92);
   }
 
+  /* Off-screen cards: a blur layer per rail button (~400 of them) exhausted GPU memory on phones. */
+  .inshorts-card--dormant .inshorts-rail-btn {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
   .inshorts-rail-btn--vote {
     height: auto;
     min-height: 46px;
