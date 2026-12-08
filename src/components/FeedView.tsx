@@ -993,6 +993,21 @@ export function FeedView({
   const handleSharePaper = async (item: TrendingPaper) => {
     interactedSessionRef.current.add(item.arxivId);
     const shareUrl = `${window.location.origin}${window.location.pathname}#feed/${encodeURIComponent(item.arxivId)}`;
+    const shareTitle = stripLatex(item.title);
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: shareTitle,
+          text: `${shareTitle} (arXiv:${item.arxivId})`,
+          url: shareUrl,
+        });
+        return;
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          return;
+        }
+      }
+    }
     try {
       await navigator.clipboard.writeText(shareUrl);
       onNotify(`Copied feed link for arXiv:${item.arxivId}`);

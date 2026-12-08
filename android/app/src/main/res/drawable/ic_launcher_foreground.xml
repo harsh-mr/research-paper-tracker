@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Back deck card shadow/depth -->
+    <path
+        android:fillColor="#2D3038"
+        android:pathData="M41,33 L73,33 Q77,33 77,37 L77,77 Q77,81 73,81 L41,81 Q37,81 37,77 L37,37 Q37,33 41,33 Z" />
+
+    <!-- Front 4:5 editorial paper card (Archival Stone) -->
+    <path
+        android:fillColor="#F6F5F0"
+        android:pathData="M35,27 L67,27 Q71,27 71,31 L71,71 Q71,75 67,75 L35,75 Q31,75 31,71 L31,31 Q31,27 35,27 Z" />
+
+    <!-- Signal Vermilion brand pillar -->
+    <path
+        android:fillColor="#D64218"
+        android:pathData="M38,35 L43,35 Q44,35 44,36 L44,53 Q44,54 43,54 L38,54 Q37,54 37,53 L37,36 Q37,35 38,35 Z" />
+
+    <!-- Editorial headline & metric bars -->
+    <path
+        android:fillColor="#16171A"
+        android:pathData="M48,36 L64,36 Q65,36 65,37 L65,39 Q65,40 64,40 L48,40 Q47,40 47,39 L47,37 Q47,36 48,36 Z" />
+    <path
+        android:fillColor="#16171A"
+        android:pathData="M48,43 L61,43 Q62,43 62,44 L62,46 Q62,47 61,47 L48,47 Q47,47 47,46 L47,44 Q47,43 48,43 Z" />
+    <path
+        android:fillColor="#65635B"
+        android:pathData="M48,50 L57,50 Q58,50 58,51 L58,52.5 Q58,53.5 57,53.5 L48,53.5 Q47,53.5 47,52.5 L47,51 Q47,50 48,50 Z" />
+
+    <!-- Bottom divider and slide dots -->
+    <path
+        android:fillColor="#DDD9CE"
+        android:pathData="M37,61 L65,61 L65,62.5 L37,62.5 Z" />
+    <path
+        android:fillColor="#D64218"
+        android:pathData="M37,66 L44,66 Q45,66 45,67 L45,68.5 Q45,69.5 44,69.5 L37,69.5 Q36,69.5 36,68.5 L36,67 Q36,66 37,66 Z" />
+    <path
+        android:fillColor="#BDB8A9"
+        android:pathData="M48,66 L52,66 Q53,66 53,67 L53,68.5 Q53,69.5 52,69.5 L48,69.5 Q47,69.5 47,68.5 L47,67 Q47,66 48,66 Z" />
+    <path
+        android:fillColor="#BDB8A9"
+        android:pathData="M56,66 L60,66 Q61,66 61,67 L61,68.5 Q61,69.5 60,69.5 L56,69.5 Q55,69.5 55,68.5 L55,67 Q55,66 56,66 Z" />
+</vector>

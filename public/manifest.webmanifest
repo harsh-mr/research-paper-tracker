@@ -1,0 +1,18 @@
+{
+  "name": "Quanta Feed",
+  "short_name": "Quanta Feed",
+  "description": "Fast-scanning visual AI research briefing feed, Swipe Triage, arXiv radar, and personal reading library.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f6f5f0",
+  "theme_color": "#ffffff",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
