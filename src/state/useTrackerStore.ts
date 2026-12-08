@@ -47,6 +47,7 @@ import {
   postCommunityAction,
   type PaperCommunityCounts,
 } from '../services/votesApi';
+import { fetchTechFeedItems, isTechFeedItem } from '../services/techFeedApi';
 import { loadWorkspace, saveWorkspace } from '../services/storage';
 
 export interface ToastMessage {
@@ -231,28 +232,33 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
     setTrendingLoading(true);
     setTrendingError('');
     try {
-      const [trendingRes, decksRes] = await Promise.allSettled([
+      const [trendingRes, decksRes, techRes] = await Promise.allSettled([
         fetchTrendingPapers(60),
         fetchCuratedDecks(),
+        fetchTechFeedItems(),
       ]);
       const decks = decksRes.status === 'fulfilled' ? decksRes.value : {};
+      const techItems = techRes.status === 'fulfilled' ? techRes.value : [];
 
       if (trendingRes.status === 'fulfilled') {
-        const merged = mergeCuratedDecks(trendingRes.value, decks, pinnedArxivIdsRef.current);
-        writeCachedTrendingPapers(merged);
-        setTrendingPapers(merged);
+        const mergedPapers = mergeCuratedDecks(trendingRes.value, decks, pinnedArxivIdsRef.current);
+        writeCachedTrendingPapers(mergedPapers);
+        setTrendingPapers([...mergedPapers, ...techItems]);
         return;
       }
 
       const cached = readCachedTrendingPapers();
       if (cached.length > 0) {
-        setTrendingPapers(mergeCuratedDecks(cached, decks, pinnedArxivIdsRef.current));
+        setTrendingPapers([
+          ...mergeCuratedDecks(cached, decks, pinnedArxivIdsRef.current),
+          ...techItems,
+        ]);
         return;
       }
 
       const deckFallback = buildFallbackTrendingFromDecks(decks);
-      if (deckFallback.length > 0) {
-        setTrendingPapers(deckFallback);
+      if (deckFallback.length > 0 || techItems.length > 0) {
+        setTrendingPapers([...deckFallback, ...techItems]);
         return;
       }
 
@@ -661,9 +667,19 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
         }));
       }
 
-      const notes = item.githubRepo
-        ? `## Code & Resources\n\n- GitHub repository: ${item.githubRepo}\n- arXiv PDF: ${item.pdfUrl}\n`
-        : '';
+      const isTech = isTechFeedItem(item);
+      const resourceLines: string[] = [];
+      if (item.githubRepo) resourceLines.push(`- GitHub repository: ${item.githubRepo}`);
+      if (isTech) {
+        resourceLines.push(`- Article: ${item.url}`);
+        if (item.discussionUrl) resourceLines.push(`- Discussion: ${item.discussionUrl}`);
+      } else if (item.githubRepo) {
+        resourceLines.push(`- arXiv PDF: ${item.pdfUrl}`);
+      }
+      const notes =
+        resourceLines.length > 0
+          ? `## Links & Resources\n\n${resourceLines.join('\n')}\n`
+          : '';
 
       const result = addPaper(
         {
@@ -672,12 +688,16 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
           abstract: item.abstract,
           publishedDate: item.publishedDate,
           year,
-          venue: item.orgName ? `arXiv · ${item.orgName}` : 'arXiv preprint',
+          venue: isTech
+            ? item.sourceName || item.orgName || 'Tech'
+            : item.orgName
+              ? `arXiv · ${item.orgName}`
+              : 'arXiv preprint',
           categories: item.aiKeywords.slice(0, 3),
           arxivId: item.arxivId,
-          doi: `10.48550/arXiv.${item.arxivId}`,
+          doi: isTech ? undefined : `10.48550/arXiv.${item.arxivId}`,
           url: item.url,
-          pdfUrl: item.pdfUrl,
+          pdfUrl: isTech ? undefined : item.pdfUrl,
         },
         {
           ...options,

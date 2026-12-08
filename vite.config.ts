@@ -6,6 +6,25 @@ import react from '@vitejs/plugin-react';
 import { extractMetadataFromHtml, validateExternalHttpsUrl } from './shared/metaParser.ts';
 import { extractArxivFiguresFromHtml, isValidArxivId } from './shared/arxivFigures.ts';
 import { renderSeoHtml } from './shared/seo.ts';
+import { buildTechFeedPayload } from './functions/api/tech-feed.ts';
+
+function devTechFeedPlugin(): Plugin {
+  return {
+    name: 'quanta-feed-dev-tech-feed',
+    configureServer(server) {
+      server.middlewares.use('/api/tech-feed', async (_req, res) => {
+        res.statusCode = 200;
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        try {
+          const payload = await buildTechFeedPayload();
+          res.end(JSON.stringify(payload));
+        } catch {
+          res.end(JSON.stringify({ updatedAt: new Date().toISOString(), items: [] }));
+        }
+      });
+    },
+  };
+}
 
 function devPaperVisualsPlugin(): Plugin {
   return {
@@ -152,7 +171,14 @@ function devFetchMetaPlugin(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), devDecksPlugin(), devFetchMetaPlugin(), devPaperVisualsPlugin(), devSeoPlugin()],
+  plugins: [
+    react(),
+    devDecksPlugin(),
+    devFetchMetaPlugin(),
+    devPaperVisualsPlugin(),
+    devTechFeedPlugin(),
+    devSeoPlugin(),
+  ],
   server: {
     proxy: {
       '/api/arxiv': {

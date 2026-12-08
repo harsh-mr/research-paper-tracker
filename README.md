@@ -1,6 +1,6 @@
 # Quanta Feed — New AI Research Papers, Explained Visually
 
-**Live app:** https://quantafeed.com/ (also served at https://papers.quantafeed.com/ and https://research-paper-tracker.pages.dev/)
+**Live app:** https://quantafeed.com/ (`papers.quantafeed.com` and `www.quantafeed.com` 301-redirect here; Cloudflare Pages: https://research-paper-tracker.pages.dev/)
 
 **Quanta Feed turns new AI research papers from arXiv and Hugging Face into plain-English visual briefings**: the problem, the method, key results against named baselines, and the limitations. It also has an arXiv radar, a local-first reading library with BibTeX export, and a citation graph. No account needed. Example briefing: [ORGWorld, explained](https://quantafeed.com/?paper=2612.04464).
 

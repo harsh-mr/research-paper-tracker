@@ -176,7 +176,8 @@ export function PaperSlide({
   const titleText = displayTitle || briefing.paperTitle || briefing.shortTitle;
   const totalSlides = slideCount ?? briefing.slideCount;
   const readLabel = readTime || briefing.readTime;
-  const folioLabel = arxivId ? `arXiv:${arxivId}` : '';
+  const isSyntheticId = !arxivId || /^(?:hn:|blog-|doi:|custom:)/i.test(arxivId);
+  const folioLabel = isSyntheticId ? briefing.sourceTag || '' : `arXiv:${arxivId}`;
 
   if (slide.kind === 'cover') {
     return (

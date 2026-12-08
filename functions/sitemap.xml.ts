@@ -15,16 +15,10 @@ function escapeXml(value: string): string {
     .replaceAll("'", '&apos;');
 }
 
-function normalizeOrigin(url: URL): string {
-  if (url.hostname === 'papers.quantafeed.com') {
-    return 'https://papers.quantafeed.com';
-  }
-  return 'https://quantafeed.com';
-}
+const CANONICAL_ORIGIN = 'https://quantafeed.com';
 
-export const onRequestGet: PagesFunction = async ({ request }) => {
-  const reqUrl = new URL(request.url);
-  const origin = normalizeOrigin(reqUrl);
+export const onRequestGet: PagesFunction = async () => {
+  const origin = CANONICAL_ORIGIN;
   const today = new Date().toISOString().slice(0, 10);
 
   let updatedDate = today;

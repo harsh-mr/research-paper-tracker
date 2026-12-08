@@ -271,6 +271,8 @@ export interface DailyDecksFile {
   decks: Record<string, PaperDeck>;
 }
 
+export type FeedItemSource = 'paper' | 'hackernews' | 'lab_blog';
+
 export interface TrendingPaper {
   arxivId: string;
   title: string;
@@ -292,6 +294,14 @@ export interface TrendingPaper {
   topic: string;
   bullets: PaperBullet[];
   deck?: PaperDeck;
+  /** Content origin: defaults to 'paper' when omitted. */
+  sourceKind?: FeedItemSource;
+  /** Publisher / platform label, e.g. 'Hacker News', 'Show HN', 'Anthropic', 'OpenAI', 'Cloudflare'. */
+  sourceName?: string;
+  /** Discussion URL (e.g. HN comments thread). */
+  discussionUrl?: string;
+  /** Clean host domain of the linked article (e.g. 'blog.cloudflare.com'). */
+  articleDomain?: string;
 }
 
 export type TastePreset = 'balanced' | 'builder' | 'radar';
