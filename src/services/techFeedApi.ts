@@ -1,6 +1,6 @@
 import type { RawTechFeedItem } from '../../shared/techFeedParser';
-import type { TrendingPaper } from '../types/paper';
-import { distillThreeBullets, inferTopic, stripLatex } from './paperSummary';
+import type { PaperBullet, TrendingPaper } from '../types/paper';
+import { inferTopic, stripLatex } from './paperSummary';
 
 const TECH_FEED_CACHE_KEY = 'quanta_tech_feed_cache_v1';
 
@@ -8,6 +8,54 @@ export function isTechFeedItem(
   item: Pick<TrendingPaper, 'sourceKind'> | null | undefined,
 ): boolean {
   return Boolean(item && (item.sourceKind === 'hackernews' || item.sourceKind === 'lab_blog'));
+}
+
+const TECH_SYSTEMS_RE =
+  /\b(?:security|cve|rce|zero-day|0-day|vulnerability|exploit|linux|kernel|tcp|http|quic|ssh|tls|cryptograph|post-quantum|pqc|ml-kem|cloudflare|hashicorp|ci systems|postgres|postgresql|sqlite|duckdb|database|compiler|lua|rust|zig|wasm|ebpf|docker|kubernetes|browser|codec|video decoder|dns|domain|url|enigma|cipher|environment variables|schema validation|cli|runtime)\b/i;
+
+function inferTechTopic(title: string, summary: string, tags: string[]): string {
+  const combined = `${title} ${summary} ${tags.join(' ')}`;
+  const inferred = inferTopic(title, summary, tags);
+  if (inferred === 'AI Research' && TECH_SYSTEMS_RE.test(combined)) {
+    return 'Systems';
+  }
+  return inferred;
+}
+
+function buildTechBullets(raw: RawTechFeedItem, cleanSummary: string): PaperBullet[] {
+  const sentences = cleanSummary
+    ? cleanSummary
+        .split(/(?<=[.!?])\s+/)
+        .map((s) => s.trim())
+        .filter((s) => s.length >= 24)
+    : [];
+
+  const first =
+    sentences[0] ||
+    (raw.sourceKind === 'hackernews'
+      ? `Featured on ${raw.sourceName} from ${raw.articleDomain} with ${raw.points} points and ${raw.numComments} comments.`
+      : `Official announcement from ${raw.sourceName} published on ${raw.articleDomain}.`);
+
+  const second =
+    sentences[1] ||
+    (raw.githubRepo
+      ? `Includes linked open-source code at ${raw.githubRepo.replace(/^https?:\/\//, '')}.`
+      : raw.sourceKind === 'hackernews'
+        ? `Live community discussion on Hacker News (${raw.numComments} comments) covering implications and engineering trade-offs.`
+        : `Published by ${raw.authors[0] || raw.sourceName} on ${raw.publishedDate}.`);
+
+  const third =
+    raw.sourceKind === 'hackernews'
+      ? `Source: ${raw.articleDomain}${raw.authors[0] ? ` · Submitted by ${raw.authors[0]}` : ''} · ${raw.points} HN points.`
+      : raw.points > 0
+        ? `Published by ${raw.sourceName} · ${raw.points} points (${raw.numComments} comments) on Hacker News.`
+        : `Official ${raw.sourceName} engineering & research feed · ${raw.articleDomain}.`;
+
+  return [
+    { kind: 'what', label: 'Summary', text: first },
+    { kind: 'how', label: raw.githubRepo && !sentences[1] ? 'Code' : 'Details', text: second },
+    { kind: 'signal', label: 'Source', text: third },
+  ];
 }
 
 export function normalizeTechFeedItems(rawItems: RawTechFeedItem[]): TrendingPaper[] {
@@ -18,26 +66,17 @@ export function normalizeTechFeedItems(rawItems: RawTechFeedItem[]): TrendingPap
     const cleanTitle = stripLatex(raw.title).trim();
     const cleanSummary = stripLatex(raw.summary || '').trim();
     const tags = Array.isArray(raw.tags) ? raw.tags.filter(Boolean) : [];
-    const topic = inferTopic(cleanTitle, cleanSummary, tags);
+    const topic = inferTechTopic(cleanTitle, cleanSummary, tags);
     const mediaUrls =
       raw.imageUrl && raw.imageUrl.startsWith('https://') ? [raw.imageUrl] : [];
 
     const fallbackSummary =
       cleanSummary ||
       (raw.sourceKind === 'hackernews'
-        ? `Trending on ${raw.sourceName} (${raw.points} points, ${raw.numComments} comments) from ${raw.articleDomain}.`
+        ? `Featured on ${raw.sourceName} (${raw.points} points, ${raw.numComments} comments) from ${raw.articleDomain}.`
         : `Official announcement published on ${raw.sourceName} (${raw.articleDomain}).`);
 
-    const bullets = distillThreeBullets({
-      title: cleanTitle,
-      abstract: fallbackSummary,
-      aiSummary: cleanSummary || undefined,
-      aiKeywords: tags,
-      githubRepo: raw.githubRepo,
-      upvotes: raw.points,
-      orgName: raw.sourceName,
-      hasDemoVideo: false,
-    });
+    const bullets = buildTechBullets(raw, cleanSummary);
 
     results.push({
       arxivId: raw.id,
