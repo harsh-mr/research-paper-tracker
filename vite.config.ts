@@ -6,6 +6,33 @@ import react from '@vitejs/plugin-react';
 import { extractMetadataFromHtml, validateExternalHttpsUrl } from './shared/metaParser.ts';
 import { extractArxivFiguresFromHtml, isValidArxivId } from './shared/arxivFigures.ts';
 import { renderSeoHtml } from './shared/seo.ts';
+import { resolveTechPostById } from './functions/api/post.ts';
+
+function devPostPlugin(): Plugin {
+  return {
+    name: 'quanta-feed-dev-post',
+    configureServer(server) {
+      server.middlewares.use('/api/post', async (req, res) => {
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        try {
+          const reqUrl = new URL(req.url ?? '', 'http://localhost');
+          const id = (reqUrl.searchParams.get('id') ?? '').trim();
+          if (!id) {
+            res.statusCode = 400;
+            res.end(JSON.stringify({ error: 'Missing post id.' }));
+            return;
+          }
+          const item = await resolveTechPostById(id, { enrich: true });
+          res.statusCode = item ? 200 : 404;
+          res.end(JSON.stringify({ item }));
+        } catch {
+          res.statusCode = 500;
+          res.end(JSON.stringify({ item: null }));
+        }
+      });
+    },
+  };
+}
 
 function devTechFeedPlugin(): Plugin {
   return {
@@ -181,6 +208,7 @@ export default defineConfig({
     devPaperVisualsPlugin(),
     devTechFeedPlugin(),
     devSeoPlugin(),
+    devPostPlugin(),
   ],
   server: {
     proxy: {

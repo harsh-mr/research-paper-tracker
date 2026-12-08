@@ -14,6 +14,7 @@ import {
   Info,
   MessageSquare,
   Rows3,
+  Share2,
   Star,
   Undo2,
   X,
@@ -67,6 +68,7 @@ export interface SwipeDeckProps {
   onDecide: (item: TrendingPaper, kind: SwipeDecisionKind) => void;
   onUndo: () => void;
   onOpenDetails: (arxivId: string) => void;
+  onShare?: (item: TrendingPaper, slideIndex: number, slideCount: number) => void;
   onSlideChange: (item: TrendingPaper, slideIdx: number, slides: CarouselSlide[]) => void;
   onOpenLink: (item: TrendingPaper, kind: 'open_pdf' | 'open_code') => void;
   onBrokenImage: (url: string) => void;
@@ -140,6 +142,7 @@ export function SwipeDeck({
   onDecide,
   onUndo,
   onOpenDetails,
+  onShare,
   onSlideChange,
   onOpenLink,
   onBrokenImage,
@@ -355,11 +358,14 @@ export function SwipeDeck({
       } else if (e.key === 'o' || e.key === 'Enter') {
         e.preventDefault();
         onOpenDetails(top.arxivId);
+      } else if (e.key === 'S' && e.shiftKey && onShare) {
+        e.preventDefault();
+        onShare(top, activeSlide, topSlides.length);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [keyboardEnabled, top, exiting, canUndo, activeSlide, commit, goToSlide, onUndo, onOpenDetails]);
+  }, [keyboardEnabled, top, topSlides.length, exiting, canUndo, activeSlide, commit, goToSlide, onUndo, onOpenDetails, onShare]);
 
   const decidedCount = stats.save + stats.must_read + stats.pass;
   const keptCount = stats.save + stats.must_read;
@@ -583,6 +589,16 @@ export function SwipeDeck({
                               <span>Open Code</span>
                             </a>
                           )}
+                          {onShare && (
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={() => onShare(item, slideIdx, slides.length)}
+                            >
+                              <Share2 size={13} />
+                              <span>Share</span>
+                            </button>
+                          )}
                         </>
                       ) : undefined
                     }
@@ -699,7 +715,20 @@ export function SwipeDeck({
         >
           <Bookmark size={17} strokeWidth={2.2} fill="currentColor" />
         </button>
-        <span className="swipe-action swipe-action--spacer" aria-hidden="true" />
+        {onShare && top ? (
+          <button
+            type="button"
+            className="swipe-action swipe-action--ghost"
+            onClick={() => onShare(top, activeSlide, topSlides.length)}
+            disabled={Boolean(exiting)}
+            aria-label={`Share ${top.title}`}
+            title="Share post (Shift+S)"
+          >
+            <Share2 size={15} />
+          </button>
+        ) : (
+          <span className="swipe-action swipe-action--spacer" aria-hidden="true" />
+        )}
       </div>
 
       {showHint && (

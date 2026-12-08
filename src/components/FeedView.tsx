@@ -22,7 +22,7 @@ import {
   MessageSquare,
   Radar,
   RefreshCw,
-  Send,
+  Share2,
   SlidersHorizontal,
   Rows3,
   Sparkles,
@@ -46,6 +46,12 @@ import {
   type PaperCommunityCounts,
 } from '../services/votesApi';
 import { isTechFeedItem } from '../services/techFeedApi';
+import {
+  buildPostShareUrl,
+  getFallbackExternalUrlForPostId,
+  trendingItemToShareablePost,
+  type ShareablePost,
+} from '../services/sharePost';
 import { createDefaultTasteProfile } from '../data/seedData';
 import {
   buildCarouselSlides,
@@ -126,6 +132,8 @@ export interface FeedViewProps {
   statusCounts?: Record<ReadingStatus, number>;
   searchQuery: string;
   focusedArxivId?: string | null;
+  focusedSlideIndex?: number | null;
+  resolvingFocusedPost?: boolean;
   isModalOpen: boolean;
   onSearchChange: (value: string) => void;
   onRefresh: () => void;
@@ -141,6 +149,7 @@ export interface FeedViewProps {
   onOpenRadar: () => void;
   onOpenSaved?: () => void;
   onClearFocusedArxiv?: () => void;
+  onSharePost?: (target: ShareablePost) => void;
   onTasteSignal?: (item: TrendingPaper, signal: TasteSignalKind) => void;
   /** Puts back an earlier taste profile (Undo of a swipe). */
   onRestoreTaste?: (profile: TasteProfile) => void;
@@ -192,6 +201,8 @@ export function FeedView({
   statusCounts,
   searchQuery,
   focusedArxivId,
+  focusedSlideIndex,
+  resolvingFocusedPost = false,
   isModalOpen,
   onSearchChange,
   onRefresh,
@@ -202,6 +213,7 @@ export function FeedView({
   onOpenRadar,
   onOpenSaved,
   onClearFocusedArxiv,
+  onSharePost,
   onTasteSignal,
   onRestoreTaste,
   onMarkFeedSeen,
@@ -584,9 +596,7 @@ export function FeedView({
       // Same matching as the server (shared/seo.ts): `arXiv:` prefix and `v2` suffix are ignored.
       const focusKey = normalizeArxivId(focusedArxivId);
       const target = items.filter((i) => normalizeArxivId(i.arxivId) === focusKey);
-      if (target.length > 0) {
-        return { visibleItems: target, reasonById: reasons };
-      }
+      return { visibleItems: target, reasonById: reasons };
     }
 
     const matchesTrackAndSearch = (item: TrendingPaper) => {
@@ -1207,43 +1217,62 @@ export function FeedView({
     setSaveStatus('to_read');
   };
 
-  const handleSharePaper = async (item: TrendingPaper) => {
-    interactedSessionRef.current.add(item.arxivId);
-    const isTech = isTechFeedItem(item);
-    // Papers share `?paper=` URLs, which are server-rendered with the paper's own title,
-    // preview card and canonical URL. HN / lab-blog items share their source URL.
-    const shareUrl = isTech
-      ? item.url
-      : `${window.location.origin}/?paper=${encodeURIComponent(item.arxivId)}`;
-    const shareTitle = stripLatex(item.title);
-    const shareText = isTech
-      ? `${shareTitle} (${item.sourceName || item.articleDomain || 'Quanta Feed'})`
-      : `${shareTitle} (arXiv:${item.arxivId})`;
-    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-      try {
-        await navigator.share({
-          title: shareTitle,
-          text: shareText,
-          url: shareUrl,
-        });
+  const handleSharePaper = useCallback(
+    async (item: TrendingPaper, slideIndex?: number, slideCount?: number) => {
+      interactedSessionRef.current.add(item.arxivId);
+      const briefing = briefingsById.get(item.arxivId);
+      const resolvedSlideCount =
+        typeof slideCount === 'number'
+          ? slideCount
+          : (slidesById.get(item.arxivId)?.length ?? 1);
+      const resolvedSlideIndex =
+        typeof slideIndex === 'number'
+          ? slideIndex
+          : (activeSlideRef.current[item.arxivId] ?? 0);
+
+      if (onSharePost) {
+        onSharePost(
+          trendingItemToShareablePost(item, briefing, resolvedSlideIndex, resolvedSlideCount),
+        );
         return;
-      } catch (err) {
-        if (err instanceof DOMException && err.name === 'AbortError') {
+      }
+
+      const shareUrl = buildPostShareUrl(item.arxivId, {
+        slideNumber: resolvedSlideIndex > 0 ? resolvedSlideIndex + 1 : undefined,
+      });
+      const shareTitle = stripLatex(item.title);
+      const isTech = isTechFeedItem(item);
+      const shareText = isTech
+        ? `${shareTitle} (${item.sourceName || item.articleDomain || 'Quanta Feed'})`
+        : `${shareTitle} (arXiv:${item.arxivId})`;
+
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        try {
+          await navigator.share({
+            title: shareTitle,
+            text: shareText,
+            url: shareUrl,
+          });
           return;
+        } catch (err) {
+          if (err instanceof DOMException && err.name === 'AbortError') {
+            return;
+          }
         }
       }
-    }
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      onNotify(
-        isTech
-          ? `Copied link for ${item.sourceName || 'article'}`
-          : `Copied feed link for arXiv:${item.arxivId}`,
-      );
-    } catch {
-      onNotify(`Share link: ${shareUrl}`);
-    }
-  };
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        onNotify(
+          isTech
+            ? `Copied Quanta Feed link for ${item.sourceName || 'briefing'}`
+            : `Copied feed link for arXiv:${item.arxivId}`,
+        );
+      } catch {
+        onNotify(`Share link: ${shareUrl}`);
+      }
+    },
+    [briefingsById, slidesById, onSharePost, onNotify],
+  );
 
   const handleCopyBibtex = async (item: TrendingPaper, paperTitle?: string) => {
     interactedSessionRef.current.add(item.arxivId);
@@ -1307,7 +1336,31 @@ export function FeedView({
     });
   }, []);
 
-  // Feed-specific keyboard navigation: j/k card move, Left/Right swipe, b brief, o deeper, c compare, s save, l like, Esc close
+  const appliedDeepSlideKeyRef = useRef<string>('');
+
+  useEffect(() => {
+    if (!focusedArxivId || typeof focusedSlideIndex !== 'number' || focusedSlideIndex < 1) {
+      return;
+    }
+    const targetItem = visibleItems.find(
+      (i) => i.arxivId.toLowerCase() === focusedArxivId.toLowerCase(),
+    );
+    if (!targetItem) return;
+    const slides = slidesById.get(targetItem.arxivId);
+    if (!slides || slides.length <= 1) return;
+
+    const clamped = Math.min(focusedSlideIndex, slides.length - 1);
+    const key = `${targetItem.arxivId}:${clamped}`;
+    if (appliedDeepSlideKeyRef.current === key) return;
+    appliedDeepSlideKeyRef.current = key;
+
+    const raf = window.requestAnimationFrame(() => {
+      scrollToCardSlide(targetItem.arxivId, clamped);
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [focusedArxivId, focusedSlideIndex, visibleItems, slidesById, scrollToCardSlide]);
+
+  // Feed-specific keyboard navigation: j/k card move, Left/Right swipe, b brief, o deeper, c compare, s save, Shift+S share, l like, Esc close
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -1387,6 +1440,14 @@ export function FeedView({
       } else if (e.key === 'c' && current) {
         e.preventDefault();
         toggleCompare(current.arxivId);
+      } else if (e.key === 'S' && e.shiftKey && current) {
+        e.preventDefault();
+        const slides = slidesById.get(current.arxivId);
+        void handleSharePaper(
+          current,
+          activeSlideRef.current[current.arxivId] ?? 0,
+          slides?.length ?? 1,
+        );
       } else if (e.key === 's' && current) {
         e.preventDefault();
         const existing = savedPaperByArxiv.get(current.arxivId.toLowerCase());
@@ -1420,6 +1481,7 @@ export function FeedView({
     scrollToCardSlide,
     toggleBrief,
     toggleCompare,
+    handleSharePaper,
     fireSignal,
     onOpenPaper,
     onSaveItem,
@@ -1879,23 +1941,46 @@ export function FeedView({
         <section className="feed-stream" aria-label="Paper briefings stream">
           {focusedArxivId && (
             <div className="feed-focus-banner">
-              <span>
-                {/^(hn:|blog-|doi:|custom:)/i.test(focusedArxivId) ? (
-                  <>Focused shared briefing</>
-                ) : (
-                  <>
-                    Focused shared paper{' '}
+              <div className="feed-focus-banner-info">
+                <span className="feed-focus-badge">Shared briefing</span>
+                <span className="feed-focus-label">
+                  {/^(hn:|blog-|doi:|custom:)/i.test(focusedArxivId) ? (
+                    <>
+                      {visibleItems[0]?.sourceName || 'Quanta Feed'}
+                      {visibleItems[0]?.articleDomain ? ` · ${visibleItems[0].articleDomain}` : ''}
+                    </>
+                  ) : (
                     <code>arXiv:{focusedArxivId.trim().replace(/^arxiv:/i, '')}</code>
-                  </>
+                  )}
+                </span>
+              </div>
+              <div className="feed-focus-actions">
+                {visibleItems[0] && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => {
+                      const focusedItem = visibleItems[0];
+                      const slides = slidesById.get(focusedItem.arxivId);
+                      void handleSharePaper(
+                        focusedItem,
+                        activeSlideById[focusedItem.arxivId] ?? 0,
+                        slides?.length ?? 1,
+                      );
+                    }}
+                  >
+                    <Share2 size={13} />
+                    <span>Share</span>
+                  </button>
                 )}
-              </span>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => onClearFocusedArxiv?.()}
-              >
-                Show full feed
-              </button>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => onClearFocusedArxiv?.()}
+                >
+                  Browse full feed
+                </button>
+              </div>
             </div>
           )}
 
@@ -1964,6 +2049,9 @@ export function FeedView({
               onDecide={handleSwipeDecision}
               onUndo={handleSwipeUndo}
               onOpenDetails={(arxivId) => openDeeperDrawer(arxivId, 'builder')}
+              onShare={(item, slideIdx, slideCount) =>
+                void handleSharePaper(item, slideIdx, slideCount)
+              }
               onSlideChange={checkSlideSignals}
               onOpenLink={fireSignal}
               onBrokenImage={markImageBroken}
@@ -2252,6 +2340,16 @@ export function FeedView({
                                       <span>{isCompared ? 'Comparing' : 'Compare'}</span>
                                     </button>
                                   )}
+                                  <button
+                                    type="button"
+                                    className="post-pill"
+                                    onClick={() =>
+                                      void handleSharePaper(item, activeSlide, slides.length)
+                                    }
+                                  >
+                                    <Share2 size={13} />
+                                    <span>Share</span>
+                                  </button>
                                 </>
                               }
                             />
@@ -2404,11 +2502,12 @@ export function FeedView({
                             className="inshorts-rail-btn"
                             onClick={(e) => {
                               e.stopPropagation();
-                              void handleSharePaper(item);
+                              void handleSharePaper(item, activeSlide, slides.length);
                             }}
                             aria-label={`Share ${displayTitle}`}
+                            title="Share post"
                           >
-                            <Send size={15} />
+                            <Share2 size={15} />
                           </button>
                         </aside>
                       </div>
@@ -2418,9 +2517,13 @@ export function FeedView({
               </div>
           )}
 
-          {effectiveViewMode === 'scroll' && loading && items.length === 0 && (
+          {effectiveViewMode === 'scroll' &&
+            ((loading && items.length === 0) ||
+              (Boolean(focusedArxivId) &&
+                visibleItems.length === 0 &&
+                (loading || resolvingFocusedPost))) && (
             <div className="feed-skeleton-list" aria-busy="true">
-              {[0, 1, 2].map((idx) => (
+              {(focusedArxivId ? [0] : [0, 1, 2]).map((idx) => (
                 <div key={idx} className="feed-post feed-post--skeleton">
                   <div className="skel skel-meta" />
                   <div className="skel skel-plate" />
@@ -2431,39 +2534,80 @@ export function FeedView({
             </div>
           )}
 
-          {effectiveViewMode === 'scroll' && !loading && visibleItems.length === 0 && (
+          {effectiveViewMode === 'scroll' &&
+            !loading &&
+            !(focusedArxivId && resolvingFocusedPost) &&
+            visibleItems.length === 0 && (
             <div className="empty-state">
-              <Flame size={28} />
-              <h3>No matching briefings</h3>
-              <p>
-                {searchQuery.trim()
-                  ? `Nothing matched "${searchQuery.trim()}" in the current topic.`
-                  : 'Try switching back to All topics or For you mode.'}
-              </p>
-              <div style={{ display: 'flex', gap: 8 }}>
-                {searchQuery.trim() && (
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={() => onSearchChange('')}
-                  >
-                    Clear search
-                  </button>
-                )}
-                {(activeTrack !== 'All' || sourceFilter !== 'all' || feedMode !== 'trending') && (
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    onClick={() => {
-                      setActiveTrack('All');
-                      setSourceFilter('all');
-                      setFeedMode('trending');
-                    }}
-                  >
-                    Reset filters
-                  </button>
-                )}
-              </div>
+              {focusedArxivId ? (
+                (() => {
+                  const externalFallback = getFallbackExternalUrlForPostId(focusedArxivId);
+                  return (
+                    <>
+                      <Share2 size={28} />
+                      <h3>Shared briefing unavailable</h3>
+                      <p>
+                        We couldn&apos;t load <code>{focusedArxivId}</code> right now. It may have
+                        rotated off the live feed or the ID may be invalid.
+                      </p>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
+                        {externalFallback && (
+                          <a
+                            href={externalFallback.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="btn btn-secondary btn-sm"
+                          >
+                            <ExternalLink size={13} />
+                            <span>{externalFallback.label}</span>
+                          </a>
+                        )}
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          onClick={() => onClearFocusedArxiv?.()}
+                        >
+                          Browse full feed
+                        </button>
+                      </div>
+                    </>
+                  );
+                })()
+              ) : (
+                <>
+                  <Flame size={28} />
+                  <h3>No matching briefings</h3>
+                  <p>
+                    {searchQuery.trim()
+                      ? `Nothing matched "${searchQuery.trim()}" in the current topic.`
+                      : 'Try switching back to All topics or For you mode.'}
+                  </p>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    {searchQuery.trim() && (
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => onSearchChange('')}
+                      >
+                        Clear search
+                      </button>
+                    )}
+                    {(activeTrack !== 'All' || sourceFilter !== 'all' || feedMode !== 'trending') && (
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={() => {
+                          setActiveTrack('All');
+                          setSourceFilter('all');
+                          setFeedMode('trending');
+                        }}
+                      >
+                        Reset filters
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
             </div>
           )}
 
@@ -2798,6 +2942,16 @@ export function FeedView({
                                 </button>
                               </>
                             )}
+                            <button
+                              type="button"
+                              className="post-pill"
+                              onClick={() =>
+                                void handleSharePaper(item, activeSlide, slides.length)
+                              }
+                            >
+                              <Share2 size={13} />
+                              <span>Share</span>
+                            </button>
                           </>
                         }
                       />
@@ -2946,15 +3100,16 @@ export function FeedView({
 
                       <button
                         type="button"
-                        className="post-action-btn"
+                        className="post-action-btn post-action-btn--share"
                         onClick={(e) => {
                           e.stopPropagation();
-                          void handleSharePaper(item);
+                          void handleSharePaper(item, activeSlide, slides.length);
                         }}
-                        aria-label={`Copy share link for ${displayTitle}`}
-                        title="Share link"
+                        aria-label={`Share ${displayTitle}`}
+                        title="Share post (Shift+S)"
                       >
-                        <Send size={14} />
+                        <Share2 size={14} />
+                        <span>Share</span>
                       </button>
                     </div>
 
@@ -3612,6 +3767,21 @@ export function FeedView({
                   <span>
                     {compareIds.includes(deeperItem.arxivId) ? 'Comparing' : 'Compare'}
                   </span>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => {
+                    const slides = slidesById.get(deeperItem.arxivId);
+                    void handleSharePaper(
+                      deeperItem,
+                      activeSlideById[deeperItem.arxivId] ?? 0,
+                      slides?.length ?? 1,
+                    );
+                  }}
+                >
+                  <Share2 size={13} />
+                  <span>Share</span>
                 </button>
                 <button
                   type="button"

@@ -22,9 +22,17 @@ import type {
   PaperDetailTab,
   Priority,
   ReadingStatus,
+  TrendingPaper,
 } from './types/paper';
 import { useTrackerStore, type AddPaperOptions } from './state/useTrackerStore';
 import { papersToBibtex } from './services/bibtex';
+import {
+  buildPostShareUrl,
+  parseShareLocation,
+  resolveSharedPostById,
+  type ShareablePost,
+} from './services/sharePost';
+import { stripLatex } from './services/paperSummary';
 import { TopBar, type ThemeMode } from './components/TopBar';
 import { FeedView } from './components/FeedView';
 import { RadarView } from './components/RadarView';
@@ -35,6 +43,7 @@ import { PaperDetailPane } from './components/PaperDetailPane';
 import { ImportModal } from './components/ImportModal';
 import { DataSettingsModal } from './components/DataSettingsModal';
 import { KeyboardHelpModal } from './components/KeyboardHelpModal';
+import { SharePostSheet } from './components/SharePostSheet';
 import { ToastStack } from './components/Toast';
 import { SITE_TITLE } from '../shared/seo';
 
@@ -53,41 +62,6 @@ const PRIORITY_RANK: Record<Priority, number> = {
   low: 1,
 };
 
-interface ParsedHash {
-  view: AppView;
-  focusedArxivId?: string;
-  selectedPaperId?: string;
-}
-
-/**
- * `?paper=<id>` (the crawlable, shareable form) wins on page load. Hash navigation after load
- * passes `includeQuery: false`, so typing `#radar` while `?paper=` is still in the URL
- * doesn't snap back to the linked paper.
- */
-function parseLocationHash({ includeQuery = true }: { includeQuery?: boolean } = {}): ParsedHash {
-  const queryPaper = includeQuery
-    ? new URLSearchParams(window.location.search).get('paper')?.trim()
-    : undefined;
-  if (queryPaper) {
-    return { view: 'feed', focusedArxivId: queryPaper };
-  }
-  const raw = window.location.hash.replace(/^#/, '').trim();
-  if (!raw || raw === 'feed') return { view: 'feed' };
-  if (raw.startsWith('feed/')) {
-    const id = decodeURIComponent(raw.slice('feed/'.length)).trim();
-    return { view: 'feed', focusedArxivId: id || undefined };
-  }
-  if (raw === 'radar') return { view: 'radar' };
-  if (raw === 'library' || raw === 'saved') return { view: 'library' };
-  if (raw === 'graph') return { view: 'graph' };
-  if (raw === 'watches') return { view: 'watches' };
-  if (raw.startsWith('paper/')) {
-    const id = decodeURIComponent(raw.slice('paper/'.length)).trim();
-    return { view: 'library', selectedPaperId: id || undefined };
-  }
-  return { view: 'feed' };
-}
-
 function formatRelativeTime(iso?: string): string {
   if (!iso) return 'Never synced';
   const diffMs = Date.now() - new Date(iso).getTime();
@@ -101,18 +75,31 @@ function formatRelativeTime(iso?: string): string {
 }
 
 export function App() {
-  const initialHash = useMemo(() => parseLocationHash(), []);
-  const store = useTrackerStore({ linkedArxivId: initialHash.focusedArxivId });
+  const initialRoute = useMemo(
+    () =>
+      parseShareLocation({
+        pathname: window.location.pathname,
+        search: window.location.search,
+        hash: window.location.hash,
+      }),
+    [],
+  );
+  const store = useTrackerStore({ linkedArxivId: initialRoute.focusedArxivId });
   const { workspace } = store;
 
-  const [activeView, setActiveView] = useState<AppView>(initialHash.view);
+  const [activeView, setActiveView] = useState<AppView>(initialRoute.view);
   const [focusedFeedArxivId, setFocusedFeedArxivId] = useState<string | null>(
-    initialHash.focusedArxivId ?? null,
+    initialRoute.focusedArxivId ?? null,
+  );
+  const [focusedFeedSlideIndex, setFocusedFeedSlideIndex] = useState<number | null>(
+    initialRoute.focusedSlideIndex ?? null,
   );
   const [selectedPaperId, setSelectedPaperId] = useState<string | null>(
-    initialHash.selectedPaperId ?? null,
+    initialRoute.selectedPaperId ?? null,
   );
   const [detailTab, setDetailTab] = useState<PaperDetailTab>('overview');
+  const [resolvedSharedPost, setResolvedSharedPost] = useState<TrendingPaper | null>(null);
+  const [resolvingSharedPost, setResolvingSharedPost] = useState(false);
 
   const [theme, setTheme] = useState<ThemeMode>(() =>
     typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark'
@@ -135,6 +122,7 @@ export function App() {
   const [importOpen, setImportOpen] = useState(false);
   const [dataSettingsOpen, setDataSettingsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [shareTarget, setShareTarget] = useState<ShareablePost | null>(null);
 
   // Inline collections CRUD inside Saved -> Library
   const [newColOpen, setNewColOpen] = useState(false);
@@ -161,52 +149,124 @@ export function App() {
     }
   }, [activeView, store.ensureRadarLoaded]);
 
-  // Listen to browser hashchange
+  // Listen to browser hashchange & popstate (back/forward navigation on ?paper=... links)
   useEffect(() => {
-    const onHashChange = () => {
-      const parsed = parseLocationHash({ includeQuery: false });
+    const applyParsed = (parsed: ReturnType<typeof parseShareLocation>) => {
       setActiveView(parsed.view);
       setFocusedFeedArxivId(parsed.focusedArxivId ?? null);
+      setFocusedFeedSlideIndex(parsed.focusedSlideIndex ?? null);
       if (parsed.selectedPaperId) {
         setSelectedPaperId(parsed.selectedPaperId);
       }
     };
+    const onHashChange = () => {
+      applyParsed(
+        parseShareLocation({
+          pathname: '/',
+          search: '',
+          hash: window.location.hash,
+        }),
+      );
+    };
+    const onPopState = () => {
+      applyParsed(
+        parseShareLocation({
+          pathname: window.location.pathname,
+          search: window.location.search,
+          hash: window.location.hash,
+        }),
+      );
+    };
     window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+    window.addEventListener('popstate', onPopState);
+    return () => {
+      window.removeEventListener('hashchange', onHashChange);
+      window.removeEventListener('popstate', onPopState);
+    };
   }, []);
 
-  // Sync URL hash to view state
+  // Resolve a focused shared post on demand when it isn't in today's live feed
+  const hasFocusedInFeed = useMemo(() => {
+    if (!focusedFeedArxivId) return false;
+    const key = focusedFeedArxivId.toLowerCase().trim().replace(/^arxiv:/, '').replace(/v\d+$/, '');
+    return store.trendingPapers.some(
+      (p) => p.arxivId.toLowerCase().trim().replace(/^arxiv:/, '').replace(/v\d+$/, '') === key,
+    );
+  }, [focusedFeedArxivId, store.trendingPapers]);
+
   useEffect(() => {
-    let nextHash = '#feed';
-    if (activeView === 'feed') {
-      nextHash = focusedFeedArxivId
-        ? `#feed/${encodeURIComponent(focusedFeedArxivId)}`
-        : '#feed';
-    } else if (selectedPaperId && activeView === 'library') {
-      nextHash = `#paper/${encodeURIComponent(selectedPaperId)}`;
-    } else {
-      nextHash = `#${activeView}`;
+    if (!focusedFeedArxivId) {
+      setResolvedSharedPost(null);
+      setResolvingSharedPost(false);
+      return;
     }
 
-    // A shared `?paper=<id>` link is kept only while that paper is still the focused one,
-    // so reloading after moving on lands where the reader is, not on the original link.
-    const params = new URLSearchParams(window.location.search);
-    const linkedPaper = params.get('paper');
-    const keepLinkedPaper =
-      linkedPaper !== null && activeView === 'feed' && linkedPaper.trim() === focusedFeedArxivId;
-    if (linkedPaper !== null && !keepLinkedPaper) {
-      params.delete('paper');
-      // The server rendered this page with the shared paper's title; restore the app title.
-      document.title = SITE_TITLE;
+    if (hasFocusedInFeed) {
+      setResolvedSharedPost(null);
+      setResolvingSharedPost(false);
+      return;
     }
-    const search = params.toString();
-    // `/?paper=<id>` already names the focused paper, so skip the redundant `#feed/<id>`.
-    const hash = keepLinkedPaper ? '' : nextHash;
-    const nextUrl = `${window.location.pathname}${search ? `?${search}` : ''}${hash}`;
-    if (`${window.location.pathname}${window.location.search}${window.location.hash}` !== nextUrl) {
+
+    // Wait for initial feed load so we don't fire duplicate network calls for items already in today's feed
+    if (store.trendingLoading) {
+      setResolvingSharedPost(true);
+      return;
+    }
+
+    let cancelled = false;
+    setResolvingSharedPost(true);
+    setResolvedSharedPost(null);
+
+    void resolveSharedPostById(focusedFeedArxivId, store.curatedDecks).then((found) => {
+      if (cancelled) return;
+      setResolvedSharedPost(found);
+      setResolvingSharedPost(false);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [focusedFeedArxivId, hasFocusedInFeed, store.trendingLoading, store.curatedDecks]);
+
+  // Keep browser URL cleanly in sync without trapping stale ?paper= query params
+  useEffect(() => {
+    let nextUrl = '/#feed';
+    if (activeView === 'feed' && focusedFeedArxivId) {
+      const full = buildPostShareUrl(focusedFeedArxivId, {
+        origin: window.location.origin,
+        slideNumber:
+          typeof focusedFeedSlideIndex === 'number' && focusedFeedSlideIndex > 0
+            ? focusedFeedSlideIndex + 1
+            : undefined,
+      });
+      const parsed = new URL(full);
+      nextUrl = `${parsed.pathname}${parsed.search}`;
+    } else if (selectedPaperId && activeView === 'library') {
+      nextUrl = `/#paper/${encodeURIComponent(selectedPaperId)}`;
+    } else {
+      nextUrl = `/#${activeView}`;
+    }
+
+    const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (currentUrl !== nextUrl) {
       window.history.replaceState(null, '', nextUrl);
     }
-  }, [activeView, focusedFeedArxivId, selectedPaperId]);
+  }, [activeView, focusedFeedArxivId, focusedFeedSlideIndex, selectedPaperId]);
+
+  // Keep document.title aligned with the focused shared post
+  useEffect(() => {
+    if (activeView === 'feed' && focusedFeedArxivId) {
+      const key = focusedFeedArxivId.toLowerCase().trim();
+      const matched =
+        store.trendingPapers.find((p) => p.arxivId.toLowerCase().trim() === key) ??
+        resolvedSharedPost;
+      if (matched) {
+        document.title = `${stripLatex(matched.title)} — Quanta Feed`;
+        return;
+      }
+    }
+    document.title = SITE_TITLE;
+  }, [activeView, focusedFeedArxivId, store.trendingPapers, resolvedSharedPost]);
 
   const clearLibraryFilters = useCallback(() => {
     setStatusFilter('all');
@@ -326,7 +386,16 @@ export function App() {
     });
   }, [filteredLibraryPapers, workspace.papers, store]);
 
-  const isAnyModalOpen = importOpen || dataSettingsOpen || shortcutsOpen;
+  const isAnyModalOpen = importOpen || dataSettingsOpen || shortcutsOpen || Boolean(shareTarget);
+
+  const feedItems = useMemo(() => {
+    if (!resolvedSharedPost) return store.trendingPapers;
+    const key = resolvedSharedPost.arxivId.toLowerCase().trim();
+    if (store.trendingPapers.some((p) => p.arxivId.toLowerCase().trim() === key)) {
+      return store.trendingPapers;
+    }
+    return [resolvedSharedPost, ...store.trendingPapers];
+  }, [store.trendingPapers, resolvedSharedPost]);
 
   // Global keyboard shortcuts
   useEffect(() => {
@@ -339,6 +408,10 @@ export function App() {
         target?.isContentEditable;
 
       if (e.key === 'Escape') {
+        if (shareTarget) {
+          setShareTarget(null);
+          return;
+        }
         if (importOpen) {
           setImportOpen(false);
           return;
@@ -373,7 +446,7 @@ export function App() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [importOpen, dataSettingsOpen, shortcutsOpen, selectedPaperId, activeView]);
+  }, [shareTarget, importOpen, dataSettingsOpen, shortcutsOpen, selectedPaperId, activeView]);
 
   const isSavedSection =
     activeView === 'library' || activeView === 'graph' || activeView === 'watches';
@@ -407,6 +480,8 @@ export function App() {
           setActiveView(view);
           if (view === 'feed') {
             setSelectedPaperId(null);
+            setFocusedFeedArxivId(null);
+            setFocusedFeedSlideIndex(null);
           }
         }}
         unreadRadarCount={store.unreadRadarCount}
@@ -709,7 +784,7 @@ export function App() {
           <div className="workspace-main">
             {activeView === 'feed' && (
               <FeedView
-                items={store.trendingPapers}
+                items={feedItems}
                 loading={store.trendingLoading}
                 error={store.trendingError}
                 papers={workspace.papers}
@@ -726,6 +801,8 @@ export function App() {
                 statusCounts={store.statusCounts}
                 searchQuery={searchQuery}
                 focusedArxivId={focusedFeedArxivId}
+                focusedSlideIndex={focusedFeedSlideIndex}
+                resolvingFocusedPost={resolvingSharedPost}
                 isModalOpen={isAnyModalOpen}
                 onSearchChange={setSearchQuery}
                 onRefresh={() => void store.refreshTrending()}
@@ -743,7 +820,11 @@ export function App() {
                 onOpenPaper={handleOpenPaper}
                 onOpenRadar={() => setActiveView('radar')}
                 onOpenSaved={() => setActiveView('library')}
-                onClearFocusedArxiv={() => setFocusedFeedArxivId(null)}
+                onClearFocusedArxiv={() => {
+                  setFocusedFeedArxivId(null);
+                  setFocusedFeedSlideIndex(null);
+                }}
+                onSharePost={setShareTarget}
                 onNotify={(message) => store.pushToast({ tone: 'info', message })}
               />
             )}
@@ -769,6 +850,7 @@ export function App() {
                 onOpenPaper={handleOpenPaper}
                 onOpenWatches={() => setActiveView('watches')}
                 onMarkDigestSeen={store.markDigestSeen}
+                onSharePost={setShareTarget}
                 onNotify={(message) => store.pushToast({ tone: 'info', message })}
               />
             )}
@@ -860,6 +942,7 @@ export function App() {
               onAddCitationLink={store.addCitationLink}
               onRemoveCitationLink={store.removeCitationLink}
               onImportReferencedPaper={(draft) => store.addPaper(draft).paper}
+              onSharePost={setShareTarget}
               onNotify={(message) => store.pushToast({ tone: 'info', message })}
             />
           )}
@@ -874,6 +957,8 @@ export function App() {
           onClick={() => {
             setActiveView('feed');
             setSelectedPaperId(null);
+            setFocusedFeedArxivId(null);
+            setFocusedFeedSlideIndex(null);
           }}
         >
           <Flame size={18} strokeWidth={1.85} />
@@ -914,6 +999,7 @@ export function App() {
             store.addPaper(draft, options);
             setImportOpen(false);
             setFocusedFeedArxivId(null);
+            setFocusedFeedSlideIndex(null);
             setSelectedPaperId(null);
             setActiveView('feed');
             requestAnimationFrame(() => {
@@ -947,6 +1033,14 @@ export function App() {
       )}
 
       {shortcutsOpen && <KeyboardHelpModal onClose={() => setShortcutsOpen(false)} />}
+
+      {shareTarget && (
+        <SharePostSheet
+          target={shareTarget}
+          onClose={() => setShareTarget(null)}
+          onNotify={(message) => store.pushToast({ tone: 'success', message })}
+        />
+      )}
 
       <ToastStack toasts={store.toasts} onDismiss={store.dismissToast} />
     </div>

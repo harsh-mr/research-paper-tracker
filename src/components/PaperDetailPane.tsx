@@ -8,6 +8,7 @@ import {
   GitFork,
   Pencil,
   Plus,
+  Share2,
   Sparkles,
   Trash2,
   X,
@@ -29,6 +30,7 @@ import {
 import { formatCitation, paperToBibtex } from '../services/bibtex';
 import { READING_NOTE_TEMPLATE, renderSafeMarkdown } from '../services/markdown';
 import { fetchDoiMetadata, type FetchedPaperDraft } from '../services/paperApis';
+import { paperToShareablePost, type ShareablePost } from '../services/sharePost';
 import { StarRating } from './StarRating';
 
 interface PaperDetailPaneProps {
@@ -53,6 +55,7 @@ interface PaperDetailPaneProps {
   ) => boolean;
   onRemoveCitationLink: (linkId: string) => void;
   onImportReferencedPaper: (draft: FetchedPaperDraft) => Paper;
+  onSharePost?: (target: ShareablePost) => void;
   onNotify: (message: string) => void;
 }
 
@@ -73,6 +76,7 @@ export function PaperDetailPane({
   onAddCitationLink,
   onRemoveCitationLink,
   onImportReferencedPaper,
+  onSharePost,
   onNotify,
 }: PaperDetailPaneProps) {
   const [editingTitle, setEditingTitle] = useState(false);
@@ -291,6 +295,16 @@ export function PaperDetailPane({
               <ExternalLink size={13} strokeWidth={1.75} />
               <span>Source</span>
             </a>
+          )}
+          {onSharePost && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => onSharePost(paperToShareablePost(paper))}
+            >
+              <Share2 size={13} strokeWidth={1.75} />
+              <span>Share</span>
+            </button>
           )}
           <button
             type="button"

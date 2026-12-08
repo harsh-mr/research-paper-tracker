@@ -11,6 +11,7 @@ const SHORTCUTS = [
   { keys: 'o', desc: 'Open Go Deeper drawer (Builder specs, visuals, source)' },
   { keys: 'c', desc: 'Stage paper for Side-by-Side SOTA Compare' },
   { keys: 's', desc: 'Save focused paper to your Reading Queue' },
+  { keys: 'Shift+S', desc: 'Share focused post or slide with a friend' },
   { keys: 'l', desc: 'Toggle like on focused paper' },
   { keys: 'x', desc: 'Dismiss focused Radar entry (Radar view)' },
   { keys: '← / →', desc: 'Swipe mode: pass / save the top card' },

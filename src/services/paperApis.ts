@@ -132,7 +132,7 @@ export async function fetchWatchEntries(watch: RadarWatch): Promise<RadarEntry[]
   return parseArxivAtom(xmlText, watch.id);
 }
 
-async function fetchArxivById(arxivId: string): Promise<FetchedPaperDraft> {
+export async function fetchArxivById(arxivId: string): Promise<FetchedPaperDraft> {
   const canonicalId = stripArxivVersion(arxivId);
   const visualsPromise = fetchArxivVisuals(canonicalId);
   try {

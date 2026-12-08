@@ -5,6 +5,7 @@ import type {
   CitationRelation,
   Collection,
   Paper,
+  PaperDeck,
   Priority,
   RadarEntry,
   RadarRefreshProgress,
@@ -130,6 +131,7 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
   const [workspace, setWorkspace] = useState<WorkspaceState>(() => createInitialWorkspaceState());
   const [hydrated, setHydrated] = useState(false);
   const [trendingPapers, setTrendingPapers] = useState<TrendingPaper[]>([]);
+  const [curatedDecks, setCuratedDecks] = useState<Record<string, PaperDeck>>({});
   const [customFeedPapers, setCustomFeedPapers] = useState<TrendingPaper[]>(() =>
     readCustomFeedPapers(),
   );
@@ -238,6 +240,9 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
         fetchTechFeedItems(),
       ]);
       const decks = decksRes.status === 'fulfilled' ? decksRes.value : {};
+      if (Object.keys(decks).length > 0) {
+        setCuratedDecks(decks);
+      }
       const techItems = techRes.status === 'fulfilled' ? techRes.value : [];
 
       if (trendingRes.status === 'fulfilled') {
@@ -1323,6 +1328,7 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
     tasteProfile,
     hydrated,
     trendingPapers: combinedTrendingPapers,
+    curatedDecks,
     customArxivSet,
     addCustomFeedPaper,
     removeCustomFeedPaper,

@@ -11,6 +11,7 @@ import {
   Radar,
   RefreshCw,
   RotateCcw,
+  Share2,
   SlidersHorizontal,
   X,
 } from 'lucide-react';
@@ -24,6 +25,7 @@ import {
   type ReadingStatus,
 } from '../types/paper';
 import { exportDigestMarkdown, generateBibtexKey, paperToBibtex } from '../services/bibtex';
+import { radarEntryToShareablePost, type ShareablePost } from '../services/sharePost';
 import type { AddPaperOptions } from '../state/useTrackerStore';
 
 interface RadarViewProps {
@@ -44,6 +46,7 @@ interface RadarViewProps {
   onOpenPaper: (paperId: string) => void;
   onOpenWatches: () => void;
   onMarkDigestSeen: () => void;
+  onSharePost?: (target: ShareablePost) => void;
   onNotify: (message: string) => void;
 }
 
@@ -77,6 +80,7 @@ export function RadarView({
   onOpenPaper,
   onOpenWatches,
   onMarkDigestSeen,
+  onSharePost,
   onNotify,
 }: RadarViewProps) {
   const [selectedWatchId, setSelectedWatchId] = useState<string>('all');
@@ -553,6 +557,17 @@ export function RadarView({
                           >
                             <Copy size={13} strokeWidth={1.75} />
                           </button>
+                          {onSharePost && (
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-icon"
+                              onClick={() => onSharePost(radarEntryToShareablePost(entry))}
+                              title="Share briefing link"
+                              aria-label={`Share ${entry.title}`}
+                            >
+                              <Share2 size={13} strokeWidth={1.75} />
+                            </button>
+                          )}
                         </div>
                       </div>
                     </article>
@@ -615,6 +630,16 @@ export function RadarView({
                 <Copy size={13} strokeWidth={1.75} />
                 <span>Copy BibTeX</span>
               </button>
+              {onSharePost && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => onSharePost(radarEntryToShareablePost(previewEntry))}
+                >
+                  <Share2 size={13} strokeWidth={1.75} />
+                  <span>Share</span>
+                </button>
+              )}
             </div>
           </div>
 
