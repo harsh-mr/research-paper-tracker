@@ -97,12 +97,10 @@ const OFFLINE_FALLBACK_HTML = `<!doctype html>
       text-align: center;
     }
     .mark {
-      display: inline-block;
-      width: 10px;
-      height: 22px;
-      border-radius: 2px;
-      background: #d64218;
-      margin-bottom: 14px;
+      width: 44px;
+      height: 44px;
+      margin: 0 auto 14px;
+      display: block;
     }
     h1 { font-size: 1.25rem; margin: 0 0 8px; font-weight: 700; }
     p { font-size: 0.92rem; line-height: 1.5; color: #65635b; margin: 0 0 20px; }
@@ -120,7 +118,16 @@ const OFFLINE_FALLBACK_HTML = `<!doctype html>
 </head>
 <body>
   <main class="card">
-    <div class="mark" aria-hidden="true"></div>
+    <svg class="mark" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+      <rect width="64" height="64" rx="14" fill="#16171A" />
+      <path d="M35.53 13.36 Q35.53 11.69 37.01 12.49 L46.78 17.78 Q48.25 18.58 48.25 20.25 L48.25 50.64 Q48.25 52.31 46.78 51.51 L37.01 46.22 Q35.53 45.42 35.53 43.75 Z" fill="#F6F5F0" />
+      <path d="M35.53 17.87 Q35.53 17.16 36.15 17.50 L42.51 20.94 Q43.13 21.28 43.13 21.98 L43.13 48.83 Q43.13 49.54 42.51 49.20 L36.15 45.76 Q35.53 45.42 35.53 44.72 Z" fill="#8D8A82" />
+      <path d="M25.64 13.36 Q25.64 11.69 27.12 12.49 L36.88 17.78 Q38.36 18.58 38.36 20.25 L38.36 50.64 Q38.36 52.31 36.88 51.51 L27.12 46.22 Q25.64 45.42 25.64 43.75 Z" fill="#F6F5F0" />
+      <path d="M25.64 17.87 Q25.64 17.16 26.26 17.50 L32.62 20.94 Q33.24 21.28 33.24 21.98 L33.24 48.83 Q33.24 49.54 32.62 49.20 L26.26 45.76 Q25.64 45.42 25.64 44.72 Z" fill="#8D8A82" />
+      <path d="M15.75 13.36 Q15.75 11.69 17.22 12.49 L26.99 17.78 Q28.47 18.58 28.47 20.25 L28.47 50.64 Q28.47 52.31 26.99 51.51 L17.22 46.22 Q15.75 45.42 15.75 43.75 Z" fill="#F6F5F0" />
+      <rect x="36.50" y="9.39" width="2.21" height="45.22" rx="0.4" fill="#D64218" />
+      <circle cx="37.61" cy="32.00" r="2.78" fill="#D64218" />
+    </svg>
     <h1>You&rsquo;re offline</h1>
     <p>Quanta Feed needs a connection the first time it loads. Reconnect to fetch today&rsquo;s AI briefings and cache them for offline reading.</p>
     <button type="button" onclick="window.location.reload()">Try again</button>
