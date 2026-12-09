@@ -269,6 +269,13 @@ export function isValidPaperDeck(raw: unknown): raw is PaperDeck {
     return false;
   }
   if (d.paperTitle !== undefined && typeof d.paperTitle !== 'string') return false;
+  if (
+    d.authors !== undefined &&
+    (!Array.isArray(d.authors) || !d.authors.every((a) => typeof a === 'string'))
+  ) {
+    return false;
+  }
+  if (d.orgName !== undefined && typeof d.orgName !== 'string') return false;
   if (d.kind !== undefined && (typeof d.kind !== 'string' || !ALLOWED_KIND_SET.has(d.kind))) {
     return false;
   }

@@ -312,7 +312,9 @@ export function PaperDetailPane({
         )}
 
         <div className="detail-authors">
-          {paper.authors.length > 0 ? displayedAuthors.join(', ') : 'Unknown authors'}
+          {paper.authors.length > 0
+            ? displayedAuthors.join(', ')
+            : paper.venue || 'Unknown authors'}
           {hasManyAuthors && (
             <button
               type="button"

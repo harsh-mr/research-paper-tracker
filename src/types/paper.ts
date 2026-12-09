@@ -254,6 +254,10 @@ export interface PaperDeck {
   gist: string;
   /** v2: exact current arXiv title (searchable name). */
   paperTitle?: string;
+  /** Paper author names preserved on the deck so rotated/archived decks never lose attribution. */
+  authors?: string[];
+  /** Optional organization / lab attribution when known. */
+  orgName?: string;
   /** v2: vision/survey/theory decks may omit a results slide. */
   kind?: PaperKind;
   builder?: {

@@ -233,8 +233,13 @@ export function mergeCuratedDecks(
     const match = deckByLowerId.get(lowerId);
     if (!match) return item;
     matchedIds.add(lowerId);
+    const deckAuthors = Array.isArray(match.authors)
+      ? match.authors.map((a) => a.trim()).filter(Boolean)
+      : [];
     return {
       ...item,
+      authors: item.authors.length > 0 ? item.authors : deckAuthors,
+      orgName: item.orgName || match.orgName?.trim() || undefined,
       topic: VALID_TOPICS.has(match.topic) ? match.topic : item.topic,
       deck: match,
     };
@@ -317,6 +322,10 @@ export function buildFallbackTrendingFromDecks(
             },
           ];
 
+    const authors = Array.isArray(deck.authors)
+      ? deck.authors.map((a) => a.trim()).filter(Boolean)
+      : [];
+
     items.push({
       arxivId,
       title: deck.paperTitle?.trim() || cover?.heading || `arXiv:${arxivId}`,
@@ -328,12 +337,13 @@ export function buildFallbackTrendingFromDecks(
           ),
         ),
       ),
-      authors: [],
+      authors,
       publishedDate: (deck.generatedAt || new Date().toISOString()).slice(0, 10),
       upvotes: 0,
       numComments: 0,
       thumbnailUrl: '',
       mediaUrls: visualSlides.map((v) => v.mediaUrl),
+      orgName: deck.orgName?.trim() || undefined,
       githubRepo,
       url: `https://arxiv.org/abs/${arxivId}`,
       pdfUrl: `https://arxiv.org/pdf/${arxivId}`,

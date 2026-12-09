@@ -113,23 +113,47 @@ export async function fetchWatchEntries(watch: RadarWatch): Promise<RadarEntry[]
     max_results: String(Math.min(Math.max(watch.maxResults || 15, 1), 50)),
   });
 
-  const res = await fetch(`/api/arxiv?${params.toString()}`, {
-    headers: { Accept: 'application/atom+xml, application/xml, text/xml' },
-  });
+  const retryableStatuses = new Set([429, 502, 503, 504]);
+  const maxAttempts = 2;
+  let lastError: Error | null = null;
 
-  if (!res.ok) {
-    let detail = `HTTP ${res.status}`;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
     try {
-      const json = (await res.json()) as { error?: string };
-      if (json.error) detail = json.error;
-    } catch {
-      // ignore non-json error body
+      const res = await fetch(`/api/arxiv?${params.toString()}`, {
+        headers: { Accept: 'application/atom+xml, application/xml, text/xml' },
+      });
+
+      if (res.ok) {
+        const xmlText = await res.text();
+        return parseArxivAtom(xmlText, watch.id);
+      }
+
+      let detail = `HTTP ${res.status}`;
+      try {
+        const json = (await res.json()) as { error?: string };
+        if (json.error) detail = json.error;
+      } catch {
+        // ignore non-json error body
+      }
+      lastError = new Error(`Failed to fetch "${watch.name}": ${detail}`);
+
+      if (attempt < maxAttempts - 1 && retryableStatuses.has(res.status)) {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        continue;
+      }
+      throw lastError;
+    } catch (err) {
+      const asError = err instanceof Error ? err : new Error(String(err));
+      lastError = asError;
+      if (attempt < maxAttempts - 1 && !asError.message.startsWith('Failed to fetch "')) {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        continue;
+      }
+      throw asError;
     }
-    throw new Error(`Failed to fetch "${watch.name}": ${detail}`);
   }
 
-  const xmlText = await res.text();
-  return parseArxivAtom(xmlText, watch.id);
+  throw lastError ?? new Error(`Failed to fetch "${watch.name}"`);
 }
 
 export async function fetchArxivById(arxivId: string): Promise<FetchedPaperDraft> {

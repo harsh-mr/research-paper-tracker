@@ -230,6 +230,15 @@ function validateDeck(deck, idHint) {
     errors.push(`${label}: invalid kind "${deck.kind}"`);
   }
 
+  if (deck.authors !== undefined) {
+    if (!Array.isArray(deck.authors) || !deck.authors.every((a) => isNonEmptyString(a))) {
+      errors.push(`${label}: authors must be an array of non-empty strings when present`);
+    }
+  }
+  if (deck.orgName !== undefined && typeof deck.orgName !== 'string') {
+    errors.push(`${label}: orgName must be a string when present`);
+  }
+
   if (deck.builder !== undefined) {
     if (!deck.builder || typeof deck.builder !== 'object' || Array.isArray(deck.builder)) {
       errors.push(`${label}: builder must be an object when present`);

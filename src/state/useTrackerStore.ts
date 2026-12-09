@@ -29,10 +29,12 @@ import {
 } from '../data/seedData';
 import { generateBibtexKey } from '../services/bibtex';
 import {
+  fetchArxivById,
   fetchedDraftToTrendingPaper,
   fetchWatchEntries,
   type FetchedPaperDraft,
 } from '../services/paperApis';
+import { parseIdentifier } from '../services/identifierParser';
 import { applyTasteSignal, recordPapersSeen } from '../services/feedRanker';
 import {
   buildFallbackTrendingFromDecks,
@@ -171,6 +173,7 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
   const autoRefreshRanRef = useRef(false);
   const refreshLockRef = useRef(false);
   const trendingLoadRanRef = useRef(false);
+  const enrichingPaperIdsRef = useRef<Set<string>>(new Set());
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -358,6 +361,7 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
             errors: [...errors],
           });
 
+          const startedAt = Date.now();
           try {
             const entries = await fetchWatchEntries(watch);
             fetchedByWatch.set(watch.id, entries);
@@ -370,78 +374,79 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
           }
 
           if (i < targets.length - 1) {
-            await sleep(350);
+            const elapsed = Date.now() - startedAt;
+            await sleep(elapsed > 250 ? 650 : 150);
           }
         }
 
         const nowIso = new Date().toISOString();
 
-        setWorkspace((prev) => {
-          const entryMap = new Map<string, RadarEntry>();
+        if (fetchedByWatch.size > 0) {
+          setWorkspace((prev) => {
+            const entryMap = new Map<string, RadarEntry>();
+            const succeededWatchIds = new Set(fetchedByWatch.keys());
 
-          // Seed map with existing entries
-          for (const existing of prev.radarEntries) {
-            const cleanedWatchIds = singleWatchId
-              ? existing.matchedWatchIds.filter((id) => id !== singleWatchId)
-              : [];
-            if (singleWatchId && cleanedWatchIds.length === 0 && !fetchedByWatch.has(singleWatchId)) {
-              entryMap.set(existing.arxivId, existing);
-            } else {
+            // Seed map with existing entries, only clearing watch IDs that actually refreshed
+            // so failed watch scans never wipe previously fetched entries.
+            for (const existing of prev.radarEntries) {
+              const remainingWatchIds = existing.matchedWatchIds.filter(
+                (id) => !succeededWatchIds.has(id),
+              );
               entryMap.set(existing.arxivId, {
                 ...existing,
-                matchedWatchIds: singleWatchId ? cleanedWatchIds : [],
+                matchedWatchIds: remainingWatchIds,
               });
             }
-          }
 
-          // Merge fresh entries
-          for (const [watchId, entries] of fetchedByWatch.entries()) {
-            for (const entry of entries) {
-              const prevEntry = entryMap.get(entry.arxivId);
-              if (prevEntry) {
-                const unionWatches = Array.from(
-                  new Set([...prevEntry.matchedWatchIds, watchId]),
-                );
-                entryMap.set(entry.arxivId, {
-                  ...entry,
-                  matchedWatchIds: unionWatches,
-                  firstSeenAt: prevEntry.firstSeenAt,
-                });
-              } else {
-                entryMap.set(entry.arxivId, {
-                  ...entry,
-                  matchedWatchIds: [watchId],
-                });
+            // Merge fresh entries
+            for (const [watchId, entries] of fetchedByWatch.entries()) {
+              for (const entry of entries) {
+                const prevEntry = entryMap.get(entry.arxivId);
+                if (prevEntry) {
+                  const unionWatches = Array.from(
+                    new Set([...prevEntry.matchedWatchIds, watchId]),
+                  );
+                  entryMap.set(entry.arxivId, {
+                    ...entry,
+                    matchedWatchIds: unionWatches,
+                    firstSeenAt: prevEntry.firstSeenAt,
+                  });
+                } else {
+                  entryMap.set(entry.arxivId, {
+                    ...entry,
+                    matchedWatchIds: [watchId],
+                  });
+                }
               }
             }
-          }
 
-          // Drop stale entries with no matched watch left when doing a full refresh
-          const mergedEntries = Array.from(entryMap.values())
-            .filter((e) => e.matchedWatchIds.length > 0)
-            .sort((a, b) => b.publishedDate.localeCompare(a.publishedDate))
-            .slice(0, 180);
+            // Drop stale entries with no matched watch left
+            const mergedEntries = Array.from(entryMap.values())
+              .filter((e) => e.matchedWatchIds.length > 0)
+              .sort((a, b) => b.publishedDate.localeCompare(a.publishedDate))
+              .slice(0, 180);
 
-          const updatedWatches = prev.watches.map((w) => {
-            const scanned = fetchedByWatch.get(w.id);
-            if (!scanned) return w;
+            const updatedWatches = prev.watches.map((w) => {
+              const scanned = fetchedByWatch.get(w.id);
+              if (!scanned) return w;
+              return {
+                ...w,
+                lastCheckedAt: nowIso,
+                lastCount: scanned.length,
+              };
+            });
+
             return {
-              ...w,
-              lastCheckedAt: nowIso,
-              lastCount: scanned.length,
+              ...prev,
+              watches: updatedWatches,
+              radarEntries: mergedEntries,
+              settings: {
+                ...prev.settings,
+                lastRadarRefreshAt: nowIso,
+              },
             };
           });
-
-          return {
-            ...prev,
-            watches: updatedWatches,
-            radarEntries: mergedEntries,
-            settings: {
-              ...prev.settings,
-              lastRadarRefreshAt: nowIso,
-            },
-          };
-        });
+        }
 
         const totalFound = Array.from(fetchedByWatch.values()).reduce(
           (acc, list) => acc + list.length,
@@ -631,6 +636,109 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
     [addPaper, pushToast, syncCommunityAction],
   );
 
+  const enrichSavedPaperAuthors = useCallback((paperId: string, rawArxivId: string) => {
+    const parsed = parseIdentifier(rawArxivId);
+    if (parsed.kind !== 'arxiv') return;
+    if (enrichingPaperIdsRef.current.has(paperId)) return;
+    enrichingPaperIdsRef.current.add(paperId);
+
+    void fetchArxivById(parsed.id)
+      .then((draft) => {
+        if (draft.authors.length === 0) return;
+        setWorkspace((prev) => {
+          const target = prev.papers.find((p) => p.id === paperId);
+          if (!target || target.authors.length > 0) return prev;
+          const nextBibtexKey = /^paper\d+/i.test(target.bibtexKey)
+            ? ensureUniqueBibtexKey(
+                generateBibtexKey(draft.authors, target.year, target.title),
+                prev.papers,
+                paperId,
+              )
+            : target.bibtexKey;
+          return {
+            ...prev,
+            papers: prev.papers.map((p) =>
+              p.id === paperId
+                ? {
+                    ...p,
+                    authors: draft.authors,
+                    primaryCategory: p.primaryCategory ?? draft.primaryCategory,
+                    categories: p.categories.length > 0 ? p.categories : draft.categories,
+                    bibtexKey: nextBibtexKey,
+                    updatedAt: new Date().toISOString(),
+                  }
+                : p,
+            ),
+          };
+        });
+      })
+      .catch(() => {
+        // Non-fatal: keep paper with venue fallback if arXiv & DataCite are both unavailable
+      });
+  }, []);
+
+  // Self-heal already-saved papers that were persisted with empty authors (e.g. rotated decks)
+  useEffect(() => {
+    if (!hydrated) return;
+    const missing = workspaceRef.current.papers.filter(
+      (p) => p.authors.length === 0 && Boolean(p.arxivId),
+    );
+    if (missing.length === 0) return;
+
+    const localAuthorsById = new Map<string, string[]>();
+    for (const item of trendingPapers) {
+      if (item.authors.length > 0 && item.arxivId) {
+        localAuthorsById.set(normalizeArxivId(item.arxivId), item.authors);
+      }
+    }
+    for (const [key, deck] of Object.entries(curatedDecks)) {
+      if (deck.authors && deck.authors.length > 0) {
+        localAuthorsById.set(normalizeArxivId(deck.arxivId || key), deck.authors);
+      }
+    }
+
+    const syncPatches = new Map<string, string[]>();
+    const remoteQueue: Array<{ paperId: string; arxivId: string }> = [];
+
+    for (const p of missing) {
+      const arxivId = p.arxivId?.trim();
+      if (!arxivId) continue;
+      const localAuthors = localAuthorsById.get(normalizeArxivId(arxivId));
+      if (localAuthors && localAuthors.length > 0) {
+        syncPatches.set(p.id, localAuthors);
+      } else if (parseIdentifier(arxivId).kind === 'arxiv' && remoteQueue.length < 5) {
+        remoteQueue.push({ paperId: p.id, arxivId });
+      }
+    }
+
+    if (syncPatches.size > 0) {
+      setWorkspace((prev) => ({
+        ...prev,
+        papers: prev.papers.map((p) => {
+          const patched = syncPatches.get(p.id);
+          if (!patched || p.authors.length > 0) return p;
+          const nextBibtexKey = /^paper\d+/i.test(p.bibtexKey)
+            ? ensureUniqueBibtexKey(
+                generateBibtexKey(patched, p.year, p.title),
+                prev.papers,
+                p.id,
+              )
+            : p.bibtexKey;
+          return {
+            ...p,
+            authors: patched,
+            bibtexKey: nextBibtexKey,
+            updatedAt: new Date().toISOString(),
+          };
+        }),
+      }));
+    }
+
+    for (const { paperId, arxivId } of remoteQueue) {
+      enrichSavedPaperAuthors(paperId, arxivId);
+    }
+  }, [hydrated, trendingPapers, curatedDecks, enrichSavedPaperAuthors]);
+
   const saveTrendingPaperToLibrary = useCallback(
     (
       item: TrendingPaper,
@@ -671,11 +779,13 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
                 text: `${lim.lead}: ${lim.text}`,
               });
             }
-            extracted.push({
-              id: makeId('tk'),
-              category: 'finding',
-              text: `Why it matters: ${slide.whyItMatters}`,
-            });
+            if (slide.whyItMatters) {
+              extracted.push({
+                id: makeId('tk'),
+                category: 'finding',
+                text: `Why it matters: ${slide.whyItMatters}`,
+              });
+            }
           }
         }
         takeaways = extracted.length > 0
@@ -707,10 +817,19 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
           ? `## Links & Resources\n\n${resourceLines.join('\n')}\n`
           : '';
 
+      const resolvedAuthors =
+        item.authors.length > 0
+          ? item.authors
+          : item.deck?.authors && item.deck.authors.length > 0
+            ? item.deck.authors
+            : isTech
+              ? [item.sourceName || item.orgName || ''].filter(Boolean)
+              : [];
+
       const result = addPaper(
         {
           title: item.title,
-          authors: item.authors,
+          authors: resolvedAuthors,
           abstract: item.abstract,
           publishedDate: item.publishedDate,
           year,
@@ -734,6 +853,10 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
         },
       );
 
+      if (!isTech && result.paper.authors.length === 0 && item.arxivId) {
+        enrichSavedPaperAuthors(result.paper.id, item.arxivId);
+      }
+
       if (!result.duplicate) {
         syncCommunityAction(item.arxivId, 'save', true);
       }
@@ -750,7 +873,7 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
 
       return result;
     },
-    [addPaper, pushToast, syncCommunityAction],
+    [addPaper, enrichSavedPaperAuthors, pushToast, syncCommunityAction],
   );
 
   const toggleLikeArxiv = useCallback(

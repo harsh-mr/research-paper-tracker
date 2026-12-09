@@ -176,4 +176,32 @@ describe('trendingApi', () => {
     expect(normalizeArxivId(' arXiv:2612.04464v3 ')).toBe('2612.04464');
     expect(normalizeArxivId('2612.04464')).toBe('2612.04464');
   });
+
+  it('preserves deck authors and orgName on rotated fallback decks and fills missing authors during merge', () => {
+    const roboDeck: PaperDeck = {
+      arxivId: '2612.00957',
+      generatedAt: '2026-12-08T20:50:00Z',
+      topic: 'Robotics',
+      paperTitle: 'RoboSimReady: Can Coding Agents Construct Simulation from Real Observation for Robot Interaction?',
+      authors: ['Bingxuan Li', 'Siqi Song', 'Rui Yang'],
+      orgName: 'RoboSimLab',
+      gist: 'RoboSimReady benchmarks coding agents on MuJoCo and Isaac Sim assets.',
+      slides: [{ type: 'cover', tag: 'Real2Sim Benchmark', heading: 'RoboSimReady' }],
+    };
+
+    const fallback = buildFallbackTrendingFromDecks({ '2612.00957': roboDeck });
+    expect(fallback).toHaveLength(1);
+    expect(fallback[0].authors).toEqual(['Bingxuan Li', 'Siqi Song', 'Rui Yang']);
+    expect(fallback[0].orgName).toBe('RoboSimLab');
+
+    const liveWithEmptyAuthors = normalizeDailyPapersResponse([
+      {
+        title: roboDeck.paperTitle,
+        paper: { id: '2612.00957', summary: 'Summary', authors: [] },
+      },
+    ]);
+    const merged = mergeCuratedDecks(liveWithEmptyAuthors, { '2612.00957': roboDeck });
+    expect(merged[0].authors).toEqual(['Bingxuan Li', 'Siqi Song', 'Rui Yang']);
+    expect(merged[0].orgName).toBe('RoboSimLab');
+  });
 });

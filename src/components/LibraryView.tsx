@@ -60,8 +60,8 @@ interface LibraryViewProps {
 
 const ALL_STATUSES: ReadingStatus[] = ['to_read', 'reading', 'skimmed', 'done'];
 
-function formatAuthorsShort(authors: string[]): string {
-  if (authors.length === 0) return 'Unknown authors';
+function formatAuthorsShort(authors: string[], fallback?: string): string {
+  if (authors.length === 0) return fallback?.trim() || 'Unknown authors';
   if (authors.length === 1) return authors[0];
   if (authors.length === 2) return `${authors[0]} & ${authors[1]}`;
   return `${authors[0]} et al.`;
@@ -371,8 +371,14 @@ export function LibraryView({
                     {paper.title}
                   </button>
                   <div className="row-authors">
-                    {formatAuthorsShort(paper.authors)}
-                    {paper.venue ? ` · ${paper.venue}` : ''}
+                    {paper.authors.length > 0 ? (
+                      <>
+                        {formatAuthorsShort(paper.authors)}
+                        {paper.venue ? ` · ${paper.venue}` : ''}
+                      </>
+                    ) : (
+                      paper.venue || 'Unknown authors'
+                    )}
                   </div>
                   <div className="row-meta-strip">
                     {paper.collectionIds.map((cid) => {
@@ -544,7 +550,7 @@ export function LibraryView({
                     </button>
 
                     <div style={{ fontSize: '0.79rem', color: 'var(--ink-secondary)' }}>
-                      {formatAuthorsShort(paper.authors)}
+                      {formatAuthorsShort(paper.authors, paper.venue)}
                     </div>
 
                     <div

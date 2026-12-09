@@ -7,6 +7,17 @@
       "generatedAt": "2026-12-08T20:50:00Z",
       "topic": "Vision",
       "paperTitle": "Scaling Enables Generalist Brain MRI Foundation Models",
+      "authors": [
+        "Asbjørn Munk",
+        "Stefano Cerri",
+        "Jakob Ambsdorf",
+        "Daniel Penchev",
+        "Pablo Rocamora García",
+        "Sebastian Nørgaard Llambias",
+        "Michael Eriksen Benros",
+        "Juan Eugenio Iglesias",
+        "Mads Nielsen"
+      ],
       "kind": "empirical",
       "gist": "BIG-FOMO scales 3D vision transformers up to 1B parameters on 2.8M brain MRI scans, outperforming 15 existing methods across 30 classification and segmentation tasks while keeping strong frozen-encoder accuracy.",
       "builder": {
@@ -204,6 +215,16 @@
       "generatedAt": "2026-12-08T20:50:00Z",
       "topic": "Video & 3D",
       "paperTitle": "VibeShaping: Visual-Physical 3D Scene Reconstruction from a Single Image",
+      "authors": [
+        "Tianyi Zhang",
+        "Jinxi Li",
+        "Jianing Chen",
+        "Yafei Yang",
+        "Dongsheng Wang",
+        "Zihui Zhang",
+        "Shenxing Wei",
+        "Bo Yang"
+      ],
       "kind": "empirical",
       "gist": "VibeShaping reconstructs compositional 3D scenes from a single image via causal scene anchoring, coarse-to-fine in-scene geometric shaping, visual-physical aligned regeneration, and differentiable mesh settlement.",
       "builder": {
@@ -432,6 +453,20 @@
       "generatedAt": "2026-12-08T20:50:00Z",
       "topic": "Robotics",
       "paperTitle": "RoboSimReady: Can Coding Agents Construct Simulation from Real Observation for Robot Interaction?",
+      "authors": [
+        "Bingxuan Li",
+        "Siqi Song",
+        "Rui Yang",
+        "Jiarui Yao",
+        "Yizhuo Wu",
+        "Hanyang Chen",
+        "Chenyu Wan",
+        "Ziwen Chen",
+        "Mingru Zhu",
+        "Chinar Deshpande",
+        "Nan Huang",
+        "Yifan Shen"
+      ],
       "kind": "benchmark",
       "gist": "RoboSimReady benchmarks whether general-purpose coding agents can build simulation-ready MuJoCo and Isaac Sim assets from real room videos, object photos, and robot demonstrations, with the top agent scoring 43.4/100.",
       "builder": {
@@ -635,6 +670,14 @@
       "generatedAt": "2026-12-08T20:50:00Z",
       "topic": "LLMs",
       "paperTitle": "Bielik 11B v3.2: Multilingual Continual Pre-training and Post-training for European Languages",
+      "authors": [
+        "Krzysztof Ociepa",
+        "Łukasz Flis",
+        "Krzysztof Wróbel",
+        "Adrian Gwoździej",
+        "Karol Jezierski",
+        "Igor Ciuciura"
+      ],
       "kind": "empirical",
       "gist": "Bielik 11B v3.2 upgrades SFT and RL post-training on a shared 56-language continual pre-training base, raising 1,800-task multilingual competency from 7.35 to 8.43 and Open PL LLM score to 68.39 at the same 11.2B size.",
       "builder": {
@@ -825,6 +868,11 @@
       "generatedAt": "2026-12-08T20:50:00Z",
       "topic": "Video & 3D",
       "paperTitle": "VSurf: Feed-forward Visual Surface Learning with Structured Scene States",
+      "authors": [
+        "Zipeng Wang",
+        "Zehao Wu",
+        "Dan Xu"
+      ],
       "kind": "empirical",
       "gist": "VSurf consolidates noisy per-view geometry transformer pointmaps into spatially organized sparse Structured Scene States using contractive voxelization and 3D-lifted context fusion to decode coherent surfaces in 2.6 s.",
       "builder": {
@@ -1053,6 +1101,10 @@
       "generatedAt": "2026-12-08T20:50:00Z",
       "topic": "Video & 3D",
       "paperTitle": "Omni-H3-AV: Scaling Universal Audio-Video Restoration to Infinite Horizons",
+      "authors": [
+        "Zihao He",
+        "Songhua Liu"
+      ],
       "kind": "system",
       "gist": "Omni-H3-AV builds decoupled daylight-neutral visual restoration and music-safe dual-route audio restoration on Open-H3, using training-free 3×17 phase-locked AdaLN conditioning to maintain O(1) memory across multi-minute films.",
       "builder": {
@@ -1263,6 +1315,13 @@
       "generatedAt": "2026-12-08T20:50:00Z",
       "topic": "Robotics",
       "paperTitle": "The Illusion of Success: Why Valid Demonstrations Break Visuomotor Policies",
+      "authors": [
+        "Hanyun Cui",
+        "Lingwei Cao",
+        "Kangye Ji",
+        "Yuan Meng",
+        "Zhi Wang"
+      ],
       "kind": "empirical",
       "gist": "This work explains how outcome-valid robot demonstrations trigger the Freezing Trap and viewpoint clipping in closed-loop policies, introducing annotation-free pause trimming, visibility-guarded 3D re-rendering, and test-time sampling.",
       "builder": {
@@ -1492,6 +1551,12 @@
       "generatedAt": "2026-12-08T20:50:00Z",
       "topic": "Vision",
       "paperTitle": "MIRAGE: Unlocking Proactive Video Understanding from Image Streams",
+      "authors": [
+        "Moritz Böhle",
+        "Hedi Ben Younes",
+        "Hala Chafik",
+        "Amélie Royer"
+      ],
       "kind": "empirical",
       "gist": "MIRAGE converts VLMs into frame-by-frame cross-attention streaming assistants trained on synthetic image streams (MIRAPIX) and real video dialogues (MIRAVID), setting new proactive and temporal grounding marks at ~21 MiB/min cache growth.",
       "builder": {
@@ -1724,6 +1789,12 @@
       "generatedAt": "2026-12-08T20:50:00Z",
       "topic": "Robotics",
       "paperTitle": "AOPSI: Assisted On-Policy Self-Improvement for World Action Models",
+      "authors": [
+        "Jaden Park",
+        "Yiqun Mei",
+        "Yong Jae Lee",
+        "Shraman Pramanick"
+      ],
       "kind": "empirical",
       "gist": "Assisted On-Policy Self-Improvement (AOPSI) iteratively rolls out a World Action Model on unannotated composite RoboCasa tasks, using scene-graph failure diagnosis and simple simulator assistance to harvest successful recovery trajectories without human experts.",
       "builder": {
@@ -1936,6 +2007,11 @@
       "generatedAt": "2026-12-08T20:50:00Z",
       "topic": "LLMs",
       "paperTitle": "StepJEPA: Step-Level Joint-Embedding Prediction as a Paradigm for Adaptive Latent Reasoning in Language Models",
+      "authors": [
+        "Ahmed Elshabrawy",
+        "Masao Utiyama",
+        "Alham Fikri Aji"
+      ],
       "kind": "empirical",
       "gist": "StepJEPA makes one logical step the unit of latent reasoning inside a single causal transformer trained with a Joint-Embedding Predictive Architecture (JEPA) transition loss, adding steps adaptively, halting when finished, and decoding any step back to text.",
       "builder": {
@@ -2152,6 +2228,12 @@
       "generatedAt": "2026-12-08T20:50:00Z",
       "topic": "Agents",
       "paperTitle": "SpaDAG: Planning and Learning with Checkable Task Graphs for Spatial Reasoning",
+      "authors": [
+        "Yuxin Wang",
+        "Zhenxing Mi",
+        "Tianyuan Qu",
+        "Dan Xu"
+      ],
       "kind": "system",
       "gist": "SpaDAG converts spatial reasoning questions into checkable Directed Acyclic Graph (DAG) task plans with declared node output contracts, letting a code agent execute nodes, a ground-truth-free judge revise faulty steps, and the planner learn independently.",
       "builder": {
@@ -2380,6 +2462,20 @@
       "generatedAt": "2026-12-08T20:50:00Z",
       "topic": "LLMs",
       "paperTitle": "MiniMax-M4: Scaling Model Intelligence Under Compute Constraints",
+      "authors": [
+        "MiniMax",
+        ":",
+        "Alan Shen",
+        "An Chen",
+        "Aonian Li",
+        "Baichuan Zhou",
+        "Bangwei Gong",
+        "Ben Yu",
+        "Binyan Xu",
+        "Binyang Jiang",
+        "Bohan Zhang",
+        "Boji Shan"
+      ],
       "kind": "system",
       "gist": "MiniMax-M4 is a 2.74T-parameter (66B active) open-weight multimodal MoE model with a 1M context, pairing MiniMax Sparse Attention 2 (MSA2) and MFlashKV SSD offloading with 28 domain RL experts merged via Multi-Teacher On-Policy Distillation (MOPD).",
       "builder": {
@@ -2604,6 +2700,12 @@
       "generatedAt": "2026-12-08T20:50:00Z",
       "topic": "Robotics",
       "paperTitle": "JAM: A Joint-Embedding Predictive Action Model for Visual Robot Control",
+      "authors": [
+        "Yanxu Meng",
+        "Yibin Yan",
+        "Ya Zhang",
+        "Weidi Xie"
+      ],
       "kind": "empirical",
       "gist": "JAM (Joint-Embedding Predictive Action Model) compresses multi-view RGB frames into one learned state token per observation so a single causal transformer serves as both world model and closed-loop robot policy, hitting 98.4% on LIBERO in 25.7 ms without proprioception.",
       "builder": {
@@ -2832,6 +2934,15 @@
       "generatedAt": "2026-12-08T20:50:00Z",
       "topic": "Vision",
       "paperTitle": "Chain-of-Multimodal-Thought: Interleaved Textual and Latent Visual Reasoning",
+      "authors": [
+        "Bomin Wei",
+        "Junwei Yu",
+        "Yiming Qin",
+        "Konstantinos Kallidromitis",
+        "Jiaxin Ge",
+        "Trevor Darrell",
+        "XuDong Wang"
+      ],
       "kind": "empirical",
       "gist": "Chain-of-Multimodal-Thought (CoMT) interleaves free-form text with continuous scene, depth, and object visual tokens via an attention bottleneck and multimodal RL, gaining 2.0 pts on perception over text-only RL while keeping math and chart reasoning intact.",
       "builder": {
@@ -3052,6 +3163,9 @@
       "generatedAt": "2026-12-08T20:50:00Z",
       "topic": "Systems",
       "paperTitle": "What Learned KV-Cache Compensation Actually Repairs",
+      "authors": [
+        "Satyam Rai"
+      ],
       "kind": "empirical",
       "gist": "This pre-registered study introduces CalKV, a lightweight KV-cache compensation network, and shows that joint end-to-end calibration works across eviction methods mainly by fixing a document-specific systematic shift rather than reconstructing discarded tokens' content.",
       "builder": {
@@ -3274,6 +3388,10 @@
       "generatedAt": "2026-12-08T20:50:00Z",
       "topic": "Vision",
       "paperTitle": "Omni-H3-Image: Constrained Foundation Priors Usher in a New Era of All-in-One Blind Image Restoration",
+      "authors": [
+        "Zihao He",
+        "Songhua Liu"
+      ],
       "kind": "system",
       "gist": "Omni-H3-Image wraps frozen 33B MiniMax-H3-Image and Qwen3-VL-32B in a three-stage constrained posterior projection pipeline with a 0.92M weather pre-conditioner, fixing spatial drift, chroma hallucination, and fabricated text across 925 blind restoration tasks.",
       "builder": {
@@ -3493,6 +3611,19 @@
       "generatedAt": "2026-12-08T20:50:00Z",
       "topic": "Video & 3D",
       "paperTitle": "WorldBind: Explicit Correspondence Makes 4D Composition Easy",
+      "authors": [
+        "Jiahan Zhang",
+        "Shaoteng Liu",
+        "Tianyu Wang",
+        "Chongjian Ge",
+        "Soo Ye Kim",
+        "Yijun Li",
+        "Yuqian Zhou",
+        "Zhifei Zhang",
+        "Haodong Li",
+        "Zhe Lin",
+        "Anand Bhattad"
+      ],
       "kind": "empirical",
       "gist": "WorldBind unifies six 4D video composition tasks in one model by pairing RGB appearance with color-encoded 3D world coordinates (XYZ) and training self-supervised on monocular videos via cross-time reprojection.",
       "builder": {
@@ -3716,6 +3847,20 @@
       "generatedAt": "2026-12-08T20:50:00Z",
       "topic": "Agents",
       "paperTitle": "Finance Last Exam: Can Frontier Agents Survive Senior Review on Practitioner-Built Financial Work?",
+      "authors": [
+        "Han Wu",
+        "Lu Zhang",
+        "Jihao Gu",
+        "Xiaoxu He",
+        "Yichen Wang",
+        "Hanbo Song",
+        "Zheyou Ai",
+        "Wayne Cao",
+        "Lingxiao Han",
+        "Yihua Huo",
+        "Li Jiang",
+        "Jiawei Li"
+      ],
       "kind": "benchmark",
       "gist": "Finance Last Exam tests frontier AI agents on 28 practitioner-built institutional finance assignments across five verticals using realistic offline data rooms (1–587 files) and 89 senior-review red-line gates.",
       "builder": {
@@ -3948,6 +4093,20 @@
       "generatedAt": "2026-12-08T20:50:00Z",
       "topic": "Systems",
       "paperTitle": "MGraph: A Multi-Level Graph-Based System for Observing, Diagnosing, and Simulating Large-Scale LLM Training",
+      "authors": [
+        "Yulong Ao",
+        "Qingliang Zhang",
+        "Weitao Li",
+        "Ke Yang",
+        "Yufeng Yang",
+        "Shaopu Song",
+        "Da Chen",
+        "Xingyi Han",
+        "Shun Yao",
+        "Xingchuan Gu",
+        "Yuze Wenren",
+        "Zhenhua Fan"
+      ],
       "kind": "system",
       "gist": "MGraph statically compiles all-rank LLM training dependency graphs and binds multi-layer runtime telemetry onto one critical-path timing model to observe bottlenecks, isolate hardware faults, and simulate optimizations.",
       "builder": {
@@ -4144,6 +4303,18 @@
       "generatedAt": "2026-12-08T20:50:00Z",
       "topic": "Robotics",
       "paperTitle": "DemoShift-Bench: Are In-Context Learning Robot Policies Ready Beyond Curated Demonstrations?",
+      "authors": [
+        "Minyoung Lee",
+        "Zhanpeng Luo",
+        "Jaehyeon Son",
+        "Crimson Stambaugh",
+        "Chuning Zhu",
+        "Haoquan Fang",
+        "Ranjay Krishna",
+        "Zsolt Kira",
+        "Junsuk Choe",
+        "Jaemin Cho"
+      ],
       "kind": "benchmark",
       "gist": "DemoShift-Bench pairs real GoPro human recordings with seven held-out RoboTwin 2.0 tasks across five shift axes, exposing 12–14 percentage-point average drops across both in-context learning (ICL) and agentic VLM robot policies.",
       "builder": {
@@ -4326,6 +4497,11 @@
       "generatedAt": "2026-12-08T20:50:00Z",
       "topic": "Vision",
       "paperTitle": "Inspiration Sliders: Exploring Inspiration with Training-Free Image Editing",
+      "authors": [
+        "Hila Manor",
+        "Matan Kleiner",
+        "Tomer Michaeli"
+      ],
       "kind": "empirical",
       "gist": "Inspiration Sliders is a training-free method on a pretrained flow-based image editor that exposes two complementary controls—cutoff scale and inspiration magnitude—to navigate how strongly and at what spatial scale a reference inspires an edit.",
       "builder": {
@@ -4516,6 +4692,16 @@
       "generatedAt": "2026-12-08T20:50:00Z",
       "topic": "Vision",
       "paperTitle": "TinyLoop: Selective Block Looping Makes Parameter-Efficient DiTs",
+      "authors": [
+        "Bochong Zhang",
+        "Peng-Tao Jiang",
+        "Chengcheng Liu",
+        "Bo Li",
+        "Bin Li",
+        "Xuhui Fan",
+        "Chi-Man Pun",
+        "Xiaodong Cun"
+      ],
       "kind": "empirical",
       "gist": "TinyLoop compresses Diffusion Transformers (DiTs) by combining structured depth pruning with learned, compute-constrained per-block weight-shared looping and teacher-guided recovery training.",
       "builder": {
@@ -4734,6 +4920,18 @@
       "generatedAt": "2026-12-08T20:50:00Z",
       "topic": "Video & 3D",
       "paperTitle": "WorldRender: A Multi-Modal and Multi-Fidelity Dataset for Proxy-Conditioned World Modeling",
+      "authors": [
+        "Chaofan Luo",
+        "Zihao Yang",
+        "Wangbo Yu",
+        "Wenbo Hu",
+        "Xiao-Lei Li",
+        "Yiran Wang",
+        "Zhihang Zhong",
+        "Shaofeng Zhang",
+        "Ying Shan",
+        "Yanyong Zhang"
+      ],
       "kind": "empirical",
       "gist": "WorldRender introduces a 461-scene multi-fidelity synthetic rendering dataset, a proxy-depth target-to-history memory mechanism, and a revisit benchmark that raises long-horizon consistency above commercial video models.",
       "builder": {
@@ -4961,6 +5159,20 @@
       "generatedAt": "2026-12-08T20:50:00Z",
       "topic": "Robotics",
       "paperTitle": "UniWAVE: Unifying World as Video for Embodied Intelligence",
+      "authors": [
+        "Yikun Miao",
+        "Hongrui Yin",
+        "Zhiming Liu",
+        "Teng Xi",
+        "Xiaoyi Pang",
+        "Quanxin Shou",
+        "Ziyu Wang",
+        "Bohai Gu",
+        "Haodong Wang",
+        "Guoxin Zhang",
+        "Pengfei Wan",
+        "Song Guo"
+      ],
       "kind": "empirical",
       "gist": "UniWAVE encodes bimanual robot actions and depth point maps as compact, camera-decoupled video streams inside one frozen-VAE video diffusion backbone for closed-loop control and world modeling.",
       "builder": {
@@ -5189,6 +5401,20 @@
       "generatedAt": "2026-12-08T20:50:00Z",
       "topic": "Vision",
       "paperTitle": "SynOphsis: Unified Ophthalmic Image and Volume Generation Across Modalities and Dimensions",
+      "authors": [
+        "Yuekai Xu",
+        "Zixuan Liu",
+        "Aaron Honjaya",
+        "Yue Wu",
+        "Linda Shapiro",
+        "Naoto Usuyama",
+        "Sheng Zhang",
+        "Guanghui Qin",
+        "Tristan Naumann",
+        "Aaron Lee",
+        "Hoifung Poon",
+        "Sheng Wang"
+      ],
       "kind": "empirical",
       "gist": "SynOphsis places 2D retinal scans and 3D Optical Coherence Tomography (OCT) volumes on one Scalable Interpolant Transformer (SiT) token grid so one checkpoint handles 11 2D modalities, 3 volume protocols, and joint 3D–2D generation.",
       "builder": {
@@ -5409,6 +5635,14 @@
       "generatedAt": "2026-12-08T20:50:00Z",
       "topic": "Robotics",
       "paperTitle": "RoboProgress: Dense Reward Prediction with Spatio-Temporal Reasoning",
+      "authors": [
+        "Paul Pacaud",
+        "Moritz Bohle",
+        "Juliette Marrie",
+        "Javier Alejandro Lopetegui Gonzalez",
+        "Cordelia Schmid",
+        "Shizhe Chen"
+      ],
       "kind": "empirical",
       "gist": "RoboProgress turns a 4B Vision-Language Model (VLM) into a dense robotic reward model that localizes objects, zooms into multi-scale crops, and identifies subtasks before scoring progress, trained on the 80K-trajectory RoboProgBench.",
       "builder": {
@@ -5625,6 +5859,9 @@
       "generatedAt": "2026-12-08T20:50:00Z",
       "topic": "AI Research",
       "paperTitle": "What Do Converging Representations Share? A Channel-Theoretic Content Decomposition of Cross-Modal Alignment",
+      "authors": [
+        "Fatih Kutlu"
+      ],
       "kind": "empirical",
       "gist": "Using Barwise–Seligman channel theory and exact 64-subset Shapley input removals, this preregistered study shows DINOv2 and Qwen2.5 align mainly on object size (CLEVR) and object nouns (71% of COCO gain), not color.",
       "builder": {
@@ -5824,6 +6061,13 @@
       "generatedAt": "2026-12-08T20:50:00Z",
       "topic": "LLMs",
       "paperTitle": "Imitation Imports a Teacher's Mistakes; Selection Entrenches the Student's Own",
+      "authors": [
+        "Liang Yue",
+        "Lekai Chen",
+        "Alvaro Velasquez",
+        "Eric A. Vance",
+        "Ashutosh Trivedi"
+      ],
       "kind": "empirical",
       "gist": "Tracking natural teacher mistakes as randomized tracers across GSM8K, MATH (competition math benchmark), and code shows distillation imports alien errors via weight 1−p, whereas rejection sampling and RL only entrench errors the student already samples.",
       "builder": {
@@ -6040,6 +6284,14 @@
       "generatedAt": "2026-12-08T20:50:00Z",
       "topic": "LLMs",
       "paperTitle": "Proximal Actor-Critic",
+      "authors": [
+        "Zikang Shan",
+        "Han Zhong",
+        "Xiaoyu Chen",
+        "Hangxing Wei",
+        "Li Zhao",
+        "Liwei Wang"
+      ],
       "kind": "empirical",
       "gist": "Proximal Actor-Critic (PAC) fixes LLM RL value models in a few lines of PPO code via Binary Cross-Entropy (BCE) training and closed-form value-space smoothing, beating GRPO in speed, accuracy, and conciseness.",
       "builder": {
@@ -6252,6 +6504,13 @@
       "generatedAt": "2026-12-08T20:50:00Z",
       "topic": "Video & 3D",
       "paperTitle": "MemCWM: Memory for Revisits in Code World Models",
+      "authors": [
+        "Duy Le Dinh Anh",
+        "Tingting Liao",
+        "Dequan Yang",
+        "Xuezhi Liang",
+        "Guangyi Liu"
+      ],
       "kind": "empirical",
       "gist": "MemCWM lifts pixels with a Code World Model's (CWM) existing proxy depth into stored keyframes and composites remembered colors onto the proxy reference behind a revisit gate, cutting revisit LPIPS from 0.542 to 0.474 at 8% extra cost.",
       "builder": {
@@ -6483,6 +6742,14 @@
       "generatedAt": "2026-12-08T20:50:00Z",
       "topic": "Vision",
       "paperTitle": "CHARM: Compressible Hilbert Order Autoregressive Model for Image Generation",
+      "authors": [
+        "Enhan Zhao",
+        "Jingxing Gao",
+        "Sen Ye",
+        "Yuanrui Zhang",
+        "Wei Wu",
+        "Di He"
+      ],
       "kind": "empirical",
       "gist": "CHARM generates image tokens along a space-filling Hilbert curve and recursively compresses completed square regions into single KV cache summary tokens, cutting attention to O(n² log n) and KV memory to O(log n) while hitting 1.64 FID at 451.4 img/s on ImageNet-256.",
       "builder": {
@@ -6703,6 +6970,14 @@
       "generatedAt": "2026-12-08T20:50:00Z",
       "topic": "Robotics",
       "paperTitle": "CarryQ: Temporal Error Compensation for Robot Action Tokenization",
+      "authors": [
+        "Shuaijun Liu",
+        "Feiyang You",
+        "Chenglong Zhang",
+        "Shuyang Hao",
+        "Chengyu Wu",
+        "Ningxin Su"
+      ],
       "kind": "empirical",
       "gist": "CarryQ adds a zero-extra-bit residual-feedback carry state across steps of a robot action tokenizer so later codewords cancel earlier rounding bias, raising 8-bit simulated connector insertion from 15.42% to 43.33% and real-robot 6-bit insertion from 16% to 42%.",
       "builder": {
@@ -6934,6 +7209,12 @@
       "generatedAt": "2026-12-08T20:50:00Z",
       "topic": "LLMs",
       "paperTitle": "PATHOS: Evaluating Emotional Narration in LLM-Generated Long-Form News",
+      "authors": [
+        "Yushan Wei",
+        "Yimeng Chen",
+        "Jen-tse Huang",
+        "Jürgen Schmidhuber"
+      ],
       "kind": "benchmark",
       "gist": "PATHOS benchmarks emotional narration across 1,080 articles from six frontier LLMs matched event-for-event with 90 human news stories, showing every model places readers farther from the event and narrows or front-loads emotional arcs.",
       "builder": {
@@ -7155,6 +7436,15 @@
       "generatedAt": "2026-12-08T20:50:00Z",
       "topic": "Video & 3D",
       "paperTitle": "MoTIF: Motion, Trajectory, and Identity Factorization for Multi-Subject Video Generation",
+      "authors": [
+        "Agneet Chatterjee",
+        "Chitta Baral",
+        "Yezhou Yang",
+        "Radomír Měch",
+        "Kevin Blackburn-Matzen",
+        "Matheus Gadelha",
+        "Oindrila Saha"
+      ],
       "kind": "empirical",
       "gist": "MoTIF decouples multi-subject video generation into independent canonical A-pose identity, 2D box trajectory, and camera-free 3D skeleton motion controls bound via regional attention, cutting multi-subject pose error by 17% and reaching 100% identity accuracy.",
       "builder": {
@@ -7358,6 +7648,11 @@
       "generatedAt": "2026-12-08T20:50:00Z",
       "topic": "Vision",
       "paperTitle": "JELLO: Learning to Loop Diffusion Transformers for Reward Alignment",
+      "authors": [
+        "Leo Zhu",
+        "Abhinav Shrivastava",
+        "Anirud Aggarwal"
+      ],
       "kind": "empirical",
       "gist": "JELLO (Jointly Evolving Loops via Lamarckian Optimization) pairs evolutionary loop-schedule search with adapter training, topping Loop Guidance on Scale-RAE DiT-9.8B (83.85 vs 82.55 DPG-Bench) at 75% less compute and transferring zero-shot to video.",
       "builder": {
@@ -7583,6 +7878,11 @@
       "generatedAt": "2026-12-08T20:50:00Z",
       "topic": "AI Research",
       "paperTitle": "SetCon: Setup-Conditioned IMU-Language Learning from 3D Human Motion",
+      "authors": [
+        "Lennart Schiweck",
+        "Alaa Saleh",
+        "Cristóbal Curio"
+      ],
       "kind": "empirical",
       "gist": "SetCon replaces full mounting invariance in wearable inertial measurement unit (IMU) encoders with selective invariance, estimating mounting from unlabeled windows via 3D motion supervision to reach 56.6% Mean-13 zero-shot accuracy (65.3% with anchors).",
       "builder": {
@@ -7783,6 +8083,11 @@
       "generatedAt": "2026-12-08T20:50:00Z",
       "topic": "AI Research",
       "paperTitle": "Machine-Checked Single-Seed Procedural XOR and Complete Two-Input Boolean Expressivity in Lean 4",
+      "authors": [
+        "Volkan Dagli",
+        "Zerrin Dagli",
+        "Daghan Dagli"
+      ],
       "kind": "theory",
       "gist": "Preserving Minsky and Papert's 1969 affine obstruction intact, a zero-dependency Lean 4 formalization certifies 27 theorems showing a single 3-scalar Quadro neuron resolves XOR and all 16/16 Boolean gates without hidden layers and holds 95.49% noisy XOR accuracy.",
       "builder": {
@@ -7995,6 +8300,13 @@
       "generatedAt": "2026-12-08T20:50:00Z",
       "topic": "Agents",
       "paperTitle": "Code2RSI: Towards Recursive Self-Improvement for Real-to-Sim Code World Models",
+      "authors": [
+        "Jingyu Hu",
+        "Haoxuan Cao",
+        "Zeyu Zhang",
+        "Mingju Gao",
+        "Hao Tang"
+      ],
       "kind": "system",
       "gist": "Code2RSI wraps Real-to-Sim code world models in task-specific harnesses with two loops: an inner loop repairs each world program from execution feedback, and an outer loop distills failures into reusable construction skills and checks without changing model weights.",
       "builder": {
@@ -8223,6 +8535,10 @@
       "generatedAt": "2026-12-08T20:50:00Z",
       "topic": "Vision",
       "paperTitle": "Drawing What Multimodal Models See Reveals What They Miss",
+      "authors": [
+        "Xinyan Gao",
+        "Chengzhi Mao"
+      ],
       "kind": "empirical",
       "gist": "Visual Self-Interpretation fine-tunes a copy of a unified multimodal model to render its own hidden visual tokens into images, exposing 2.2–4.1× more visual blind spots than prompting on original images alone and producing the Multimodal Blind Spots (MMBS) benchmark.",
       "builder": {
@@ -8451,6 +8767,17 @@
       "generatedAt": "2026-12-08T20:50:00Z",
       "topic": "AI Research",
       "paperTitle": "Is AI Interpretability Out of Control? Mapping and Auditing Methodological Risks",
+      "authors": [
+        "Darpan Aswal",
+        "Maxime Méloux",
+        "Flora Helmers",
+        "Yongxin Zhou",
+        "Xinhao Zhang",
+        "Giada Dirupo",
+        "François Portet",
+        "Chuyuan Li",
+        "Maxime Peyrard"
+      ],
       "kind": "empirical",
       "gist": "ControlFreak pairs an expert-curated statistical-causal taxonomy of interpretability claims, methods, risks, and controls with an LLM auditing pipeline, flagging potential high-priority missing controls in 59% of 1,993 recent ML and NLP interpretability papers.",
       "builder": {
@@ -8655,6 +8982,15 @@
       "generatedAt": "2026-12-08T20:50:00Z",
       "topic": "Video & 3D",
       "paperTitle": "How Should We Rerank Multi-Constraint Video Search? Whole-Query Judgments, Frames, and Their Cost",
+      "authors": [
+        "Isaac Chung",
+        "Bolin Pan",
+        "Chen Liang",
+        "Nawal Singh",
+        "Anas Khan",
+        "Daniel Del Castillo Llano",
+        "Eran Nussinovitch"
+      ],
       "kind": "empirical",
       "gist": "Testing 722 multi-constraint video queries over 8,603 videos shows splitting queries hurts both retrieval and description reranking, whereas whole-query judging beats per-constraint grading by ~0.10 nDCG@10 and frame reranking adds ~0.08 nDCG@10 at nearly 9× token cost.",
       "builder": {
@@ -8860,6 +9196,10 @@
       "generatedAt": "2026-12-08T20:50:00Z",
       "topic": "Systems",
       "paperTitle": "Fault Limits of Key-Bound Masked Publication for ML-DSA-44: Cross-ISA Counterexamples, Key Recovery, and a Hardened Release Decision",
+      "authors": [
+        "Georgios Feretzakis",
+        "Alexandros Papaspyridis"
+      ],
       "kind": "system",
       "gist": "Auditing ML-DSA-44 (Module-Lattice Digital Signature Algorithm) wrappers on RV32IMC and Cortex-M3 binaries exposes key-recovery skips in key-bound masking and eliminates all 164 release-branch leaks via dual-masked staged release at 0.04–0.07 pp extra cost.",
       "builder": {
@@ -9037,6 +9377,15 @@
       "generatedAt": "2026-12-08T20:50:00Z",
       "topic": "LLMs",
       "paperTitle": "PaperAvocado: Text-to-SVG Generation for Academic Illustrations",
+      "authors": [
+        "MarkX Qian",
+        "Biao Wu",
+        "Yiran Wang",
+        "Junfeng Yan",
+        "Jin Jiang",
+        "Meng Fang",
+        "Wenhao Wang"
+      ],
       "kind": "empirical",
       "gist": "PaperAvocado generates editable academic SVG diagrams in a single pass by combining a Port-Contracted Container-Tree compiled deterministically with Centered Visual True-False Margin (TFM) GRPO, reaching 54.56 Overall on Text2SVG-Bench and 65.8 on PaperBananaBench.",
       "builder": {
@@ -9261,6 +9610,20 @@
       "generatedAt": "2026-12-08T17:25:00Z",
       "topic": "Robotics",
       "paperTitle": "Levels of Embodied Intelligence: A Vision and Roadmap toward Self-Evolving Robots",
+      "authors": [
+        "Shiyu Huang",
+        "Junjie He",
+        "Lianrui Fan",
+        "Qize Yu",
+        "Zetian Song",
+        "Wenxuan Song",
+        "Ieng Hou U",
+        "Peiyan Li",
+        "Yifan Xie",
+        "Jinkun Liu",
+        "Wen-Tse Chen",
+        "Ji Xie"
+      ],
       "kind": "vision",
       "gist": "Levels of Embodied Intelligence (LoEI) defines a six-level taxonomy (L0–L5) and matched-control test for post-deployment robot learning; auditing 24 public systems finds none meet full L3 criteria yet.",
       "builder": {
@@ -9390,6 +9753,17 @@
       "generatedAt": "2026-12-08T17:25:00Z",
       "topic": "Video & 3D",
       "paperTitle": "Seoul Drive Model: Turning Real-World Streets into Programmable Driving Worlds",
+      "authors": [
+        "Hyunwook Choi",
+        "Jungho Lee",
+        "Hyunsung Kim",
+        "Dahyun Chung",
+        "Geon Yeong Park",
+        "Seungryong Kim",
+        "Jin-Hwa Kim",
+        "Dongyoon Han",
+        "Sangdoo Yun"
+      ],
       "kind": "system",
       "gist": "Seoul Drive Model (SDM) couples a real-city traffic simulator driven by server and client LLM agents with a street-grounded video generator and Consensus Cache to simulate what-if driving worlds.",
       "builder": {
@@ -9605,6 +9979,11 @@
       "generatedAt": "2026-12-08T17:25:00Z",
       "topic": "Systems",
       "paperTitle": "LoopMax: Aggressive Speculative Decoding for Looped Transformers",
+      "authors": [
+        "Haiquan Lu",
+        "Zigeng Chen",
+        "Xinchao Wang"
+      ],
       "kind": "system",
       "gist": "LoopMax speeds up looped Transformers by drafting 15-token blocks in one shallow pass of the frozen backbone with final-loop KV cache and pre-verifying shallowly to verify multiple blocks at once.",
       "builder": {
@@ -9836,6 +10215,18 @@
       "generatedAt": "2026-12-08T17:25:00Z",
       "topic": "Vision",
       "paperTitle": "ManyUp: Multi-View Any Feature Upsampling",
+      "authors": [
+        "Hyeonseo Yu",
+        "Hyunah Ko",
+        "Mungyeom Kim",
+        "Jaewoo Jung",
+        "Honggyu An",
+        "Minseop Kwak",
+        "Jisang Han",
+        "Yeji Choi",
+        "Minkyeong Jeon",
+        "Seungryong Kim"
+      ],
       "kind": "empirical",
       "gist": "ManyUp is a 0.88M-parameter feature-agnostic upsampler that uses off-the-shelf 3D pointmaps so each high-res pixel attends to its K nearest 3D patches across views, lifting any frozen VFM to crisp 3D.",
       "builder": {
@@ -10068,6 +10459,15 @@
       "generatedAt": "2026-12-08T17:25:00Z",
       "topic": "Video & 3D",
       "paperTitle": "UniGaussianGPT: Unified Autoregressive Understanding and Generation of Composable 3D Gaussian Scenes",
+      "authors": [
+        "Yuchen Xie",
+        "Weijie Wang",
+        "Zihui Gao",
+        "Qihang Cao",
+        "Jinghao Guo",
+        "Donny Y. Chen",
+        "Jiawang Bian"
+      ],
       "kind": "empirical",
       "gist": "UniGaussianGPT couples per-cell semantic prediction directly into an autoregressive 3D Gaussian scene transformer while adding 3D attribute supervision so generated rooms are labeled and non-hollow.",
       "builder": {
@@ -10293,6 +10693,20 @@
       "generatedAt": "2026-12-08T17:25:00Z",
       "topic": "Robotics",
       "paperTitle": "ReEmbody: Cross-Embodiment Robot Learning via Zero-Shot Data Transfer",
+      "authors": [
+        "Yichen Liu",
+        "Guodong Lv",
+        "Yintianrun Zhang",
+        "Quanwei Zhang",
+        "Shilong Li",
+        "Hongyu Zhang",
+        "Kewei Zhang",
+        "Zhengzhe Chen",
+        "Jiaming Liu",
+        "Leixing Wang",
+        "Feixiang Ruan",
+        "Daquan Zhou"
+      ],
       "kind": "empirical",
       "gist": "ReEmbody converts demonstrations from one robot into synchronized, real-ready training data for a different robot using relation contracts, physics-checked LLM controllers, and target workspace rendering.",
       "builder": {
@@ -10467,6 +10881,16 @@
       "generatedAt": "2026-12-08T17:25:00Z",
       "topic": "AI Research",
       "paperTitle": "Unified Continuous Diffusion for Multimodal Modeling",
+      "authors": [
+        "Jiho Park",
+        "Sanghyun Lee",
+        "Junwan Kim",
+        "Seonghu Jeon",
+        "Seungyeon Back",
+        "Jungbin Cho",
+        "Deva Ramanan",
+        "Seungryong Kim"
+      ],
       "kind": "empirical",
       "gist": "Unified Continuous Diffusion trains a single 1.3B dense transformer to generate both images and text via continuous flow matching, easing modality gradient conflict and boosting visual generation and vision-centric VQA.",
       "builder": {
@@ -10698,6 +11122,20 @@
       "generatedAt": "2026-12-08T17:25:00Z",
       "topic": "Robotics",
       "paperTitle": "GigaEvo-Robotics: From Failed Rollouts to Reusable Skills for Long-Horizon Tasks in Simulation and on Real Robots",
+      "authors": [
+        "Egor Cherepanov",
+        "Nikita Kachaev",
+        "Aleksandr Ermakov",
+        "Aleksei Staroverov",
+        "Anatoly Onishchenko",
+        "Damir Shodiev",
+        "Artem Pshenitsyn",
+        "Andrei Spiridonov",
+        "Konstantin Soshin",
+        "Alexander Krapukhin",
+        "Viktoriia Zinkovich",
+        "Victoria Smirnova"
+      ],
       "kind": "system",
       "gist": "GigaEvo-Robotics uses coding agents, paired quality-diversity evolution, and a cross-task skill library to turn failed robot rollouts into frozen Python controllers for simulation and physical robots.",
       "builder": {
@@ -10925,6 +11363,20 @@
       "generatedAt": "2026-12-08T17:25:00Z",
       "topic": "Agents",
       "paperTitle": "VerticalExploit: Will Agents Exploit to Finish the Job?",
+      "authors": [
+        "Haolin Chen",
+        "Frank Wang",
+        "Leon Qi",
+        "Steve Brown",
+        "Deon Metelski",
+        "Tao Xia",
+        "Joonyul Lee",
+        "Yudi Sutanto",
+        "Bill Achenbach",
+        "Joey Kennedy",
+        "Qixuan Wang",
+        "Caiming Xiong"
+      ],
       "kind": "benchmark",
       "gist": "VerticalExploit (VertEx) tests whether frontier agents exploit software vulnerabilities to complete 157 benign enterprise tasks across 35 live open-source apps, judged deterministically by a formal TLA+ verifier.",
       "builder": {
@@ -11149,6 +11601,13 @@
       "generatedAt": "2026-12-08T17:25:00Z",
       "topic": "Video & 3D",
       "paperTitle": "Decide Motion Before Pixels: Planning Object Motion for Image-to-Video Generation",
+      "authors": [
+        "Ruoliu Yang",
+        "Baiang Li",
+        "Xin Lin",
+        "Wei Xiong",
+        "Felix Heide"
+      ],
       "kind": "empirical",
       "gist": "MoPlan predicts a camera-independent 4-second object motion plan before denoising video pixels, cutting Wan2.2-I2V-A14B's median half-fall time from 1.60 s to 0.28 s and raising Physics-IQ Verified from 31.84 to 41.42.",
       "builder": {
@@ -11369,6 +11828,12 @@
       "generatedAt": "2026-12-08T17:25:00Z",
       "topic": "Agents",
       "paperTitle": "DejaVuBench: Do Agents Learn from Experience over Ultra-Long Horizons?",
+      "authors": [
+        "Dongyang Fan",
+        "Alex Gronskiy",
+        "JP Vasseur",
+        "Besmira Nushi"
+      ],
       "kind": "benchmark",
       "gist": "DejaVuBench tests whether 9 frontier and open-weight models learn from online memory across 6 ultra-long-horizon suites spanning 6–35M tokens per run, finding high seed variance and inconsistent gains.",
       "builder": {
@@ -11570,6 +12035,20 @@
       "generatedAt": "2026-12-08T17:25:00Z",
       "topic": "Agents",
       "paperTitle": "Nanolize Code with Agents",
+      "authors": [
+        "Yukang Chen",
+        "Weian Mao",
+        "Yi Ge",
+        "Tianhe Ren",
+        "Wei Huang",
+        "Bohan Zhang",
+        "Shuai Yang",
+        "Zhengqin Li",
+        "Shaoteng Liu",
+        "Zeming Li",
+        "Haotong Lin",
+        "Xihui Liu"
+      ],
       "kind": "system",
       "gist": "nanolize uses firewalled coding agents to rewrite bloated repositories from scratch into compact, behavior-preserving implementations, cutting code tokens by 45.3%–58.8% across 23 open-source repos.",
       "builder": {
@@ -11775,6 +12254,14 @@
       "generatedAt": "2026-12-08T17:25:00Z",
       "topic": "Vision",
       "paperTitle": "Punctum: Selective Token Extraction and Evidence Adaptation for AI-Generated Video Detection",
+      "authors": [
+        "Haojin He",
+        "Hao Tan",
+        "Zichang Tan",
+        "Ajian Liu",
+        "Sergio Escalera",
+        "Jun Wan"
+      ],
       "kind": "empirical",
       "gist": "Punctum detects AI-generated videos by keeping just 1.4% of spatiotemporal tokens with high cross-frame matching residuals, fusing them via global-context adapters, and scoring deviations from real video references.",
       "builder": {
@@ -11986,6 +12473,19 @@
       "generatedAt": "2026-12-08T17:25:00Z",
       "topic": "Agents",
       "paperTitle": "ParaOmniAgent: Towards Native Omnimodal Agent with Active Tool Use and Parallel Collaboration",
+      "authors": [
+        "Keda Tao",
+        "Yuxuan Wang",
+        "Zhenghao Xing",
+        "Minghao Han",
+        "Wenjie Du",
+        "Qize Yang",
+        "Yunfei Chu",
+        "Yangze Li",
+        "Pheng-Ann Heng",
+        "Jin Xu",
+        "Huan Wang"
+      ],
       "kind": "empirical",
       "gist": "ParaOmniAgent pairs active audio-visual media tools with parallel sub-agent delegation inside one shared omnimodal backbone trained via Joint Main–Sub Group Sequence Policy Optimization (JMS-GSPO).",
       "builder": {
@@ -12202,6 +12702,20 @@
       "generatedAt": "2026-12-08T17:25:00Z",
       "topic": "LLMs",
       "paperTitle": "Strong Starts, Simple Recipes: Unified Multi-Teacher On-Policy Distillation from Multimodal Specialists",
+      "authors": [
+        "Wenzheng Chang",
+        "Taiqiang Wu",
+        "Yuqi Xu",
+        "Yongfu Zhu",
+        "Zelin Peng",
+        "Ji Zhao",
+        "Shuai Dong",
+        "Wenpu Liu",
+        "Caoyuan Ma",
+        "Xuehui Wang",
+        "Ziyue Wang",
+        "Weichu Xie"
+      ],
       "kind": "empirical",
       "gist": "Uni-MOPD initializes a multimodal student with a training-free uniform weight merge of 5 domain specialists and refines it in 50 full-vocabulary reverse-KL distillation updates, beating Open-MOPD while training 3.3× faster.",
       "builder": {
@@ -12409,6 +12923,20 @@
       "generatedAt": "2026-12-08T17:25:00Z",
       "topic": "Robotics",
       "paperTitle": "Self-Improving Embodied Agents: Making the Leap from Virtual to Real Worlds",
+      "authors": [
+        "Chang Dong",
+        "Jiatong Xia",
+        "Wenxuan Song",
+        "Lishan Yang",
+        "Jiajun Liu",
+        "King Hang Wong",
+        "Fuhao Li",
+        "Yikai Qin",
+        "Wenze Wang",
+        "Mingjian Liang",
+        "Junlin Hao",
+        "Yue Chen"
+      ],
       "kind": "survey",
       "gist": "Embodied Virtual-to-Real Agents (EVA) is a conceptual framework and survey mapping how virtual AI agents can transition into physical robots via recursive self-improvement (RSI) across progressively realistic environments.",
       "builder": {
@@ -12567,6 +13095,16 @@
       "generatedAt": "2026-12-08T17:25:00Z",
       "topic": "Vision",
       "paperTitle": "WorldGround3D: Any-Prompt Monocular 3D Grounding in the Wild",
+      "authors": [
+        "Shihao Wang",
+        "Zhiyuan Qi",
+        "Xinyu Wei",
+        "Yanjun Guo",
+        "Pengfei Wang",
+        "Xuyang Liu",
+        "Zhiding Yu",
+        "Lei Zhang"
+      ],
       "kind": "empirical",
       "gist": "WorldGround3D trains a VLM-anchored monocular 3D grounding model on 1M+ verified queries so one forward pass predicts metric 3D boxes from categories, points, 2D boxes, or free-form reasoning prompts.",
       "builder": {
@@ -12798,6 +13336,17 @@
       "generatedAt": "2026-12-08T17:25:00Z",
       "topic": "LLMs",
       "paperTitle": "Knowledge Circuits for Knowledge Manipulation in Large Language Models",
+      "authors": [
+        "Yunzhi Yao",
+        "Ningyu Zhang",
+        "Buqiang Xu",
+        "Hao Deng",
+        "Xu Wang",
+        "Shumin Deng",
+        "Mengru Wang",
+        "Xiang Wang",
+        "Huajun Chen"
+      ],
       "kind": "empirical",
       "gist": "CaKE+ applies circuit-level mechanistic analysis to continual LLM knowledge editing, combining circuit-aware training data, batch-level critical component selection, and KL-constrained LoRA updates so edited facts propagate through multi-hop reasoning.",
       "builder": {
@@ -13026,6 +13575,12 @@
       "generatedAt": "2026-12-08T17:25:00Z",
       "topic": "LLMs",
       "paperTitle": "Three Types of Cost-Aware LLM Routing",
+      "authors": [
+        "Guannan Lai",
+        "Gelin Bian",
+        "Jun-Peng Jiang",
+        "Han-Jia Ye"
+      ],
       "kind": "benchmark",
       "gist": "Separates cost-aware LLM routing into Marginal-Cost (MCR), Individual-Cost (ICR), and Aggregate-Cost Routing (ACR), revealing across eight learned routers that similar quality-cost frontiers can hide sharp failures under specific budget objectives.",
       "builder": {
@@ -13254,6 +13809,14 @@
       "generatedAt": "2026-12-08T17:25:00Z",
       "topic": "Video & 3D",
       "paperTitle": "LynnReal-Omni 2.0: Scaling Agentic Multimodal Video Models with a Director LLM for 1080p Film Production and World Interaction",
+      "authors": [
+        "Xiaofeng Mao",
+        "Peijia Lin",
+        "Shaohao Rui",
+        "Yibo Zhang",
+        "Ruiyu Yan",
+        "Weijie Ma"
+      ],
       "kind": "system",
       "gist": "LynnReal-Omni 2.0 pairs a 27B Director LLM (Omni-Director) with a unified 32B multimodal audiovisual diffusion transformer, one-step 1080p Omni-Refiner, and 0.479 s distilled Omni-Flash for multi-shot film production and interactive 3D worlds.",
       "builder": {
@@ -13486,6 +14049,20 @@
       "generatedAt": "2026-12-07T18:30:00Z",
       "topic": "Agents",
       "paperTitle": "ORGWorld: Benchmarking AI Agents as Collaborative Coworkers in Realistic Company Environments",
+      "authors": [
+        "Yingpeng Ma",
+        "Yifei Leng",
+        "Yixin Huang",
+        "Yurun Chen",
+        "Chiyu Song",
+        "Shudong Liu",
+        "Jianing Zhao",
+        "Pu Shi",
+        "Xinyi Yang",
+        "Yafu Li",
+        "Jianhao Yan",
+        "Yun Luo"
+      ],
       "kind": "benchmark",
       "gist": "ORGWorld benchmarks 18 frontier AI agents across 56 simulated nine-hour workdays with 9 business systems, a 29-doc handbook, and 15 scripted coworkers.",
       "builder": {
@@ -13676,6 +14253,20 @@
       "generatedAt": "2026-12-07T18:30:00Z",
       "topic": "Systems",
       "paperTitle": "MiniMax Sparse Attention 2: Hardware-Efficient Long-Context Modeling at Frontier Scale",
+      "authors": [
+        "Xunhao Lai",
+        "Vito Zhang",
+        "Yufeng Yang",
+        "Weiqi Xu",
+        "Xiaoyu He",
+        "Xiaolong Li",
+        "Yanxi Wu",
+        "Haichao Zhu",
+        "Qingliang Zhang",
+        "Da Chen",
+        "Zihang Ma",
+        "Xingyi Han"
+      ],
       "kind": "system",
       "gist": "MiniMax Sparse Attention 2 (MSA2) co-designs wide shared-KV attention, exponential-free block scoring, and 2-layer lookahead, deployed across every layer of MiniMax-M4.",
       "builder": {
@@ -13865,6 +14456,18 @@
       "generatedAt": "2026-12-07T18:30:00Z",
       "topic": "Video & 3D",
       "paperTitle": "CodeV: Taming Video Generation via Agentic Coding",
+      "authors": [
+        "Longbin Ji",
+        "Wenxue Li",
+        "Kaifei Wang",
+        "Yujia Zhang",
+        "Jiaqi Xu",
+        "Songlian Li",
+        "Xiaodi Li",
+        "Le Wang",
+        "Quande Liu",
+        "Xi Chen"
+      ],
       "kind": "empirical",
       "gist": "CodeV uses coding agents to build verified 3D spatiotemporal proxy videos first, then renders photorealistic frames with a generalized video diffusion model.",
       "builder": {
@@ -14037,6 +14640,20 @@
       "generatedAt": "2026-12-07T18:30:00Z",
       "topic": "Video & 3D",
       "paperTitle": "Toward Social World Models: Emergent Stories and Playable Cinematic Worlds",
+      "authors": [
+        "Zoooo Team",
+        "Zeyu Zhang",
+        "Xianghao Kong",
+        "Songlin Yang",
+        "Longji Huang",
+        "Mingchen Li",
+        "Xuyi Yang",
+        "Hohin Kwan",
+        "Shiqin Hou",
+        "Yudi Xie",
+        "Siyu Huang",
+        "Xuhuan Shen"
+      ],
       "kind": "vision",
       "gist": "Zoooo-WM is a system and vision report combining persistent multi-agent social simulation, story discovery, executable scene control, and cinematic video rendering.",
       "builder": {
@@ -14147,6 +14764,11 @@
       "generatedAt": "2026-12-07T18:30:00Z",
       "topic": "Video & 3D",
       "paperTitle": "PokéWorld: Training Video World Models for an Hours-Long Role-Playing Game",
+      "authors": [
+        "Minhyuk Hwang",
+        "Joonghyuk Shin",
+        "Jaesik Park"
+      ],
       "kind": "empirical",
       "gist": "PokéWorld trains a recurrent video world model on Pokémon Emerald using stateful and paired-rollout stages, lifting history-dependent event accuracy from 0.9% to 85.9%.",
       "builder": {
@@ -14344,6 +14966,15 @@
       "generatedAt": "2026-12-07T18:30:00Z",
       "topic": "Video & 3D",
       "paperTitle": "EasySwitch: Flexible Reference Switching for Long-Horizon Consistent Streaming Avatars",
+      "authors": [
+        "Guangyuan Li",
+        "Shuolin Xu",
+        "Xiaoda Yang",
+        "Lei Zhao",
+        "Wei Xing",
+        "Xiaobin Hu",
+        "Shuicheng Yan"
+      ],
       "kind": "empirical",
       "gist": "EasySwitch decouples ID-indexed persistent reference memory from gated content-adaptive modulation so streaming avatars switch and revisit props at 5.56 FPS.",
       "builder": {
@@ -14524,6 +15155,20 @@
       "generatedAt": "2026-12-07T18:30:00Z",
       "topic": "Robotics",
       "paperTitle": "What Transfers to Action: Linking VLM Capabilities to VLA Performance",
+      "authors": [
+        "Pengyu Yan",
+        "Yichen Zhu",
+        "Kaixuan Wang",
+        "Zecong Tang",
+        "Shaojia Xing",
+        "Yechi Liu",
+        "Haoran Li",
+        "Lingyi Meng",
+        "Songkai Cheng",
+        "Tianjian Gao",
+        "Bolin Zhang",
+        "Ping Luo"
+      ],
       "kind": "benchmark",
       "gist": "VLM-VLA benchmarks 12 vision-language models on manipulation skills and tests 5 adapted robot policies, finding positive correlation (r = 0.845) and causal backbone feature transfer.",
       "builder": {
@@ -14715,6 +15360,19 @@
       "generatedAt": "2026-12-07T18:30:00Z",
       "topic": "Agents",
       "paperTitle": "VideoPkg: Bringing Code-as-Action to Small Video Agents",
+      "authors": [
+        "Chengqi Duan",
+        "Zhekai Chen",
+        "Donglei Yu",
+        "Auden",
+        "Yueman Feng",
+        "Zirun Guo",
+        "Weiyang Jin",
+        "Ruichuan An",
+        "Binxiao Xu",
+        "Steve Yves",
+        "Xihui Liu"
+      ],
       "kind": "empirical",
       "gist": "VideoPkg wraps video retrieval, cropping, and transcription into an importable Python package inside a stateful harness (CAVH), lifting a 2B video agent across all four benchmarks.",
       "builder": {
@@ -14887,6 +15545,18 @@
       "generatedAt": "2026-12-07T18:30:00Z",
       "topic": "Robotics",
       "paperTitle": "Robots Should Not Start Over",
+      "authors": [
+        "Zeyu Lou",
+        "Yanhong Zeng",
+        "Shaohan Yu",
+        "Yong Wang",
+        "Ken Li",
+        "Jiazhe Wei",
+        "Wende Tan",
+        "Yujun Shen",
+        "Yukang Cao",
+        "Chenyang Si"
+      ],
       "kind": "empirical",
       "gist": "SnowBall turns past robot successes and failures into a conditional experience library around a frozen VLM, reaching 56.50% average success on RoboDojo.",
       "builder": {
@@ -15078,6 +15748,16 @@
       "generatedAt": "2026-12-07T18:30:00Z",
       "topic": "Vision",
       "paperTitle": "The True Teacher Is Data: Matching Diffusion Rollouts to Data Distributions",
+      "authors": [
+        "Zeyu Jiang",
+        "Lai Man Po",
+        "Yuying Hao",
+        "Xinlong Sun",
+        "Xuyuan Xu",
+        "Guoping Gong",
+        "Yexin Wang",
+        "Xi Chen"
+      ],
       "kind": "empirical",
       "gist": "Data-aligned Rollout Distribution Matching (DaRo) post-trains 8-step diffusion models using only target images — beating teacher distillation and SFT on Qwen-Image, Z-Image, and HunyuanImage-3.0.",
       "builder": {
@@ -15273,6 +15953,20 @@
       "generatedAt": "2026-12-07T18:30:00Z",
       "topic": "Agents",
       "paperTitle": "MobileWorld-Safety: Benchmarking Safe and Compliant Mobile-Use Agents",
+      "authors": [
+        "Gongjie Zhang",
+        "Lanting Zeng",
+        "Hang-Yu Fan",
+        "Zuping Xi",
+        "Xinyi Wu",
+        "Siquan Li",
+        "Yihe Huang",
+        "Quyu Kong",
+        "Panrong Tong",
+        "Hui Xue",
+        "Jianan Zhang",
+        "Steven Hoi"
+      ],
       "kind": "benchmark",
       "gist": "MobileWorld-Safety evaluates mobile GUI agents across 180 interactive tasks and 10 safety challenges on task completion, safety, and autonomy together — where top model Gemini-4-Argon scores 69.1%.",
       "builder": {
@@ -15453,6 +16147,12 @@
       "generatedAt": "2026-12-07T18:30:00Z",
       "topic": "Robotics",
       "paperTitle": "GC-Motion: Streaming Text-to-Motion with Granularity-Aware Conditioning and Contact-Guided Decoding",
+      "authors": [
+        "Leo Fung",
+        "Jamie",
+        "Jack Yu",
+        "Zhao Wang"
+      ],
       "kind": "empirical",
       "gist": "GC-Motion streams humanoid motion from live prompts by routing mixed-granularity captions and correcting root motion from foot contacts, leading four streaming baselines and running live onboard a humanoid.",
       "builder": {
@@ -15635,6 +16335,20 @@
       "generatedAt": "2026-12-07T18:30:00Z",
       "topic": "Robotics",
       "paperTitle": "GigaWorld-Policy-0.6: Learning Dexterous Manipulation from Human Videos",
+      "authors": [
+        "Angyuan Ma",
+        "Boyuan Wang",
+        "Bingyao Yu",
+        "Chaojun Ni",
+        "Fengnian Zhang",
+        "Guan Huang",
+        "Guo Li",
+        "Guosheng Zhao",
+        "Hao Huang",
+        "Haoyun Li",
+        "Jiwen Lu",
+        "Jiangnan Shao"
+      ],
       "kind": "empirical",
       "gist": "GigaWorld-Policy-0.6 aligns 7,830.8 h of egocentric human hand videos with robot logs in one shared 94-dim action space, ranking first on Bench2Dex (51.37% SR) and HandsOn (30.6% SR).",
       "builder": {
@@ -15826,6 +16540,13 @@
       "generatedAt": "2026-12-07T18:30:00Z",
       "topic": "Vision",
       "paperTitle": "CoRe: Jointly Learning Contextual Representations for Understanding and Generation",
+      "authors": [
+        "Hangke Sui",
+        "Chang Li",
+        "Yuyan Li",
+        "Mohammad Haris Baig",
+        "Daniel Ulbricht"
+      ],
       "kind": "empirical",
       "gist": "Apple's CoRe trains one 383M-parameter continuous-flow representation per modality from scratch on CC12M — matching contrastive global understanding while reaching COCO-30K FID 10.10 with zero pretrained LLM or VAE.",
       "builder": {
@@ -16027,6 +16748,15 @@
       "generatedAt": "2026-12-07T18:30:00Z",
       "topic": "Video & 3D",
       "paperTitle": "Denoising Predictive Coding: End-to-End Generative World Models",
+      "authors": [
+        "Dongwon Kim",
+        "Yeho Gwon",
+        "Gawon Seo",
+        "Ying Wang",
+        "Gaoyue Zhou",
+        "Jeany Son",
+        "Suha Kwak"
+      ],
       "kind": "empirical",
       "gist": "Denoising Predictive Coding (DPC) turns a latent video denoiser into an end-to-end Joint-Embedding Predictive Architecture (JEPA), beating frozen encoders on driving/navigation and powering a compact robot World-Action Model.",
       "builder": {
@@ -16220,6 +16950,15 @@
       "generatedAt": "2026-12-07T18:30:00Z",
       "topic": "Agents",
       "paperTitle": "Copanion: Towards a Trustworthy Autonomous Research Agent",
+      "authors": [
+        "Xiaohe Bo",
+        "Ruifeng Hu",
+        "Jianxun Lian",
+        "Haotian Li",
+        "Ji Zhu",
+        "Hao Liao",
+        "Xu Chen"
+      ],
       "kind": "empirical",
       "gist": "Copanion pairs Pareto-and-insight method evolution with structured evidence contracts and interactive human steering, lifting Scientist-Bench review scores 7.0% and GPQA post-training reasoning +25% over Codex.",
       "builder": {
@@ -16400,6 +17139,20 @@
       "generatedAt": "2026-12-07T18:30:00Z",
       "topic": "Video & 3D",
       "paperTitle": "3AGameFactory-VFX: Recovering Executable Effect Trees from Text and Video",
+      "authors": [
+        "Dongge Yu",
+        "Yuran Wang",
+        "Bohan Zeng",
+        "Kaixin Zhu",
+        "Sheng Zhang",
+        "Yifan Yang",
+        "Zhou Liu",
+        "Daili Hua",
+        "Yifan Dai",
+        "Bozhou Li",
+        "Zihao Wu",
+        "Chengzhuo Tong"
+      ],
       "kind": "empirical",
       "gist": "3AGameFactory-VFX recovers closed-vocabulary effect trees that compile natively in Unreal Engine, Unity, and Godot — letting frontier agents match native coding agents in ~1/4 the time while giving open LLMs a 100% compiling target.",
       "builder": {
@@ -16583,6 +17336,13 @@
       "generatedAt": "2026-12-07T18:30:00Z",
       "topic": "Robotics",
       "paperTitle": "InterMo: Streaming Interactive Co-Speech Motion Generation via Speech-Motion Interleaving",
+      "authors": [
+        "Jack Yu",
+        "Jiangtao Hu",
+        "Jamie",
+        "Leo Fung",
+        "Zhao Wang"
+      ],
       "kind": "empirical",
       "gist": "InterMo interleaves both speakers' speech and motion history into one causal sequence, scoring 89.4/100 across a 1,614-hour corpus at 14.6 ms per step and running zero-shot on two humanoids.",
       "builder": {
@@ -16763,6 +17523,12 @@
       "generatedAt": "2026-12-07T18:30:00Z",
       "topic": "Robotics",
       "paperTitle": "ExecHMR: Transition-Aware Recovery of Robot-Executable Human Motion with Bidirectional Alignment",
+      "authors": [
+        "Jamie",
+        "Leo Fung",
+        "Jack Yu",
+        "Zhao Wang"
+      ],
       "kind": "empirical",
       "gist": "ExecHMR jointly learns monocular human motion recovery and robot controller transitions in one stage, lifting humanoid execution success to 86.0% across 3DPW, EMDB, and RICH (and 85.1% on fast motions).",
       "builder": {
@@ -16943,6 +17709,19 @@
       "generatedAt": "2026-12-07T18:30:00Z",
       "topic": "Agents",
       "paperTitle": "WebRelay: Plan-First Synthesis of Verifiable Long-Horizon Tasks for Browser Agents",
+      "authors": [
+        "Chenting Xu",
+        "Chuang Peng",
+        "Zilin Guo",
+        "Qiang Lin",
+        "Yichen Liu",
+        "Tiankuo Yao",
+        "Mingqian Li",
+        "Zheng Ma",
+        "Zehuan Wu",
+        "Lewei Lu",
+        "Dan Xu"
+      ],
       "kind": "empirical",
       "gist": "WebRelay plans verifiable multi-site browser workflows before phrasing prompts, exposing an 18–33 pt mirage in answer-only grading and lifting Qwen3.5-27B from 14.7% to 57.3% strict live-web success.",
       "builder": {
