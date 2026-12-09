@@ -14,7 +14,7 @@ import type {
   TrendingPaper,
 } from '../types/paper';
 import { isVideoMediaUrl } from './trendingApi';
-import { stripLatex } from './paperSummary';
+import { stripLatex, stripLeadingConnective } from './paperSummary';
 
 export const ALLOWED_DECK_TOPICS = [
   'Agents',
@@ -768,6 +768,27 @@ export function trimAtWordBoundary(text: string, maxLen: number): string {
   return trimmed ? `${trimmed}…` : `${slice.trim()}…`;
 }
 
+/**
+ * Like trimAtWordBoundary, but ends on a whole sentence when one fits in most of
+ * the budget, so fallback bullets read as complete thoughts instead of "…".
+ */
+export function trimToSentence(text: string, maxLen: number): string {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxLen) return clean;
+  const window = clean.slice(0, maxLen);
+  const ends = [...window.matchAll(/[.!?](?=\s|$)/g)].map((m) => (m.index ?? 0) + 1);
+  const lastEnd = ends.length > 0 ? ends[ends.length - 1] : 0;
+  if (lastEnd >= Math.floor(maxLen * 0.35)) return window.slice(0, lastEnd).trim();
+  return trimAtWordBoundary(clean, maxLen);
+}
+
+/** Heading for an auto-built bullets slide: never just the paper's name again. */
+function fallbackBulletsHeading(shortTitle: string): string {
+  return shortTitle && shortTitle !== 'Untitled' && shortTitle.length <= 36
+    ? `What ${shortTitle} does`
+    : 'What the paper does';
+}
+
 export function getShortPaperName(title: string): string {
   const clean = stripLatex(title).replace(/\s+/g, ' ').trim();
   if (!clean) return 'Untitled';
@@ -939,7 +960,9 @@ export function extractPaperBriefing(item: TrendingPaper): PaperBriefing {
         }
       : undefined;
   const metric = coverSlide?.metric ?? (isTech ? hnMetric ?? fallbackMetric : fallbackMetric);
-  const gist = deck.gist.trim() || item.aiSummary?.trim() || item.title;
+  const rawGist = deck.gist.trim() || item.aiSummary?.trim() || item.title;
+  // Auto-built decks lead with a summary sentence that may open with "However, …".
+  const gist = isCurated ? rawGist : stripLeadingConnective(rawGist);
 
   let rawBullets: Array<{ lead: string; text: string }> = [];
   if (bulletsSlide && bulletsSlide.bullets.length > 0) {
@@ -962,10 +985,9 @@ export function extractPaperBriefing(item: TrendingPaper): PaperBriefing {
     ? rawBullets.map((b) => ({ lead: b.lead.trim(), text: b.text.trim() }))
     : rawBullets.map((b) => ({
         lead: b.lead.trim(),
-        text: trimAtWordBoundary(
-          isTech ? b.text.trim() : stripFallbackBulletBoilerplate(b.text),
-          isTech ? 220 : 165,
-        ),
+        text: isTech
+          ? trimAtWordBoundary(b.text.trim(), 220)
+          : trimToSentence(stripLeadingConnective(stripFallbackBulletBoilerplate(b.text)), 220),
       }));
 
   const glanceBullets = normalizedBullets.slice(0, 3);
@@ -1545,7 +1567,7 @@ export function buildCarouselSlides(briefing: PaperBriefing): CarouselSlide[] {
     slides.push({
       kind: 'bullets',
       tag: 'Overview',
-      heading: briefing.isTech ? 'What you need to know' : briefing.shortTitle,
+      heading: briefing.isTech ? 'What you need to know' : fallbackBulletsHeading(briefing.shortTitle),
       bullets: [{ lead: 'Core idea', text: briefing.gist }],
       startIndex: 0,
     });
@@ -1554,7 +1576,7 @@ export function buildCarouselSlides(briefing: PaperBriefing): CarouselSlide[] {
       rawBullets?.tag?.trim() || (briefing.isTech ? 'Key Insights' : 'How It Works');
     const rawHeading =
       rawBullets?.heading?.trim() ||
-      (briefing.isTech ? 'What you need to know' : briefing.shortTitle);
+      (briefing.isTech ? 'What you need to know' : fallbackBulletsHeading(briefing.shortTitle));
     const dedupTag =
       rawTag.toLowerCase() === rawHeading.toLowerCase() ? 'Key Points' : rawTag;
     slides.push({

@@ -1,4 +1,4 @@
-import type { TastePreset, TasteProfile, WorkspaceBackup, WorkspaceState } from '../types/paper';
+import type { Paper, TastePreset, TasteProfile, WorkspaceBackup, WorkspaceState } from '../types/paper';
 import { createDefaultTasteProfile, createInitialWorkspaceState } from '../data/seedData';
 
 const DB_NAME = 'offprint-tracker-v1';
@@ -89,13 +89,29 @@ function normalizeTasteProfile(raw: unknown): TasteProfile {
   };
 }
 
+/**
+ * Earlier builds saved curated decks with a literal "Why it matters: undefined"
+ * takeaway (v2 decks dropped that field). Drop those lines when loading.
+ */
+const BROKEN_TAKEAWAY_RE = /^why it matters:\s*(undefined|null)?\s*$/i;
+
+function stripBrokenTakeaways(paper: Paper): Paper {
+  if (!paper || !Array.isArray(paper.takeaways)) return paper;
+  const kept = paper.takeaways.filter(
+    (t) => !(t && typeof t.text === 'string' && BROKEN_TAKEAWAY_RE.test(t.text.trim())),
+  );
+  return kept.length === paper.takeaways.length ? paper : { ...paper, takeaways: kept };
+}
+
 function normalizeWorkspaceState(candidate: Partial<WorkspaceState> | null | undefined): WorkspaceState {
   const defaults = createInitialWorkspaceState();
   if (!candidate || typeof candidate !== 'object') {
     return defaults;
   }
   return {
-    papers: Array.isArray(candidate.papers) ? candidate.papers : defaults.papers,
+    papers: Array.isArray(candidate.papers)
+      ? candidate.papers.map(stripBrokenTakeaways)
+      : defaults.papers,
     watches: Array.isArray(candidate.watches) ? candidate.watches : defaults.watches,
     radarEntries: Array.isArray(candidate.radarEntries) ? candidate.radarEntries : [],
     dismissedArxivIds: Array.isArray(candidate.dismissedArxivIds)

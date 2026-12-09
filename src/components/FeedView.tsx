@@ -102,6 +102,7 @@ import {
   formatRelativeAge,
   formatShortDate,
   getMonogram,
+  UNKNOWN_CREATOR,
 } from './feedFormat';
 
 const POSITIVE_TASTE_SIGNALS = new Set<TasteSignalKind>([
@@ -1363,6 +1364,21 @@ export function FeedView({
     }
   };
 
+  const openFigureLightbox = useCallback(
+    (
+      arxivId: string,
+      visuals: ReadonlyArray<{ mediaKind: string; mediaUrl: string }>,
+      mediaUrl: string,
+    ) => {
+      interactedSessionRef.current.add(arxivId);
+      const imgIdx = visuals
+        .filter((v) => v.mediaKind === 'image')
+        .findIndex((v) => v.mediaUrl === mediaUrl);
+      setLightboxState({ arxivId, visualIndex: Math.max(0, imgIdx) });
+    },
+    [],
+  );
+
   const scrollToCardSlide = useCallback(
     (arxivId: string, targetIdx: number) => {
       programmaticScrollUntilRef.current[arxivId] = Date.now() + 450;
@@ -2222,7 +2238,7 @@ export function FeedView({
                   const community = canonicalId ? communityCounts[canonicalId] : undefined;
                   const quantaFeedUpvotes = community?.upvotes ?? 0;
                   const displayUpvotes = item.upvotes + (quantaFeedUpvotes > 0 ? quantaFeedUpvotes : isLiked ? 1 : 0);
-                  const creator = item.orgName || item.authors[0] || 'arXiv Preprint';
+                  const creator = item.orgName || item.authors[0] || UNKNOWN_CREATOR;
                   const topicSlug = getTopicSlug(item.topic);
                   const reason = reasonById.get(item.arxivId);
                   const displayTitle = stripLatex(item.title);
@@ -2320,6 +2336,12 @@ export function FeedView({
                           }
                           const rect = e.currentTarget.getBoundingClientRect();
                           const relX = (e.clientX - rect.left) / Math.max(1, rect.width);
+                          const zoomUrl = target?.closest<HTMLElement>('[data-zoom-figure]')?.dataset
+                            .zoomFigure;
+                          if (zoomUrl && !(relX < 0.28 && activeSlide > 0)) {
+                            openFigureLightbox(item.arxivId, safeVisuals, zoomUrl);
+                            return;
+                          }
                           if (relX < 0.28 && activeSlide > 0) {
                             scrollToCardSlide(item.arxivId, activeSlide - 1);
                           } else if (relX >= 0.28 && relX < 0.86 && activeSlide < slides.length - 1) {
@@ -2385,16 +2407,7 @@ export function FeedView({
                                 coverMotif={palette.motif}
                                 sourceLinks={slide.kind === 'outro' ? sourceLinks : undefined}
                                 onAdvance={() => scrollToCardSlide(item.arxivId, 1)}
-                                onZoomFigure={(mediaUrl) => {
-                                  interactedSessionRef.current.add(item.arxivId);
-                                  const imgIdx = safeVisuals
-                                    .filter((v) => v.mediaKind === 'image')
-                                    .findIndex((v) => v.mediaUrl === mediaUrl);
-                                  setLightboxState({
-                                    arxivId: item.arxivId,
-                                    visualIndex: Math.max(0, imgIdx),
-                                  });
-                                }}
+                                onZoomFigure={(mediaUrl) => openFigureLightbox(item.arxivId, safeVisuals, mediaUrl)}
                                 onBrokenImage={markImageBroken}
                                 outroActions={
                                   <>
@@ -2573,7 +2586,7 @@ export function FeedView({
                                 e.stopPropagation();
                                 fireSignal(item, 'open_code');
                               }}
-                              aria-label="Open GitHub repository"
+                              aria-label={item.githubRepo.startsWith('https://github.com/') ? 'Open GitHub repository' : 'Open code or project page'}
                             >
                               <Code2 size={16} />
                             </a>
@@ -2714,7 +2727,7 @@ export function FeedView({
             const reason =
               feedMode === 'trending' ? reasonById.get(item.arxivId) : undefined;
             const displayTitle = briefing.paperTitle || stripLatex(item.title);
-            const creator = item.orgName || item.authors[0] || 'arXiv preprint';
+            const creator = item.orgName || item.authors[0] || UNKNOWN_CREATOR;
 
             const showAvatarImage = Boolean(
               item.orgAvatar &&
@@ -2867,6 +2880,12 @@ export function FeedView({
                     }
                     const rect = e.currentTarget.getBoundingClientRect();
                     const relX = (e.clientX - rect.left) / Math.max(1, rect.width);
+                    const zoomUrl = target?.closest<HTMLElement>('[data-zoom-figure]')?.dataset
+                      .zoomFigure;
+                    if (zoomUrl && !(relX < 0.28 && activeSlide > 0)) {
+                      openFigureLightbox(item.arxivId, safeVisuals, zoomUrl);
+                      return;
+                    }
                     if (relX < 0.28 && activeSlide > 0) {
                       scrollToCardSlide(item.arxivId, activeSlide - 1);
                     } else if (relX >= 0.28 && activeSlide < slides.length - 1) {
@@ -2959,16 +2978,7 @@ export function FeedView({
                           coverMotif={palette.motif}
                           sourceLinks={slide.kind === 'outro' ? sourceLinks : undefined}
                           onAdvance={() => scrollToCardSlide(item.arxivId, 1)}
-                          onZoomFigure={(mediaUrl) => {
-                            interactedSessionRef.current.add(item.arxivId);
-                            const imgIdx = safeVisuals
-                              .filter((v) => v.mediaKind === 'image')
-                              .findIndex((v) => v.mediaUrl === mediaUrl);
-                            setLightboxState({
-                              arxivId: item.arxivId,
-                              visualIndex: Math.max(0, imgIdx),
-                            });
-                          }}
+                          onZoomFigure={(mediaUrl) => openFigureLightbox(item.arxivId, safeVisuals, mediaUrl)}
                           onBrokenImage={markImageBroken}
                           outroActions={
                             <>

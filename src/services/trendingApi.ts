@@ -278,7 +278,28 @@ export function mergeCuratedDecks(
 }
 
 const TRENDING_CACHE_KEY = 'offprint_trending_cache_v1';
-const DECK_GITHUB_RE = /\(([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)\)/;
+const DECK_CODE_TARGET_RE = /\(([^()\s]+\/[^()\s]*)\)/;
+const GITHUB_REPO_RE = /^[A-Za-z0-9-]+\/[A-Za-z0-9_.-]+$/;
+const HOST_PATH_RE = /^[a-z0-9-]+(\.[a-z0-9-]+)+(\/[^\s]*)?$/i;
+
+/**
+ * Turns a deck's `builder.code` text such as "Open on GitHub (owner/repo)",
+ * "Project page (lab.github.io/page)" or "Open on Hugging Face (org/model)"
+ * into a working URL. Anything whose first segment is a domain links to that
+ * site directly instead of being forced into a github.com URL.
+ */
+export function deckCodeUrl(code: string | undefined | null): string | undefined {
+  if (!code) return undefined;
+  const target = code.match(DECK_CODE_TARGET_RE)?.[1]?.replace(/[.,;:]+$/, '');
+  if (!target) return undefined;
+  const firstSegment = target.split('/')[0];
+  if (firstSegment.includes('.')) {
+    return HOST_PATH_RE.test(target) ? `https://${target}` : undefined;
+  }
+  if (!GITHUB_REPO_RE.test(target)) return undefined;
+  if (/hugging\s*face/i.test(code)) return `https://huggingface.co/${target}`;
+  return `https://github.com/${target}`;
+}
 
 export function buildFallbackTrendingFromDecks(
   decks: Record<string, PaperDeck>,
@@ -303,8 +324,7 @@ export function buildFallbackTrendingFromDecks(
         s.type === 'visual',
     );
 
-    const codeMatch = deck.builder?.code?.match(DECK_GITHUB_RE);
-    const githubRepo = codeMatch ? `https://github.com/${codeMatch[1]}` : undefined;
+    const githubRepo = deckCodeUrl(deck.builder?.code);
 
     const rawBullets = bulletSlides.flatMap((s) => s.bullets).slice(0, 3);
     const bullets =

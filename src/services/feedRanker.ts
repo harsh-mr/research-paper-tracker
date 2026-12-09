@@ -6,6 +6,25 @@ import type {
   TrendingPaper,
 } from '../types/paper';
 import type { PaperBriefing } from './deckBuilder';
+import { DEFAULT_WATCHES } from '../data/seedData';
+
+/**
+ * Seed watches a user has never edited say nothing about their taste: they are
+ * broad category feeds for the Radar tab, so they must not tag or boost cards.
+ */
+function isUntouchedDefaultWatch(w: RadarWatch): boolean {
+  const seed = DEFAULT_WATCHES.find((d) => d.id === w.id);
+  if (!seed) return false;
+  return (
+    seed.name === w.name &&
+    seed.keywords.trim().toLowerCase() === w.keywords.trim().toLowerCase() &&
+    w.authors.length === 0
+  );
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
 
 export interface RankedFeedEntry {
   item: TrendingPaper;
@@ -296,28 +315,24 @@ export function rankForYouFeed({
   const personalMult = preset === 'balanced' ? 1.0 : preset === 'builder' ? 0.7 : 2.0;
 
   // Precompute active Radar watches
+  // Only explicit keywords and authors count: a watch's name ("AI, LLMs & Agents")
+  // is a label, and matching its words tagged most AI papers as Radar matches.
   const activeWatches = watches
-    .filter((w) => w.enabled)
+    .filter((w) => w.enabled && !isUntouchedDefaultWatch(w))
     .map((w) => {
       const kwTerms = w.keywords
         .split(/[,;\n]+/)
         .map((t) => t.trim().toLowerCase())
         .filter((t) => t.length >= 3);
-      const nameTerms =
-        kwTerms.length === 0
-          ? w.name
-              .toLowerCase()
-              .split(/[\s,&/]+/)
-              .filter((t) => t.length >= 4 && !STOPWORDS.has(t))
-          : [];
       const authors = w.authors.map((a) => a.trim().toLowerCase()).filter(Boolean);
       return {
         name: w.name,
-        terms: [...kwTerms, ...nameTerms],
+        // Match at the start of a word: "agent" hits "agents"/"agentic", not "reagent".
+        termPatterns: kwTerms.map((t) => new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(t)}`)),
         authors,
       };
     })
-    .filter((w) => w.terms.length > 0 || w.authors.length > 0);
+    .filter((w) => w.termPatterns.length > 0 || w.authors.length > 0);
 
   // Precompute Library tag/token & author weights (ignore optional isStarter examples)
   const libraryTermWeights = new Map<string, number>();
@@ -396,7 +411,7 @@ export function rankForYouFeed({
 
     let matchedWatchName: string | undefined;
     for (const w of activeWatches) {
-      const termHit = w.terms.some((t) => haystack.includes(t));
+      const termHit = w.termPatterns.some((re) => re.test(haystack));
       const authorHit = w.authors.some((a) => lowerAuthors.includes(a));
       if (termHit || authorHit) {
         matchedWatchName = w.name;

@@ -63,12 +63,23 @@ function truncateSentence(text: string, maxLen = 145): string {
   return `${trimmed}…`;
 }
 
+/** Discourse openers that only make sense after the previous sentence. */
+const LEADING_CONNECTIVE_RE =
+  /^(?:however|moreover|furthermore|additionally|in addition|consequently|therefore|thus|hence|nevertheless|nonetheless|meanwhile|instead|in contrast|by contrast|on the other hand|as a result|to this end|to address this|in particular|specifically|finally|further|also),?\s+/i;
+
+/** "However, we show X." -> "We show X." so a sentence reads on its own. */
+export function stripLeadingConnective(sentence: string): string {
+  const stripped = sentence.replace(LEADING_CONNECTIVE_RE, '');
+  if (stripped === sentence || stripped.length < 12) return sentence;
+  return stripped.charAt(0).toUpperCase() + stripped.slice(1);
+}
+
 function splitSentences(text: string): string[] {
   const clean = stripLatex(text);
   if (!clean) return [];
   return clean
     .split(/(?<=[.!?])\s+(?=[A-Z0-9"“])/)
-    .map((s) => s.trim())
+    .map((s) => stripLeadingConnective(s.trim()))
     .filter((s) => s.length >= 24);
 }
 
@@ -125,7 +136,7 @@ export function distillThreeBullets(input: BulletDistillInput): PaperBullet[] {
     abstractSentences.find((s) => introPattern.test(s)) ??
     abstractSentences[0] ??
     stripLatex(input.title);
-  const whatText = truncateSentence(whatCandidate, 145);
+  const whatText = truncateSentence(whatCandidate, 210);
 
   // Bullet 2: How — concrete mechanism or benchmark outcome distinct from bullet 1
   const normalizedWhat = whatCandidate.slice(0, 40).toLowerCase();
@@ -163,7 +174,7 @@ export function distillThreeBullets(input: BulletDistillInput): PaperBullet[] {
     (input.aiKeywords && input.aiKeywords.length > 0
       ? `Built around ${input.aiKeywords.slice(0, 3).join(', ')}.`
       : 'Evaluated on standard domain benchmarks against baseline models.');
-  const howText = truncateSentence(howCandidate, 145);
+  const howText = truncateSentence(howCandidate, 210);
 
   // Bullet 3: Signal — code/stars/lab/demo/result cue
   const signalParts: string[] = [];
@@ -191,7 +202,7 @@ export function distillThreeBullets(input: BulletDistillInput): PaperBullet[] {
   } else {
     const resultCandidate = remaining.find((s) => s !== howCandidate);
     signalText = resultCandidate
-      ? truncateSentence(resultCandidate, 145)
+      ? truncateSentence(resultCandidate, 210)
       : 'Fresh arXiv release ready for quick preview or PDF deep-dive.';
   }
 

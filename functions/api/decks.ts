@@ -1,3 +1,5 @@
+import { serveGithubJson } from '../../shared/edgeJson.ts';
+
 const DECKS_RAW_URL =
   'https://raw.githubusercontent.com/harsh-mr/research-paper-tracker/main/data/daily-decks.json';
 
@@ -7,50 +9,20 @@ const EMPTY_DECKS_PAYLOAD = JSON.stringify({
   decks: {},
 });
 
-export const onRequestGet: PagesFunction = async () => {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 8_000);
+function hasDecks(data: unknown): boolean {
+  const decks = (data as { decks?: unknown } | null)?.decks;
+  return Boolean(decks) && typeof decks === 'object' && Object.keys(decks as object).length > 0;
+}
 
-  try {
-    const upstream = await fetch(DECKS_RAW_URL, {
-      method: 'GET',
-      signal: controller.signal,
-      headers: {
-        'User-Agent': 'QuantaFeed/1.0 (+https://quantafeed.com)',
-        Accept: 'application/json',
-      },
-    });
-
-    if (!upstream.ok) {
-      return new Response(EMPTY_DECKS_PAYLOAD, {
-        status: 200,
-        headers: {
-          'content-type': 'application/json; charset=utf-8',
-          'cache-control': 'public, max-age=60',
-        },
-      });
-    }
-
-    const body = await upstream.text();
-    // Ensure valid JSON before caching for 5 minutes
-    JSON.parse(body);
-
-    return new Response(body, {
-      status: 200,
-      headers: {
-        'content-type': 'application/json; charset=utf-8',
-        'cache-control': 'public, max-age=300',
-      },
-    });
-  } catch {
-    return new Response(EMPTY_DECKS_PAYLOAD, {
-      status: 200,
-      headers: {
-        'content-type': 'application/json; charset=utf-8',
-        'cache-control': 'public, max-age=60',
-      },
-    });
-  } finally {
-    clearTimeout(timeout);
-  }
-};
+/**
+ * Curated paper decks from GitHub `main` (`data/daily-decks.json`), edge-cached for
+ * 5 minutes, with a last-good snapshot if GitHub is unavailable.
+ */
+export const onRequestGet: PagesFunction = async (context) =>
+  serveGithubJson({
+    rawUrl: DECKS_RAW_URL,
+    snapshotName: 'daily-decks',
+    emptyPayload: EMPTY_DECKS_PAYLOAD,
+    isUsable: hasDecks,
+    waitUntil: (p) => context.waitUntil(p),
+  });

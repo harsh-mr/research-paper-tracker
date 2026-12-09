@@ -85,7 +85,13 @@ export const onRequest: PagesFunction = async (context) => {
 
   // Clean alias /p/<id> -> /?paper=<id> (preserving optional slide param)
   if (url.pathname.startsWith('/p/') && url.pathname.length > 3) {
-    const rawId = decodeURIComponent(url.pathname.slice(3)).replace(/\/+$/, '').trim();
+    let rawId: string;
+    try {
+      rawId = decodeURIComponent(url.pathname.slice(3)).replace(/\/+$/, '').trim();
+    } catch {
+      // Malformed percent-encoding (e.g. /p/%): a bad link, not a server error.
+      return notFoundResponse(url.pathname, context.request.method);
+    }
     if (rawId) {
       const target = new URL(buildCanonicalShareUrl(url.origin, rawId));
       const slide = url.searchParams.get('slide');
@@ -98,6 +104,22 @@ export const onRequest: PagesFunction = async (context) => {
   // but convert Cloudflare Pages SPA HTML fallbacks on unknown paths into real HTTP 404s.
   if (url.pathname !== '/') {
     const response = await context.next();
+    const isSpaFallback =
+      response.status === 200 && (response.headers.get('content-type') ?? '').includes('text/html');
+    // Unknown /api/* routes fall through to the SPA shell: answer with a JSON 404 instead.
+    if (url.pathname.startsWith('/api/') && isSpaFallback) {
+      return new Response(
+        context.request.method === 'HEAD' ? null : JSON.stringify({ error: 'Not found' }),
+        {
+          status: 404,
+          headers: {
+            'content-type': 'application/json; charset=utf-8',
+            'cache-control': 'public, max-age=60',
+            'x-content-type-options': 'nosniff',
+          },
+        },
+      );
+    }
     if (
       (context.request.method === 'GET' || context.request.method === 'HEAD') &&
       !url.pathname.startsWith('/api/') &&

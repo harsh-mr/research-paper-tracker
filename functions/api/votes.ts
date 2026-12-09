@@ -1,3 +1,5 @@
+import { isValidArxivId } from '../../shared/arxivFigures.ts';
+
 interface Env {
   DB?: D1Database;
 }
@@ -17,6 +19,8 @@ interface ActionPayload {
 
 const CANONICAL_ARXIV_RE = /^[a-z0-9.\-/]{4,36}$/;
 const SAFE_CLIENT_ID_RE = /^[a-zA-Z0-9_-]{8,80}$/;
+/** Distinct browser ids from one network that may upvote/save the same paper. */
+const MAX_CLIENTS_PER_IP = 5;
 
 function normalizeCanonicalArxivId(raw: string): string {
   const clean = raw
@@ -24,11 +28,17 @@ function normalizeCanonicalArxivId(raw: string): string {
     .toLowerCase()
     .replace(/^arxiv:/, '')
     .replace(/v\d+$/, '');
-  return CANONICAL_ARXIV_RE.test(clean) ? clean : '';
+  // Only real arXiv identifiers (YYMM.NNNNN or archive/NNNNNNN) can collect votes.
+  return CANONICAL_ARXIV_RE.test(clean) && isValidArxivId(clean) ? clean : '';
 }
 
-async function hashClientIdentity(rawClientId: string): Promise<string> {
-  const encoded = new TextEncoder().encode(`offprint-v1:${rawClientId}`);
+function isMissingIpColumn(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : String(err);
+  return /ip_hash/i.test(message);
+}
+
+async function hashClientIdentity(rawClientId: string, salt = 'offprint-v1'): Promise<string> {
+  const encoded = new TextEncoder().encode(`${salt}:${rawClientId}`);
   const digest = await crypto.subtle.digest('SHA-256', encoded);
   return Array.from(new Uint8Array(digest))
     .map((byte) => byte.toString(16).padStart(2, '0'))
@@ -131,19 +141,42 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   }
 
   try {
+    const connectingIp = request.headers.get('CF-Connecting-IP')?.trim() || '';
     const rawClient =
       typeof body.clientId === 'string' && SAFE_CLIENT_ID_RE.test(body.clientId.trim())
         ? body.clientId.trim()
-        : request.headers.get('CF-Connecting-IP')?.trim() || 'anonymous';
+        : connectingIp || 'anonymous';
     const clientHash = await hashClientIdentity(rawClient);
+    const ipHash = connectingIp ? await hashClientIdentity(connectingIp, 'offprint-ip-v1') : null;
 
-    const mutateAction = active
-      ? env.DB.prepare(
-          'INSERT OR IGNORE INTO paper_actions (arxiv_id, client_hash, action) VALUES (?, ?, ?)',
-        ).bind(canonicalId, clientHash, action)
-      : env.DB.prepare(
-          'DELETE FROM paper_actions WHERE arxiv_id = ? AND client_hash = ? AND action = ?',
-        ).bind(canonicalId, clientHash, action);
+    // The client id is browser-supplied, so a new one per request would be a new
+    // voter. Cap distinct client ids per IP hash for each paper and action.
+    const guardedInsert = env.DB.prepare(
+      `INSERT OR IGNORE INTO paper_actions (arxiv_id, client_hash, action, ip_hash)
+       SELECT ?, ?, ?, ?
+       WHERE ? IS NULL OR (
+         SELECT COUNT(*) FROM paper_actions
+         WHERE arxiv_id = ? AND action = ? AND ip_hash = ? AND client_hash <> ?
+       ) < ?`,
+    ).bind(
+      canonicalId,
+      clientHash,
+      action,
+      ipHash,
+      ipHash,
+      canonicalId,
+      action,
+      ipHash,
+      clientHash,
+      MAX_CLIENTS_PER_IP,
+    );
+    const legacyInsert = env.DB.prepare(
+      'INSERT OR IGNORE INTO paper_actions (arxiv_id, client_hash, action) VALUES (?, ?, ?)',
+    ).bind(canonicalId, clientHash, action);
+
+    const deleteAction = env.DB.prepare(
+      'DELETE FROM paper_actions WHERE arxiv_id = ? AND client_hash = ? AND action = ?',
+    ).bind(canonicalId, clientHash, action);
 
     const syncAggregate = env.DB.prepare(
       `INSERT INTO paper_engagement (arxiv_id, upvotes, saves, updated_at)
@@ -163,7 +196,18 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       'SELECT upvotes, saves FROM paper_engagement WHERE arxiv_id = ?',
     ).bind(canonicalId);
 
-    const batchResults = await env.DB.batch([mutateAction, syncAggregate, readAggregate]);
+    let batchResults: D1Result[];
+    if (!active) {
+      batchResults = await env.DB.batch([deleteAction, syncAggregate, readAggregate]);
+    } else {
+      try {
+        batchResults = await env.DB.batch([guardedInsert, syncAggregate, readAggregate]);
+      } catch (err) {
+        // Database not migrated yet (migrations/0002_vote_ip_guard.sql): fall back.
+        if (!isMissingIpColumn(err)) throw err;
+        batchResults = await env.DB.batch([legacyInsert, syncAggregate, readAggregate]);
+      }
+    }
     const selectRes = batchResults[2] as D1Result<{ upvotes: number; saves: number }>;
     const row = selectRes.results?.[0];
 
