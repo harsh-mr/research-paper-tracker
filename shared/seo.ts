@@ -17,7 +17,7 @@ import { stripLatex } from '../src/services/paperSummary.ts';
 
 export const SITE_ORIGIN = 'https://quantafeed.com';
 export const SITE_NAME = 'Quanta Feed';
-export const DEFAULT_OG_IMAGE = `${SITE_ORIGIN}/og-image.png`;
+export const DEFAULT_OG_IMAGE = `${SITE_ORIGIN}/og-feed-v2.png`;
 export const DEFAULT_OG_IMAGE_ALT =
   'Quanta Feed: new AI research, explained visually. Paper briefings, AI lab blogs and Hacker News.';
 /** Home page <title>; index.html must match (checked in seo.test.ts). */

@@ -172,6 +172,7 @@ const STATIC_PUBLIC_PATHS = new Set([
   '/favicon.svg',
   '/manifest.webmanifest',
   '/og-image.png',
+  '/og-feed-v2.png',
 ]);
 
 async function trimCache(cacheName, maxEntries) {

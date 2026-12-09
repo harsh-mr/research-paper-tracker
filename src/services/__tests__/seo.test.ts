@@ -3,6 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { DailyDecksFile, PaperDeck } from '../../types/paper';
 import {
+  DEFAULT_OG_IMAGE,
   DEFAULT_OG_IMAGE_ALT,
   FEED_SOURCES,
   SEO_END,
@@ -167,7 +168,7 @@ describe('seo rendering', () => {
 
     const onlySvg: PaperDeck = { ...svgFirst, slides: [deck.slides[0], svgFirst.slides[1]] };
     const fallback = renderSeoHtml(SHELL, '2612.00001', { ...file, decks: { '2612.00001': onlySvg } });
-    expect(fallback).toContain('<meta property="og:image" content="https://quantafeed.com/og-image.png" />');
+    expect(fallback).toContain('<meta property="og:image" content="https://quantafeed.com/og-feed-v2.png" />');
     expect(fallback).toContain(`<meta name="twitter:image:alt" content="${DEFAULT_OG_IMAGE_ALT}" />`);
     expect(fallback).not.toMatch(/(og|twitter):image" content="[^"]*\.svg/);
   });
@@ -193,6 +194,8 @@ describe('seo rendering', () => {
     const decode = (v: string) => v.replaceAll('&amp;', '&');
     expect(decode(indexHtml.match(/<title>([^<]*)<\/title>/)?.[1] ?? '')).toBe(SITE_TITLE);
     expect(indexHtml.match(/name="description"\s+content="([^"]*)"/)?.[1]).toBe(SITE_DESCRIPTION);
+    expect(indexHtml.match(/property="og:image" content="([^"]*)"/)?.[1]).toBe(DEFAULT_OG_IMAGE);
+    expect(indexHtml.match(/name="twitter:image" content="([^"]*)"/)?.[1]).toBe(DEFAULT_OG_IMAGE);
     expect(indexHtml.match(/property="og:image:alt" content="([^"]*)"/)?.[1]).toBe(DEFAULT_OG_IMAGE_ALT);
     expect(SITE_DESCRIPTION.length).toBeLessThanOrEqual(160);
   });
