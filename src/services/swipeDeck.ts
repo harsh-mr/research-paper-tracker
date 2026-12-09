@@ -27,6 +27,7 @@ const PASSED_KEY = 'offprint.swipe.passed.v1';
 const PASSED_MAX_ENTRIES = 600;
 const PASSED_TTL_MS = 21 * 86_400_000;
 const HINT_KEY = 'offprint.swipe.hint.v1';
+const SLIDE_NAV_HINT_KEY = 'quanta.slide.nav.hint.v1';
 
 /** How many cards stay pinned at the top of the stack when the ranking refreshes. */
 export const SWIPE_PINNED_HEAD = 2;
@@ -200,6 +201,18 @@ export function loadSwipeHintSeen(): boolean {
 export function saveSwipeHintSeen(): void {
   try {
     safeStorage()?.setItem(HINT_KEY, '1');
+  } catch {
+    /* ignore */
+  }
+}
+
+export function loadSlideNavHintSeen(): boolean {
+  return safeStorage()?.getItem(SLIDE_NAV_HINT_KEY) === '1';
+}
+
+export function saveSlideNavHintSeen(): void {
+  try {
+    safeStorage()?.setItem(SLIDE_NAV_HINT_KEY, '1');
   } catch {
     /* ignore */
   }

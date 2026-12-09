@@ -8,6 +8,8 @@ import {
 } from 'react';
 import {
   Bookmark,
+  ChevronLeft,
+  ChevronRight,
   FileText,
   Info,
   Rows3,
@@ -609,6 +611,36 @@ export function SwipeDeck({
                         />
                       ))}
                     </div>
+                  )}
+
+                  {isTop && slides.length > 1 && slideIdx > 0 && (
+                    <button
+                      type="button"
+                      className="swipe-slide-arrow swipe-slide-arrow--prev"
+                      data-no-drag
+                      aria-label="Previous slide"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        goToSlide(slideIdx - 1);
+                      }}
+                    >
+                      <ChevronLeft size={16} />
+                    </button>
+                  )}
+
+                  {isTop && slides.length > 1 && slideIdx < slides.length - 1 && (
+                    <button
+                      type="button"
+                      className="swipe-slide-arrow swipe-slide-arrow--next"
+                      data-no-drag
+                      aria-label="Next slide"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        goToSlide(slideIdx + 1);
+                      }}
+                    >
+                      <ChevronRight size={16} />
+                    </button>
                   )}
 
                   <span
