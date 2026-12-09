@@ -104,6 +104,21 @@
   --pill-ai-research-ink: #2c333b;
   --pill-ai-research-dot: #2c333b;
 
+  /* Unified Editorial Slide Canvas — Daylight */
+  --slide-bg: #faf9f5;
+  --slide-card: #f1efe8;
+  --slide-card-elevated: #ffffff;
+  --slide-ink: #141518;
+  --slide-ink-soft: #3d424c;
+  --slide-ink-muted: #696e79;
+  --slide-hairline: rgba(20, 21, 24, 0.1);
+  --slide-progress-track: rgba(20, 21, 24, 0.12);
+  --slide-progress-done: rgba(20, 21, 24, 0.34);
+  --slide-figure-bg: #ffffff;
+  --slide-rail-bg: rgba(255, 255, 255, 0.9);
+  --slide-rail-border: rgba(20, 21, 24, 0.11);
+  --slide-rail-ink: #343841;
+
   /* Motion */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --duration-fast: 140ms;
@@ -186,6 +201,21 @@
   --pill-ai-research-bg: rgba(255, 255, 255, 0.1);
   --pill-ai-research-ink: #d7d5cc;
   --pill-ai-research-dot: #a8a59c;
+
+  /* Unified Editorial Slide Canvas — Obsidian Night */
+  --slide-bg: #101217;
+  --slide-card: #171a22;
+  --slide-card-elevated: #1c202a;
+  --slide-ink: #f3f4f7;
+  --slide-ink-soft: #c4cbd6;
+  --slide-ink-muted: #7f8796;
+  --slide-hairline: rgba(255, 255, 255, 0.09);
+  --slide-progress-track: rgba(255, 255, 255, 0.14);
+  --slide-progress-done: rgba(255, 255, 255, 0.38);
+  --slide-figure-bg: #f4f4f1;
+  --slide-rail-bg: rgba(23, 26, 34, 0.86);
+  --slide-rail-border: rgba(255, 255, 255, 0.11);
+  --slide-rail-ink: #cbd2de;
 
   --shadow-float: 0 14px 36px rgba(0, 0, 0, 0.45), 0 2px 10px rgba(0, 0, 0, 0.3);
   --shadow-drawer: -8px 0 32px rgba(0, 0, 0, 0.42);

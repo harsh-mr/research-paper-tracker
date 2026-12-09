@@ -32,6 +32,7 @@ import {
   computeReadTime,
   extractPaperBriefing,
   getDeckPalette,
+  getDeckStyleVars,
 } from '../services/deckBuilder';
 import { stripLatex } from '../services/paperSummary';
 import type { AddPaperOptions } from '../state/useTrackerStore';
@@ -432,29 +433,16 @@ export function ImportModal({
                 const { slides, briefing, palette, displayTitle, authorLine, readTime, item } = previewCard;
                 const activeIdx = Math.min(previewSlideIdx, Math.max(0, slides.length - 1));
                 const activeSlideObj = slides[activeIdx];
-                const isDarkSlide =
-                  activeSlideObj?.kind === 'cover' ||
-                  activeSlideObj?.kind === 'equation' ||
-                  (activeSlideObj?.kind === 'outro' && Boolean(activeSlideObj.points?.length)) ||
-                  (activeSlideObj?.kind === 'visual' && activeSlideObj.mediaKind === 'video');
-                const deckStyle = {
-                  '--deck-deep': palette.deep,
-                  '--deck-deep-soft': palette.deepSoft,
-                  '--deck-paper': palette.paper,
-                  '--deck-paper-alt': palette.paperAlt,
-                  '--deck-ink': palette.ink,
-                  '--deck-ink-soft': palette.inkSoft,
-                  '--deck-glow': palette.glow,
-                  '--deck-mark': palette.mark,
-                  '--deck-hairline': palette.hairline,
-                } as CSSProperties;
+                const isVideoSlide =
+                  activeSlideObj?.kind === 'visual' && activeSlideObj.mediaKind === 'video';
+                const deckStyle = getDeckStyleVars(palette) as CSSProperties;
 
                 return (
                   <form id="fetched-draft-form" onSubmit={handleSaveFetched} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                     <div className="import-deck-preview-wrap" style={deckStyle}>
                       <div
                         className={`post-stage import-deck-stage ${
-                          isDarkSlide ? 'post-stage--dark' : 'post-stage--light'
+                          isVideoSlide ? 'post-stage--video-active' : ''
                         }`}
                         onClick={(e) => {
                           if (slides.length <= 1) return;
@@ -486,12 +474,6 @@ export function ImportModal({
                               />
                             ))}
                           </div>
-                        )}
-
-                        {slides.length > 1 && (
-                          <span className="post-slide-counter" aria-live="polite">
-                            {activeIdx + 1} / {slides.length}
-                          </span>
                         )}
 
                         {slides.length > 1 && activeIdx > 0 && (
@@ -542,6 +524,7 @@ export function ImportModal({
                               arxivId={item.arxivId}
                               displayTitle={displayTitle}
                               authorLine={authorLine}
+                              slideIndex={sIdx}
                               slideCount={slides.length}
                               readTime={readTime}
                               coverMotif={palette.motif}

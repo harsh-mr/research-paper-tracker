@@ -165,6 +165,13 @@ export function CarouselVideo({
   );
 }
 
+export interface SlideSourceLink {
+  label: string;
+  displayUrl: string;
+  href: string;
+  onClick?: () => void;
+}
+
 export interface PaperSlideProps {
   slide: CarouselSlide;
   briefing: PaperBriefing;
@@ -177,12 +184,16 @@ export interface PaperSlideProps {
   /** When set, figure slides are zoomable buttons; otherwise plain plates. */
   onZoomFigure?: (mediaUrl: string) => void;
   onBrokenImage: (mediaUrl: string) => void;
-  /** Buttons and links rendered at the bottom of the outro slide. */
+  /** Structured Paper / Code / HN links rendered in a calm card on outro slides. */
+  sourceLinks?: SlideSourceLink[];
+  /** Secondary compact actions rendered at the bottom of the outro slide. */
   outroActions?: ReactNode;
   /** Optional v2 editorial chrome metadata. */
   arxivId?: string;
   displayTitle?: string;
   authorLine?: string;
+  /** 0-based position of this slide within the deck (for aligned "02 / 09" chrome). */
+  slideIndex?: number;
   slideCount?: number;
   readTime?: string;
   coverMotif?: CoverMotif;
@@ -192,6 +203,89 @@ export interface PaperSlideProps {
    * equations and cover art in memory at once (that crashed mobile Chrome).
    */
   dormant?: boolean;
+}
+
+function getSlideDensityClass(slide: CarouselSlide): string {
+  switch (slide.kind) {
+    case 'compare': {
+      const len =
+        slide.heading.length +
+        slide.before.label.length +
+        slide.before.text.length +
+        slide.after.label.length +
+        slide.after.text.length +
+        (slide.takeaway?.length ?? 0);
+      if (len > 600) return ' post-slide--very-dense';
+      if (len > 490) return ' post-slide--dense';
+      return '';
+    }
+    case 'steps': {
+      const len =
+        slide.heading.length +
+        slide.steps.reduce((acc, st) => acc + st.title.length + st.text.length, 0);
+      if (slide.steps.length >= 4 && len > 600) return ' post-slide--very-dense';
+      if (slide.steps.length >= 4 || len > 500) return ' post-slide--dense';
+      return '';
+    }
+    case 'bullets': {
+      const len =
+        slide.heading.length +
+        (slide.overview?.length ?? 0) +
+        slide.bullets.reduce((acc, b) => acc + b.lead.length + b.text.length, 0);
+      if (slide.bullets.length >= 4 && len > 580) return ' post-slide--very-dense';
+      if (slide.bullets.length >= 4 || len > 480) return ' post-slide--dense';
+      return '';
+    }
+    case 'results': {
+      const footLen = (slide.footnote?.length ?? 0) + (slide.source?.length ?? 0);
+      if (slide.rows.length >= 6 || (slide.rows.length >= 5 && footLen > 160)) {
+        return ' post-slide--very-dense';
+      }
+      if (slide.rows.length >= 5 || footLen > 150) return ' post-slide--dense';
+      return '';
+    }
+    case 'catch': {
+      const len =
+        slide.heading.length +
+        slide.limitations.reduce((acc, lim) => acc + lim.lead.length + lim.text.length, 0) +
+        (slide.bestUsedWhen?.length ?? slide.whyItMatters?.length ?? 0);
+      if (slide.limitations.length >= 3 && len > 600) return ' post-slide--very-dense';
+      if (slide.limitations.length >= 3 && len > 480) return ' post-slide--dense';
+      return '';
+    }
+    case 'equation': {
+      const len =
+        slide.heading.length +
+        slide.meaning.length +
+        slide.symbols.reduce((acc, s) => acc + s.text.length, 0);
+      if (slide.symbols.length >= 5 || len > 580) return ' post-slide--very-dense';
+      if (slide.symbols.length >= 4 || len > 460) return ' post-slide--dense';
+      return '';
+    }
+    case 'outro': {
+      const ptsLen = (slide.points ?? []).reduce((acc, p) => acc + p.length, 0);
+      const limLen = slide.limitations.reduce((acc, l) => acc + l.lead.length + l.text.length, 0);
+      const total = (slide.heading?.length ?? 0) + Math.max(ptsLen, limLen);
+      if (total > 560) return ' post-slide--very-dense';
+      if (total > 440) return ' post-slide--dense';
+      return '';
+    }
+    default:
+      return '';
+  }
+}
+
+function formatBestUsedText(raw: string): string {
+  const stripped = raw.replace(/^Best used when\s*/i, '').trim();
+  if (!stripped) return raw.trim();
+  return stripped.charAt(0).toUpperCase() + stripped.slice(1);
+}
+
+function formatSlideCounter(slideIndex?: number, totalSlides?: number): string {
+  if (typeof slideIndex !== 'number' || !totalSlides || totalSlides <= 1) return '';
+  const cur = String(slideIndex + 1).padStart(2, '0');
+  const tot = String(totalSlides).padStart(2, '0');
+  return `${cur} / ${tot}`;
 }
 
 /** One slide of a paper's editorial deck, shared by the scroll feed and the swipe stack. */
@@ -204,10 +298,12 @@ export function PaperSlide({
   onAdvance,
   onZoomFigure,
   onBrokenImage,
+  sourceLinks,
   outroActions,
   arxivId,
   displayTitle,
   authorLine,
+  slideIndex,
   slideCount,
   readTime,
   coverMotif = 'orbit',
@@ -223,21 +319,40 @@ export function PaperSlide({
   const isSyntheticId = !arxivId || /^(?:hn:|blog-|doi:|custom:)/i.test(arxivId);
   const folioLabel = isSyntheticId ? briefing.sourceTag || '' : `arXiv:${arxivId}`;
   const activeClass = isActive ? ' post-slide--active' : '';
+  const densityClass = getSlideDensityClass(slide);
+  const counterLabel = formatSlideCounter(slideIndex, totalSlides);
+
+  const renderMetaBar = (tag?: string, extra?: ReactNode) => {
+    if (!tag && !counterLabel && !extra) return null;
+    return (
+      <div className="post-slide-meta-bar">
+        <div className="post-slide-meta-left">
+          {tag && <span className="post-slide-tag">{tag}</span>}
+          {extra}
+        </div>
+        {counterLabel && (
+          <span className="post-slide-num-counter" aria-live={isActive ? 'polite' : undefined}>
+            {counterLabel}
+          </span>
+        )}
+      </div>
+    );
+  };
 
   if (slide.kind === 'cover') {
     return (
-      <div className="post-slide post-slide--cover">
+      <div className={`post-slide post-slide--cover${activeClass}`}>
         <DeckCoverArt
           motif={coverMotif}
           seedKey={`${arxivId ?? briefing.shortTitle}-cover`}
         />
 
-        <div className="post-cover-top">
-          {slide.tag && <span className="post-cover-kicker">{slide.tag}</span>}
-          {slide.paperKind === 'vision' && (
+        {renderMetaBar(
+          slide.tag,
+          slide.paperKind === 'vision' ? (
             <span className="post-cover-kind-pill">Position / Vision</span>
-          )}
-        </div>
+          ) : null,
+        )}
 
         <div className="post-cover-main">
           <h2 className="post-cover-headline">{slide.heading}</h2>
@@ -269,7 +384,7 @@ export function PaperSlide({
             <p className="post-cover-paper-title">{titleText}</p>
             <p className="post-cover-paper-byline">
               {authorLine ? `${authorLine} · ` : ''}
-              {totalSlides} slides, {readLabel}
+              {totalSlides} slides · {readLabel}
             </p>
           </div>
           <div className="post-cover-folio">
@@ -295,19 +410,21 @@ export function PaperSlide({
 
   if (slide.kind === 'compare') {
     return (
-      <div className={`post-slide post-slide--compare${activeClass}`}>
-        <div className="post-slide-head">
-          <span className="post-slide-kicker">{slide.tag}</span>
-          <h3 className="post-slide-heading">{slide.heading}</h3>
-        </div>
-        <div className="post-compare-rows">
-          <div className="post-compare-row post-compare-row--before">
-            <span className="post-compare-label">{slide.before.label}</span>
-            <p className="post-compare-text">{slide.before.text}</p>
+      <div className={`post-slide post-slide--compare${activeClass}${densityClass}`}>
+        {renderMetaBar(slide.tag)}
+        <div className="post-slide-body">
+          <div className="post-slide-head">
+            <h3 className="post-slide-heading">{slide.heading}</h3>
           </div>
-          <div className="post-compare-row post-compare-row--after">
-            <span className="post-compare-label">{slide.after.label}</span>
-            <p className="post-compare-text">{slide.after.text}</p>
+          <div className="post-compare-rows">
+            <div className="post-compare-row post-compare-row--before">
+              <span className="post-compare-label">{slide.before.label}</span>
+              <p className="post-compare-text">{slide.before.text}</p>
+            </div>
+            <div className="post-compare-row post-compare-row--after">
+              <span className="post-compare-label">{slide.after.label}</span>
+              <p className="post-compare-text">{slide.after.text}</p>
+            </div>
           </div>
         </div>
         {slide.takeaway && <p className="post-compare-takeaway">{slide.takeaway}</p>}
@@ -318,24 +435,26 @@ export function PaperSlide({
 
   if (slide.kind === 'steps') {
     return (
-      <div className={`post-slide post-slide--steps${activeClass}`}>
-        <div className="post-slide-head">
-          <span className="post-slide-kicker">{slide.tag}</span>
-          <h3 className="post-slide-heading">{slide.heading}</h3>
+      <div className={`post-slide post-slide--steps${activeClass}${densityClass}`}>
+        {renderMetaBar(slide.tag)}
+        <div className="post-slide-body">
+          <div className="post-slide-head">
+            <h3 className="post-slide-heading">{slide.heading}</h3>
+          </div>
+          <ol className="post-steps-list">
+            {slide.steps.map((st, stIdx) => (
+              <li key={stIdx} className="post-step-item">
+                <span className="post-step-num" aria-hidden="true">
+                  {String(stIdx + 1).padStart(2, '0')}
+                </span>
+                <div className="post-step-body">
+                  <strong className="post-step-title">{st.title}</strong>
+                  <p className="post-step-text">{st.text}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
         </div>
-        <ol className="post-steps-list">
-          {slide.steps.map((st, stIdx) => (
-            <li key={stIdx} className="post-step-item">
-              <span className="post-step-num" aria-hidden="true">
-                {stIdx + 1}
-              </span>
-              <div className="post-step-body">
-                <strong className="post-step-title">{st.title}</strong>
-                <p className="post-step-text">{st.text}</p>
-              </div>
-            </li>
-          ))}
-        </ol>
         {folioLabel && <span className="post-slide-folio">{folioLabel}</span>}
       </div>
     );
@@ -343,18 +462,20 @@ export function PaperSlide({
 
   if (slide.kind === 'results') {
     return (
-      <div className={`post-slide post-slide--results${activeClass}`}>
-        <div className="post-slide-head">
-          <span className="post-slide-kicker">{slide.tag}</span>
-          <h3 className="post-slide-heading">{slide.heading}</h3>
+      <div className={`post-slide post-slide--results${activeClass}${densityClass}`}>
+        {renderMetaBar(slide.tag)}
+        <div className="post-slide-body">
+          <div className="post-slide-head">
+            <h3 className="post-slide-heading">{slide.heading}</h3>
+          </div>
+          <DeckResultsTable
+            columns={slide.columns}
+            rows={slide.rows}
+            footnote={slide.footnote}
+            source={slide.source}
+            variant="slide"
+          />
         </div>
-        <DeckResultsTable
-          columns={slide.columns}
-          rows={slide.rows}
-          footnote={slide.footnote}
-          source={slide.source}
-          variant="slide"
-        />
         {folioLabel && <span className="post-slide-folio">{folioLabel}</span>}
       </div>
     );
@@ -362,54 +483,58 @@ export function PaperSlide({
 
   if (slide.kind === 'equation') {
     return (
-      <div className={`post-slide post-slide--equation${activeClass}`}>
-        <div className="post-slide-head post-slide-head--dark">
-          <span className="post-slide-kicker">{slide.tag}</span>
-          <h3 className="post-slide-heading">{slide.heading}</h3>
+      <div className={`post-slide post-slide--equation${activeClass}${densityClass}`}>
+        {renderMetaBar(slide.tag)}
+        <div className="post-slide-body">
+          <div className="post-slide-head">
+            <h3 className="post-slide-heading">{slide.heading}</h3>
+          </div>
+          <div className="post-eq-box">
+            <EquationMath latex={slide.latex} displayMode className="post-eq-formula" />
+          </div>
+          <p className="post-eq-meaning">{slide.meaning}</p>
+          <dl className="post-eq-glossary">
+            {slide.symbols.map((sym, symIdx) => (
+              <div key={symIdx} className="post-eq-glossary-row">
+                <dt className="post-eq-sym">
+                  <EquationMath latex={sym.symbol} />
+                </dt>
+                <dd className="post-eq-def">{sym.text}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
-        <div className="post-eq-box">
-          <EquationMath latex={slide.latex} displayMode className="post-eq-formula" />
-        </div>
-        <p className="post-eq-meaning">{slide.meaning}</p>
-        <dl className="post-eq-glossary">
-          {slide.symbols.map((sym, symIdx) => (
-            <div key={symIdx} className="post-eq-glossary-row">
-              <dt className="post-eq-sym">
-                <EquationMath latex={sym.symbol} />
-              </dt>
-              <dd className="post-eq-def">{sym.text}</dd>
-            </div>
-          ))}
-        </dl>
-        {folioLabel && (
-          <span className="post-slide-folio post-slide-folio--dark">{folioLabel}</span>
-        )}
+        {folioLabel && <span className="post-slide-folio">{folioLabel}</span>}
       </div>
     );
   }
 
   if (slide.kind === 'bullets') {
+    const showTag =
+      slide.tag && slide.tag.trim().toLowerCase() !== slide.heading.trim().toLowerCase()
+        ? slide.tag
+        : 'Key Points';
     return (
-      <div className={`post-slide post-slide--bullets${activeClass}`}>
-        <div className="post-slide-head">
-          {slide.tag && slide.tag.trim().toLowerCase() !== slide.heading.trim().toLowerCase() && (
-            <span className="post-slide-kicker">{slide.tag}</span>
-          )}
-          <h3 className="post-slide-heading">{slide.heading}</h3>
-          {slide.overview && <p className="post-slide-overview">{slide.overview}</p>}
+      <div className={`post-slide post-slide--bullets${activeClass}${densityClass}`}>
+        {renderMetaBar(showTag)}
+        <div className="post-slide-body">
+          <div className="post-slide-head">
+            <h3 className="post-slide-heading">{slide.heading}</h3>
+            {slide.overview && <p className="post-slide-overview">{slide.overview}</p>}
+          </div>
+          <ul className="post-bullets-list">
+            {slide.bullets.map((b, bIdx) => (
+              <li key={bIdx} className="post-bullet-row">
+                <span className="post-bullet-num">
+                  {String(slide.startIndex + bIdx + 1).padStart(2, '0')}
+                </span>
+                <div className="post-bullet-copy">
+                  <strong>{b.lead}</strong> <span>{b.text}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
         </div>
-        <ul className="post-bullets-list">
-          {slide.bullets.map((b, bIdx) => (
-            <li key={bIdx} className="post-bullet-row">
-              <span className="post-bullet-num">
-                {String(slide.startIndex + bIdx + 1).padStart(2, '0')}
-              </span>
-              <div className="post-bullet-copy">
-                <strong>{b.lead}</strong> <span>{b.text}</span>
-              </div>
-            </li>
-          ))}
-        </ul>
         {folioLabel && <span className="post-slide-folio">{folioLabel}</span>}
       </div>
     );
@@ -419,6 +544,11 @@ export function PaperSlide({
     if (slide.mediaKind === 'video') {
       return (
         <div className="post-slide post-slide--video">
+          {counterLabel && (
+            <span className="post-video-counter" aria-live={isActive ? 'polite' : undefined}>
+              {counterLabel}
+            </span>
+          )}
           <div className="post-video-media-wrap">
             <CarouselVideo
               src={slide.mediaUrl}
@@ -456,8 +586,8 @@ export function PaperSlide({
 
     return (
       <div className="post-slide post-slide--figure">
+        {renderMetaBar(slide.tag)}
         <div className="post-slide-head">
-          <span className="post-slide-kicker">{slide.tag}</span>
           <h3 className="post-slide-heading post-slide-heading--sm">{slide.heading}</h3>
         </div>
         {onZoomFigure ? (
@@ -482,27 +612,31 @@ export function PaperSlide({
 
   if (slide.kind === 'catch') {
     return (
-      <div className={`post-slide post-slide--catch${activeClass}`}>
-        <div className="post-slide-head">
-          <span className="post-slide-kicker">{slide.tag}</span>
-          <h3 className="post-slide-heading">{slide.heading}</h3>
+      <div className={`post-slide post-slide--catch${activeClass}${densityClass}`}>
+        {renderMetaBar(slide.tag)}
+        <div className="post-slide-body">
+          <div className="post-slide-head">
+            <h3 className="post-slide-heading">{slide.heading}</h3>
+          </div>
+          <ul className="post-catch-list">
+            {slide.limitations.map((lim, lIdx) => (
+              <li key={lIdx} className="post-catch-item">
+                <span className="post-catch-num" aria-hidden="true">
+                  {String(lIdx + 1).padStart(2, '0')}
+                </span>
+                <div className="post-catch-body">
+                  <strong className="post-catch-lead">{lim.lead}</strong>
+                  <p className="post-catch-text">{lim.text}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
         </div>
-        <ul className="post-catch-list">
-          {slide.limitations.map((lim, lIdx) => (
-            <li key={lIdx} className="post-catch-item">
-              <span className="post-catch-diamond" aria-hidden="true">◇</span>
-              <div>
-                <strong className="post-catch-lead">{lim.lead}</strong>
-                <p className="post-catch-text">{lim.text}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
         {slide.bestUsedWhen ? (
           <div className="post-best-used">
             <span className="post-best-used-label">Best used when</span>
             <p className="post-best-used-text">
-              {slide.bestUsedWhen.replace(/^Best used when\s*/i, '')}
+              {formatBestUsedText(slide.bestUsedWhen)}
             </p>
           </div>
         ) : (
@@ -518,29 +652,55 @@ export function PaperSlide({
     );
   }
 
-  // Outro slide: v2 dark "Why it matters" takeaways OR v1 combined catch + whyItMatters
+  // Outro slide: v2 clean "Takeaways" (numbered points + structured links card) OR v1 fallback
   if (slide.points && slide.points.length > 0) {
     return (
-      <div className={`post-slide post-slide--outro-v2${activeClass}`}>
-        <div className="post-slide-head post-slide-head--dark">
-          <span className="post-slide-kicker">{slide.tag || 'Takeaways'}</span>
-          <h3 className="post-slide-heading">{slide.heading || 'Why it matters'}</h3>
+      <div className={`post-slide post-slide--outro-v2${activeClass}${densityClass}`}>
+        {renderMetaBar(slide.tag || 'Takeaways')}
+        <div className="post-slide-body">
+          <div className="post-slide-head">
+            <h3 className="post-slide-heading">{slide.heading || 'Why it matters'}</h3>
+          </div>
+          <ol className="post-outro-points">
+            {slide.points.map((pt, pIdx) => (
+              <li key={pIdx} className="post-outro-point">
+                <span className="post-outro-num" aria-hidden="true">
+                  {String(pIdx + 1).padStart(2, '0')}
+                </span>
+                <span className="post-outro-point-text">{pt}</span>
+              </li>
+            ))}
+          </ol>
         </div>
-        <ul className="post-outro-points">
-          {slide.points.map((pt, pIdx) => (
-            <li key={pIdx} className="post-outro-point">
-              <span className="post-outro-dash" aria-hidden="true">—</span>
-              <span>{pt}</span>
-            </li>
-          ))}
-        </ul>
-        {outroActions && (
-          <div className="post-outro-pills" onClick={(e) => e.stopPropagation()}>
-            {outroActions}
+        {(sourceLinks?.length || outroActions) && (
+          <div className="post-outro-footer">
+            {sourceLinks && sourceLinks.length > 0 && (
+              <div className="post-outro-links-card" onClick={(e) => e.stopPropagation()}>
+                {sourceLinks.map((lnk) => (
+                  <div key={lnk.label} className="post-outro-link-row">
+                    <span className="post-outro-link-label">{lnk.label}</span>
+                    <a
+                      href={lnk.href}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="post-outro-link-url"
+                      onClick={lnk.onClick}
+                    >
+                      {lnk.displayUrl}
+                    </a>
+                  </div>
+                ))}
+              </div>
+            )}
+            {outroActions && (
+              <div className="post-outro-pills" onClick={(e) => e.stopPropagation()}>
+                {outroActions}
+              </div>
+            )}
           </div>
         )}
         {folioLabel && (
-          <span className="post-slide-folio post-slide-folio--dark">
+          <span className="post-slide-folio">
             Quanta Feed · {folioLabel}
           </span>
         )}
@@ -550,49 +710,74 @@ export function PaperSlide({
 
   // v1 outro fallback — always renders whyItMatters even when limitations exist
   return (
-    <div className={`post-slide post-slide--catch${activeClass}`}>
-      <div className="post-slide-head">
-        <span className="post-slide-kicker">{slide.tag || 'The Catch'}</span>
-        <h3 className="post-slide-heading">{slide.heading || 'Before you adopt it'}</h3>
-      </div>
+    <div className={`post-slide post-slide--catch${activeClass}${densityClass}`}>
+      {renderMetaBar(slide.tag || 'The Catch')}
+      <div className="post-slide-body">
+        <div className="post-slide-head">
+          <h3 className="post-slide-heading">{slide.heading || 'Before you adopt it'}</h3>
+        </div>
 
-      <ul className="post-catch-list">
-        {slide.limitations.length > 0 ? (
-          slide.limitations.slice(0, 3).map((lim, lIdx) => (
-            <li key={lIdx} className="post-catch-item">
-              <span className="post-catch-diamond" aria-hidden="true">◇</span>
-              <div>
-                <strong className="post-catch-lead">{lim.lead}</strong>
-                <p className="post-catch-text">{lim.text}</p>
+        <ul className="post-catch-list">
+          {slide.limitations.length > 0 ? (
+            slide.limitations.slice(0, 3).map((lim, lIdx) => (
+              <li key={lIdx} className="post-catch-item">
+                <span className="post-catch-num" aria-hidden="true">
+                  {String(lIdx + 1).padStart(2, '0')}
+                </span>
+                <div className="post-catch-body">
+                  <strong className="post-catch-lead">{lim.lead}</strong>
+                  <p className="post-catch-text">{lim.text}</p>
+                </div>
+              </li>
+            ))
+          ) : (
+            <li className="post-catch-item">
+              <span className="post-catch-num" aria-hidden="true">01</span>
+              <div className="post-catch-body">
+                <strong className="post-catch-lead">Primary catch</strong>
+                <p className="post-catch-text">{slide.catchText}</p>
               </div>
             </li>
-          ))
-        ) : (
-          <li className="post-catch-item">
-            <span className="post-catch-diamond" aria-hidden="true">◇</span>
-            <div>
-              <strong className="post-catch-lead">Primary catch</strong>
-              <p className="post-catch-text">{slide.catchText}</p>
-            </div>
-          </li>
+          )}
+        </ul>
+      </div>
+
+      <div className="post-outro-footer">
+        {slide.whyItMatters && (
+          <div className="post-best-used">
+            <span className="post-best-used-label">Why it matters</span>
+            <p className="post-best-used-text">{slide.whyItMatters}</p>
+          </div>
         )}
-      </ul>
 
-      {slide.whyItMatters && (
-        <div className="post-best-used">
-          <span className="post-best-used-label">Why it matters</span>
-          <p className="post-best-used-text">{slide.whyItMatters}</p>
-        </div>
-      )}
+        {sourceLinks && sourceLinks.length > 0 && (
+          <div className="post-outro-links-card" onClick={(e) => e.stopPropagation()}>
+            {sourceLinks.map((lnk) => (
+              <div key={lnk.label} className="post-outro-link-row">
+                <span className="post-outro-link-label">{lnk.label}</span>
+                <a
+                  href={lnk.href}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="post-outro-link-url"
+                  onClick={lnk.onClick}
+                >
+                  {lnk.displayUrl}
+                </a>
+              </div>
+            ))}
+          </div>
+        )}
 
-      {outroActions && (
-        <div
-          className="post-outro-pills post-outro-pills--light"
-          onClick={(e) => e.stopPropagation()}
-        >
-          {outroActions}
-        </div>
-      )}
+        {outroActions && (
+          <div
+            className="post-outro-pills"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {outroActions}
+          </div>
+        )}
+      </div>
 
       {folioLabel && <span className="post-slide-folio">{folioLabel}</span>}
     </div>

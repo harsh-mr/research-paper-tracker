@@ -469,4 +469,23 @@ describe('deckBuilder', () => {
     expect(parseNumericCell('2.5k')).toBe(2500);
     expect(parseNumericCell('N/A')).toBeNull();
   });
+
+  it('produces theme-aware deck style vars and clean outro display URLs', async () => {
+    const { formatCleanDisplayUrl, getDeckPalette, getDeckStyleVars } = await import(
+      '../deckBuilder'
+    );
+    const palette = getDeckPalette('Agents', '2612.10354');
+    const vars = getDeckStyleVars(palette);
+
+    expect(vars['--deck-accent-light']).toBe(palette.mark);
+    expect(vars['--deck-accent-dark']).toBe(palette.glow);
+    expect(vars['--deck-deep']).toBe(palette.deep);
+
+    expect(formatCleanDisplayUrl('https://arxiv.org/abs/2612.10354')).toBe(
+      'arxiv.org/abs/2612.10354',
+    );
+    expect(formatCleanDisplayUrl('https://www.github.com/NVlabs/nanolize/')).toBe(
+      'github.com/NVlabs/nanolize',
+    );
+  });
 });

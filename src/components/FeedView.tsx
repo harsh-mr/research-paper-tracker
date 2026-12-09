@@ -58,7 +58,9 @@ import {
   computeFeedSignalScore,
   computeReadTime,
   extractPaperBriefing,
+  formatCleanDisplayUrl,
   getDeckPalette,
+  getDeckStyleVars,
   getTopicSlug,
   type CarouselSlide,
   type PaperBriefing,
@@ -90,7 +92,7 @@ import {
 } from '../services/swipeDeck';
 import { DeckResultsTable } from './DeckResultsTable';
 import { EquationMath } from './EquationMath';
-import { CarouselVideo, PaperSlide } from './PaperSlide';
+import { CarouselVideo, PaperSlide, type SlideSourceLink } from './PaperSlide';
 import type { SwipeSessionStats } from './SwipeDeck';
 
 // Only people who open Swipe mode download the card stack.
@@ -2207,7 +2209,6 @@ export function FeedView({
                           else cardRefs.current.delete(item.arxivId);
                         }}
                         className="inshorts-card inshorts-card--dormant"
-                        style={{ background: palette.deep }}
                         aria-hidden="true"
                       />
                     );
@@ -2241,23 +2242,10 @@ export function FeedView({
                     Math.max(0, slides.length - 1),
                   );
                   const computedReadTime = computeReadTime(slides.length);
-                  const deckStyle = {
-                    '--deck-deep': palette.deep,
-                    '--deck-deep-soft': palette.deepSoft,
-                    '--deck-paper': palette.paper,
-                    '--deck-paper-alt': palette.paperAlt,
-                    '--deck-ink': palette.ink,
-                    '--deck-ink-soft': palette.inkSoft,
-                    '--deck-glow': palette.glow,
-                    '--deck-mark': palette.mark,
-                    '--deck-hairline': palette.hairline,
-                  } as CSSProperties;
+                  const deckStyle = getDeckStyleVars(palette) as CSSProperties;
                   const activeSlideObj = slides[activeSlide];
-                  const isDarkActiveSlide =
-                    activeSlideObj?.kind === 'cover' ||
-                    activeSlideObj?.kind === 'equation' ||
-                    (activeSlideObj?.kind === 'outro' && Boolean(activeSlideObj.points?.length)) ||
-                    (activeSlideObj?.kind === 'visual' && activeSlideObj.mediaKind === 'video');
+                  const isVideoActiveSlide =
+                    activeSlideObj?.kind === 'visual' && activeSlideObj.mediaKind === 'video';
                   const authorLine =
                     item.authors.length > 0
                       ? `${item.authors[0]}${item.authors.length > 1 ? ' et al.' : ''}`
@@ -2265,6 +2253,43 @@ export function FeedView({
                   const isCompared = compareIds.includes(item.arxivId);
                   const isFocused = idx === focusedIndex;
                   const slideWindow = isFocused ? 1 : 0;
+                  const sourceLinks: SlideSourceLink[] = [];
+                  if (isTechFeedItem(item)) {
+                    if (item.url) {
+                      sourceLinks.push({
+                        label: 'Article',
+                        displayUrl: formatCleanDisplayUrl(item.url),
+                        href: item.url,
+                        onClick: () => fireSignal(item, 'open_pdf'),
+                      });
+                    }
+                  } else if (item.url) {
+                    sourceLinks.push({
+                      label: 'Paper',
+                      displayUrl: formatCleanDisplayUrl(item.url),
+                      href: item.url,
+                      onClick: () => fireSignal(item, 'open_pdf'),
+                    });
+                  }
+                  if (item.githubRepo) {
+                    sourceLinks.push({
+                      label: 'Code',
+                      displayUrl: formatCleanDisplayUrl(item.githubRepo),
+                      href: item.githubRepo,
+                      onClick: () => fireSignal(item, 'open_code'),
+                    });
+                  }
+                  if (item.discussionUrl) {
+                    sourceLinks.push({
+                      label: 'HN',
+                      displayUrl:
+                        item.numComments > 0
+                          ? `${formatCleanDisplayUrl(item.discussionUrl)} (${item.numComments})`
+                          : formatCleanDisplayUrl(item.discussionUrl),
+                      href: item.discussionUrl,
+                      onClick: () => fireSignal(item, 'brief'),
+                    });
+                  }
 
                   return (
                     <article
@@ -2281,7 +2306,7 @@ export function FeedView({
                     >
                       <div
                         className={`post-stage inshorts-stage ${
-                          isDarkActiveSlide ? 'post-stage--dark' : 'post-stage--light'
+                          isVideoActiveSlide ? 'post-stage--video-active' : ''
                         }`}
                         onClick={(e) => {
                           if (slides.length <= 1) return;
@@ -2319,12 +2344,6 @@ export function FeedView({
                           </div>
                         )}
 
-                        {slides.length > 1 && (
-                          <span className="post-slide-counter" aria-live="polite">
-                            {activeSlide + 1} / {slides.length}
-                          </span>
-                        )}
-
                         <div
                           ref={(el) => attachCarouselTrack(item.arxivId, el)}
                           className="post-carousel-track"
@@ -2359,9 +2378,11 @@ export function FeedView({
                                 arxivId={item.arxivId}
                                 displayTitle={displayTitle}
                                 authorLine={authorLine}
+                                slideIndex={sIdx}
                                 slideCount={slides.length}
                                 readTime={computedReadTime}
                                 coverMotif={palette.motif}
+                                sourceLinks={slide.kind === 'outro' ? sourceLinks : undefined}
                                 onAdvance={() => scrollToCardSlide(item.arxivId, 1)}
                                 onZoomFigure={(mediaUrl) => {
                                   interactedSessionRef.current.add(item.arxivId);
@@ -2376,18 +2397,7 @@ export function FeedView({
                                 onBrokenImage={markImageBroken}
                                 outroActions={
                                   <>
-                                    {isTechFeedItem(item) ? (
-                                      <a
-                                        href={item.url}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="post-pill post-pill--primary"
-                                        onClick={() => fireSignal(item, 'open_pdf')}
-                                      >
-                                        <ExternalLink size={13} />
-                                        <span>Read Article</span>
-                                      </a>
-                                    ) : (
+                                    {!isTechFeedItem(item) && (
                                       <a
                                         href={item.pdfUrl}
                                         target="_blank"
@@ -2397,30 +2407,6 @@ export function FeedView({
                                       >
                                         <FileText size={13} />
                                         <span>Read PDF</span>
-                                      </a>
-                                    )}
-                                    {item.discussionUrl && (
-                                      <a
-                                        href={item.discussionUrl}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="post-pill"
-                                        onClick={() => fireSignal(item, 'brief')}
-                                      >
-                                        <MessageSquare size={13} />
-                                        <span>{item.numComments > 0 ? `HN (${item.numComments})` : 'HN Thread'}</span>
-                                      </a>
-                                    )}
-                                    {item.githubRepo && (
-                                      <a
-                                        href={item.githubRepo}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="post-pill"
-                                        onClick={() => fireSignal(item, 'open_code')}
-                                      >
-                                        <Code2 size={13} />
-                                        <span>Code</span>
                                       </a>
                                     )}
                                     {!isTechFeedItem(item) && (
@@ -2479,7 +2465,7 @@ export function FeedView({
                         {/* Concept B: Floating Right-Edge Reels/TikTok Action Rail */}
                         <aside
                           className={`inshorts-rail ${
-                            isDarkActiveSlide ? 'inshorts-rail--dark' : 'inshorts-rail--light'
+                            isVideoActiveSlide ? 'inshorts-rail--video' : ''
                           }`}
                           aria-label="Paper actions"
                         >
@@ -2746,29 +2732,54 @@ export function FeedView({
             );
             const computedReadTime = computeReadTime(slides.length);
             const palette = getDeckPalette(item.topic, item.arxivId);
-            const deckStyle = {
-              '--deck-deep': palette.deep,
-              '--deck-deep-soft': palette.deepSoft,
-              '--deck-paper': palette.paper,
-              '--deck-paper-alt': palette.paperAlt,
-              '--deck-ink': palette.ink,
-              '--deck-ink-soft': palette.inkSoft,
-              '--deck-glow': palette.glow,
-              '--deck-mark': palette.mark,
-              '--deck-hairline': palette.hairline,
-            } as CSSProperties;
+            const deckStyle = getDeckStyleVars(palette) as CSSProperties;
 
             const activeSlideObj = slides[activeSlide];
-            const isDarkActiveSlide =
-              activeSlideObj?.kind === 'cover' ||
-              activeSlideObj?.kind === 'equation' ||
-              (activeSlideObj?.kind === 'outro' && Boolean(activeSlideObj.points?.length)) ||
-              (activeSlideObj?.kind === 'visual' && activeSlideObj.mediaKind === 'video');
+            const isVideoActiveSlide =
+              activeSlideObj?.kind === 'visual' && activeSlideObj.mediaKind === 'video';
 
             const authorLine =
               item.authors.length > 0
                 ? `${item.authors[0]}${item.authors.length > 1 ? ' et al.' : ''}`
                 : creator;
+
+            const sourceLinks: SlideSourceLink[] = [];
+            if (isTechFeedItem(item)) {
+              if (item.url) {
+                sourceLinks.push({
+                  label: 'Article',
+                  displayUrl: formatCleanDisplayUrl(item.url),
+                  href: item.url,
+                  onClick: () => fireSignal(item, 'open_pdf'),
+                });
+              }
+            } else if (item.url) {
+              sourceLinks.push({
+                label: 'Paper',
+                displayUrl: formatCleanDisplayUrl(item.url),
+                href: item.url,
+                onClick: () => fireSignal(item, 'open_pdf'),
+              });
+            }
+            if (item.githubRepo) {
+              sourceLinks.push({
+                label: 'Code',
+                displayUrl: formatCleanDisplayUrl(item.githubRepo),
+                href: item.githubRepo,
+                onClick: () => fireSignal(item, 'open_code'),
+              });
+            }
+            if (item.discussionUrl) {
+              sourceLinks.push({
+                label: 'HN',
+                displayUrl:
+                  item.numComments > 0
+                    ? `${formatCleanDisplayUrl(item.discussionUrl)} (${item.numComments})`
+                    : formatCleanDisplayUrl(item.discussionUrl),
+                href: item.discussionUrl,
+                onClick: () => fireSignal(item, 'brief'),
+              });
+            }
 
             return (
               <article
@@ -2842,7 +2853,7 @@ export function FeedView({
                   <div className="post-stage post-stage--dormant" aria-hidden="true" />
                 ) : (
                 <div
-                  className={`post-stage ${isDarkActiveSlide ? 'post-stage--dark' : 'post-stage--light'}`}
+                  className={`post-stage ${isVideoActiveSlide ? 'post-stage--video-active' : ''}`}
                   onClick={(e) => {
                     if (slides.length <= 1) return;
                     const target = e.target as HTMLElement | null;
@@ -2878,12 +2889,6 @@ export function FeedView({
                         />
                       ))}
                     </div>
-                  )}
-
-                  {slides.length > 1 && (
-                    <span className="post-slide-counter" aria-live="polite">
-                      {activeSlide + 1} / {slides.length}
-                    </span>
                   )}
 
                   {slides.length > 1 && activeSlide > 0 && (
@@ -2947,9 +2952,11 @@ export function FeedView({
                           arxivId={item.arxivId}
                           displayTitle={displayTitle}
                           authorLine={authorLine}
+                          slideIndex={sIdx}
                           slideCount={slides.length}
                           readTime={computedReadTime}
                           coverMotif={palette.motif}
+                          sourceLinks={slide.kind === 'outro' ? sourceLinks : undefined}
                           onAdvance={() => scrollToCardSlide(item.arxivId, 1)}
                           onZoomFigure={(mediaUrl) => {
                             interactedSessionRef.current.add(item.arxivId);
@@ -2964,18 +2971,7 @@ export function FeedView({
                           onBrokenImage={markImageBroken}
                           outroActions={
                             <>
-                              {isTechFeedItem(item) ? (
-                                <a
-                                  href={item.url}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="post-pill post-pill--primary"
-                                  onClick={() => fireSignal(item, 'open_pdf')}
-                                >
-                                  <ExternalLink size={13} />
-                                  <span>Read Article</span>
-                                </a>
-                              ) : (
+                              {!isTechFeedItem(item) && (
                                 <a
                                   href={item.pdfUrl}
                                   target="_blank"
@@ -2987,48 +2983,15 @@ export function FeedView({
                                   <span>Read PDF</span>
                                 </a>
                               )}
-                              {item.discussionUrl && (
-                                <a
-                                  href={item.discussionUrl}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="post-pill"
-                                  onClick={() => fireSignal(item, 'brief')}
-                                >
-                                  <MessageSquare size={13} />
-                                  <span>{item.numComments > 0 ? `HN (${item.numComments})` : 'HN Thread'}</span>
-                                </a>
-                              )}
-                              {item.githubRepo && (
-                                <a
-                                  href={item.githubRepo}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="post-pill"
-                                  onClick={() => fireSignal(item, 'open_code')}
-                                >
-                                  <Code2 size={13} />
-                                  <span>Code</span>
-                                </a>
-                              )}
                               {!isTechFeedItem(item) && (
                                 <>
-                                  <a
-                                    href={item.url}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="post-pill"
-                                  >
-                                    <ExternalLink size={13} />
-                                    <span>arXiv</span>
-                                  </a>
                                   <button
                                     type="button"
                                     className="post-pill"
                                     onClick={() => void handleCopyBibtex(item, displayTitle)}
                                   >
                                     <Copy size={13} />
-                                    <span>Copy BibTeX</span>
+                                    <span>BibTeX</span>
                                   </button>
                                   <button
                                     type="button"

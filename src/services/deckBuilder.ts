@@ -450,8 +450,8 @@ const PALETTE_SWATCHES: Record<string, Array<Omit<DeckPalette, 'motif'>>> = {
       paperAlt: '#E7ECF2',
       ink: '#111827',
       inkSoft: '#424E61',
-      glow: '#93C5FD',
-      mark: '#1D4ED8',
+      glow: '#60A5FA',
+      mark: '#2563EB',
       hairline: '#D3DCE8',
     },
     {
@@ -461,8 +461,8 @@ const PALETTE_SWATCHES: Record<string, Array<Omit<DeckPalette, 'motif'>>> = {
       paperAlt: '#E7E9F3',
       ink: '#141729',
       inkSoft: '#474D66',
-      glow: '#A5B4FC',
-      mark: '#3730A3',
+      glow: '#818CF8',
+      mark: '#4338CA',
       hairline: '#D6D9EA',
     },
   ],
@@ -474,8 +474,8 @@ const PALETTE_SWATCHES: Record<string, Array<Omit<DeckPalette, 'motif'>>> = {
       paperAlt: '#E2ECEB',
       ink: '#102224',
       inkSoft: '#3D5658',
-      glow: '#7CE6DA',
-      mark: '#0F6B66',
+      glow: '#2DD4BF',
+      mark: '#0F766E',
       hairline: '#CBE0DE',
     },
     {
@@ -485,8 +485,8 @@ const PALETTE_SWATCHES: Record<string, Array<Omit<DeckPalette, 'motif'>>> = {
       paperAlt: '#E4ECEE',
       ink: '#112024',
       inkSoft: '#41555B',
-      glow: '#7DD3FC',
-      mark: '#0E6B84',
+      glow: '#38BDF8',
+      mark: '#0369A1',
       hairline: '#CDDEE2',
     },
   ],
@@ -498,8 +498,8 @@ const PALETTE_SWATCHES: Record<string, Array<Omit<DeckPalette, 'motif'>>> = {
       paperAlt: '#EFE7DF',
       ink: '#211411',
       inkSoft: '#5A453F',
-      glow: '#FDBA9B',
-      mark: '#B93815',
+      glow: '#FB923C',
+      mark: '#C2410C',
       hairline: '#E2D4C9',
     },
     {
@@ -509,8 +509,8 @@ const PALETTE_SWATCHES: Record<string, Array<Omit<DeckPalette, 'motif'>>> = {
       paperAlt: '#EEE4E7',
       ink: '#221217',
       inkSoft: '#5A4049',
-      glow: '#F9A8C9',
-      mark: '#A62349',
+      glow: '#F472B6',
+      mark: '#BE185D',
       hairline: '#E2CFD5',
     },
   ],
@@ -522,8 +522,8 @@ const PALETTE_SWATCHES: Record<string, Array<Omit<DeckPalette, 'motif'>>> = {
       paperAlt: '#E4EDE6',
       ink: '#122119',
       inkSoft: '#40574A',
-      glow: '#86EFAC',
-      mark: '#166534',
+      glow: '#4ADE80',
+      mark: '#15803D',
       hairline: '#CFE0D3',
     },
     {
@@ -533,8 +533,8 @@ const PALETTE_SWATCHES: Record<string, Array<Omit<DeckPalette, 'motif'>>> = {
       paperAlt: '#E8ECE1',
       ink: '#1A2114',
       inkSoft: '#4B5740',
-      glow: '#BEF264',
-      mark: '#3F6212',
+      glow: '#A3E635',
+      mark: '#4D7C0F',
       hairline: '#D6DEC9',
     },
   ],
@@ -546,7 +546,7 @@ const PALETTE_SWATCHES: Record<string, Array<Omit<DeckPalette, 'motif'>>> = {
       paperAlt: '#EAE4F0',
       ink: '#1D1324',
       inkSoft: '#51425C',
-      glow: '#E5B4FF',
+      glow: '#C084FC',
       mark: '#7E22CE',
       hairline: '#DDD2E6',
     },
@@ -557,8 +557,8 @@ const PALETTE_SWATCHES: Record<string, Array<Omit<DeckPalette, 'motif'>>> = {
       paperAlt: '#E7E4F2',
       ink: '#181429',
       inkSoft: '#494361',
-      glow: '#C4B5FD',
-      mark: '#5B21B6',
+      glow: '#A78BFA',
+      mark: '#6D28D9',
       hairline: '#D8D3E8',
     },
   ],
@@ -570,8 +570,8 @@ const PALETTE_SWATCHES: Record<string, Array<Omit<DeckPalette, 'motif'>>> = {
       paperAlt: '#EFE9DA',
       ink: '#21190E',
       inkSoft: '#594C38',
-      glow: '#FCD36B',
-      mark: '#9A5B06',
+      glow: '#FBBF24',
+      mark: '#B45309',
       hairline: '#E3D9C3',
     },
   ],
@@ -583,7 +583,7 @@ const PALETTE_SWATCHES: Record<string, Array<Omit<DeckPalette, 'motif'>>> = {
       paperAlt: '#EBE9E1',
       ink: '#141413',
       inkSoft: '#4E4D47',
-      glow: '#FF8A65',
+      glow: '#FF7A52',
       mark: '#D64218',
       hairline: '#DDD9CE',
     },
@@ -607,6 +607,36 @@ export function getDeckPalette(topic: string, arxivId: string): DeckPalette {
   const swatch = family[hash % family.length];
   const motif = MOTIFS[(hash >>> 3) % MOTIFS.length];
   return { ...swatch, motif };
+}
+
+/** Shared CSS custom properties applied on every deck container (Feed, Cards, Swipe, Import preview). */
+export function getDeckStyleVars(palette: DeckPalette): Record<string, string> {
+  return {
+    '--deck-deep': palette.deep,
+    '--deck-deep-soft': palette.deepSoft,
+    '--deck-paper': palette.paper,
+    '--deck-paper-alt': palette.paperAlt,
+    '--deck-ink': palette.ink,
+    '--deck-ink-soft': palette.inkSoft,
+    '--deck-glow': palette.glow,
+    '--deck-mark': palette.mark,
+    '--deck-hairline': palette.hairline,
+    '--deck-accent-light': palette.mark,
+    '--deck-accent-dark': palette.glow,
+  };
+}
+
+/** Format an external URL cleanly for outro link cards (e.g. "arxiv.org/abs/2612.10354"). */
+export function formatCleanDisplayUrl(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    const host = parsed.hostname.replace(/^www\./i, '');
+    const path = parsed.pathname.replace(/\/+$/, '');
+    const combined = `${host}${path}`;
+    return combined.length > 42 ? `${combined.slice(0, 41)}…` : combined;
+  } catch {
+    return rawUrl.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/+$/, '');
+  }
 }
 
 /** Parse leading numeric value from a formatted table cell (e.g. "88.55%", "2.5k", "14.6 ms"). */
@@ -1345,9 +1375,13 @@ export function buildCarouselSlides(briefing: PaperBriefing): CarouselSlide[] {
       switch (s.type) {
         case 'cover': {
           const coverOverview =
-            !s.metric && briefing.gist
-              ? trimAtWordBoundary(briefing.gist, 165)
-              : undefined;
+            briefing.gist &&
+            !textOverlaps(briefing.gist, s.heading) &&
+            !(s.metric && textOverlaps(briefing.gist, s.metric.label))
+              ? trimAtWordBoundary(briefing.gist, 220)
+              : !s.metric && briefing.gist
+                ? trimAtWordBoundary(briefing.gist, 200)
+                : undefined;
           slides.push({
             kind: 'cover',
             tag: s.tag,

@@ -8,11 +8,8 @@ import {
 } from 'react';
 import {
   Bookmark,
-  Code2,
-  ExternalLink,
   FileText,
   Info,
-  MessageSquare,
   Rows3,
   Share2,
   Star,
@@ -23,7 +20,9 @@ import type { TrendingPaper } from '../types/paper';
 import { isTechFeedItem } from '../services/techFeedApi';
 import {
   computeReadTime,
+  formatCleanDisplayUrl,
   getDeckPalette,
+  getDeckStyleVars,
   getTopicSlug,
   type CarouselSlide,
   type PaperBriefing,
@@ -34,7 +33,7 @@ import {
   swipeIntentStrength,
   type SwipeDecisionKind,
 } from '../services/swipeDeck';
-import { PaperSlide } from './PaperSlide';
+import { PaperSlide, type SlideSourceLink } from './PaperSlide';
 import { formatRelativeAge, getMonogram } from './feedFormat';
 
 export interface SwipeSessionStats {
@@ -494,6 +493,43 @@ export function SwipeDeck({
               .filter(Boolean)
               .join(' ');
 
+            const sourceLinks: SlideSourceLink[] = [];
+            if (isTechFeedItem(item)) {
+              if (item.url) {
+                sourceLinks.push({
+                  label: 'Article',
+                  displayUrl: formatCleanDisplayUrl(item.url),
+                  href: item.url,
+                  onClick: () => onOpenLink(item, 'open_pdf'),
+                });
+              }
+            } else if (item.url) {
+              sourceLinks.push({
+                label: 'Paper',
+                displayUrl: formatCleanDisplayUrl(item.url),
+                href: item.url,
+                onClick: () => onOpenLink(item, 'open_pdf'),
+              });
+            }
+            if (item.githubRepo) {
+              sourceLinks.push({
+                label: 'Code',
+                displayUrl: formatCleanDisplayUrl(item.githubRepo),
+                href: item.githubRepo,
+                onClick: () => onOpenLink(item, 'open_code'),
+              });
+            }
+            if (item.discussionUrl) {
+              sourceLinks.push({
+                label: 'HN',
+                displayUrl:
+                  item.numComments > 0
+                    ? `${formatCleanDisplayUrl(item.discussionUrl)} (${item.numComments})`
+                    : formatCleanDisplayUrl(item.discussionUrl),
+                href: item.discussionUrl,
+              });
+            }
+
             return (
               <article
                 key={item.arxivId}
@@ -502,16 +538,8 @@ export function SwipeDeck({
                 data-topic={topicSlug}
                 style={
                   {
+                    ...getDeckStyleVars(palette),
                     '--depth': depth,
-                    '--deck-deep': palette.deep,
-                    '--deck-deep-soft': palette.deepSoft,
-                    '--deck-paper': palette.paper,
-                    '--deck-paper-alt': palette.paperAlt,
-                    '--deck-ink': palette.ink,
-                    '--deck-ink-soft': palette.inkSoft,
-                    '--deck-glow': palette.glow,
-                    '--deck-mark': palette.mark,
-                    '--deck-hairline': palette.hairline,
                     zIndex: 10 - idx,
                   } as CSSProperties
                 }
@@ -536,63 +564,31 @@ export function SwipeDeck({
                     hasNext={false}
                     arxivId={item.arxivId}
                     displayTitle={item.title}
+                    slideIndex={slideIdx}
                     slideCount={slides.length}
                     readTime={computedReadTime}
                     coverMotif={palette.motif}
+                    sourceLinks={isTop && slide.kind === 'outro' ? sourceLinks : undefined}
                     onBrokenImage={onBrokenImage}
                     outroActions={
                       isTop ? (
                         <>
-                          {isTechFeedItem(item) ? (
-                            <a
-                              href={item.url}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="btn btn-secondary btn-sm"
-                              onClick={() => onOpenLink(item, 'open_pdf')}
-                            >
-                              <ExternalLink size={13} />
-                              <span>Read Article</span>
-                            </a>
-                          ) : (
+                          {!isTechFeedItem(item) && (
                             <a
                               href={item.pdfUrl}
                               target="_blank"
                               rel="noreferrer"
-                              className="btn btn-secondary btn-sm"
+                              className="post-pill post-pill--primary"
                               onClick={() => onOpenLink(item, 'open_pdf')}
                             >
                               <FileText size={13} />
                               <span>Read PDF</span>
                             </a>
                           )}
-                          {item.discussionUrl && (
-                            <a
-                              href={item.discussionUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="btn btn-secondary btn-sm"
-                            >
-                              <MessageSquare size={13} />
-                              <span>{item.numComments > 0 ? `HN (${item.numComments})` : 'HN Thread'}</span>
-                            </a>
-                          )}
-                          {item.githubRepo && (
-                            <a
-                              href={item.githubRepo}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="btn btn-secondary btn-sm"
-                              onClick={() => onOpenLink(item, 'open_code')}
-                            >
-                              <Code2 size={13} />
-                              <span>Open Code</span>
-                            </a>
-                          )}
                           {onShare && (
                             <button
                               type="button"
-                              className="btn btn-secondary btn-sm"
+                              className="post-pill"
                               onClick={() => onShare(item, slideIdx, slides.length)}
                             >
                               <Share2 size={13} />
