@@ -140,12 +140,18 @@ function devSeoPlugin(): Plugin {
       const reqUrl = new URL(ctx.originalUrl ?? '/', 'http://localhost');
       if (reqUrl.pathname !== '/') return html;
       let decks = null;
+      let techDecks = null;
       try {
         decks = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'data/daily-decks.json'), 'utf8'));
       } catch {
         // fall back to the plain shell
       }
-      return renderSeoHtml(html, reqUrl.searchParams.get('paper'), decks);
+      try {
+        techDecks = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'data/tech-decks.json'), 'utf8'));
+      } catch {
+        // optional tech decks
+      }
+      return renderSeoHtml(html, reqUrl.searchParams.get('paper'), decks, techDecks);
     },
   };
 }

@@ -13,7 +13,18 @@
  * and the Vite dev mirror in `vite.config.ts`. Pure string functions only.
  */
 import type { DailyDecksFile, DeckSlide, PaperDeck } from '../src/types/paper.ts';
+import type { RawTechFeedItem } from './techFeedParser.ts';
 import { stripLatex } from '../src/services/paperSummary.ts';
+
+export type CuratedTechItem = Omit<RawTechFeedItem, 'deck'> & {
+  deck?: PaperDeck;
+};
+
+export interface CuratedTechFile {
+  version: number;
+  updatedAt: string;
+  items: CuratedTechItem[];
+}
 
 export const SITE_ORIGIN = 'https://quantafeed.com';
 export const SITE_NAME = 'Quanta Feed';
@@ -27,6 +38,8 @@ export const SITE_DESCRIPTION =
   'New AI research papers explained in plain English, plus posts from AI labs like Anthropic, OpenAI and Google DeepMind and top Hacker News stories.';
 export const DECKS_RAW_URL =
   'https://raw.githubusercontent.com/harsh-mr/research-paper-tracker/main/data/daily-decks.json';
+export const TECH_DECKS_RAW_URL =
+  'https://raw.githubusercontent.com/harsh-mr/research-paper-tracker/main/data/tech-decks.json';
 export const SITE_SUMMARY =
   'Quanta Feed is a visual feed for keeping up with AI. It turns new research papers from arXiv and Hugging Face Daily Papers into plain-English briefings (the problem, the method, key results against named baselines, and the limitations), and mixes in official AI lab blog posts and top Hacker News stories as visual cards. It also has an arXiv radar, a local-first reading library with BibTeX export, and a citation graph. No account needed.';
 
@@ -98,6 +111,21 @@ export function paperUrl(arxivId: string): string {
   return `${SITE_ORIGIN}${paperPath(arxivId)}`;
 }
 
+/** Canonical path for any Quanta Feed post (paper, Hacker News, or AI lab blog), keeping colons readable. */
+export function postPath(postId: string): string {
+  const encodedId = encodeURIComponent(postId).replace(/%3A/gi, ':');
+  return `/?paper=${encodedId}`;
+}
+
+export function postUrl(postId: string): string {
+  return `${SITE_ORIGIN}${postPath(postId)}`;
+}
+
+/** Matches Hacker News (`hn:<id>`) and AI lab blog (`blog-<lab>:<slug>` or legacy `blog-<lab>-<slug>`) IDs. */
+export function isTechPostId(id: string): boolean {
+  return /^(?:hn:\d+|blog-[a-z0-9-]+[:\-])/i.test(id.trim());
+}
+
 function arxivAbsUrl(arxivId: string): string {
   return `https://arxiv.org/abs/${encodeURIComponent(arxivId)}`;
 }
@@ -123,6 +151,45 @@ export function findDeck(decks: PaperDeck[], requestedId: string): PaperDeck | u
 export function deckTitle(deck: PaperDeck): string {
   const cover = deck.slides.find((slide) => slide.type === 'cover');
   return titleText(deck.paperTitle) || plain(cover?.heading) || `arXiv:${deck.arxivId}`;
+}
+
+/** Curated Tech / HN items newest first, each with a usable id. */
+export function sortedTechItems(file: CuratedTechFile | null | undefined): CuratedTechItem[] {
+  const items = Array.isArray(file?.items) ? file.items : [];
+  return items
+    .map((item) => ({ ...item, id: (item?.id || '').trim() }))
+    .filter((item) => Boolean(item.id && (item.title || item.deck?.paperTitle)))
+    .sort((a, b) => {
+      const aDate = a.deck?.generatedAt || a.publishedDate || '';
+      const bDate = b.deck?.generatedAt || b.publishedDate || '';
+      return bDate.localeCompare(aDate);
+    });
+}
+
+export function findTechItem(
+  items: CuratedTechItem[],
+  requestedId: string,
+): CuratedTechItem | undefined {
+  const wanted = requestedId.trim().toLowerCase();
+  if (!wanted) return undefined;
+  return items.find((item) => item.id.trim().toLowerCase() === wanted);
+}
+
+export function techItemTitle(item: CuratedTechItem): string {
+  const cover = item.deck?.slides?.find((slide) => slide.type === 'cover');
+  return titleText(item.title) || titleText(item.deck?.paperTitle) || plain(cover?.heading) || item.id;
+}
+
+export function techItemDescription(item: CuratedTechItem): string {
+  const gist = plain(item.deck?.gist);
+  if (gist) return gist;
+  const summary = plain(item.summary);
+  if (summary) return summary;
+  if (item.sourceKind === 'hackernews') {
+    const domain = item.articleDomain ? ` from ${item.articleDomain}` : '';
+    return `${item.sourceName} discussion (${item.points} pts · ${item.numComments} comments)${domain}.`;
+  }
+  return `Visual technical briefing from ${item.sourceName} on ${SITE_NAME}.`;
 }
 
 /** Link-preview cards (X, Slack, LinkedIn, iMessage…) and Google's Article image don't support SVG. */
@@ -316,14 +383,171 @@ export function renderPaperBody(deck: PaperDeck): string {
   ].join('');
 }
 
-export function renderHomeBody(decks: PaperDeck[]): string {
-  const items = decks
+function techItemImage(item: CuratedTechItem): { url: string; alt: string } | undefined {
+  if (item.deck) {
+    const fromDeck = deckImage(item.deck);
+    if (fromDeck) return fromDeck;
+  }
+  if (isRasterUrl(item.imageUrl)) {
+    return { url: item.imageUrl, alt: techItemTitle(item) };
+  }
+  return undefined;
+}
+
+export function renderTechHead(item: CuratedTechItem): string {
+  const name = techItemTitle(item);
+  const hasDeck = Boolean(item.deck?.slides?.length);
+  const title = hasDeck ? `${name} — explained | ${SITE_NAME}` : `${name} — ${SITE_NAME}`;
+  const ogTitle = hasDeck ? `${name} — explained` : name;
+  const rawDescription = techItemDescription(item);
+  const description = truncate(rawDescription, 160);
+  const url = postUrl(item.id);
+  const figure = techItemImage(item);
+  const image = figure?.url ?? DEFAULT_OG_IMAGE;
+  const imageAlt = truncate(figure?.alt ?? DEFAULT_OG_IMAGE_ALT, 420);
+  const cover = item.deck?.slides?.find((slide) => slide.type === 'cover');
+  const datePublished = item.deck?.generatedAt || item.publishedDate;
+  const keywords = Array.from(
+    new Set(
+      [item.deck?.topic, item.sourceName, ...(item.tags ?? [])]
+        .map((v) => plain(v))
+        .filter(Boolean),
+    ),
+  );
+
+  const article = {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: truncate(plain(cover?.heading) || name, 110),
+    name: ogTitle,
+    description: rawDescription,
+    url,
+    mainEntityOfPage: url,
+    image: [image],
+    inLanguage: 'en',
+    ...(datePublished ? { datePublished, dateModified: datePublished } : {}),
+    ...(keywords.length ? { keywords } : {}),
+    isPartOf: { '@type': 'WebSite', name: SITE_NAME, url: `${SITE_ORIGIN}/` },
+    author: { '@type': 'Organization', name: SITE_NAME, url: `${SITE_ORIGIN}/` },
+    publisher: { '@type': 'Organization', name: SITE_NAME, url: `${SITE_ORIGIN}/` },
+    ...(isHttpsUrl(item.url)
+      ? {
+          about: {
+            '@type': 'WebPage',
+            name,
+            url: item.url,
+          },
+        }
+      : {}),
+    ...(isHttpsUrl(item.discussionUrl) ? { discussionUrl: item.discussionUrl } : {}),
+  };
+
+  return [
+    `<title>${escapeHtml(title)}</title>`,
+    `<meta name="description" content="${escapeHtml(description)}" />`,
+    `<link rel="canonical" href="${escapeHtml(url)}" />`,
+    `<meta property="og:site_name" content="${SITE_NAME}" />`,
+    `<meta property="og:type" content="article" />`,
+    `<meta property="og:url" content="${escapeHtml(url)}" />`,
+    `<meta property="og:title" content="${escapeHtml(ogTitle)}" />`,
+    `<meta property="og:description" content="${escapeHtml(description)}" />`,
+    `<meta property="og:image" content="${escapeHtml(image)}" />`,
+    `<meta property="og:image:alt" content="${escapeHtml(imageAlt)}" />`,
+    `<meta name="twitter:card" content="summary_large_image" />`,
+    `<meta name="twitter:title" content="${escapeHtml(ogTitle)}" />`,
+    `<meta name="twitter:description" content="${escapeHtml(description)}" />`,
+    `<meta name="twitter:image" content="${escapeHtml(image)}" />`,
+    `<meta name="twitter:image:alt" content="${escapeHtml(imageAlt)}" />`,
+    jsonLdScript(article),
+  ].join('\n    ');
+}
+
+export function renderTechBody(item: CuratedTechItem): string {
+  const name = techItemTitle(item);
+  const deck = item.deck;
+  const topic = plain(deck?.topic) || plain(item.tags?.[0]) || item.sourceName;
+  const dateRaw = deck?.generatedAt || item.publishedDate;
+  const date = dateRaw
+    ? ` · <time datetime="${escapeHtml(dateRaw)}">${escapeHtml(dateRaw.slice(0, 10))}</time>`
+    : '';
+  const builder = deck?.builder ?? {};
+  const facts = (
+    [
+      ['Source', builder.code],
+      ['Scope', builder.scope],
+      ['Baseline', builder.baseline],
+      ['Catch', builder.catch],
+    ] as const
+  )
+    .filter(([, value]) => value)
+    .map(([label, value]) => `<dt>${label}</dt><dd>${t(value)}</dd>`)
+    .join('');
+
+  const links: string[] = [];
+  if (isHttpsUrl(item.url)) {
+    const label = item.articleDomain ? `Original article (${item.articleDomain})` : 'Original article';
+    links.push(`<a href="${escapeHtml(item.url)}">${escapeHtml(label)}</a>`);
+  }
+  if (isHttpsUrl(item.discussionUrl) && item.discussionUrl !== item.url) {
+    const stats =
+      item.points > 0 || item.numComments > 0
+        ? ` (${item.points} pts · ${item.numComments} comments)`
+        : '';
+    links.push(`<a href="${escapeHtml(item.discussionUrl)}">Hacker News discussion${escapeHtml(stats)}</a>`);
+  }
+  if (isHttpsUrl(item.githubRepo)) {
+    links.push(`<a href="${escapeHtml(item.githubRepo)}">GitHub repository</a>`);
+  }
+
+  const sections: string[] = [];
+  if (deck?.slides?.length) {
+    sections.push(...deck.slides.map(renderSlide));
+  } else {
+    if (item.highlights?.length) {
+      sections.push(
+        `<section><h2>Key takeaways</h2><ul>${item.highlights.map((h) => `<li>${t(h)}</li>`).join('')}</ul></section>`,
+      );
+    }
+    if (item.discussionHighlights?.length) {
+      sections.push(
+        `<section><h2>Hacker News discussion highlights</h2><ul>${item.discussionHighlights
+          .map((c) => `<li><strong>${t(c.author)}:</strong> ${t(c.text)}</li>`)
+          .join('')}</ul></section>`,
+      );
+    }
+  }
+
+  return [
+    STATIC_STYLE,
+    '<main class="qf-static"><article>',
+    `<p><a href="/">${SITE_NAME}</a> · ${t(item.sourceName)} · ${t(topic)}${date}</p>`,
+    `<h1>${t(name)}</h1>`,
+    `<p>${t(techItemDescription(item))}</p>`,
+    facts ? `<dl>${facts}</dl>` : '',
+    links.length ? `<p>Links: ${links.join(' · ')}</p>` : '',
+    ...sections,
+    `<p><a href="/">More AI papers, lab blogs and Hacker News briefings on ${SITE_NAME}</a></p>`,
+    '</article></main>',
+  ].join('');
+}
+
+export function renderHomeBody(decks: PaperDeck[], techItems: CuratedTechItem[] = []): string {
+  const paperList = decks
     .map(
       (deck) =>
         `<li><h3><a href="${escapeHtml(paperPath(deck.arxivId))}">${t(deckTitle(deck))}</a></h3><p>${t(
           deck.topic,
         )} · arXiv:${escapeHtml(deck.arxivId)}</p><p>${t(deck.gist)}</p></li>`,
     )
+    .join('');
+  const techList = techItems
+    .map((item) => {
+      const topic = plain(item.deck?.topic) || plain(item.articleDomain);
+      const meta = [item.sourceName, topic].filter(Boolean).map((p) => t(p)).join(' · ');
+      return `<li><h3><a href="${escapeHtml(postPath(item.id))}">${t(techItemTitle(item))}</a></h3><p>${meta}</p><p>${t(
+        techItemDescription(item),
+      )}</p></li>`;
+    })
     .join('');
   return [
     STATIC_STYLE,
@@ -332,10 +556,39 @@ export function renderHomeBody(decks: PaperDeck[]): string {
     `<p>${escapeHtml(SITE_SUMMARY)}</p>`,
     '<h2>What the feed covers</h2>',
     `<ul>${FEED_SOURCES.map((s) => `<li><strong>${escapeHtml(s.name)}:</strong> ${escapeHtml(s.detail)}</li>`).join('')}</ul>`,
-    '<h2>Latest paper briefings</h2>',
-    `<ul>${items}</ul>`,
+    ...(decks.length ? ['<h2>Latest paper briefings</h2>', `<ul>${paperList}</ul>`] : []),
+    ...(techItems.length
+      ? ['<h2>Latest AI lab blogs &amp; Hacker News briefings</h2>', `<ul>${techList}</ul>`]
+      : []),
     '</main>',
   ].join('');
+}
+
+/** Standalone minimal 404 page (does not boot the SPA bundle, preventing soft-404 indexing). */
+export function renderNotFoundHtml(requestedPath: string): string {
+  const safePath = escapeHtml(requestedPath || '/');
+  return [
+    '<!doctype html>',
+    '<html lang="en">',
+    '<head>',
+    '  <meta charset="UTF-8" />',
+    '  <meta name="viewport" content="width=device-width, initial-scale=1.0" />',
+    `  <title>Page not found — ${SITE_NAME}</title>`,
+    '  <meta name="robots" content="noindex, nofollow" />',
+    '  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />',
+    `  ${STATIC_STYLE}`,
+    '</head>',
+    '<body>',
+    '  <main class="qf-static">',
+    `    <p><a href="/">${SITE_NAME}</a></p>`,
+    '    <h1>Page not found</h1>',
+    `    <p>No briefing or page exists at <code>${safePath}</code>.</p>`,
+    `    <p><a href="/">Browse today&rsquo;s AI papers, lab blogs &amp; Hacker News on ${SITE_NAME}</a></p>`,
+    '  </main>',
+    '</body>',
+    '</html>',
+    '',
+  ].join('\n');
 }
 
 /** Swap the marked head block and/or fill the empty root. Leaves the shell untouched if markers are missing. */
@@ -362,14 +615,25 @@ export function renderSeoHtml(
   html: string,
   paperParam: string | null | undefined,
   file: DailyDecksFile | null | undefined,
+  techFile?: CuratedTechFile | null | undefined,
 ): string {
   const decks = sortedDecks(file);
+  const techItems = sortedTechItems(techFile);
   if (paperParam) {
     const deck = findDeck(decks, paperParam);
-    // Papers without a curated briefing keep the default shell (canonical = home).
-    return deck ? injectSeo(html, { head: renderPaperHead(deck), body: renderPaperBody(deck) }) : html;
+    if (deck) {
+      return injectSeo(html, { head: renderPaperHead(deck), body: renderPaperBody(deck) });
+    }
+    const techItem = findTechItem(techItems, paperParam);
+    if (techItem) {
+      return injectSeo(html, { head: renderTechHead(techItem), body: renderTechBody(techItem) });
+    }
+    // Items without a curated briefing keep the default shell (canonical = home).
+    return html;
   }
-  return decks.length ? injectSeo(html, { body: renderHomeBody(decks) }) : html;
+  return decks.length || techItems.length
+    ? injectSeo(html, { body: renderHomeBody(decks, techItems) })
+    : html;
 }
 
 /** Escape characters that would end or nest a Markdown link label. */
@@ -377,9 +641,18 @@ function markdownLinkText(value: string): string {
   return plain(value).replace(/([\\[\]])/g, '\\$1');
 }
 
-export function renderLlmsTxt(file: DailyDecksFile | null | undefined): string {
+export function renderLlmsTxt(
+  file: DailyDecksFile | null | undefined,
+  techFile?: CuratedTechFile | null | undefined,
+): string {
   const decks = sortedDecks(file);
-  const updated = file?.updatedAt ? ` Briefings last updated ${file.updatedAt.slice(0, 10)}.` : '';
+  const techItems = sortedTechItems(techFile);
+  const latestDate = [file?.updatedAt, techFile?.updatedAt]
+    .filter((d): d is string => typeof d === 'string' && d.length >= 10)
+    .map((d) => d.slice(0, 10))
+    .sort()
+    .pop();
+  const updated = latestDate ? ` Briefings last updated ${latestDate}.` : '';
   const lines = [
     `# ${SITE_NAME}`,
     '',
@@ -396,17 +669,139 @@ export function renderLlmsTxt(file: DailyDecksFile | null | undefined): string {
     ...(decks.length
       ? decks.map((deck) => `- [${markdownLinkText(deckTitle(deck))}](${paperUrl(deck.arxivId)}): ${plain(deck.gist)}`)
       : ['- No briefings are available right now.']),
+    ...(techItems.length
+      ? [
+          '',
+          '## AI lab blogs & Hacker News briefings',
+          '',
+          ...techItems.map(
+            (item) =>
+              `- [${markdownLinkText(techItemTitle(item))}](${postUrl(item.id)}) (${plain(item.sourceName)}): ${techItemDescription(item)}`,
+          ),
+        ]
+      : []),
     '',
     '## About',
     '',
     `- [${SITE_NAME}](${SITE_ORIGIN}/): the visual feed of papers, AI lab blogs and Hacker News, plus the arXiv radar and reading library`,
+    `- [Full briefings (llms-full.txt)](${SITE_ORIGIN}/llms-full.txt): expanded Markdown summaries, benchmark results, and limitations for all current briefings`,
     '- [Source code](https://github.com/harsh-mr/research-paper-tracker): React, TypeScript and Cloudflare Pages Functions',
     '',
   ];
   return lines.join('\n');
 }
 
-/** Fetch the curated decks; `null` on any failure so callers can fall back to the plain shell. */
+function renderSlideMarkdown(slide: DeckSlide): string[] {
+  const out: string[] = [];
+  switch (slide.type) {
+    case 'cover':
+      if (slide.metric) {
+        const baseline = slide.metric.baseline ? ` (${plain(slide.metric.baseline)})` : '';
+        out.push(`- Key metric: **${plain(slide.metric.value)}** ${plain(slide.metric.label)}${baseline}`);
+      }
+      break;
+    case 'compare':
+      out.push(`- **${plain(slide.before.label)}:** ${plain(slide.before.text)}`);
+      out.push(`- **${plain(slide.after.label)}:** ${plain(slide.after.text)}`);
+      if (slide.takeaway) out.push(`- Takeaway: ${plain(slide.takeaway)}`);
+      break;
+    case 'steps':
+      out.push(`#### ${plain(slide.heading)}`);
+      for (const [idx, step] of slide.steps.entries()) {
+        out.push(`${idx + 1}. **${plain(step.title)}:** ${plain(step.text)}`);
+      }
+      break;
+    case 'results': {
+      out.push(`#### ${plain(slide.heading)}`);
+      const cols = ['Method', ...slide.columns.map((c) => plain(c.label))];
+      out.push(`| ${cols.join(' | ')} |`);
+      out.push(`| ${cols.map(() => '---').join(' | ')} |`);
+      for (const row of slide.rows) {
+        const method = row.badge ? `${plain(row.method)} (${plain(row.badge)})` : plain(row.method);
+        out.push(`| ${method} | ${row.values.map((v) => plain(v)).join(' | ')} |`);
+      }
+      break;
+    }
+    case 'bullets':
+      out.push(`#### ${plain(slide.heading)}`);
+      for (const b of slide.bullets) {
+        out.push(`- **${plain(b.lead)}:** ${plain(b.text)}`);
+      }
+      break;
+    case 'catch':
+      out.push(`#### ${plain(slide.heading)}`);
+      for (const l of slide.limitations) {
+        out.push(`- **${plain(l.lead)}:** ${plain(l.text)}`);
+      }
+      if (slide.bestUsedWhen) out.push(`- Best used when: ${plain(slide.bestUsedWhen)}`);
+      if (slide.whyItMatters) out.push(`- Why it matters: ${plain(slide.whyItMatters)}`);
+      break;
+    case 'outro':
+      out.push(`#### ${plain(slide.heading)}`);
+      for (const p of slide.points) out.push(`- ${plain(p)}`);
+      break;
+    default:
+      break;
+  }
+  return out;
+}
+
+/** Expanded Markdown corpus for AI answer engines (`/llms-full.txt`). */
+export function renderLlmsFullTxt(
+  file: DailyDecksFile | null | undefined,
+  techFile?: CuratedTechFile | null | undefined,
+): string {
+  const decks = sortedDecks(file);
+  const techItems = sortedTechItems(techFile);
+  const lines: string[] = [
+    `# ${SITE_NAME} — Full Briefings`,
+    '',
+    `> ${SITE_SUMMARY}`,
+    '',
+    `Canonical site: ${SITE_ORIGIN}/`,
+    `Compact index: ${SITE_ORIGIN}/llms.txt`,
+    '',
+  ];
+
+  if (decks.length) {
+    lines.push('## Research paper briefings', '');
+    for (const deck of decks) {
+      lines.push(`### ${deckTitle(deck)}`);
+      lines.push(`- Briefing: ${paperUrl(deck.arxivId)}`);
+      lines.push(`- Paper: ${arxivAbsUrl(deck.arxivId)} (arXiv:${deck.arxivId})`);
+      if (deck.topic) lines.push(`- Topic: ${plain(deck.topic)}`);
+      if (deck.generatedAt) lines.push(`- Date: ${deck.generatedAt.slice(0, 10)}`);
+      lines.push(`- Gist: ${plain(deck.gist)}`);
+      for (const slide of deck.slides) {
+        lines.push(...renderSlideMarkdown(slide));
+      }
+      lines.push('');
+    }
+  }
+
+  if (techItems.length) {
+    lines.push('## AI lab blogs & Hacker News briefings', '');
+    for (const item of techItems) {
+      lines.push(`### ${techItemTitle(item)}`);
+      lines.push(`- Briefing: ${postUrl(item.id)}`);
+      lines.push(`- Source: ${plain(item.sourceName)}${isHttpsUrl(item.url) ? ` (${item.url})` : ''}`);
+      if (isHttpsUrl(item.discussionUrl) && item.discussionUrl !== item.url) {
+        lines.push(`- Discussion: ${item.discussionUrl}`);
+      }
+      const dateRaw = item.deck?.generatedAt || item.publishedDate;
+      if (dateRaw) lines.push(`- Date: ${dateRaw.slice(0, 10)}`);
+      lines.push(`- Gist: ${techItemDescription(item)}`);
+      for (const slide of item.deck?.slides ?? []) {
+        lines.push(...renderSlideMarkdown(slide));
+      }
+      lines.push('');
+    }
+  }
+
+  return lines.join('\n');
+}
+
+/** Fetch the curated paper decks; `null` on any failure so callers can fall back to the plain shell. */
 export async function loadDecksFile(timeoutMs = 2500): Promise<DailyDecksFile | null> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -424,6 +819,31 @@ export async function loadDecksFile(timeoutMs = 2500): Promise<DailyDecksFile | 
     if (!res.ok) return null;
     const payload = (await res.json()) as DailyDecksFile;
     return payload && typeof payload === 'object' && payload.decks ? payload : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Fetch the curated Tech & HN decks; `null` on any failure so callers can fall back cleanly. */
+export async function loadTechDecksFile(timeoutMs = 2500): Promise<CuratedTechFile | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const init = {
+      signal: controller.signal,
+      headers: {
+        'User-Agent': `QuantaFeed/1.0 (+${SITE_ORIGIN})`,
+        Accept: 'application/json',
+      },
+      // Cloudflare edge cache; ignored outside Workers.
+      cf: { cacheTtl: 300, cacheEverything: true },
+    } as RequestInit;
+    const res = await fetch(TECH_DECKS_RAW_URL, init);
+    if (!res.ok) return null;
+    const payload = (await res.json()) as CuratedTechFile;
+    return payload && typeof payload === 'object' && Array.isArray(payload.items) ? payload : null;
   } catch {
     return null;
   } finally {

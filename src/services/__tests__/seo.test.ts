@@ -11,12 +11,20 @@ import {
   SITE_DESCRIPTION,
   SITE_TITLE,
   findDeck,
+  findTechItem,
   injectSeo,
+  isTechPostId,
   jsonLdScript,
+  postUrl,
+  renderLlmsFullTxt,
   renderLlmsTxt,
+  renderNotFoundHtml,
   renderSeoHtml,
   sortedDecks,
+  sortedTechItems,
   truncate,
+  type CuratedTechFile,
+  type CuratedTechItem,
 } from '../../../shared/seo';
 
 const SHELL = `<!doctype html><html><head>
@@ -223,5 +231,102 @@ describe('seo rendering', () => {
     expect(html.match(/<title>/g)).toHaveLength(1);
     expect(html.match(/rel="canonical"/g)).toHaveLength(1);
     expect(html).toContain(`href="https://quantafeed.com/?paper=${first.arxivId}"`);
+  });
+
+  it('recognizes both colon and hyphen AI lab blog IDs as tech posts', () => {
+    expect(isTechPostId('hn:50809071')).toBe(true);
+    expect(isTechPostId('blog-deepmind:deepmind-google-blog-nano-banana-3')).toBe(true);
+    expect(isTechPostId('blog-anthropic:www-anthropic-com-claude-fable')).toBe(true);
+    expect(isTechPostId('blog-openai-legacy-slug')).toBe(true);
+    expect(isTechPostId('2612.07385')).toBe(false);
+    expect(isTechPostId('not-a-valid-post')).toBe(false);
+  });
+
+  it('server-renders curated tech & AI lab blog briefings with canonical URL, JSON-LD and static HTML', () => {
+    const techItem: CuratedTechItem = {
+      id: 'blog-deepmind:deepmind-google-blog-nano-banana-3',
+      sourceKind: 'lab_blog',
+      sourceName: 'Google DeepMind',
+      title: 'Nano Banana 3 brings precise creative control',
+      summary: 'Fallback summary',
+      url: 'https://deepmind.google/blog/nano-banana-3/',
+      articleDomain: 'deepmind.google',
+      authors: ['Google DeepMind'],
+      publishedDate: '2026-12-08',
+      points: 0,
+      numComments: 0,
+      tags: ['Google DeepMind', 'Vision'],
+      deck: {
+        ...deck,
+        arxivId: 'blog-deepmind:deepmind-google-blog-nano-banana-3',
+        paperTitle: 'Nano Banana 3 brings precise creative control',
+        topic: 'Vision',
+        gist: 'Nano Banana 3 adds region-level editing with 2x faster latency.',
+      },
+    };
+    const techFile: CuratedTechFile = {
+      version: 2,
+      updatedAt: '2026-12-08T20:55:00Z',
+      items: [techItem],
+    };
+
+    const html = renderSeoHtml(SHELL, techItem.id, file, techFile);
+    expect(html).toContain('<title>Nano Banana 3 brings precise creative control — explained | Quanta Feed</title>');
+    expect(html).toContain(`href="${postUrl(techItem.id)}"`);
+    expect(html).toContain('"@type":"Article"');
+    expect(html).toContain('"url":"https://deepmind.google/blog/nano-banana-3/"');
+    expect(html).toContain('<div id="root"><style>');
+    expect(html).toContain('<h1>Nano Banana 3 brings precise creative control</h1>');
+    expect(html).toContain('Original article (deepmind.google)');
+    expect(html).toContain('Only 5 of 18 clear 20%');
+
+    const home = renderSeoHtml(SHELL, null, file, techFile);
+    expect(home).toContain('Latest AI lab blogs &amp; Hacker News briefings');
+    expect(home).toContain(`href="/?paper=${techItem.id}"`);
+
+    const llms = renderLlmsTxt(file, techFile);
+    expect(llms).toContain('## AI lab blogs & Hacker News briefings');
+    expect(llms).toContain(postUrl(techItem.id));
+    expect(llms).toContain('https://quantafeed.com/llms-full.txt');
+
+    const llmsFull = renderLlmsFullTxt(file, techFile);
+    expect(llmsFull).toContain('# Quanta Feed — Full Briefings');
+    expect(llmsFull).toContain('## Research paper briefings');
+    expect(llmsFull).toContain('## AI lab blogs & Hacker News briefings');
+    expect(llmsFull).toContain('| Method | Workday % |');
+    expect(llmsFull).toContain('Best used for long-horizon evals.');
+  });
+
+  it('renders standalone noindex 404 HTML without SPA boot or canonical home tag', () => {
+    const html = renderNotFoundHtml('/tools/pem-decoder');
+    expect(html).toContain('<meta name="robots" content="noindex, nofollow" />');
+    expect(html).toContain('<h1>Page not found</h1>');
+    expect(html).toContain('<code>/tools/pem-decoder</code>');
+    expect(html).not.toContain('rel="canonical"');
+    expect(html).not.toContain('/src/main.tsx');
+  });
+
+  it('keeps real data/tech-decks.json items routable and SSR-compatible', () => {
+    const indexHtml = fs.readFileSync(path.resolve(__dirname, '../../../index.html'), 'utf8');
+    const realTech = JSON.parse(
+      fs.readFileSync(path.resolve(__dirname, '../../../data/tech-decks.json'), 'utf8'),
+    ) as CuratedTechFile;
+    const items = sortedTechItems(realTech);
+    expect(items.length).toBeGreaterThan(0);
+
+    for (const item of items) {
+      expect(isTechPostId(item.id)).toBe(true);
+      expect(findTechItem(items, item.id)?.id).toBe(item.id);
+    }
+
+    const blogItem = items.find((it) => it.sourceKind === 'lab_blog');
+    expect(blogItem).toBeDefined();
+    if (blogItem) {
+      const html = renderSeoHtml(indexHtml, blogItem.id, null, realTech);
+      expect(html.match(/<title>/g)).toHaveLength(1);
+      expect(html.match(/rel="canonical"/g)).toHaveLength(1);
+      expect(html).toContain(`href="${postUrl(blogItem.id)}"`);
+      expect(html).toContain('qf-static');
+    }
   });
 });

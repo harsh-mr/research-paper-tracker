@@ -277,9 +277,11 @@ export async function resolveTechPostById(
     }
   }
 
-  // 2. AI Lab blog story: blog-<labId>-<slug>
+  // 2. AI Lab blog story: blog-<labId>:<slug> (or legacy blog-<labId>-<slug>)
   const lowerId = id.toLowerCase();
-  const matchedFeed = LAB_FEEDS.find((feed) => lowerId.startsWith(`blog-${feed.id}-`));
+  const matchedFeed = LAB_FEEDS.find(
+    (feed) => lowerId.startsWith(`blog-${feed.id}:`) || lowerId.startsWith(`blog-${feed.id}-`),
+  );
   if (matchedFeed) {
     const fetched = await fetchTextWithTimeout(
       matchedFeed.url,

@@ -1,10 +1,12 @@
-const DECKS_RAW_URL =
-  'https://raw.githubusercontent.com/harsh-mr/research-paper-tracker/main/data/daily-decks.json';
-
-interface RawDecksPayload {
-  updatedAt?: string;
-  decks?: Record<string, { arxivId?: string; generatedAt?: string }>;
-}
+import {
+  loadDecksFile,
+  loadTechDecksFile,
+  paperUrl,
+  postUrl,
+  SITE_ORIGIN,
+  sortedDecks,
+  sortedTechItems,
+} from '../shared/seo.ts';
 
 function escapeXml(value: string): string {
   return value
@@ -15,55 +17,41 @@ function escapeXml(value: string): string {
     .replaceAll("'", '&apos;');
 }
 
-const CANONICAL_ORIGIN = 'https://quantafeed.com';
+function isoDate(value: string | undefined, fallback: string): string {
+  return typeof value === 'string' && value.length >= 10 ? value.slice(0, 10) : fallback;
+}
 
 export const onRequestGet: PagesFunction = async () => {
-  const origin = CANONICAL_ORIGIN;
   const today = new Date().toISOString().slice(0, 10);
+  const [decksFile, techFile] = await Promise.all([
+    loadDecksFile(5_000),
+    loadTechDecksFile(5_000),
+  ]);
 
-  let updatedDate = today;
-  const paperEntries: Array<{ id: string; lastmod: string }> = [];
+  const decks = sortedDecks(decksFile);
+  const techItems = sortedTechItems(techFile);
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 5_000);
-  try {
-    const upstream = await fetch(DECKS_RAW_URL, {
-      signal: controller.signal,
-      headers: {
-        'User-Agent': 'QuantaFeed/1.0 (+https://quantafeed.com)',
-        Accept: 'application/json',
-      },
-    });
-    if (upstream.ok) {
-      const payload = (await upstream.json()) as RawDecksPayload;
-      if (typeof payload.updatedAt === 'string' && payload.updatedAt.length >= 10) {
-        updatedDate = payload.updatedAt.slice(0, 10);
-      }
-      const decks = payload.decks ?? {};
-      for (const [key, deck] of Object.entries(decks)) {
-        const id = (deck?.arxivId || key).trim();
-        if (!id) continue;
-        const lastmod =
-          typeof deck?.generatedAt === 'string' && deck.generatedAt.length >= 10
-            ? deck.generatedAt.slice(0, 10)
-            : updatedDate;
-        paperEntries.push({ id, lastmod });
-      }
-    }
-  } catch {
-    // Fall back to core root entry if GitHub raw fetch times out
-  } finally {
-    clearTimeout(timeout);
-  }
+  const deckUpdated = isoDate(decksFile?.updatedAt, '');
+  const techUpdated = isoDate(techFile?.updatedAt, '');
+  const updatedDate = [deckUpdated, techUpdated].filter(Boolean).sort().pop() || today;
 
   const urls: string[] = [
-    `  <url><loc>${escapeXml(`${origin}/`)}</loc><lastmod>${escapeXml(updatedDate)}</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>`,
+    `  <url><loc>${escapeXml(`${SITE_ORIGIN}/`)}</loc><lastmod>${escapeXml(updatedDate)}</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>`,
   ];
 
-  for (const entry of paperEntries) {
-    const loc = `${origin}/?paper=${encodeURIComponent(entry.id)}`;
+  for (const deck of decks) {
+    const loc = paperUrl(deck.arxivId);
+    const lastmod = isoDate(deck.generatedAt, deckUpdated || updatedDate);
     urls.push(
-      `  <url><loc>${escapeXml(loc)}</loc><lastmod>${escapeXml(entry.lastmod)}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>`,
+      `  <url><loc>${escapeXml(loc)}</loc><lastmod>${escapeXml(lastmod)}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>`,
+    );
+  }
+
+  for (const item of techItems) {
+    const loc = postUrl(item.id);
+    const lastmod = isoDate(item.deck?.generatedAt || item.publishedDate, techUpdated || updatedDate);
+    urls.push(
+      `  <url><loc>${escapeXml(loc)}</loc><lastmod>${escapeXml(lastmod)}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>`,
     );
   }
 

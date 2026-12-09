@@ -1,14 +1,22 @@
 import {
-  DEFAULT_OG_IMAGE,
-  escapeHtml,
+  findDeck,
+  findTechItem,
+  injectSeo,
+  isTechPostId,
   loadDecksFile,
-  renderSeoHtml,
-  SEO_END,
-  SEO_START,
-  SITE_NAME,
-  SITE_ORIGIN,
-  truncate,
+  loadTechDecksFile,
+  postPath,
+  renderHomeBody,
+  renderNotFoundHtml,
+  renderPaperBody,
+  renderPaperHead,
+  renderTechBody,
+  renderTechHead,
+  sortedDecks,
+  sortedTechItems,
+  type CuratedTechItem,
 } from '../shared/seo.ts';
+import { isValidArxivId } from '../shared/arxivFigures.ts';
 import { resolveTechPostById } from './api/post.ts';
 
 const REDIRECT_HOSTS = new Set([
@@ -17,48 +25,37 @@ const REDIRECT_HOSTS = new Set([
   'paper.quantafeed.com',
 ]);
 
-function buildCanonicalShareUrl(origin: string, postId: string): string {
-  const encodedId = encodeURIComponent(postId).replace(/%3A/gi, ':');
-  return `${origin}/?paper=${encodedId}`;
+function isPreviewHost(hostname: string): boolean {
+  const lower = hostname.toLowerCase();
+  return lower === 'pages.dev' || lower.endsWith('.pages.dev');
 }
 
-function renderTechPostSeoHead(
-  html: string,
-  meta: {
-    id: string;
-    title: string;
-    description: string;
-    imageUrl?: string;
-  },
-): string {
-  const startIdx = html.indexOf(SEO_START);
-  const endIdx = html.indexOf(SEO_END);
-  if (startIdx === -1 || endIdx === -1 || endIdx <= startIdx) return html;
+function buildCanonicalShareUrl(origin: string, postId: string): string {
+  return `${origin}${postPath(postId)}`;
+}
 
-  const url = buildCanonicalShareUrl(SITE_ORIGIN, meta.id);
-  const fullTitle = `${meta.title} — ${SITE_NAME}`;
-  const desc = truncate(meta.description, 180);
-  const image = meta.imageUrl && meta.imageUrl.startsWith('https://') ? meta.imageUrl : DEFAULT_OG_IMAGE;
+function withNoIndexIfPreview(response: Response, hostname: string): Response {
+  if (!isPreviewHost(hostname)) return response;
+  const headers = new Headers(response.headers);
+  headers.set('x-robots-tag', 'noindex, nofollow');
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
 
-  const headBlock = [
-    SEO_START,
-    `    <title>${escapeHtml(fullTitle)}</title>`,
-    `    <meta name="description" content="${escapeHtml(desc)}" />`,
-    `    <link rel="canonical" href="${escapeHtml(url)}" />`,
-    `    <meta property="og:site_name" content="${escapeHtml(SITE_NAME)}" />`,
-    `    <meta property="og:type" content="article" />`,
-    `    <meta property="og:url" content="${escapeHtml(url)}" />`,
-    `    <meta property="og:title" content="${escapeHtml(meta.title)}" />`,
-    `    <meta property="og:description" content="${escapeHtml(desc)}" />`,
-    `    <meta property="og:image" content="${escapeHtml(image)}" />`,
-    `    <meta name="twitter:card" content="summary_large_image" />`,
-    `    <meta name="twitter:title" content="${escapeHtml(meta.title)}" />`,
-    `    <meta name="twitter:description" content="${escapeHtml(desc)}" />`,
-    `    <meta name="twitter:image" content="${escapeHtml(image)}" />`,
-    `    ${SEO_END}`,
-  ].join('\n');
-
-  return html.slice(0, startIdx) + headBlock + html.slice(endIdx + SEO_END.length);
+function notFoundResponse(pathname: string, method: string): Response {
+  const headers = new Headers({
+    'content-type': 'text/html; charset=utf-8',
+    'cache-control': 'public, max-age=60',
+    'x-robots-tag': 'noindex, nofollow',
+    'x-content-type-options': 'nosniff',
+  });
+  return new Response(method === 'HEAD' ? null : renderNotFoundHtml(pathname), {
+    status: 404,
+    headers,
+  });
 }
 
 export const onRequest: PagesFunction = async (context) => {
@@ -66,6 +63,12 @@ export const onRequest: PagesFunction = async (context) => {
   if (REDIRECT_HOSTS.has(url.hostname)) {
     url.protocol = 'https:';
     url.hostname = 'quantafeed.com';
+    return Response.redirect(url.toString(), 301);
+  }
+
+  // Canonicalize /index.html -> /
+  if (url.pathname === '/index.html') {
+    url.pathname = '/';
     return Response.redirect(url.toString(), 301);
   }
 
@@ -80,9 +83,25 @@ export const onRequest: PagesFunction = async (context) => {
     }
   }
 
-  // Only the app shell is rewritten: `/` and `/?paper=<id>`.
-  if (context.request.method !== 'GET' || url.pathname !== '/') {
-    return context.next();
+  // Non-root routes: pass through API, well-known, and static assets,
+  // but convert Cloudflare Pages SPA HTML fallbacks on unknown paths into real HTTP 404s.
+  if (url.pathname !== '/') {
+    const response = await context.next();
+    if (
+      (context.request.method === 'GET' || context.request.method === 'HEAD') &&
+      !url.pathname.startsWith('/api/') &&
+      !url.pathname.startsWith('/.well-known/') &&
+      response.status === 200 &&
+      (response.headers.get('content-type') ?? '').includes('text/html')
+    ) {
+      return notFoundResponse(url.pathname, context.request.method);
+    }
+    return withNoIndexIfPreview(response, url.hostname);
+  }
+
+  // Only GET `/` is rewritten with SSR content; pass through HEAD/other methods with preview noindex if needed.
+  if (context.request.method !== 'GET') {
+    return withNoIndexIfPreview(await context.next(), url.hostname);
   }
 
   // The rewrite differs per query string, so never let a 304 skip it.
@@ -91,44 +110,58 @@ export const onRequest: PagesFunction = async (context) => {
   headers.delete('if-modified-since');
   const response = await context.next(new Request(context.request, { headers }));
   if (!response.ok || !(response.headers.get('content-type') ?? '').includes('text/html')) {
-    return response;
+    return withNoIndexIfPreview(response, url.hostname);
   }
 
   const paperId = url.searchParams.get('paper')?.trim() ?? null;
   let body: string;
+  let extraRobotsHeader: string | null = null;
 
-  if (paperId && /^(?:hn:\d+|blog-[a-z0-9-]+-)/i.test(paperId)) {
-    const [html, techItem] = await Promise.all([
-      response.text(),
-      resolveTechPostById(paperId, { enrich: false }).catch(() => null),
-    ]);
-    if (techItem) {
-      const deckGist =
-        techItem.deck &&
-        typeof techItem.deck === 'object' &&
-        'gist' in techItem.deck &&
-        typeof (techItem.deck as { gist?: unknown }).gist === 'string'
-          ? (techItem.deck as { gist: string }).gist
-          : '';
-      const description =
-        deckGist ||
-        techItem.summary ||
-        (techItem.sourceKind === 'hackernews'
-          ? `${techItem.sourceName} discussion (${techItem.points} pts · ${techItem.numComments} comments) from ${techItem.articleDomain}.`
-          : `Visual technical briefing from ${techItem.sourceName} on ${SITE_NAME}.`);
-      body = renderTechPostSeoHead(html, {
-        id: techItem.id,
-        title: techItem.title,
-        description,
-        imageUrl: techItem.imageUrl,
+  if (paperId) {
+    if (isTechPostId(paperId)) {
+      const [html, techFile] = await Promise.all([response.text(), loadTechDecksFile()]);
+      const curated = findTechItem(sortedTechItems(techFile), paperId);
+      const resolved: CuratedTechItem | null =
+        curated ??
+        ((await resolveTechPostById(paperId, { enrich: false }).catch(() => null)) as CuratedTechItem | null);
+      if (!resolved) {
+        return notFoundResponse(`${url.pathname}${url.search}`, context.request.method);
+      }
+      body = injectSeo(html, {
+        head: renderTechHead(resolved),
+        body: renderTechBody(resolved),
       });
     } else {
-      const decks = await loadDecksFile();
-      body = renderSeoHtml(html, paperId, decks);
+      const [html, decksFile] = await Promise.all([response.text(), loadDecksFile()]);
+      const deck = findDeck(sortedDecks(decksFile), paperId);
+      if (deck) {
+        body = injectSeo(html, {
+          head: renderPaperHead(deck),
+          body: renderPaperBody(deck),
+        });
+      } else {
+        const cleanedArxiv = paperId.replace(/^arxiv:/i, '');
+        if (!isValidArxivId(cleanedArxiv)) {
+          return notFoundResponse(`${url.pathname}${url.search}`, context.request.method);
+        }
+        // Valid uncurated arXiv paper ID: keep the SPA shell so live arXiv fetch works,
+        // but mark noindex so search engines don't index thin query variants as duplicate homepages.
+        body = html;
+        extraRobotsHeader = 'noindex, follow';
+      }
     }
   } else {
-    const [html, decks] = await Promise.all([response.text(), loadDecksFile()]);
-    body = renderSeoHtml(html, paperId, decks);
+    const [html, decksFile, techFile] = await Promise.all([
+      response.text(),
+      loadDecksFile(),
+      loadTechDecksFile(),
+    ]);
+    const decks = sortedDecks(decksFile);
+    const techItems = sortedTechItems(techFile);
+    body =
+      decks.length || techItems.length
+        ? injectSeo(html, { body: renderHomeBody(decks, techItems) })
+        : html;
   }
 
   // The body now depends on the query string and the current decks: no validators, always revalidate.
@@ -137,5 +170,10 @@ export const onRequest: PagesFunction = async (context) => {
   outHeaders.delete('etag');
   outHeaders.delete('last-modified');
   outHeaders.set('cache-control', 'public, max-age=0, must-revalidate');
+  if (isPreviewHost(url.hostname)) {
+    outHeaders.set('x-robots-tag', 'noindex, nofollow');
+  } else if (extraRobotsHeader) {
+    outHeaders.set('x-robots-tag', extraRobotsHeader);
+  }
   return new Response(body, { status: response.status, headers: outHeaders });
 };
