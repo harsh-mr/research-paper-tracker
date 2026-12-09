@@ -2372,6 +2372,7 @@ export function FeedView({
                                 slide={slide}
                                 briefing={briefing}
                                 dormant={isSlideDormant}
+                                fitToCard
                                 isActive={isFocused && activeSlide === sIdx}
                                 hasNext={slides.length > 1}
                                 coverCtaLabel="Tap →"

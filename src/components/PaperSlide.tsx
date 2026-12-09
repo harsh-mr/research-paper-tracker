@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronRight, Pause, Play, Volume2, VolumeX, ZoomIn } from 'lucide-react';
 import type { CarouselSlide, CoverMotif, PaperBriefing } from '../services/deckBuilder';
 import { DeckCoverArt } from './DeckCoverArt';
@@ -203,7 +203,15 @@ export interface PaperSlideProps {
    * equations and cover art in memory at once (that crashed mobile Chrome).
    */
   dormant?: boolean;
+  /**
+   * In Cards (snap) mode, step down density (`data-fit="compact|tight|micro"`) if
+   * the slide or its `.post-slide-body` still overflows, preventing clipping and
+   * footer overlap without introducing inner vertical scrolling.
+   */
+  fitToCard?: boolean;
 }
+
+const CARD_FIT_LEVELS = ['', 'compact', 'tight', 'micro'] as const;
 
 function getSlideDensityClass(slide: CarouselSlide): string {
   switch (slide.kind) {
@@ -308,7 +316,70 @@ export function PaperSlide({
   readTime,
   coverMotif = 'orbit',
   dormant = false,
+  fitToCard = false,
 }: PaperSlideProps) {
+  const slideRef = useRef<HTMLDivElement | null>(null);
+  const sourceLinkCount = sourceLinks?.length ?? 0;
+
+  useLayoutEffect(() => {
+    const el = slideRef.current;
+    if (!el) return;
+    if (!fitToCard || dormant || slide.kind === 'visual') {
+      delete el.dataset.fit;
+      return;
+    }
+
+    let cancelled = false;
+    const hasOverflow = () => {
+      if (el.clientHeight <= 0) return false;
+      if (el.scrollHeight > el.clientHeight + 2) return true;
+      const body = el.querySelector<HTMLElement>('.post-slide-body');
+      if (body && body.clientHeight > 0 && body.scrollHeight > body.clientHeight + 2) {
+        return true;
+      }
+      return false;
+    };
+
+    const applyFit = () => {
+      if (cancelled) return;
+      delete el.dataset.fit;
+      if (el.clientHeight <= 0) return;
+      for (let i = 1; i < CARD_FIT_LEVELS.length; i++) {
+        if (!hasOverflow()) break;
+        el.dataset.fit = CARD_FIT_LEVELS[i];
+      }
+    };
+
+    applyFit();
+
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      void document.fonts.ready.then(applyFit);
+    }
+
+    if (typeof ResizeObserver === 'undefined') {
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    let lastH = el.clientHeight;
+    let lastW = el.clientWidth;
+    const ro = new ResizeObserver(() => {
+      const h = el.clientHeight;
+      const w = el.clientWidth;
+      if (Math.abs(h - lastH) > 2 || Math.abs(w - lastW) > 2) {
+        lastH = h;
+        lastW = w;
+        applyFit();
+      }
+    });
+    ro.observe(el);
+    return () => {
+      cancelled = true;
+      ro.disconnect();
+    };
+  }, [fitToCard, dormant, slide, sourceLinkCount]);
+
   if (dormant) {
     return <div className="post-slide post-slide--dormant" aria-hidden="true" />;
   }
@@ -321,6 +392,7 @@ export function PaperSlide({
   const activeClass = isActive ? ' post-slide--active' : '';
   const densityClass = getSlideDensityClass(slide);
   const counterLabel = formatSlideCounter(slideIndex, totalSlides);
+  const fitRef = fitToCard ? slideRef : undefined;
 
   const renderMetaBar = (tag?: string, extra?: ReactNode) => {
     if (!tag && !counterLabel && !extra) return null;
@@ -341,7 +413,7 @@ export function PaperSlide({
 
   if (slide.kind === 'cover') {
     return (
-      <div className={`post-slide post-slide--cover${activeClass}`}>
+      <div ref={fitRef} className={`post-slide post-slide--cover${activeClass}`}>
         <DeckCoverArt
           motif={coverMotif}
           seedKey={`${arxivId ?? briefing.shortTitle}-cover`}
@@ -410,7 +482,7 @@ export function PaperSlide({
 
   if (slide.kind === 'compare') {
     return (
-      <div className={`post-slide post-slide--compare${activeClass}${densityClass}`}>
+      <div ref={fitRef} className={`post-slide post-slide--compare${activeClass}${densityClass}`}>
         {renderMetaBar(slide.tag)}
         <div className="post-slide-body">
           <div className="post-slide-head">
@@ -435,7 +507,7 @@ export function PaperSlide({
 
   if (slide.kind === 'steps') {
     return (
-      <div className={`post-slide post-slide--steps${activeClass}${densityClass}`}>
+      <div ref={fitRef} className={`post-slide post-slide--steps${activeClass}${densityClass}`}>
         {renderMetaBar(slide.tag)}
         <div className="post-slide-body">
           <div className="post-slide-head">
@@ -462,7 +534,7 @@ export function PaperSlide({
 
   if (slide.kind === 'results') {
     return (
-      <div className={`post-slide post-slide--results${activeClass}${densityClass}`}>
+      <div ref={fitRef} className={`post-slide post-slide--results${activeClass}${densityClass}`}>
         {renderMetaBar(slide.tag)}
         <div className="post-slide-body">
           <div className="post-slide-head">
@@ -483,7 +555,7 @@ export function PaperSlide({
 
   if (slide.kind === 'equation') {
     return (
-      <div className={`post-slide post-slide--equation${activeClass}${densityClass}`}>
+      <div ref={fitRef} className={`post-slide post-slide--equation${activeClass}${densityClass}`}>
         {renderMetaBar(slide.tag)}
         <div className="post-slide-body">
           <div className="post-slide-head">
@@ -515,7 +587,7 @@ export function PaperSlide({
         ? slide.tag
         : 'Key Points';
     return (
-      <div className={`post-slide post-slide--bullets${activeClass}${densityClass}`}>
+      <div ref={fitRef} className={`post-slide post-slide--bullets${activeClass}${densityClass}`}>
         {renderMetaBar(showTag)}
         <div className="post-slide-body">
           <div className="post-slide-head">
@@ -612,7 +684,7 @@ export function PaperSlide({
 
   if (slide.kind === 'catch') {
     return (
-      <div className={`post-slide post-slide--catch${activeClass}${densityClass}`}>
+      <div ref={fitRef} className={`post-slide post-slide--catch${activeClass}${densityClass}`}>
         {renderMetaBar(slide.tag)}
         <div className="post-slide-body">
           <div className="post-slide-head">
@@ -655,7 +727,7 @@ export function PaperSlide({
   // Outro slide: v2 clean "Takeaways" (numbered points + structured links card) OR v1 fallback
   if (slide.points && slide.points.length > 0) {
     return (
-      <div className={`post-slide post-slide--outro-v2${activeClass}${densityClass}`}>
+      <div ref={fitRef} className={`post-slide post-slide--outro-v2${activeClass}${densityClass}`}>
         {renderMetaBar(slide.tag || 'Takeaways')}
         <div className="post-slide-body">
           <div className="post-slide-head">
@@ -710,7 +782,7 @@ export function PaperSlide({
 
   // v1 outro fallback — always renders whyItMatters even when limitations exist
   return (
-    <div className={`post-slide post-slide--catch${activeClass}${densityClass}`}>
+    <div ref={fitRef} className={`post-slide post-slide--catch${activeClass}${densityClass}`}>
       {renderMetaBar(slide.tag || 'The Catch')}
       <div className="post-slide-body">
         <div className="post-slide-head">
