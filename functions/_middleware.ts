@@ -2,6 +2,7 @@ import {
   findDeck,
   findTechItem,
   injectSeo,
+  isLegacySecurityPath,
   isTechPostId,
   loadDecksFile,
   loadTechDecksFile,
@@ -24,6 +25,8 @@ const REDIRECT_HOSTS = new Set([
   'papers.quantafeed.com',
   'paper.quantafeed.com',
 ]);
+
+const LEGACY_SECURITY_HOSTS = new Set(['quantafeed.com', 'www.quantafeed.com']);
 
 function isPreviewHost(hostname: string): boolean {
   const lower = hostname.toLowerCase();
@@ -60,6 +63,14 @@ function notFoundResponse(pathname: string, method: string): Response {
 
 export const onRequest: PagesFunction = async (context) => {
   const url = new URL(context.request.url);
+
+  // Single-hop 301 for legacy PQC security scanner URLs moved from (www.)quantafeed.com -> security.quantafeed.com.
+  if (LEGACY_SECURITY_HOSTS.has(url.hostname) && isLegacySecurityPath(url.pathname)) {
+    url.protocol = 'https:';
+    url.hostname = 'security.quantafeed.com';
+    return Response.redirect(url.toString(), 301);
+  }
+
   if (REDIRECT_HOSTS.has(url.hostname)) {
     url.protocol = 'https:';
     url.hostname = 'quantafeed.com';

@@ -21,7 +21,7 @@ function isoDate(value: string | undefined, fallback: string): string {
   return typeof value === 'string' && value.length >= 10 ? value.slice(0, 10) : fallback;
 }
 
-export const onRequestGet: PagesFunction = async () => {
+async function handleSitemap(method: string): Promise<Response> {
   const today = new Date().toISOString().slice(0, 10);
   const [decksFile, techFile] = await Promise.all([
     loadDecksFile(5_000),
@@ -57,11 +57,14 @@ export const onRequestGet: PagesFunction = async () => {
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`;
 
-  return new Response(xml, {
+  return new Response(method === 'HEAD' ? null : xml, {
     status: 200,
     headers: {
       'content-type': 'application/xml; charset=utf-8',
       'cache-control': 'public, max-age=1800',
     },
   });
-};
+}
+
+export const onRequestGet: PagesFunction = () => handleSitemap('GET');
+export const onRequestHead: PagesFunction = () => handleSitemap('HEAD');

@@ -850,3 +850,28 @@ export async function loadTechDecksFile(timeoutMs = 2500): Promise<CuratedTechFi
     clearTimeout(timer);
   }
 }
+
+const LEGACY_SECURITY_EXACT_PATHS = new Set([
+  '/network',
+  '/verify',
+  '/leaderboard',
+  '/openapi.json',
+]);
+
+const LEGACY_SECURITY_PREFIXES = [
+  '/tools',
+  '/fix',
+  '/guides',
+  '/reports',
+  '/report',
+  '/compare',
+];
+
+/** Paths from the legacy PQC security scanner formerly hosted at (www.)quantafeed.com, now on security.quantafeed.com. */
+export function isLegacySecurityPath(pathname: string): boolean {
+  const normalized = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+  if (LEGACY_SECURITY_EXACT_PATHS.has(normalized)) return true;
+  return LEGACY_SECURITY_PREFIXES.some(
+    (prefix) => normalized === prefix || normalized.startsWith(`${prefix}/`),
+  );
+}

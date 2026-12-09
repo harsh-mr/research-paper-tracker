@@ -13,6 +13,7 @@ import {
   findDeck,
   findTechItem,
   injectSeo,
+  isLegacySecurityPath,
   isTechPostId,
   jsonLdScript,
   postUrl,
@@ -327,6 +328,56 @@ describe('seo rendering', () => {
       expect(html.match(/rel="canonical"/g)).toHaveLength(1);
       expect(html).toContain(`href="${postUrl(blogItem.id)}"`);
       expect(html).toContain('qf-static');
+    }
+  });
+
+  it('ships a real favicon.ico and links it in index.html', () => {
+    const icoPath = path.resolve(__dirname, '../../../public/favicon.ico');
+    expect(fs.existsSync(icoPath)).toBe(true);
+    expect(fs.statSync(icoPath).size).toBeGreaterThan(100);
+    const indexHtml = fs.readFileSync(path.resolve(__dirname, '../../../index.html'), 'utf8');
+    expect(indexHtml).toContain('<link rel="icon" href="/favicon.ico" sizes="any" />');
+  });
+
+  it('matches legacy PQC security scanner paths without capturing Quanta Feed routes', () => {
+    expect(isLegacySecurityPath('/tools/ssl-tls-checker')).toBe(true);
+    expect(isLegacySecurityPath('/tools/')).toBe(true);
+    expect(isLegacySecurityPath('/fix/enable-x25519mlkem768-nginx')).toBe(true);
+    expect(isLegacySecurityPath('/guides/the-cdn-illusion')).toBe(true);
+    expect(isLegacySecurityPath('/reports/state-of-the-cdn-illusion-2026')).toBe(true);
+    expect(isLegacySecurityPath('/report/google.com')).toBe(true);
+    expect(isLegacySecurityPath('/compare/pqc-scanners-2026')).toBe(true);
+    expect(isLegacySecurityPath('/network')).toBe(true);
+    expect(isLegacySecurityPath('/verify/')).toBe(true);
+    expect(isLegacySecurityPath('/leaderboard')).toBe(true);
+    expect(isLegacySecurityPath('/openapi.json')).toBe(true);
+
+    expect(isLegacySecurityPath('/')).toBe(false);
+    expect(isLegacySecurityPath('/p/2612.07385')).toBe(false);
+    expect(isLegacySecurityPath('/sitemap.xml')).toBe(false);
+    expect(isLegacySecurityPath('/robots.txt')).toBe(false);
+    expect(isLegacySecurityPath('/llms.txt')).toBe(false);
+    expect(isLegacySecurityPath('/llms-full.txt')).toBe(false);
+    expect(isLegacySecurityPath('/favicon.ico')).toBe(false);
+    expect(isLegacySecurityPath('/toolshed')).toBe(false);
+  });
+
+  it('keeps sitemap-index.xml scoped to quantafeed.com and exports HEAD handlers on SEO functions', () => {
+    const fnDir = path.resolve(__dirname, '../../../functions');
+    const sitemapIndexSrc = fs.readFileSync(path.join(fnDir, 'sitemap-index.xml.ts'), 'utf8');
+    expect(sitemapIndexSrc).toContain('https://quantafeed.com/sitemap.xml');
+    expect(sitemapIndexSrc).not.toContain('security.quantafeed.com');
+
+    for (const file of [
+      'sitemap.xml.ts',
+      'sitemap-index.xml.ts',
+      'robots.txt.ts',
+      'llms.txt.ts',
+      'llms-full.txt.ts',
+    ]) {
+      const src = fs.readFileSync(path.join(fnDir, file), 'utf8');
+      expect(src, `${file} should export onRequestGet`).toContain('export const onRequestGet');
+      expect(src, `${file} should export onRequestHead`).toContain('export const onRequestHead');
     }
   });
 });
