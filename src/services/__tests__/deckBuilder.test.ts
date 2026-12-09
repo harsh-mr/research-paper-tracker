@@ -488,4 +488,174 @@ describe('deckBuilder', () => {
       'github.com/NVlabs/nanolize',
     );
   });
+
+  it('derives concise chapter labels via getCarouselSlideLabel across slide kinds and tag length boundaries', async () => {
+    const { getCarouselSlideLabel } = await import('../deckBuilder');
+
+    expect(
+      getCarouselSlideLabel({
+        kind: 'cover',
+        tag: 'LLMs · Reasoning',
+        heading: 'Cover',
+        swipeCta: 'Start deck',
+      }),
+    ).toBe('Overview');
+
+    expect(
+      getCarouselSlideLabel({
+        kind: 'visual',
+        tag: 'Figure 2',
+        heading: 'Architecture',
+        mediaUrl: 'https://example.com/fig2.png',
+        mediaKind: 'image',
+        caption: 'Caption',
+      }),
+    ).toBe('Figure 2');
+
+    expect(
+      getCarouselSlideLabel({
+        kind: 'visual',
+        tag: 'Very Long Visual Section Title',
+        heading: 'Demo',
+        mediaUrl: 'https://example.com/demo.mp4',
+        mediaKind: 'video',
+        caption: 'Caption',
+      }),
+    ).toBe('Demo');
+
+    expect(
+      getCarouselSlideLabel({
+        kind: 'visual',
+        tag: 'Very Long Visual Section Title',
+        heading: 'Chart',
+        mediaUrl: 'https://example.com/chart.png',
+        mediaKind: 'image',
+        caption: 'Caption',
+      }),
+    ).toBe('Figure');
+
+    expect(
+      getCarouselSlideLabel({
+        kind: 'compare',
+        tag: '   ',
+        heading: 'Old vs New',
+        before: { label: 'Before', text: 'A' },
+        after: { label: 'After', text: 'B' },
+      }),
+    ).toBe('Before & After');
+
+    expect(
+      getCarouselSlideLabel({
+        kind: 'steps',
+        tag: 'An Overly Verbose Method Tag Heading',
+        heading: 'Pipeline',
+        steps: [{ title: 'One', text: 'Do one' }],
+      }),
+    ).toBe('How it works');
+
+    expect(
+      getCarouselSlideLabel({
+        kind: 'results',
+        tag: 'Benchmark Results Table Extended',
+        heading: 'Scores',
+        columns: [{ label: 'Acc' }],
+        rows: [{ method: 'Ours', values: ['90%'] }],
+      }),
+    ).toBe('Results');
+
+    expect(
+      getCarouselSlideLabel({
+        kind: 'equation',
+        tag: 'Objective Formulation Extended',
+        heading: 'Loss',
+        latex: 'x = y',
+        meaning: 'Equal',
+        symbols: [{ symbol: 'x', text: 'val' }],
+      }),
+    ).toBe('Core Equation');
+
+    expect(
+      getCarouselSlideLabel({
+        kind: 'bullets',
+        tag: 'Summary Points Extended Label',
+        heading: 'Points',
+        bullets: [{ lead: 'A', text: 'B' }],
+        startIndex: 0,
+      }),
+    ).toBe('Key Points');
+
+    expect(
+      getCarouselSlideLabel({
+        kind: 'catch',
+        tag: 'Caveats And Limitations Extended',
+        heading: 'Caveats',
+        catchText: 'Cost',
+        limitations: [{ lead: 'Cost', text: 'High' }],
+        code: 'Paper only',
+        scope: 'Research',
+      }),
+    ).toBe('Limitations');
+
+    expect(
+      getCarouselSlideLabel({
+        kind: 'outro',
+        tag: 'Closing Takeaways Extended Label',
+        heading: 'Wrap',
+        points: ['A', 'B'],
+        catchText: 'Cost',
+        limitations: [],
+        code: 'Paper only',
+        scope: 'Research',
+        whyItMatters: 'Matters',
+      }),
+    ).toBe('Takeaways');
+  });
+
+  it('preserves fuller v2 cover gists up to 300 chars and uses Start deck CTA', () => {
+    const longGist =
+      'StepJEPA makes one logical step the unit of latent reasoning inside a single causal transformer trained with a Joint-Embedding Predictive Architecture transition loss, adding steps adaptively, halting when finished, and decoding any intermediate step back to text.';
+    const deck = parseDailyDecksResponse({
+      version: 2,
+      updatedAt: '2026-12-07T06:00:00Z',
+      decks: {
+        '2612.54321': {
+          arxivId: '2612.54321',
+          generatedAt: '2026-12-07T06:00:00Z',
+          topic: 'LLMs',
+          gist: longGist,
+          slides: [
+            {
+              type: 'cover',
+              tag: 'LLMs',
+              heading: 'Can models think without printing tokens?',
+              metric: { value: '80.5%', label: '8-step arithmetic accuracy' },
+            },
+            {
+              type: 'compare',
+              tag: 'Before & After',
+              heading: 'Fixed slots vs adaptive steps',
+              before: { label: 'Before', text: 'Fixed slots' },
+              after: { label: 'After', text: 'Adaptive halting' },
+            },
+            {
+              type: 'outro',
+              tag: 'Takeaways',
+              heading: 'Why it matters',
+              points: ['Adapts depth per problem.', 'Inspectable latent steps.'],
+            },
+          ],
+        },
+      },
+    })['2612.54321'];
+
+    const briefing = extractPaperBriefing(
+      makeTrendingStub({ arxivId: '2612.54321', topic: 'LLMs', deck }),
+    );
+    const slides = buildCarouselSlides(briefing);
+    expect(slides[0].kind).toBe('cover');
+    if (slides[0].kind === 'cover') {
+      expect(slides[0].swipeCta).toBe('Start deck');
+      expect(slides[0].overview).toBe(longGist);
+    }
+  });
 });

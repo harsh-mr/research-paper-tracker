@@ -149,6 +149,8 @@ describe('swipe persistence', () => {
     expect(loadSwipeHintSeen()).toBe(true);
 
     expect(loadSlideNavHintSeen()).toBe(false);
+    window.localStorage.setItem('quanta.slide.nav.hint.v1', 'true');
+    expect(loadSlideNavHintSeen()).toBe(false);
     saveSlideNavHintSeen();
     expect(loadSlideNavHintSeen()).toBe(true);
   });

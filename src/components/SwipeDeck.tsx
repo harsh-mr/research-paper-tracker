@@ -613,7 +613,7 @@ export function SwipeDeck({
                     </div>
                   )}
 
-                  {isTop && slides.length > 1 && slideIdx > 0 && (
+                  {isTop && slides.length > 1 && !exiting && slideIdx > 0 && (
                     <button
                       type="button"
                       className="swipe-slide-arrow swipe-slide-arrow--prev"
@@ -628,7 +628,7 @@ export function SwipeDeck({
                     </button>
                   )}
 
-                  {isTop && slides.length > 1 && slideIdx < slides.length - 1 && (
+                  {isTop && slides.length > 1 && !exiting && slideIdx < slides.length - 1 && (
                     <button
                       type="button"
                       className="swipe-slide-arrow swipe-slide-arrow--next"
@@ -641,6 +641,12 @@ export function SwipeDeck({
                     >
                       <ChevronRight size={16} />
                     </button>
+                  )}
+
+                  {isTop && slides.length > 1 && (
+                    <span className="sr-only" aria-live="polite" aria-atomic="true">
+                      Slide {slideIdx + 1} of {slides.length}
+                    </span>
                   )}
 
                   <span

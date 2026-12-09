@@ -326,6 +326,10 @@ export function PaperSlide({
 }: PaperSlideProps) {
   const slideRef = useRef<HTMLDivElement | null>(null);
   const sourceLinkCount = sourceLinks?.length ?? 0;
+  const coverChapterCount = coverChapters?.length ?? 0;
+  const hasSelectSlide = Boolean(onSelectSlide);
+  const builderCode = briefing.builder.code;
+  const builderCatch = briefing.builder.catch;
 
   useLayoutEffect(() => {
     const el = slideRef.current;
@@ -363,9 +367,19 @@ export function PaperSlide({
       void document.fonts.ready.then(applyFit);
     }
 
+    const figureImg =
+      slide.kind === 'visual' && slide.mediaKind === 'image'
+        ? el.querySelector<HTMLImageElement>('.post-figure-plate img')
+        : null;
+    if (figureImg && !figureImg.complete) {
+      figureImg.addEventListener('load', applyFit);
+    }
+
     if (typeof ResizeObserver === 'undefined') {
       return () => {
         cancelled = true;
+        if (figureImg) figureImg.removeEventListener('load', applyFit);
+        delete el.dataset.fit;
       };
     }
 
@@ -383,9 +397,20 @@ export function PaperSlide({
     ro.observe(el);
     return () => {
       cancelled = true;
+      if (figureImg) figureImg.removeEventListener('load', applyFit);
       ro.disconnect();
+      delete el.dataset.fit;
     };
-  }, [fitToCard, dormant, slide, sourceLinkCount]);
+  }, [
+    fitToCard,
+    dormant,
+    slide,
+    sourceLinkCount,
+    coverChapterCount,
+    hasSelectSlide,
+    builderCode,
+    builderCatch,
+  ]);
 
   if (dormant) {
     return <div className="post-slide post-slide--dormant" aria-hidden="true" />;
@@ -399,7 +424,7 @@ export function PaperSlide({
   const activeClass = isActive ? ' post-slide--active' : '';
   const densityClass = getSlideDensityClass(slide);
   const counterLabel = formatSlideCounter(slideIndex, totalSlides);
-  const fitRef = fitToCard ? slideRef : undefined;
+  const fitRef = slideRef;
 
   const renderMetaBar = (tag?: string, extra?: ReactNode) => {
     if (!tag && !counterLabel && !extra) return null;
@@ -423,7 +448,12 @@ export function PaperSlide({
     if (fitToCard) {
       const codeVal = briefing.builder.code?.trim();
       if (codeVal && !/^article\s*\/\s*blog$/i.test(codeVal)) {
-        contextRows.push({ label: 'Code', value: codeVal });
+        const isRepoLink = /^open on github/i.test(codeVal);
+        if (!briefing.isTech || isRepoLink) {
+          contextRows.push({ label: 'Code', value: codeVal });
+        } else if (!/^external announcement$/i.test(codeVal)) {
+          contextRows.push({ label: 'Source', value: codeVal });
+        }
       }
       const catchVal = briefing.builder.catch?.trim();
       if (
@@ -435,12 +465,17 @@ export function PaperSlide({
       }
       if (contextRows.length === 0 && briefing.glanceBullets.length > 0) {
         const first = briefing.glanceBullets[0];
-        contextRows.push({ label: first.lead, value: first.text });
+        contextRows.push({
+          label: 'Key',
+          value: first.lead ? `${first.lead}: ${first.text}` : first.text,
+        });
       }
     }
     const maxChapters = 5;
     const visibleChapters = coverChapters ? coverChapters.slice(0, maxChapters) : [];
     const extraChaptersCount = coverChapters ? Math.max(0, coverChapters.length - maxChapters) : 0;
+    const nextExtraChapter =
+      coverChapters && extraChaptersCount > 0 ? coverChapters[maxChapters] : undefined;
 
     return (
       <div ref={fitRef} className={`post-slide post-slide--cover${activeClass}`}>
@@ -506,24 +541,26 @@ export function PaperSlide({
                     key={ch.index}
                     type="button"
                     className="post-cover-chapter-chip"
+                    aria-label={`Jump to slide ${ch.index + 1}: ${ch.label}`}
                     onClick={(e) => {
                       e.stopPropagation();
                       onSelectSlide(ch.index);
                     }}
                   >
-                    <span className="post-cover-chapter-num">
+                    <span className="post-cover-chapter-num" aria-hidden="true">
                       {String(ch.index + 1).padStart(2, '0')}
                     </span>
                     <span>{ch.label}</span>
                   </button>
                 ))}
-                {extraChaptersCount > 0 && (
+                {nextExtraChapter && (
                   <button
                     type="button"
                     className="post-cover-chapter-chip post-cover-chapter-chip--more"
+                    aria-label={`Jump to slide ${nextExtraChapter.index + 1}: ${nextExtraChapter.label} (${extraChaptersCount} more slides)`}
                     onClick={(e) => {
                       e.stopPropagation();
-                      onSelectSlide(visibleChapters[visibleChapters.length - 1].index + 1);
+                      onSelectSlide(nextExtraChapter.index);
                     }}
                   >
                     +{extraChaptersCount} more
