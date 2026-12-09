@@ -301,7 +301,7 @@ export function App() {
 
   // Keep browser URL cleanly in sync without trapping stale ?paper= query params
   useEffect(() => {
-    let nextUrl = '/#feed';
+    let nextUrl = '/';
     if (activeView === 'feed' && focusedFeedArxivId) {
       const full = buildPostShareUrl(focusedFeedArxivId, {
         origin: window.location.origin,
@@ -314,7 +314,7 @@ export function App() {
       nextUrl = `${parsed.pathname}${parsed.search}`;
     } else if (selectedPaperId && activeView === 'library') {
       nextUrl = `/#paper/${encodeURIComponent(selectedPaperId)}`;
-    } else {
+    } else if (activeView !== 'feed') {
       nextUrl = `/#${activeView}`;
     }
 

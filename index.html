@@ -70,8 +70,17 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
+    <style>
+      html[data-theme='dark']{background:#0e0f11}
+      html[data-theme='light']{background:#f6f5f0}
+      html.qf-js .qf-static{display:none}
+    </style>
     <script>
       (function () {
+        document.documentElement.classList.add('qf-js');
+        window.__qfRevealStaticTimer = setTimeout(function () {
+          document.documentElement.classList.remove('qf-js');
+        }, 15000);
         try {
           var saved = localStorage.getItem('offprint_theme');
           var theme =

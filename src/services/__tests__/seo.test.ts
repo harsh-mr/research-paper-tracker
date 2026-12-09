@@ -380,4 +380,11 @@ describe('seo rendering', () => {
       expect(src, `${file} should export onRequestHead`).toContain('export const onRequestHead');
     }
   });
+
+  it('hides .qf-static pre-hydration only on JS-enabled browsers, never on 404 pages', () => {
+    const indexHtml = fs.readFileSync(path.resolve(__dirname, '../../../index.html'), 'utf8');
+    expect(indexHtml).toContain('html.qf-js .qf-static{display:none}');
+    expect(indexHtml).toContain("document.documentElement.classList.add('qf-js')");
+    expect(renderNotFoundHtml('/missing')).not.toContain('qf-js');
+  });
 });

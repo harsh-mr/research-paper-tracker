@@ -48,7 +48,7 @@
       "name": "Daily Feed",
       "short_name": "Feed",
       "description": "Browse today's visual AI paper & lab briefings",
-      "url": "/#feed",
+      "url": "/",
       "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     },
     {

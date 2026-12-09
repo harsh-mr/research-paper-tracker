@@ -9,6 +9,11 @@ import './styles/shell.css';
 import './styles/components.css';
 import { App } from './App';
 
+const revealTimer = (window as Window & { __qfRevealStaticTimer?: number }).__qfRevealStaticTimer;
+if (revealTimer !== undefined) {
+  window.clearTimeout(revealTimer);
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
