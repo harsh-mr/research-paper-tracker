@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   BookmarkCheck,
@@ -92,6 +92,13 @@ export function RadarView({
   const [saveStatus, setSaveStatus] = useState<ReadingStatus>('to_read');
   const [saveCollectionId, setSaveCollectionId] = useState<string>('');
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const previewPaneRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (previewPaneRef.current) {
+      previewPaneRef.current.scrollTop = 0;
+    }
+  }, [previewEntry?.arxivId]);
 
   const radarSecondaryFilterCount = (onlyNew ? 1 : 0) + (showDismissed ? 1 : 0);
 
@@ -580,27 +587,28 @@ export function RadarView({
       </div>
 
       {previewEntry && (
-        <aside className="detail-pane" aria-label="Radar paper preview">
-          <div className="detail-header">
-            <div className="detail-header-top">
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                  <span className="mono-chip">arXiv:{previewEntry.arxivId}</span>
-                  <span className="mono-chip">{previewEntry.primaryCategory}</span>
-                  <span className="mono-chip">{previewEntry.publishedDate}</span>
-                </div>
-                <h2 className="detail-title">{previewEntry.title}</h2>
-              </div>
-              <button
-                type="button"
-                className="btn btn-icon btn-ghost"
-                onClick={() => setPreviewEntry(null)}
-                aria-label="Close preview"
-              >
-                <X size={16} strokeWidth={1.75} />
-              </button>
+        <aside ref={previewPaneRef} className="detail-pane" aria-label="Radar paper preview">
+          <div className="detail-topbar">
+            <div className="detail-topbar-meta">
+              <span className="mono-chip">arXiv:{previewEntry.arxivId}</span>
+              <span className="mono-chip">{previewEntry.publishedDate}</span>
             </div>
-            <div style={{ fontSize: '0.86rem', color: 'var(--ink-secondary)' }}>
+            <button
+              type="button"
+              className="btn btn-icon btn-ghost detail-close-btn"
+              onClick={() => setPreviewEntry(null)}
+              aria-label="Close preview"
+            >
+              <X size={16} strokeWidth={1.75} />
+            </button>
+          </div>
+
+          <div className="detail-header">
+            <div className="detail-meta-chips">
+              <span className="mono-chip">{previewEntry.primaryCategory}</span>
+            </div>
+            <h2 className="detail-title">{previewEntry.title}</h2>
+            <div className="detail-authors">
               {previewEntry.authors.join(', ')}
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>

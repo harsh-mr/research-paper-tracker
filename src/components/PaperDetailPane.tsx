@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   Copy,
@@ -81,6 +81,7 @@ export function PaperDetailPane({
 }: PaperDetailPaneProps) {
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(paper.title);
+  const [showAllAuthors, setShowAllAuthors] = useState(false);
   const [tagDraft, setTagDraft] = useState('');
   const [takeawayText, setTakeawayText] = useState('');
   const [takeawayCategory, setTakeawayCategory] = useState<TakeawayCategory>('finding');
@@ -91,6 +92,37 @@ export function PaperDetailPane({
   const [linkRelation, setLinkRelation] = useState<CitationRelation>('cites');
   const [linkNote, setLinkNote] = useState('');
   const [importingDoi, setImportingDoi] = useState<string | null>(null);
+
+  const paneRef = useRef<HTMLElement | null>(null);
+  const headerRef = useRef<HTMLDivElement | null>(null);
+  const controlsRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setEditingTitle(false);
+    setTitleDraft(paper.title);
+    setShowAllAuthors(false);
+    if (paneRef.current) {
+      paneRef.current.scrollTop = 0;
+    }
+  }, [paper.id]);
+
+  const handleTabSelect = (tab: PaperDetailTab) => {
+    onChangeTab(tab);
+    const pane = paneRef.current;
+    if (!pane) return;
+    const stickyOffset =
+      (headerRef.current?.offsetHeight ?? 0) + (controlsRef.current?.offsetHeight ?? 0);
+    if (pane.scrollTop > stickyOffset) {
+      pane.scrollTop = stickyOffset;
+    }
+  };
+
+  const hasArxivChip = Boolean(
+    paper.arxivId && !/^(hn:|blog-|doi:|custom:)/i.test(paper.arxivId),
+  );
+  const hasManyAuthors = paper.authors.length > 8;
+  const displayedAuthors =
+    hasManyAuthors && !showAllAuthors ? paper.authors.slice(0, 6) : paper.authors;
 
   const paperMap = useMemo(() => new Map(allPapers.map((p) => [p.id, p])), [allPapers]);
 
@@ -203,74 +235,93 @@ export function PaperDetailPane({
   };
 
   return (
-    <aside id="paper-detail-pane" className="detail-pane" aria-label="Paper details">
-      <div className="detail-header">
-        <div className="detail-header-top">
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}>
-              {paper.arxivId && !/^(hn:|blog-|doi:|custom:)/i.test(paper.arxivId) && (
-                <span className="mono-chip">arXiv:{paper.arxivId}</span>
-              )}
-              {paper.doi && <span className="mono-chip">DOI:{paper.doi}</span>}
-              <span className="mono-chip">{paper.publishedDate.slice(0, 10)}</span>
-              {paper.venue && <span className="tag-chip">{paper.venue}</span>}
-            </div>
-
-            {editingTitle ? (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (titleDraft.trim()) {
-                    onUpdatePaper(paper.id, { title: titleDraft.trim() });
-                  }
-                  setEditingTitle(false);
-                }}
-                style={{ display: 'flex', gap: 6, alignItems: 'center' }}
-              >
-                <input
-                  type="text"
-                  className="detail-title-input"
-                  value={titleDraft}
-                  onChange={(e) => setTitleDraft(e.target.value)}
-                  autoFocus
-                />
-                <button type="submit" className="btn btn-sm btn-primary" aria-label="Save title">
-                  <Check size={14} strokeWidth={1.75} />
-                </button>
-              </form>
-            ) : (
-              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}>
-                <h2 className="detail-title">{paper.title}</h2>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-ghost btn-icon"
-                  onClick={() => {
-                    setTitleDraft(paper.title);
-                    setEditingTitle(true);
-                  }}
-                  aria-label="Edit paper title"
-                  title="Edit title"
-                >
-                  <Pencil size={13} strokeWidth={1.75} />
-                </button>
-              </div>
-            )}
-          </div>
-
-          <button
-            type="button"
-            id="btn-close-detail"
-            className="btn btn-icon btn-ghost"
-            onClick={onClose}
-            aria-label="Close detail pane"
-            title="Close (Esc)"
-          >
-            <X size={17} strokeWidth={1.75} />
-          </button>
+    <aside
+      ref={paneRef}
+      id="paper-detail-pane"
+      className="detail-pane"
+      aria-label="Paper details"
+    >
+      <div className="detail-topbar">
+        <div className="detail-topbar-meta">
+          {hasArxivChip ? (
+            <span className="mono-chip">arXiv:{paper.arxivId}</span>
+          ) : paper.venue ? (
+            <span className="tag-chip">{paper.venue}</span>
+          ) : null}
+          <span className="mono-chip">{paper.publishedDate.slice(0, 10)}</span>
         </div>
 
-        <div style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)' }}>
-          {paper.authors.length > 0 ? paper.authors.join(', ') : 'Unknown authors'}
+        <button
+          type="button"
+          id="btn-close-detail"
+          className="btn btn-icon btn-ghost detail-close-btn"
+          onClick={onClose}
+          aria-label="Close detail pane"
+          title="Close (Esc)"
+        >
+          <X size={17} strokeWidth={1.75} />
+        </button>
+      </div>
+
+      <div ref={headerRef} className="detail-header">
+        {(paper.doi || (hasArxivChip && paper.venue)) && (
+          <div className="detail-meta-chips">
+            {paper.doi && <span className="mono-chip">DOI:{paper.doi}</span>}
+            {hasArxivChip && paper.venue && <span className="tag-chip">{paper.venue}</span>}
+          </div>
+        )}
+
+        {editingTitle ? (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (titleDraft.trim()) {
+                onUpdatePaper(paper.id, { title: titleDraft.trim() });
+              }
+              setEditingTitle(false);
+            }}
+            style={{ display: 'flex', gap: 6, alignItems: 'center' }}
+          >
+            <input
+              type="text"
+              className="detail-title-input"
+              value={titleDraft}
+              onChange={(e) => setTitleDraft(e.target.value)}
+              autoFocus
+            />
+            <button type="submit" className="btn btn-sm btn-primary" aria-label="Save title">
+              <Check size={14} strokeWidth={1.75} />
+            </button>
+          </form>
+        ) : (
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}>
+            <h2 className="detail-title">{paper.title}</h2>
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost btn-icon"
+              onClick={() => {
+                setTitleDraft(paper.title);
+                setEditingTitle(true);
+              }}
+              aria-label="Edit paper title"
+              title="Edit title"
+            >
+              <Pencil size={13} strokeWidth={1.75} />
+            </button>
+          </div>
+        )}
+
+        <div className="detail-authors">
+          {paper.authors.length > 0 ? displayedAuthors.join(', ') : 'Unknown authors'}
+          {hasManyAuthors && (
+            <button
+              type="button"
+              className="detail-authors-toggle"
+              onClick={() => setShowAllAuthors((prev) => !prev)}
+            >
+              {showAllAuthors ? 'Show less' : `+${paper.authors.length - 6} more`}
+            </button>
+          )}
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>
@@ -321,7 +372,7 @@ export function PaperDetailPane({
         </div>
       </div>
 
-      <div className="detail-controls-grid">
+      <div ref={controlsRef} className="detail-controls-grid">
         <select
           id="detail-status-select"
           className="select-inline"
@@ -424,7 +475,7 @@ export function PaperDetailPane({
           role="tab"
           aria-selected={activeTab === 'overview'}
           className={`detail-tab ${activeTab === 'overview' ? 'active' : ''}`}
-          onClick={() => onChangeTab('overview')}
+          onClick={() => handleTabSelect('overview')}
         >
           Overview
         </button>
@@ -434,7 +485,7 @@ export function PaperDetailPane({
           role="tab"
           aria-selected={activeTab === 'notes'}
           className={`detail-tab ${activeTab === 'notes' ? 'active' : ''}`}
-          onClick={() => onChangeTab('notes')}
+          onClick={() => handleTabSelect('notes')}
         >
           Notes
         </button>
@@ -444,7 +495,7 @@ export function PaperDetailPane({
           role="tab"
           aria-selected={activeTab === 'citations'}
           className={`detail-tab ${activeTab === 'citations' ? 'active' : ''}`}
-          onClick={() => onChangeTab('citations')}
+          onClick={() => handleTabSelect('citations')}
         >
           Citations ({outgoingLinks.length + incomingLinks.length})
         </button>
@@ -454,7 +505,7 @@ export function PaperDetailPane({
           role="tab"
           aria-selected={activeTab === 'bibtex'}
           className={`detail-tab ${activeTab === 'bibtex' ? 'active' : ''}`}
-          onClick={() => onChangeTab('bibtex')}
+          onClick={() => handleTabSelect('bibtex')}
         >
           BibTeX
         </button>
