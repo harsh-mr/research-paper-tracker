@@ -63,23 +63,12 @@ function truncateSentence(text: string, maxLen = 145): string {
   return `${trimmed}…`;
 }
 
-/** Discourse openers that only make sense after the previous sentence. */
-const LEADING_CONNECTIVE_RE =
-  /^(?:however|moreover|furthermore|additionally|in addition|consequently|therefore|thus|hence|nevertheless|nonetheless|meanwhile|instead|in contrast|by contrast|on the other hand|as a result|to this end|to address this|in particular|specifically|finally|further|also),?\s+/i;
-
-/** "However, we show X." -> "We show X." so a sentence reads on its own. */
-export function stripLeadingConnective(sentence: string): string {
-  const stripped = sentence.replace(LEADING_CONNECTIVE_RE, '');
-  if (stripped === sentence || stripped.length < 12) return sentence;
-  return stripped.charAt(0).toUpperCase() + stripped.slice(1);
-}
-
 function splitSentences(text: string): string[] {
   const clean = stripLatex(text);
   if (!clean) return [];
   return clean
     .split(/(?<=[.!?])\s+(?=[A-Z0-9"“])/)
-    .map((s) => stripLeadingConnective(s.trim()))
+    .map((s) => s.trim())
     .filter((s) => s.length >= 24);
 }
 

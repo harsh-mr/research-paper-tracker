@@ -6,7 +6,6 @@ import { deckCodeUrl } from '../trendingApi';
 import { fetchCommunityCounts } from '../votesApi';
 import { extractPaperBriefing, trimToSentence, type PaperBriefing } from '../deckBuilder';
 import { rankForYouFeed } from '../feedRanker';
-import { stripLeadingConnective } from '../paperSummary';
 import { loadWorkspace } from '../storage';
 
 afterEach(() => {
@@ -126,15 +125,6 @@ describe('rankForYouFeed radar matches', () => {
 });
 
 describe('auto-generated deck text', () => {
-  it('drops a leading connective so the sentence reads on its own', () => {
-    expect(stripLeadingConnective('However, we show that sparse attention scales.')).toBe(
-      'We show that sparse attention scales.',
-    );
-    expect(stripLeadingConnective('We show that sparse attention scales.')).toBe(
-      'We show that sparse attention scales.',
-    );
-  });
-
   it('ends on a whole sentence when one fits', () => {
     const text =
       'The model routes tokens to experts by load. It then fuses the outputs with a learned gate that adapts per layer and per batch size.';

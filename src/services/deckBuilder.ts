@@ -14,7 +14,7 @@ import type {
   TrendingPaper,
 } from '../types/paper';
 import { isVideoMediaUrl } from './trendingApi';
-import { stripLatex, stripLeadingConnective } from './paperSummary';
+import { stripLatex } from './paperSummary';
 
 export const ALLOWED_DECK_TOPICS = [
   'Agents',
@@ -960,9 +960,7 @@ export function extractPaperBriefing(item: TrendingPaper): PaperBriefing {
         }
       : undefined;
   const metric = coverSlide?.metric ?? (isTech ? hnMetric ?? fallbackMetric : fallbackMetric);
-  const rawGist = deck.gist.trim() || item.aiSummary?.trim() || item.title;
-  // Auto-built decks lead with a summary sentence that may open with "However, …".
-  const gist = isCurated ? rawGist : stripLeadingConnective(rawGist);
+  const gist = deck.gist.trim() || item.aiSummary?.trim() || item.title;
 
   let rawBullets: Array<{ lead: string; text: string }> = [];
   if (bulletsSlide && bulletsSlide.bullets.length > 0) {
@@ -987,7 +985,7 @@ export function extractPaperBriefing(item: TrendingPaper): PaperBriefing {
         lead: b.lead.trim(),
         text: isTech
           ? trimAtWordBoundary(b.text.trim(), 220)
-          : trimToSentence(stripLeadingConnective(stripFallbackBulletBoilerplate(b.text)), 220),
+          : trimToSentence(stripFallbackBulletBoilerplate(b.text), 220),
       }));
 
   const glanceBullets = normalizedBullets.slice(0, 3);
