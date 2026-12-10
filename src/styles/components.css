@@ -7579,9 +7579,14 @@
     text-overflow: ellipsis;
   }
 
-  /* Persistent Bottom Slide Navigation Dock for Mobile Cards */
+  /* Slide navigation dock for Cards. Swipes and side taps (taught once by the first-run
+     CoachMark hints) do this job, so the dock stays off-card. It keeps its place in the tab
+     order for keyboard and switch users and slides up into view when it takes focus. */
   .inshorts-slide-nav {
-    flex-shrink: 0;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -7591,6 +7596,14 @@
     background: var(--slide-bg);
     border-top: 1px solid var(--slide-hairline);
     z-index: 20;
+    transform: translateY(100%);
+    pointer-events: none;
+    transition: transform var(--duration-med) var(--ease-out);
+  }
+
+  .inshorts-slide-nav:focus-within {
+    transform: none;
+    pointer-events: auto;
   }
 
   .inshorts-nav-btn {
@@ -9033,5 +9046,91 @@
   }
 }
 
+/* ── First-run gesture hints (CoachMark) ───────────────────────────────────────────
+   Drawn over a card and never take touches: doing the gesture through them is how
+   they go away. CoachMark animates the touch point and the content together. */
+.coach-mark {
+  --coach-tint: var(--deck-accent, var(--accent));
+  position: absolute;
+  inset: 0;
+  z-index: 17;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
 
+.coach-mark--swipe-left {
+  justify-content: center;
+}
 
+.coach-mark--swipe-up {
+  justify-content: flex-end;
+  padding-bottom: 18%;
+}
+
+.coach-mark-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 96px);
+  padding: 9px 15px 9px 11px;
+  border-radius: 999px;
+  background: var(--rail-bg);
+  border: 1px solid var(--rail-border);
+  color: var(--rail-ink);
+  box-shadow: var(--shadow-float);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  animation: coach-label-in 360ms var(--ease-out) both;
+}
+
+.coach-mark-label svg {
+  flex-shrink: 0;
+  color: var(--rail-accent);
+}
+
+.coach-mark-touch {
+  position: absolute;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--coach-tint) 26%, transparent);
+  border: 2px solid color-mix(in srgb, var(--coach-tint) 85%, transparent);
+  box-shadow:
+    0 0 0 7px color-mix(in srgb, var(--coach-tint) 14%, transparent),
+    0 8px 20px rgba(0, 0, 0, 0.22);
+  opacity: 0;
+}
+
+.coach-mark--swipe-left .coach-mark-touch {
+  top: calc(50% - 98px);
+  right: 16%;
+}
+
+.coach-mark--swipe-up .coach-mark-touch {
+  bottom: calc(18% + 64px);
+  left: calc(50% - 23px);
+}
+
+@keyframes coach-label-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coach-mark-touch {
+    display: none;
+  }
+
+  .coach-mark-label {
+    animation: none;
+  }
+
+  .inshorts-slide-nav {
+    transition: none;
+  }
+}
