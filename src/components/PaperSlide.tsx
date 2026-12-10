@@ -188,6 +188,10 @@ export interface PaperSlideProps {
   sourceLinks?: SlideSourceLink[];
   /** Secondary compact actions rendered at the bottom of the outro slide. */
   outroActions?: ReactNode;
+  /** Interactive deck outline pills rendered on the cover slide so readers see what's inside and can jump directly. */
+  coverChapters?: Array<{ index: number; label: string }>;
+  /** Jump directly to a slide index from cover chapter pills. */
+  onSelectSlide?: (slideIndex: number) => void;
   /** Optional v2 editorial chrome metadata. */
   arxivId?: string;
   displayTitle?: string;
@@ -308,6 +312,8 @@ export function PaperSlide({
   onBrokenImage,
   sourceLinks,
   outroActions,
+  coverChapters,
+  onSelectSlide,
   arxivId,
   displayTitle,
   authorLine,
@@ -320,11 +326,16 @@ export function PaperSlide({
 }: PaperSlideProps) {
   const slideRef = useRef<HTMLDivElement | null>(null);
   const sourceLinkCount = sourceLinks?.length ?? 0;
+  const coverChapterCount = coverChapters?.length ?? 0;
+  const hasSelectSlide = Boolean(onSelectSlide);
+  const builderCode = briefing.builder.code;
+  const builderCatch = briefing.builder.catch;
 
   useLayoutEffect(() => {
     const el = slideRef.current;
     if (!el) return;
-    if (!fitToCard || dormant || slide.kind === 'visual') {
+    const isVideoSlide = slide.kind === 'visual' && slide.mediaKind === 'video';
+    if (!fitToCard || dormant || isVideoSlide) {
       delete el.dataset.fit;
       return;
     }
@@ -333,7 +344,7 @@ export function PaperSlide({
     const hasOverflow = () => {
       if (el.clientHeight <= 0) return false;
       if (el.scrollHeight > el.clientHeight + 2) return true;
-      const body = el.querySelector<HTMLElement>('.post-slide-body');
+      const body = el.querySelector<HTMLElement>('.post-slide-body, .post-cover-main');
       if (body && body.clientHeight > 0 && body.scrollHeight > body.clientHeight + 2) {
         return true;
       }
@@ -356,9 +367,19 @@ export function PaperSlide({
       void document.fonts.ready.then(applyFit);
     }
 
+    const figureImg =
+      slide.kind === 'visual' && slide.mediaKind === 'image'
+        ? el.querySelector<HTMLImageElement>('.post-figure-plate img')
+        : null;
+    if (figureImg && !figureImg.complete) {
+      figureImg.addEventListener('load', applyFit);
+    }
+
     if (typeof ResizeObserver === 'undefined') {
       return () => {
         cancelled = true;
+        if (figureImg) figureImg.removeEventListener('load', applyFit);
+        delete el.dataset.fit;
       };
     }
 
@@ -376,9 +397,20 @@ export function PaperSlide({
     ro.observe(el);
     return () => {
       cancelled = true;
+      if (figureImg) figureImg.removeEventListener('load', applyFit);
       ro.disconnect();
+      delete el.dataset.fit;
     };
-  }, [fitToCard, dormant, slide, sourceLinkCount]);
+  }, [
+    fitToCard,
+    dormant,
+    slide,
+    sourceLinkCount,
+    coverChapterCount,
+    hasSelectSlide,
+    builderCode,
+    builderCatch,
+  ]);
 
   if (dormant) {
     return <div className="post-slide post-slide--dormant" aria-hidden="true" />;
@@ -392,7 +424,7 @@ export function PaperSlide({
   const activeClass = isActive ? ' post-slide--active' : '';
   const densityClass = getSlideDensityClass(slide);
   const counterLabel = formatSlideCounter(slideIndex, totalSlides);
-  const fitRef = fitToCard ? slideRef : undefined;
+  const fitRef = slideRef;
 
   const renderMetaBar = (tag?: string, extra?: ReactNode) => {
     if (!tag && !counterLabel && !extra) return null;
@@ -412,6 +444,39 @@ export function PaperSlide({
   };
 
   if (slide.kind === 'cover') {
+    const contextRows: Array<{ label: string; value: string }> = [];
+    if (fitToCard) {
+      const codeVal = briefing.builder.code?.trim();
+      if (codeVal && !/^article\s*\/\s*blog$/i.test(codeVal)) {
+        const isRepoLink = /^open on github/i.test(codeVal);
+        if (!briefing.isTech || isRepoLink) {
+          contextRows.push({ label: 'Code', value: codeVal });
+        } else if (!/^external announcement$/i.test(codeVal)) {
+          contextRows.push({ label: 'Source', value: codeVal });
+        }
+      }
+      const catchVal = briefing.builder.catch?.trim();
+      if (
+        catchVal &&
+        !/^(?:check paper|see paper|none noted)/i.test(catchVal) &&
+        catchVal.toLowerCase() !== (slide.overview ?? '').trim().toLowerCase()
+      ) {
+        contextRows.push({ label: 'Catch', value: catchVal });
+      }
+      if (contextRows.length === 0 && briefing.glanceBullets.length > 0) {
+        const first = briefing.glanceBullets[0];
+        contextRows.push({
+          label: 'Key',
+          value: first.lead ? `${first.lead}: ${first.text}` : first.text,
+        });
+      }
+    }
+    const maxChapters = 5;
+    const visibleChapters = coverChapters ? coverChapters.slice(0, maxChapters) : [];
+    const extraChaptersCount = coverChapters ? Math.max(0, coverChapters.length - maxChapters) : 0;
+    const nextExtraChapter =
+      coverChapters && extraChaptersCount > 0 ? coverChapters[maxChapters] : undefined;
+
     return (
       <div ref={fitRef} className={`post-slide post-slide--cover${activeClass}`}>
         <DeckCoverArt
@@ -448,6 +513,61 @@ export function PaperSlide({
             </>
           ) : (
             <p className="post-cover-gist">{slide.overview || briefing.gist}</p>
+          )}
+
+          {contextRows.length > 0 && (
+            <div className="post-cover-context">
+              {contextRows.map((row) => (
+                <div key={row.label} className="post-cover-context-row">
+                  <span className="post-cover-context-label">{row.label}</span>
+                  <span className="post-cover-context-val">{row.value}</span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {visibleChapters.length > 0 && onSelectSlide && (
+            <div
+              className="post-cover-chapters"
+              data-no-drag
+              onClick={(e) => e.stopPropagation()}
+            >
+              <span className="post-cover-chapters-label">
+                Inside this deck · tap a slide
+              </span>
+              <div className="post-cover-chapters-list">
+                {visibleChapters.map((ch) => (
+                  <button
+                    key={ch.index}
+                    type="button"
+                    className="post-cover-chapter-chip"
+                    aria-label={`Jump to slide ${ch.index + 1}: ${ch.label}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSelectSlide(ch.index);
+                    }}
+                  >
+                    <span className="post-cover-chapter-num" aria-hidden="true">
+                      {String(ch.index + 1).padStart(2, '0')}
+                    </span>
+                    <span>{ch.label}</span>
+                  </button>
+                ))}
+                {nextExtraChapter && (
+                  <button
+                    type="button"
+                    className="post-cover-chapter-chip post-cover-chapter-chip--more"
+                    aria-label={`Jump to slide ${nextExtraChapter.index + 1}: ${nextExtraChapter.label} (${extraChaptersCount} more slides)`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSelectSlide(nextExtraChapter.index);
+                    }}
+                  >
+                    +{extraChaptersCount} more
+                  </button>
+                )}
+              </div>
+            </div>
           )}
         </div>
 
@@ -499,7 +619,12 @@ export function PaperSlide({
             </div>
           </div>
         </div>
-        {slide.takeaway && <p className="post-compare-takeaway">{slide.takeaway}</p>}
+        {slide.takeaway && (
+          <div className="post-compare-takeaway">
+            <span className="post-compare-takeaway-label">Takeaway</span>
+            <p className="post-compare-takeaway-text">{slide.takeaway}</p>
+          </div>
+        )}
         {folioLabel && <span className="post-slide-folio">{folioLabel}</span>}
       </div>
     );
@@ -638,6 +763,12 @@ export function PaperSlide({
       );
     }
 
+    const hasLookAt = Boolean(slide.lookAt?.trim());
+    const hasDistinctCaption = Boolean(
+      slide.caption?.trim() &&
+        slide.caption.trim().toLowerCase() !== (slide.lookAt ?? '').trim().toLowerCase(),
+    );
+
     const plateContent = (
       <>
         <img
@@ -650,14 +781,15 @@ export function PaperSlide({
         />
         {onZoomFigure && (
           <span className="post-figure-zoom-badge" aria-hidden="true">
-            <ZoomIn size={14} />
+            <ZoomIn size={13} />
+            <span>Zoom</span>
           </span>
         )}
       </>
     );
 
     return (
-      <div className="post-slide post-slide--figure">
+      <div ref={fitRef} className={`post-slide post-slide--figure${activeClass}`}>
         {renderMetaBar(slide.tag)}
         <div className="post-slide-head">
           <h3 className="post-slide-heading post-slide-heading--sm">{slide.heading}</h3>
@@ -677,7 +809,19 @@ export function PaperSlide({
         ) : (
           <div className="post-figure-plate">{plateContent}</div>
         )}
-        <p className="post-figure-lookat">{slide.lookAt || slide.caption}</p>
+        <div className="post-figure-notes">
+          {hasLookAt ? (
+            <div className="post-figure-callout">
+              <span className="post-figure-callout-label">What to look for</span>
+              <p className="post-figure-lookat">{slide.lookAt}</p>
+            </div>
+          ) : (
+            slide.caption && <p className="post-figure-lookat">{slide.caption}</p>
+          )}
+          {hasLookAt && hasDistinctCaption && (
+            <p className="post-figure-caption">{slide.caption}</p>
+          )}
+        </div>
       </div>
     );
   }
