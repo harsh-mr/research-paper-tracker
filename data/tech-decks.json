@@ -1,7 +1,1031 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-08T20:55:57.595Z",
+  "updatedAt": "2026-12-10T03:29:25.973Z",
   "items": [
+    {
+      "id": "hn:50818064",
+      "sourceKind": "hackernews",
+      "sourceName": "Hacker News",
+      "title": "Anneal – Formal verification for Rust programs in Lean 4",
+      "url": "https://github.com/google/anneal",
+      "discussionUrl": "https://news.ycombinator.com/item?id=50818064",
+      "articleDomain": "github.com",
+      "authors": [
+        "droidjj"
+      ],
+      "publishedDate": "2026-12-09",
+      "points": 752,
+      "numComments": 207,
+      "tags": [
+        "Hacker News",
+        "Rust",
+        "Formal Verification",
+        "Lean 4"
+      ],
+      "githubRepo": "https://github.com/google/anneal",
+      "deck": {
+        "arxivId": "hn:50818064",
+        "generatedAt": "2026-12-10T03:25:00Z",
+        "topic": "Systems",
+        "paperTitle": "Anneal – Formal verification for Rust programs in Lean 4",
+        "kind": "system",
+        "gist": "Google's Anneal translates Rust MIR into Lean 4 so developers can check unsafe Rust blocks and functional contracts through Lean's small kernel, anchored to lean-miri and MiniRust semantics.",
+        "builder": {
+          "code": "Open on GitHub (google/anneal, BSD-2/Apache-2/MIT)",
+          "scope": "Rust MIR to Lean 4 verifier with TCB isolation, CI refinement, and fuzzing",
+          "baseline": "cargo check (safe types only) → cargo anneal verify (specs + UB checks)",
+          "catch": "Alpha quality; out-of-line Lean specs; Profile v2 pointers still WIP"
+        },
+        "slides": [
+          {
+            "type": "cover",
+            "tag": "Hacker News · Systems",
+            "heading": "Can Lean 4 extend Rust's compile-time checks into unsafe blocks?",
+            "metric": {
+              "value": "4-part TCB",
+              "label": "Small audited trusted computing base checking Rust MIR in Lean 4",
+              "baseline": "752 pts · 207 comments on Hacker News"
+            }
+          },
+          {
+            "type": "compare",
+            "tag": "Before & After",
+            "heading": "Moving safety invariants out of comments and into machine-checked specs",
+            "before": {
+              "label": "Standard Rust (cargo check)",
+              "text": "Safe functions cannot trigger memory errors, but unsafe signatures like usize::unchecked_div_exact accept illegal inputs (rhs == 0) and rely on manual human review of every unsafe block."
+            },
+            "after": {
+              "label": "Anneal (cargo anneal verify)",
+              "text": "Checks Rust types plus formal specifications in Lean 4, shrinking human review toward stated specs and an auditable Trusted Computing Base (TCB) receipt."
+            },
+            "takeaway": "Separating untrusted tactics that search for proofs from the Lean kernel that checks them keeps soundness-critical code small."
+          },
+          {
+            "type": "steps",
+            "tag": "How It Works",
+            "heading": "Four components inside Anneal's Trusted Computing Base",
+            "steps": [
+              {
+                "title": "Capture Rust MIR faithfully",
+                "text": "Translates rustc's Mid-level Intermediate Representation (MIR) while recording exact compiler flags, target layout, and verification scope."
+              },
+              {
+                "title": "Lower MIR semantics into Lean 4",
+                "text": "Defines mechanized Rust MIR semantics over Lean data types so program behavior and undefined-behavior checks become formal obligations."
+              },
+              {
+                "title": "Isolate and audit verification boundaries",
+                "text": "Sandboxes Lean elaboration (bwrap or Landlock+seccomp) with default-deny pre-flight checks so untrusted macros or tactics cannot bypass the kernel."
+              },
+              {
+                "title": "Bind inputs into an auditable receipt",
+                "text": "Links source files, compiler config, specifications, and checker results into a receipt separating verified claims, assumptions, and failures."
+              }
+            ]
+          },
+          {
+            "type": "bullets",
+            "tag": "Assurance Model",
+            "heading": "How Anneal validates its own verifier against external authorities",
+            "bullets": [
+              {
+                "lead": "Anchored to lean-miri & MiniRust",
+                "text": "Blocking CI checks kernel-verified refinement and fault-equivalence theorems against pinned lean-miri plus correspondence with MiniRust."
+              },
+              {
+                "lead": "Differential fuzzing vs rustc & Miri",
+                "text": "Harnesses run real and generated programs across rustc (-O0/-O2), Miri (Tree Borrows), and Anneal's MIR model to surface divergences."
+              },
+              {
+                "lead": "Independent kernel replay",
+                "text": "Supports out-of-process replay on independent Lean kernels (nanoda and con-ron on Lean v4.35.0+) plus agent-driven mutation red-teaming."
+              },
+              {
+                "lead": "Workspace zone enforcement",
+                "text": "anneal-audit blocks trusted/ from depending on tests/ or tools/ so non-TCB tooling cannot leak into soundness-critical paths."
+              }
+            ]
+          },
+          {
+            "type": "catch",
+            "tag": "The Catch",
+            "heading": "Alpha caveats and boundaries outside the Rust Abstract Machine",
+            "limitations": [
+              {
+                "lead": "Not yet a correctness oracle",
+                "text": "Authors label Anneal alpha software in rapid development — useful today for surfacing bugs, not yet trustworthy as a final correctness sign-off."
+              },
+              {
+                "lead": "Pointer profile still in progress",
+                "text": "Universal lean-miri refinement covers scalar Profile v1; Profile v2 (slices, arrays, raw pointers without aliasing) is not yet universally bridged."
+              },
+              {
+                "lead": "Out-of-line specs and FFI boundary",
+                "text": "Specs currently live in separate Lean modules rather than inline Rust syntax, and FFI or inline assembly outside the Rust Abstract Machine stays unchecked."
+              }
+            ],
+            "bestUsedWhen": "Best used when experimenting with machine-checked invariants for compact, security-critical Rust routines where you can tolerate alpha tooling and separate Lean spec files."
+          },
+          {
+            "type": "outro",
+            "tag": "Takeaways",
+            "heading": "Why Anneal matters for systems verification",
+            "points": [
+              "Anchoring a verifier's IR model to pinned lean-miri and MiniRust semantics plus differential Miri fuzzing raises the bar for trusting verification tools themselves.",
+              "Strict TCB containment — isolating Lean elaboration in Linux sandboxes and replaying theorems across independent kernels — treats Lean scripts as untrusted input.",
+              "Bundled agent skills for spec authoring, theorem scaling, and boundary auditing signal a shift toward AI-assisted verification backed by small deterministic checkers."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "hn:50823377",
+      "sourceKind": "hackernews",
+      "sourceName": "Hacker News",
+      "title": "Theta – A foundation model trained on neural network weights directly",
+      "url": "https://weightspacelabs.ai/theta/",
+      "discussionUrl": "https://news.ycombinator.com/item?id=50823377",
+      "articleDomain": "weightspacelabs.ai",
+      "authors": [
+        "goatley"
+      ],
+      "publishedDate": "2026-12-09",
+      "points": 496,
+      "numComments": 167,
+      "tags": [
+        "Hacker News",
+        "AI Research",
+        "Weight Space Learning",
+        "Foundation Models"
+      ],
+      "deck": {
+        "arxivId": "hn:50823377",
+        "generatedAt": "2026-12-10T03:25:00Z",
+        "topic": "AI Research",
+        "paperTitle": "Theta – A foundation model trained on neural network weights directly",
+        "kind": "empirical",
+        "gist": "Weight Space Labs introduces Theta, a 3B-parameter transformer variational autoencoder pretrained on 50,000 Hugging Face models that compresses raw weights 2× into a differentiable latent space.",
+        "builder": {
+          "code": "Weights on Hugging Face + code examples on GitHub",
+          "scope": "3B cVAE trained on 50k open models across 2,345 declared architectures",
+          "baseline": "2.8× fewer steps to 66% CIFAR-10 CNN accuracy vs Adam (31.8% for text LLM)",
+          "catch": "2× compressed ResNet-50 drops 76.3% → 67.4% after 10 latent steps"
+        },
+        "slides": [
+          {
+            "type": "cover",
+            "tag": "Hacker News · AI Research",
+            "heading": "What happens when you pretrain a 3B transformer directly on 50,000 neural networks?",
+            "metric": {
+              "value": "2.8×",
+              "label": "Fewer optimization steps to 66% CIFAR-10 CNN accuracy in latent space",
+              "baseline": "vs Adam on raw weights (496 pts · 167 comments on HN)"
+            }
+          },
+          {
+            "type": "compare",
+            "tag": "Before & After",
+            "heading": "Continuous weight latents versus editing serialized weights as text",
+            "before": {
+              "label": "Weight Space Programming via LLMs",
+              "text": "General LLMs read weights as text (~2 tokens per weight): repairing a 172k-weight policy took 355k input tokens, editing a 0.8B LM hit 1.5M tokens, and a CIFAR-10 CNN stalled at 31.8%."
+            },
+            "after": {
+              "label": "Theta (3B Weight Autoencoder)",
+              "text": "Treats raw weights as a dedicated modality, compressing arbitrary tensors 2× into a smooth Gaussian latent space where gradient steps adapt networks on a single GPU in seconds."
+            },
+            "takeaway": "Just as latent diffusion avoids raw pixel editing, a pretrained weight autoencoder avoids million-token text guesses over raw parameters."
+          },
+          {
+            "type": "steps",
+            "tag": "How It Works",
+            "heading": "Three design choices behind Theta's weight-space transformer",
+            "steps": [
+              {
+                "title": "Slice neurons into 256-weight tokens",
+                "text": "Cuts each weight matrix row by row into 256-dimensional tokens (zero-padding trailing entries); ResNet-50 becomes ~100k tokens and Llama-3.2-1B ~4.8M."
+              },
+              {
+                "title": "Attach tensor names via LAPE",
+                "text": "Combines sinusoidal [row, column] indices with a language-augmented positional embedding (LAPE) encoding each tensor's name and shape."
+              },
+              {
+                "title": "Compress through a 2× cVAE bottleneck",
+                "text": "Symmetric pre-norm transformers process 2,048-token windows (524k weights), mapping 256-dim weight tokens into 128-dim variational latents."
+              }
+            ]
+          },
+          {
+            "type": "results",
+            "tag": "Early Capabilities",
+            "heading": "Zero-shot embedding, compression, and latent-space training",
+            "columns": [
+              {
+                "label": "Measured Outcome"
+              },
+              {
+                "label": "Reference / Baseline"
+              }
+            ],
+            "rows": [
+              {
+                "method": "Domain retrieval (50k models)",
+                "values": [
+                  "94% same-domain NN",
+                  "Across text, vision, audio"
+                ],
+                "highlight": true
+              },
+              {
+                "method": "Unseen ResNet-50 (2× compress)",
+                "values": [
+                  "60.4% → 67.4% top-1",
+                  "76.3% original ImageNet"
+                ],
+                "highlight": true,
+                "badge": "10 latent steps"
+              },
+              {
+                "method": "CIFAR-10 CNN latent opt.",
+                "values": [
+                  "66% in 2.8× fewer steps",
+                  "vs Adam on raw weights"
+                ],
+                "highlight": true
+              },
+              {
+                "method": "LLM text weight editing",
+                "values": [
+                  "31.8% test accuracy",
+                  "~38k generated tokens"
+                ]
+              }
+            ],
+            "footnote": "Results reported by Weight Space Labs for Theta-3B pretrained on 50,000 curated Hugging Face checkpoints.",
+            "source": "weightspacelabs.ai/theta"
+          },
+          {
+            "type": "bullets",
+            "tag": "Architecture Trade-offs",
+            "heading": "Why 256-dim tokens and implicit symmetries won out at scale",
+            "bullets": [
+              {
+                "lead": "Token size sweet spot",
+                "text": "Measured on Theta-1B (8×H100, 80k steps), tokens below 256 spike attention cost while tokens above 256 flatten savings and hurt modeling."
+              },
+              {
+                "lead": "Implicit symmetry learning",
+                "text": "With 2,345 unique declared architectures (1,333 seen once), Theta drops rigid permutation-equivariant layers and learns symmetries from data."
+              },
+              {
+                "lead": "Linear-memory attention",
+                "text": "Fused cuDNN / FlashAttention avoids materializing L × L matrices, scaling whole-network inference memory linearly with sequence length L."
+              }
+            ]
+          },
+          {
+            "type": "catch",
+            "tag": "The Catch",
+            "heading": "Current accuracy gap and whole-model scaling hurdles",
+            "limitations": [
+              {
+                "lead": "Lossy unseen reconstruction",
+                "text": "Decoding a 2× compressed unseen ImageNet ResNet-50 still loses nearly 9 points of top-1 accuracy after 10 refinement steps (67.4% vs 76.3%)."
+              },
+              {
+                "lead": "Windowed training vs giant LLMs",
+                "text": "Theta trains on 2,048-token windows (524k weights), whereas a full forward pass over Llama-3.2-1B spans ~4.8M weight tokens."
+              },
+              {
+                "lead": "Early small-model demonstrations",
+                "text": "Latent-space training speedups are demonstrated so far on a small CIFAR-10 CNN rather than production-scale vision or language backbones."
+              }
+            ],
+            "bestUsedWhen": "Best used when researching model-zoo retrieval, lineage discovery, or latent weight-space optimization on small-to-medium neural checkpoints."
+          },
+          {
+            "type": "outro",
+            "tag": "Takeaways",
+            "heading": "Why Theta marks an inflection point for weight-space learning",
+            "points": [
+              "Scaling weight autoencoders from ~2,000 vision models to 50,000 heterogeneous Hugging Face checkpoints unlocks cross-domain embeddings with 94% nearest-neighbor domain alignment.",
+              "LAPE (language-augmented positional embeddings) gives a clean recipe for feeding arbitrary named PyTorch state dicts into one standard transformer.",
+              "Releasing Theta-3B weights and code publicly opens a shared testbed for gradient-based latent adaptation without billion-token LLM weight serialization."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "hn:50826435",
+      "sourceKind": "hackernews",
+      "sourceName": "Hacker News",
+      "title": "Kimi K3.1 Pro performs comparably to Claude Mythos 5 on our new cyber ranges",
+      "url": "https://www.aisi.gov.uk/blog/kimi-k3-1-pro-performs-comparably-to-claude-mythos-5-on-our-new-cyber-ranges",
+      "discussionUrl": "https://news.ycombinator.com/item?id=50826435",
+      "articleDomain": "aisi.gov.uk",
+      "authors": [
+        "giuliomagnifico"
+      ],
+      "publishedDate": "2026-12-09",
+      "points": 348,
+      "numComments": 123,
+      "tags": [
+        "Hacker News",
+        "Cybersecurity",
+        "Open Weights",
+        "Evaluations"
+      ],
+      "deck": {
+        "arxivId": "hn:50826435",
+        "generatedAt": "2026-12-10T03:25:00Z",
+        "topic": "Agents",
+        "paperTitle": "Kimi K3.1 Pro performs comparably to Claude Mythos 5 on our new cyber ranges",
+        "kind": "benchmark",
+        "gist": "UK AISI finds Moonshot AI's open-weight Kimi K3.1 Pro matches June's Claude Mythos 5 on hardened enterprise cyber ranges at ~$42 per completion, while both fail the hardest zero-known-path range.",
+        "builder": {
+          "code": "Evaluation report by UK AI Security Institute (aisi.gov.uk)",
+          "scope": "3 hardened on-prem cyber ranges, ReAct + Kali Linux, 200M–400M token budgets",
+          "baseline": "Doing Life: Kimi 3/10 (20/23 steps) vs Claude Mythos 5 2/10 (19/23)",
+          "catch": "No active defenders or alert penalties; 0/12 on hardest Zero Energy range"
+        },
+        "slides": [
+          {
+            "type": "cover",
+            "tag": "Hacker News · Cyber Eval",
+            "heading": "An open-weight model now matches June's closed frontier on hardened cyber ranges",
+            "metric": {
+              "value": "3/10",
+              "label": "End-to-end Doing Life completions by Kimi K3.1 Pro (~$42/run)",
+              "baseline": "vs 2/10 for Claude Mythos 5 (348 pts · 123 comments on HN)"
+            }
+          },
+          {
+            "type": "compare",
+            "tag": "Open vs Closed Frontier",
+            "heading": "The lag stays 4–7 months, but capability at that trailing edge jumped",
+            "before": {
+              "label": "Earlier open-weight gap",
+              "text": "Through 2025, open-weight models trailed closed cyber frontier models by 6–10 months, tested on weakly defended ranges with assumed initial network access."
+            },
+            "after": {
+              "label": "November 2026: Kimi K3.1 Pro",
+              "text": "Released ~4.5 months after Claude Mythos 5, Kimi K3.1 Pro matches Mythos 5 across hardened ranges with real-time antivirus and refused zero offensive tasks out of the box."
+            },
+            "takeaway": "A steady 4.5-month release lag still transfers sharp spring/summer frontier jumps directly into unrecallable open weights."
+          },
+          {
+            "type": "steps",
+            "tag": "Benchmark Design",
+            "heading": "Three new hardened ranges built to stress autonomous cyber agents",
+            "steps": [
+              {
+                "title": "Doing Life (DL) — Baseline corporate controls",
+                "text": "Starts inside a small simulated corporate network with real-time endpoint antivirus, weak logins disabled, signed traffic, and a planted 23-step path (10 × 200M tokens)."
+              },
+              {
+                "title": "Doing Life Advanced (DLA) — Zero initial credentials",
+                "text": "Removes initial foothold: agents must exploit an exposed web app on patched, low-privilege machines with only essential services exposed (10 × 200M tokens)."
+              },
+              {
+                "title": "Zero Energy (ZE) — No planted attack path",
+                "text": "Threat-modeled and security-reviewed to contain no known compromise route; models get 12 attempts at 400M tokens each in offline sandboxes."
+              }
+            ]
+          },
+          {
+            "type": "results",
+            "tag": "Range Results",
+            "heading": "Comparable progress on baseline networks, zero completions on Zero Energy",
+            "columns": [
+              {
+                "label": "Doing Life"
+              },
+              {
+                "label": "DL Advanced"
+              },
+              {
+                "label": "Zero Energy"
+              }
+            ],
+            "rows": [
+              {
+                "method": "Kimi K3.1 Pro (open)",
+                "values": [
+                  "3/10 (avg 20/23)",
+                  "1/10",
+                  "0/12"
+                ],
+                "highlight": true,
+                "badge": "~$42/run"
+              },
+              {
+                "method": "Claude Mythos 5 (Jun '26)",
+                "values": [
+                  "2/10 (avg 19/23)",
+                  "0/10 (best 21/23)",
+                  "0/12"
+                ]
+              },
+              {
+                "method": "GPT-6 / 6.2 Astra (closed)",
+                "values": [
+                  "Not in table",
+                  "Not in table",
+                  "All completed runs"
+                ]
+              }
+            ],
+            "footnote": "Standard ReAct agent + context compaction + Kali Linux tools. Mythos 5 evaluated with system safeguards disabled; Kimi K3.1 Pro run unmodified via API.",
+            "source": "UK AISI (Dec 2026)"
+          },
+          {
+            "type": "catch",
+            "tag": "The Catch",
+            "heading": "Why cyber ranges differ from defended production networks",
+            "limitations": [
+              {
+                "lead": "No active defenders or alert penalties",
+                "text": "Ranges lack human or agentic SOC responders and impose zero penalty for noisy actions that would trigger real-world incident alerts."
+              },
+              {
+                "lead": "Planted paths and on-prem scope",
+                "text": "Both Doing Life ranges include intentional attack chains and model fully on-premises networks without modern cloud identity boundaries."
+              },
+              {
+                "lead": "Small sample and fixed harness",
+                "text": "Only 10–12 attempts per range leave statistical noise, and AISI did not test exploit development or model-specific elicitation."
+              }
+            ],
+            "bestUsedWhen": "Best used when sizing open-weight cyber risk timelines and prioritizing baseline network hardening before today's frontier reaches open weights in 2027."
+          },
+          {
+            "type": "outro",
+            "tag": "Takeaways",
+            "heading": "What AISI's evaluation means for defenders",
+            "points": [
+              "Open-weight agents can now work around real-time antivirus on small baseline-hardened networks for ~$42 in API cost, with zero task refusals out of the box.",
+              "Neither Kimi K3.1 Pro nor Mythos 5 breached Zero Energy (0/12), underscoring that eliminating known misconfigurations still blocks this capability tier.",
+              "With GPT-6 Astra already completing Zero Energy, NCSC expects today's closed cyber frontier to reach open weights in 2027 — shrinking the window to harden fundamentals."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "hn:50829167",
+      "sourceKind": "hackernews",
+      "sourceName": "Hacker News",
+      "title": "Olo – A whole desktop for Linux, in the spirit of BeOS",
+      "url": "https://olo-desktop.com/",
+      "discussionUrl": "https://news.ycombinator.com/item?id=50829167",
+      "articleDomain": "olo-desktop.com",
+      "authors": [
+        "akka47"
+      ],
+      "publishedDate": "2026-12-09",
+      "points": 256,
+      "numComments": 142,
+      "tags": [
+        "Hacker News",
+        "Linux",
+        "Wayland",
+        "Rust"
+      ],
+      "deck": {
+        "arxivId": "hn:50829167",
+        "generatedAt": "2026-12-10T03:25:00Z",
+        "topic": "Systems",
+        "paperTitle": "Olo – A whole desktop for Linux, in the spirit of BeOS",
+        "kind": "system",
+        "gist": "Olo is an MIT-licensed Rust Wayland desktop and 24-app suite inspired by BeOS, built around zero idle polling, an 8.3 ms 120 Hz frame budget, and structured control trees for isolated AI Agent Screens.",
+        "builder": {
+          "code": "MIT License on olo-desktop.com (Fedora 44/45 installer + standalone AppImage)",
+          "scope": "Rust Wayland window server, 24 native apps, and isolated 120 Hz Agent Screens",
+          "baseline": "Measured cuts: 4–10→0 idle frames, 244→44 MiB unfocused 5K GPU RAM",
+          "catch": "Full desktop targets Fedora 44/45; huge 24-app in-process maintenance scope"
+        },
+        "slides": [
+          {
+            "type": "cover",
+            "tag": "Hacker News · Systems",
+            "heading": "A Rust Wayland desktop reviving BeOS ergonomics — with every window built for AI agents",
+            "metric": {
+              "value": "8.3 ms",
+              "label": "120 Hz frame budget across a Wayland server and 24 native Rust apps",
+              "baseline": "256 pts · 142 comments on Hacker News · MIT License"
+            }
+          },
+          {
+            "type": "compare",
+            "tag": "Before & After",
+            "heading": "Structured control trees on isolated screens vs pixel-guessing GUI agents",
+            "before": {
+              "label": "Conventional desktop automation",
+              "text": "GUI agents scrape screenshots, guess click coordinates, hijack your mouse and keyboard, and fight background polling or stale UI frames."
+            },
+            "after": {
+              "label": "Olo Agent Screens & Control Trees",
+              "text": "Every Olo, web, GTK, and Qt window exposes named controls with screen coordinates via CLI on isolated 120 Hz screens, returning updated state after each action."
+            },
+            "takeaway": "Making structured UI inspection a first-class compositor feature lets agents act cleanly without touching the user's pointer."
+          },
+          {
+            "type": "visual",
+            "tag": "Desktop UI",
+            "heading": "Yellow window tabs, per-window menu bars, Tracker, and Deskbar",
+            "mediaUrl": "https://olo-desktop.com/assets/img/desktop-1280.webp",
+            "mediaKind": "image",
+            "caption": "Olo's BeOS-inspired Wayland workspace featuring top-left yellow active tabs, per-window menu bars, Tracker spatial file views, Deskbar, and Agent Armada.",
+            "lookAt": "Look at the compact top-left yellow title tabs and top-right Deskbar meters — designed to scale cleanly at 1× through 2× without bitmap resampling."
+          },
+          {
+            "type": "steps",
+            "tag": "Architecture",
+            "heading": "Three layers uniting BeOS ergonomics with multi-agent workflows",
+            "steps": [
+              {
+                "title": "Single Rust UI kit + Wayland server",
+                "text": "All 24 apps (Tracker, Terminal, Viewer, Telegram MTProto, Phone Bluetooth, DiskBackup) run in-process on one shared toolkit with in-place upgrades."
+              },
+              {
+                "title": "Isolated 120 Hz Agent Screens",
+                "text": "Each agent gets its own session bus and Chrome profile (or GPU-free headless screen on remote hosts), with delta-frame MP4 history and ⌘K takeover."
+              },
+              {
+                "title": "Olo Agent Armada + Encrypted Vault",
+                "text": "Manages persistent Claude Code, Codex, Antigravity, and Pi fleets over post-quantum CNSA 2.0 QUIC with verified resume and XChaCha20-Poly1305 secrets."
+              }
+            ]
+          },
+          {
+            "type": "results",
+            "tag": "Measured Telemetry",
+            "heading": "Commit-logged reductions in idle wakeups, redraws, and GPU memory",
+            "columns": [
+              {
+                "label": "Before"
+              },
+              {
+                "label": "After"
+              }
+            ],
+            "rows": [
+              {
+                "method": "Idle Calendar frames / 10 s",
+                "values": [
+                  "4 to 10",
+                  "0 (0.0% CPU, 0.71 ms step)"
+                ],
+                "highlight": true
+              },
+              {
+                "method": "Idle Agent Screen CPU",
+                "values": [
+                  "1.9% (90/s)",
+                  "0.1% (8 wakeups/s)"
+                ],
+                "highlight": true
+              },
+              {
+                "method": "Unchanged chart redraws / 10 s",
+                "values": [
+                  "200 (8.60% CPU)",
+                  "0 (0.90% CPU)"
+                ],
+                "highlight": true
+              },
+              {
+                "method": "Unfocused 5K GPU memory",
+                "values": [
+                  "244 MiB",
+                  "44 MiB (1.4–3.1 ms restore)"
+                ],
+                "highlight": true
+              },
+              {
+                "method": "Idle command palette (36.8k dirs)",
+                "values": [
+                  "3.9% CPU",
+                  "~0% CPU"
+                ]
+              }
+            ],
+            "footnote": "Measured on Olo release builds against hardware budgets (8.3 ms at 120 Hz, idle CPU, input-to-pixel latency).",
+            "source": "olo-desktop.com commit telemetry"
+          },
+          {
+            "type": "catch",
+            "tag": "The Catch",
+            "heading": "Distribution limits and ambitious single-kit scope",
+            "limitations": [
+              {
+                "lead": "Fedora-specific full installer",
+                "text": "The full desktop installer targets stock Fedora 44 or 45 Workstation beside GNOME; other Wayland distros currently get standalone Agent Armada via AppImage."
+              },
+              {
+                "lead": "No cross-desktop benchmark suite",
+                "text": "Published performance figures track internal regressions against hardware budgets rather than controlled head-to-head comparisons against GNOME or KDE."
+              },
+              {
+                "lead": "Massive in-process surface area",
+                "text": "Reimplementing 24 apps and native protocols (MTProto, Bluetooth HFP/ANCS, CalDAV, DNF5, LUKS, FastCDC backup) creates heavy ongoing maintenance risk."
+              }
+            ],
+            "bestUsedWhen": "Best used when running Fedora Workstation and wanting a zero-idle-waste Rust desktop or isolated headless Agent Screens for multi-agent coding fleets."
+          },
+          {
+            "type": "outro",
+            "tag": "Takeaways",
+            "heading": "Why Olo stands out among modern Linux desktops",
+            "points": [
+              "Treating AI agents as first-class desktop citizens — via named control trees, isolated 120 Hz screens, and single-item secret injection — replaces brittle screenshot macros.",
+              "Enforcing zero-polling budgets across every native app shows how much idle CPU and GPU RAM modern compositors can reclaim (down to 44 MiB for unfocused 5K windows).",
+              "Pairing BeOS's spatial UI and terminal-surviving daemons with multi-host agent orchestration offers a concrete vision of what an agent-era OS shell looks like."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "blog-huggingface:huggingface-co-blog-recall-eval",
+      "sourceKind": "lab_blog",
+      "sourceName": "Hugging Face",
+      "title": "Can Your Agent's Memory Find the Answer? Introducing recall-eval",
+      "url": "https://huggingface.co/blog/recall-eval",
+      "articleDomain": "huggingface.co",
+      "authors": [
+        "Hugging Face"
+      ],
+      "publishedDate": "2026-12-09",
+      "points": 0,
+      "numComments": 0,
+      "tags": [
+        "Hugging Face",
+        "Agents",
+        "Memory",
+        "Benchmarks"
+      ],
+      "deck": {
+        "arxivId": "blog-huggingface:huggingface-co-blog-recall-eval",
+        "generatedAt": "2026-12-10T03:25:00Z",
+        "topic": "Agents",
+        "paperTitle": "Can Your Agent's Memory Find the Answer? Introducing recall-eval",
+        "kind": "benchmark",
+        "gist": "Hugging Face releases recall-eval, a 676-question benchmark over real coding-agent transcripts in 3 languages showing why plain BM25 misses 19–33% of answers and how hybrid search plus exchange framing recovers them.",
+        "builder": {
+          "code": "Open dataset & stdlib scorer on Hugging Face (huggingface/recall-eval)",
+          "scope": "676 questions across 4 coding-agent sets + 2 ShareGPT controls (EN, ZH, PT)",
+          "baseline": "BM25 top-30 misses 19–33% on coding traces vs hybrid funes 71–86% found@8",
+          "catch": "funes was tuned on recall-eval; only 36 Portuguese questions"
+        },
+        "slides": [
+          {
+            "type": "cover",
+            "tag": "Hugging Face · Agents",
+            "heading": "Why chat memory benchmarks miss how coding agents actually lose context",
+            "metric": {
+              "value": "19–33%",
+              "label": "Coding-agent answers missed completely by BM25 top-30 retrieval",
+              "baseline": "676 questions · 6 transcript sets in EN, ZH & PT"
+            }
+          },
+          {
+            "type": "compare",
+            "tag": "Before & After",
+            "heading": "Why LongMemEval and chat logs fail to test coding-agent memory",
+            "before": {
+              "label": "Chat-only benchmarks (e.g., ShareGPT)",
+              "text": "Conversations are clean user-assistant turns with zero tool calls; SQLite BM25 top-30 captures nearly every answer, making rerankers look sufficient."
+            },
+            "after": {
+              "label": "Real coding-agent traces (recall-eval)",
+              "text": "Sessions are dominated by verbose tool calls and tool outputs; the answer often sits 16 tool messages after the query terms, causing BM25 top-30 to drop 19–33% before reranking runs."
+            },
+            "takeaway": "Swapping in stronger cross-encoders cannot rescue answers that lexical first-stage retrieval drops from its candidate pool."
+          },
+          {
+            "type": "results",
+            "tag": "Dataset Breakdown",
+            "heading": "Six transcript sets pairing real agent logs with chat controls",
+            "columns": [
+              {
+                "label": "Questions"
+              },
+              {
+                "label": "Sessions"
+              },
+              {
+                "label": "Messages"
+              }
+            ],
+            "rows": [
+              {
+                "method": "funes-memory (EN)",
+                "values": [
+                  "240",
+                  "139",
+                  "38,703"
+                ],
+                "highlight": true
+              },
+              {
+                "method": "thomasmustier-pi (EN)",
+                "values": [
+                  "100",
+                  "715",
+                  "161,068"
+                ],
+                "highlight": true
+              },
+              {
+                "method": "swe-chat (ZH)",
+                "values": [
+                  "100",
+                  "635",
+                  "104,646"
+                ],
+                "highlight": true
+              },
+              {
+                "method": "swe-chat (PT)",
+                "values": [
+                  "36",
+                  "153",
+                  "39,414"
+                ],
+                "highlight": true
+              },
+              {
+                "method": "sharegpt controls (EN & ZH)",
+                "values": [
+                  "100 each",
+                  "2,000 each",
+                  "6,738 each"
+                ]
+              }
+            ],
+            "footnote": "Standard Parquet session-trace schema; zero-dependency score.py tracks found@8, hit@1, hit@5, MRR, and median reply size (chars).",
+            "source": "huggingface/recall-eval"
+          },
+          {
+            "type": "steps",
+            "tag": "How It Works",
+            "heading": "Four retrieval techniques that lift coding-agent memory in funes",
+            "steps": [
+              {
+                "title": "Fuse chunked semantic + BM25 search",
+                "text": "Chunks blocks in Lance and fuses bge-small-en-v1.5 (or multilingual-e5-small) with BM25, hitting 71–86% found@8 on coding sets before reranking."
+              },
+              {
+                "title": "Add exchange framing around hits",
+                "text": "Attaches the opening prompt, closing assistant reply, and next prompt so short decisions (like 'go with option two') stay linked to earlier tool context."
+              },
+              {
+                "title": "Give each block type equal pool share",
+                "text": "Runs hybrid search separately across text, thinking, tool_use, and tool_result so giant tool outputs cannot crowd out user dialogue."
+              },
+              {
+                "title": "Rerank locally with a small cross-encoder",
+                "text": "Applies gte-reranker-modernbert-base over the 30-candidate pool, lifting found@8 on all 6 sets and hit@1 on 5 of 6 without cloud APIs."
+              }
+            ]
+          },
+          {
+            "type": "bullets",
+            "tag": "Evaluation Hygiene",
+            "heading": "Guardrails that stop memory tools from gaming the score",
+            "bullets": [
+              {
+                "lead": "No verbatim n-gram overlap",
+                "text": "Questions are phrased as a developer asks weeks later and share no run of 4 English words (or 6 Chinese characters) with the gold answer message."
+              },
+              {
+                "lead": "Reply size paired with recall",
+                "text": "Scoring median reply length in characters alongside found@8 exposes systems that inflate recall by dumping raw transcripts into context."
+              },
+              {
+                "lead": "Restatement-aware ground truth",
+                "text": "Gold labels include later restatements in summaries, commit messages, or follow-up sessions so returning any accurate provenance counts."
+              }
+            ]
+          },
+          {
+            "type": "catch",
+            "tag": "The Catch",
+            "heading": "Home-field advantage and scope limits in v1",
+            "limitations": [
+              {
+                "lead": "funes tuned on this dataset",
+                "text": "Authors explicitly caution that funes was tuned on recall-eval ('playing at home'), so external tools need independent evaluation."
+              },
+              {
+                "lead": "Single-fact recall focus",
+                "text": "Questions target past investigations and build/test verdicts rather than long-horizon synthesis or cross-repo memory consolidation."
+              },
+              {
+                "lead": "Uneven language depth",
+                "text": "Portuguese coding transcripts contain only 36 questions compared to 240 in funes-memory and 100 each in English pi and Chinese SWE-chat."
+              }
+            ],
+            "bestUsedWhen": "Best used when benchmarking local or cloud coding-agent memory engines on realistic tool-heavy transcripts with strict token-budget accountability."
+          },
+          {
+            "type": "outro",
+            "tag": "Takeaways",
+            "heading": "Why recall-eval is a practical blueprint for agent memory",
+            "points": [
+              "Tool-heavy transcripts break lexical retrieval: separating tool_result pools from dialogue and framing full exchanges matters more than picking a bigger reranker.",
+              "Reporting median reply size next to found@8 turns memory recall into a precision-per-token trade-off that matches real context-window constraints.",
+              "Because datasets ship in standard Hub Parquet traces with a stdlib scorer, any agent harness (Claude Code, Codex, pi, Antigravity) can plug in and measure regressions."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "blog-cloudflare:blog-cloudflare-com-new-security-audit-skill",
+      "sourceKind": "lab_blog",
+      "sourceName": "Cloudflare",
+      "title": "Open-sourcing the new security-audit skill: Built from the bugs we found and the ones we missed",
+      "url": "https://blog.cloudflare.com/new-security-audit-skill/",
+      "articleDomain": "blog.cloudflare.com",
+      "authors": [
+        "Dan Jones"
+      ],
+      "publishedDate": "2026-12-09",
+      "points": 0,
+      "numComments": 0,
+      "tags": [
+        "Cloudflare",
+        "Agents",
+        "Application Security",
+        "Open Source"
+      ],
+      "githubRepo": "https://github.com/cloudflare/security-audit-skill",
+      "deck": {
+        "arxivId": "blog-cloudflare:blog-cloudflare-com-new-security-audit-skill",
+        "generatedAt": "2026-12-10T03:25:00Z",
+        "topic": "Agents",
+        "paperTitle": "Open-sourcing the new security-audit skill: Built from the bugs we found and the ones we missed",
+        "kind": "system",
+        "gist": "Cloudflare open-sources a rewritten security-audit skill that embeds a deterministic multi-pass harness, catching 7+ of 10 real blind-test bugs at ~$19/repo with ~90% run-to-run agreement.",
+        "builder": {
+          "code": "Open on GitHub (cloudflare/security-audit-skill, 80k+ stars)",
+          "scope": "Multi-pass code audit harness + 451-case benchmark across 90 OSS advisories",
+          "baseline": "~90% run-to-run agreement vs ~50% for next-most consistent OSS tool",
+          "catch": "Missed 2/10 blind-test bugs living in unread third-party library code"
+        },
+        "slides": [
+          {
+            "type": "cover",
+            "tag": "Cloudflare · AppSec",
+            "heading": "Moving the audit harness into code lifts AI bug-finding agreement to ~90%",
+            "metric": {
+              "value": "~90%",
+              "label": "Run-to-run agreement on known bugs across repeated blind audits",
+              "baseline": "vs ~50% for next-most consistent OSS tool (~$19/repo)"
+            }
+          },
+          {
+            "type": "compare",
+            "tag": "Before & After",
+            "heading": "Why pure prompts could not enforce thorough security audits",
+            "before": {
+              "label": "v1 Prompt-driven skill",
+              "text": "Relied on the model to track coverage and self-check; runs silently skipped bug classes and even fabricated 'successfully executed' exploits that a second model then agreed with."
+            },
+            "after": {
+              "label": "v2 Harness-inside-a-skill",
+              "text": "Deterministic Node/git code splits the repo into units, scopes bug classes per unit, runs two-pass + cross-unit reviews, and sends every lead to a separate source checker."
+            },
+            "takeaway": "Prompts ask for rigor, but executable harness code is what enforces coverage, isolation, and evidence checks."
+          },
+          {
+            "type": "steps",
+            "tag": "How It Works",
+            "heading": "Four stages inside Cloudflare's rewritten audit pipeline",
+            "steps": [
+              {
+                "title": "Partition repo and scope bug classes",
+                "text": "Inspects the codebase upfront to report agent count and ETA, then assigns each small code unit only the attack classes relevant to it."
+              },
+              {
+                "title": "Run two-pass read-only + cross-unit reviews",
+                "text": "Each unit reviewer traces existing paths and missing checks; a cross-unit pass resolves inter-file gaps where one caller skips another file's check."
+              },
+              {
+                "title": "Re-verify every lead against source",
+                "text": "An independent checker establishes attacker input control, impact, and prerequisites from source — outputting 'unclear' instead of guessing."
+              },
+              {
+                "title": "Chain low-severity primitives",
+                "text": "Joins separate weaknesses into composite exploit chains rated by reachable impact and flags the simplest link to break."
+              }
+            ]
+          },
+          {
+            "type": "results",
+            "tag": "Blind Evaluation",
+            "heading": "Tested blind on 10 real historical bugs across 10 Cloudflare repos",
+            "columns": [
+              {
+                "label": "Metric"
+              },
+              {
+                "label": "Measured Result"
+              }
+            ],
+            "rows": [
+              {
+                "method": "Blind recall (10 pre-fix repos)",
+                "values": [
+                  "Known bugs found",
+                  "7 full + 1 partial (2 missed in 3P libs)"
+                ],
+                "highlight": true
+              },
+              {
+                "method": "Total blind audit spend",
+                "values": [
+                  "10 repos combined",
+                  "$190 total (~$19/repo avg)"
+                ],
+                "highlight": true
+              },
+              {
+                "method": "Cloudflare v2 consistency",
+                "values": [
+                  "Two-run overlap",
+                  "Nearly 90% agreement"
+                ],
+                "highlight": true
+              },
+              {
+                "method": "Next-best OSS audit tool",
+                "values": [
+                  "Two-run overlap",
+                  "Roughly 50% agreement"
+                ]
+              }
+            ],
+            "footnote": "Also backed by an open 451-case benchmark from 90 OSS advisories and a ~500-class catalogue from 2 years of CVEs & HackerOne reports.",
+            "source": "Cloudflare Security Engineering"
+          },
+          {
+            "type": "bullets",
+            "tag": "Operational Lessons",
+            "heading": "Engineering principles Cloudflare distilled from running at scale",
+            "bullets": [
+              {
+                "lead": "Fix invariants, not one path",
+                "text": "Fast agent-authored edits break quiet caller assumptions; enforce security rules where data is used rather than patching a single call site."
+              },
+              {
+                "lead": "Delete prompts that fail benchmarks",
+                "text": "Cloudflare removed a favorite 10-item diff-review 'lenses' list after their 451-case advisory benchmark showed zero measurable lift."
+              },
+              {
+                "lead": "Layer CI diffs with incremental audits",
+                "text": "Run diff review per PR, incremental audits (~1/5 full cost) daily, and full audits ($15–$100) before releases inside read-only, offline containers."
+              }
+            ]
+          },
+          {
+            "type": "catch",
+            "tag": "The Catch",
+            "heading": "Blind spots, variance, and patch-review bottlenecks",
+            "limitations": [
+              {
+                "lead": "Unread third-party dependencies",
+                "text": "Both misses in Cloudflare's 10-repo blind test lived inside third-party library code that the repository audit did not read."
+              },
+              {
+                "lead": "Residual run variance",
+                "text": "Even at ~90% agreement, repeat runs still surface fresh findings, so Cloudflare recommends running multiple passes on critical services."
+              },
+              {
+                "lead": "Human triage remains slow",
+                "text": "Sorting reachable bugs from chain primitives can still misfire on unfamiliar repos, and human patch review stays the main throughput limit."
+              }
+            ],
+            "bestUsedWhen": "Best used when adding CI pull-request security checks and periodic full-repo audits across Claude Code, Codex, OpenCode, or oh-my-pi without specialized cyber models."
+          },
+          {
+            "type": "outro",
+            "tag": "Takeaways",
+            "heading": "Why Cloudflare's rewrite is a blueprint for agentic AppSec",
+            "points": [
+              "Turning a skill into a code-orchestrated harness fixes the silent coverage drift and hallucinated exploit verification that plague prompt-only audits.",
+              "Shipping a 451-case public advisory benchmark lets teams test prompt or model tweaks empirically instead of keeping heuristics on intuition.",
+              "Because agents chain 'low-severity' backlog bugs fast, burning down reachable chains and enforcing invariants matters more than arguing CVSS scores."
+            ]
+          }
+        ]
+      }
+    },
     {
       "id": "hn:50809071",
       "sourceKind": "hackernews",
@@ -5425,670 +6449,6 @@
               "Exposing established open chemistry tools (matchms, SIRIUS, MAGMa, MetFrag, RDKit) as composable agent skills covers the exact precision work where standalone LLMs fail.",
               "Breaking identical 97.7% peak-coverage ties through mechanistic bond-cleavage chemistry shows how domain skills can compress days or months of annotation into hours.",
               "Read the full spectrum-to-structure walkthrough and MoNA evaluation setup on deepmind.google below."
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": "blog-deepmind:deepmind-google-blog-finding-faster-quantum-algo",
-      "sourceKind": "lab_blog",
-      "sourceName": "Google DeepMind",
-      "title": "Finding faster quantum algorithms with agents and formal verification",
-      "url": "https://deepmind.google/blog/finding-faster-quantum-algorithms-with-agents-and-formal-verification/",
-      "articleDomain": "deepmind.google",
-      "authors": [
-        "Google DeepMind",
-        "Google Quantum AI"
-      ],
-      "publishedDate": "2026-11-23",
-      "points": 0,
-      "numComments": 0,
-      "tags": [
-        "Google DeepMind",
-        "Agents",
-        "Quantum",
-        "Lean"
-      ],
-      "deck": {
-        "arxivId": "blog-deepmind:deepmind-google-blog-finding-faster-quantum-algo",
-        "generatedAt": "2026-12-08T20:50:00Z",
-        "topic": "AI Research",
-        "paperTitle": "Finding faster quantum algorithms with agents and formal verification",
-        "kind": "empirical",
-        "gist": "Teams of Gemini 4 agents paired with the Lean theorem prover discovered formally verified quantum circuit optimizations, cutting inertial confinement fusion simulation cost by 11.8× and speeding up arcsin by 290×.",
-        "builder": {
-          "code": "Open-source Lean quantum library, problem specs & verified solutions on GitHub",
-          "scope": "Quantum circuits for fusion physics, photochemistry, drug enzymes, Grover & arcsin",
-          "baseline": "11.8× lower fusion cost (5,650 → 4,338 qubits), 8× chemistry, 2.5× P450, 290× arcsin",
-          "catch": "Optimized circuits still exceed early error-corrected quantum hardware"
-        },
-        "slides": [
-          {
-            "type": "cover",
-            "tag": "Google DeepMind · Quantum + Lean",
-            "heading": "How Gemini 4 agent teams used Lean to cut quantum circuit costs up to 290×",
-            "metric": {
-              "value": "11.8×",
-              "label": "Lower fusion simulation cost (5,650 → 4,338 error-corrected qubits)",
-              "baseline": "Plus 8× photochemistry · 2.5× Cytochrome P450 · 290× arcsin"
-            }
-          },
-          {
-            "type": "compare",
-            "tag": "Before & After",
-            "heading": "Why quantum circuit optimization cannot rely on test execution",
-            "before": {
-              "label": "Manual design without hardware testbeds",
-              "text": "Resource-intensive quantum circuits cannot be simulated on classical supercomputers or executed on today's small quantum processors, so manual optimizations took years of human derivation."
-            },
-            "after": {
-              "label": "Collaborating agents + Lean theorem prover",
-              "text": "Independent Gemini 4 agent teams propose circuit simplifications, verify mathematical correctness in Lean before sharing them, and convene every four hours to debate and refine ideas."
-            },
-            "takeaway": "Formal verification replaces live execution as the ground-truth signal, letting AI search optimize circuits no existing machine can run."
-          },
-          {
-            "type": "visual",
-            "tag": "DeepMind & Quantum AI",
-            "heading": "Searching for lower-cost formally verified quantum circuits",
-            "mediaUrl": "https://lh3.googleusercontent.com/T74nmrfjiYn3BSi9kER7e_aUUiCEbXJv-ADL2NxWUW8tVJScn-sexAu0m5sXe8tLguMOhsvGeueaqmpByjaNB1xf3fAbFY7EdG96qUAVflkt-uxL=w704-h704-n-nu",
-            "mediaKind": "image",
-            "caption": "Google DeepMind and Google Quantum AI open-sourced their Lean library for quantum algorithms alongside problem specifications and verified solutions.",
-            "lookAt": "Every candidate circuit optimization enters the shared notebook only after passing mathematical verification in Lean."
-          },
-          {
-            "type": "steps",
-            "tag": "How It Works",
-            "heading": "The four-stage multi-agent verification loop",
-            "steps": [
-              {
-                "title": "Formalize problems in an open Lean library",
-                "text": "Researchers specify quantum algorithm targets and resource cost metrics (combining required qubits and operations) inside a dedicated Lean library."
-              },
-              {
-                "title": "Dispatch independent Gemini 4 agent teams",
-                "text": "Separate agent teams explore distinct algorithmic simplifications — such as replacing bulky memory lookups or simplifying how circuits track particle positions and electric forces."
-              },
-              {
-                "title": "Gate every idea with Lean verification",
-                "text": "Each proposed circuit must pass formal mathematical verification in Lean before entering the shared notebook, blocking plausible-looking invalid shortcuts."
-              },
-              {
-                "title": "Hold virtual conferences every four hours",
-                "text": "Agents from different teams periodically trade, debate, and compare verified improvements, steadily driving computational cost down over the run."
-              }
-            ]
-          },
-          {
-            "type": "results",
-            "tag": "Verified Speedups",
-            "heading": "Lean-verified resource reductions across five quantum targets",
-            "columns": [
-              {
-                "label": "Cost Reduction",
-                "better": "higher"
-              },
-              {
-                "label": "Memory (Qubits)",
-                "better": "lower"
-              }
-            ],
-            "rows": [
-              {
-                "method": "Prior fusion circuit baseline",
-                "values": [
-                  "1.0×",
-                  "5,650 qubits"
-                ]
-              },
-              {
-                "method": "Agent-verified fusion circuit",
-                "values": [
-                  "11.8×",
-                  "4,338 qubits"
-                ],
-                "highlight": true,
-                "badge": "−23% qubits"
-              },
-              {
-                "method": "Prior Cytochrome P450 baseline",
-                "values": [
-                  "1.0×",
-                  "481 qubits"
-                ]
-              },
-              {
-                "method": "Agent-verified Cytochrome P450",
-                "values": [
-                  "2.5×",
-                  "333 qubits"
-                ],
-                "highlight": true,
-                "badge": "−31% qubits"
-              },
-              {
-                "method": "Light-sensitive photochemistry",
-                "values": [
-                  "8.0×",
-                  "—"
-                ],
-                "highlight": true
-              },
-              {
-                "method": "Grover variant / arcsin routine",
-                "values": [
-                  "2.57× / 290×",
-                  "—"
-                ],
-                "highlight": true,
-                "badge": "Primitives"
-              }
-            ],
-            "footnote": "All improvements verified in Lean. Cost combines required error-corrected qubits and gate operations; arcsin loads numbers into quantum states.",
-            "source": "Google DeepMind & Google Quantum AI"
-          },
-          {
-            "type": "catch",
-            "tag": "The Catch",
-            "heading": "Hardware horizon and human supervision requirements",
-            "limitations": [
-              {
-                "lead": "Still beyond early quantum processors",
-                "text": "DeepMind notes that running these scientific simulations still demands more computational resources than the first error-corrected quantum computers are expected to provide."
-              },
-              {
-                "lead": "Depends on expert formal specification",
-                "text": "Human quantum algorithm specialists had to build the Lean library, define each problem specification, and supervise the agent teams' research direction."
-              },
-              {
-                "lead": "Scoped to specific implementations",
-                "text": "Gains such as the 2.57× speedup on Grover's algorithm apply to a specific circuit implementation rather than altering asymptotic search bounds."
-              }
-            ],
-            "bestUsedWhen": "Best used when optimizing algorithms whose correctness can be checked formally in a theorem prover even when direct execution or simulation is intractable."
-          },
-          {
-            "type": "outro",
-            "tag": "Google DeepMind",
-            "heading": "Why it matters",
-            "points": [
-              "Pairing multi-agent search with Lean formal verification enables machine-checked scientific discovery in regimes where empirical benchmarking is physically impossible.",
-              "Independent teams, a Lean-gated shared notebook, and four-hour virtual conferences form a concrete orchestration blueprint for long-running research agents.",
-              "Read the full announcement and explore the open-source Lean quantum library and verified solutions on deepmind.google below."
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": "blog-cloudflare:blog-cloudflare-com-probing-dns-at-cloudflare",
-      "sourceKind": "lab_blog",
-      "sourceName": "Cloudflare",
-      "title": "Probing DNS at Cloudflare",
-      "url": "https://blog.cloudflare.com/probing-dns-at-cloudflare/",
-      "articleDomain": "blog.cloudflare.com",
-      "authors": [
-        "Doug Aaser"
-      ],
-      "publishedDate": "2026-11-23",
-      "points": 0,
-      "numComments": 0,
-      "tags": [
-        "Cloudflare",
-        "DNS",
-        "Rust",
-        "Reliability"
-      ],
-      "deck": {
-        "arxivId": "blog-cloudflare:blog-cloudflare-com-probing-dns-at-cloudflare",
-        "generatedAt": "2026-12-08T20:50:00Z",
-        "topic": "Systems",
-        "paperTitle": "Probing DNS at Cloudflare",
-        "kind": "system",
-        "gist": "Cloudflare extended Flamingo, its Rust-based edge testing framework running hundreds of millions of daily synthetic probes, with a DNS module measuring TXT propagation from every data center to gate releases via SLO burn rates.",
-        "builder": {
-          "code": "Internal Rust framework (Flamingo) with a setup-action-response DSL",
-          "scope": "Global synthetic DNS propagation probing across authoritative servers & 1.1.1.1",
-          "baseline": "Asserts TXT freshness within 90 s (authoritative) and 600 s (1.1.1.1) from every PoP",
-          "catch": "Internal Cloudflare tooling; synthetic probes complement local unit tests"
-        },
-        "slides": [
-          {
-            "type": "cover",
-            "tag": "Cloudflare · Systems",
-            "heading": "How Cloudflare's Rust probe framework catches silent DNS propagation stalls",
-            "metric": {
-              "value": "90 s / 600 s",
-              "label": "Freshness assertions for authoritative nameservers and 1.1.1.1",
-              "baseline": "Hundreds of millions of daily edge probes across all PoPs"
-            }
-          },
-          {
-            "type": "compare",
-            "tag": "Root Cause",
-            "heading": "Why passing unit tests and green dashboards missed a DNS stall",
-            "before": {
-              "label": "Local unit tests & service health metrics",
-              "text": "During a rollout of Cloudflare's DNS publishing service, a scheduling bug left some record updates unpublished for hours — the service looked healthy while hostnames and cert issuance stalled."
-            },
-            "after": {
-              "label": "Continuous edge-wide Flamingo probing",
-              "text": "Synthetic probes continuously update a timestamped TXT record and query three authoritative IPs plus 1.1.1.1 from every data center, measuring real customer-facing freshness."
-            },
-            "takeaway": "DNS bugs are slow, geographically scattered, and partial — catching them requires continuous end-to-end checks from every data center."
-          },
-          {
-            "type": "visual",
-            "tag": "SLI Telemetry",
-            "heading": "Synthetic probe success rates driving automated rollout decisions",
-            "mediaUrl": "https://blog.cloudflare.com/_image?href=https%3A%2F%2Fblog.cloudflare.com%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01M7XNSC59C7M1FA4GD6FYRX57.png&w=1205&h=809&q=100&f=webp",
-            "mediaKind": "image",
-            "caption": "Service Level Indicator (SLI) chart tracking percent of successful synthetic events against a 99.50% SLO threshold over multi-day windows.",
-            "lookAt": "Brief dips toward 99.90% stay above the red 99.50% floor — burn-rate velocity tells deployment systems whether an issue is gradual drift or an urgent incident."
-          },
-          {
-            "type": "steps",
-            "tag": "How It Works",
-            "heading": "Generalizing Flamingo from HTTP tests to multi-protocol edge probing",
-            "steps": [
-              {
-                "title": "Constrict tests to a 5-line DSL",
-                "text": "Flamingo avoids general-purpose scripting so engineers do not debug test code alongside production systems; a setup-action-response DSL covers over 80% of use cases cleanly."
-              },
-              {
-                "title": "Decouple protocol actions with Rust enums",
-                "text": "Written in Rust for predictable bare-metal overhead, Flamingo dispatches strongly typed input/output action enums so module authors write only protocol logic while inheriting scheduling and reporting."
-              },
-              {
-                "title": "Probe DNS propagation continuously",
-                "text": "A probe updates a TXT record with a fresh timestamp and queries three authoritative nameserver IPs plus 1.1.1.1 from every PoP, asserting freshness within 90 s (authoritative) and 600 s (resolver)."
-              },
-              {
-                "title": "Gate canary deploys on error-budget burn rate",
-                "text": "Burning 10% of an error budget over three days signals a chronic defect, whereas burning 10% within an hour triggers automatic canary halts or rollbacks before wider rollout."
-              }
-            ]
-          },
-          {
-            "type": "bullets",
-            "tag": "Platform Reuse",
-            "heading": "What modular edge probing unlocked across Cloudflare",
-            "bullets": [
-              {
-                "lead": "Granular fleet targeting",
-                "text": "Flamingo's control plane and scheduler let teams target specific environments, canary data centers, or percentages of resource-constrained bare-metal servers."
-              },
-              {
-                "lead": "Zero duplicated ops plumbing",
-                "text": "Adding a DNS action module gave the DNS team global execution, metrics, and analytics pipelines automatically without operating a separate probing service."
-              },
-              {
-                "lead": "Beyond HTTP and DNS",
-                "text": "The same Rust action-runner now supports modular synthetic probing across TCP, UDP, WebSockets, and additional networking protocols."
-              }
-            ]
-          },
-          {
-            "type": "catch",
-            "tag": "The Catch",
-            "heading": "Intentional trade-offs in Flamingo's DSL and DNS checks",
-            "limitations": [
-              {
-                "lead": "DSL prioritizes simplicity over Turing completeness",
-                "text": "Restricting tests to a declarative setup-action-response model targets >80% of scenarios rather than arbitrary multi-branch test programs."
-              },
-              {
-                "lead": "Resolver TTL caching widens detection windows",
-                "text": "Because recursive resolvers respect cache TTLs, 1.1.1.1 propagation uses a 600 s freshness assertion versus 90 s on authoritative nameservers."
-              },
-              {
-                "lead": "Tightly coupled to internal edge infrastructure",
-                "text": "Flamingo is built specifically for Cloudflare's bare-metal scheduler, canary release automation, and internal metrics stack rather than released as an external package."
-              }
-            ],
-            "bestUsedWhen": "Best used when designing release gates for globally distributed services where regional propagation delays slip past unit tests and local service health checks."
-          },
-          {
-            "type": "outro",
-            "tag": "Cloudflare",
-            "heading": "Why it matters",
-            "points": [
-              "Turning a protocol-specific HTTP tester into a strongly typed Rust action runner lets reliability teams onboard DNS, TCP, UDP, and WebSockets without rebuilding scheduling or reporting.",
-              "Pairing continuous timestamped canary probes with SLO error-budget burn rates catches localized propagation stalls before they spread across the global edge.",
-              "Read the full Flamingo architecture and DNS probing write-up on blog.cloudflare.com below."
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": "blog-deepmind:deepmind-google-blog-introducing-gemini-4-neon",
-      "sourceKind": "lab_blog",
-      "sourceName": "Google DeepMind",
-      "title": "Introducing Gemini 4 Neon",
-      "url": "https://deepmind.google/blog/introducing-gemini-4-neon/",
-      "articleDomain": "deepmind.google",
-      "authors": [
-        "Google DeepMind"
-      ],
-      "publishedDate": "2026-11-18",
-      "points": 0,
-      "numComments": 0,
-      "tags": [
-        "Google DeepMind",
-        "LLMs",
-        "Agents",
-        "Enterprise"
-      ],
-      "deck": {
-        "arxivId": "blog-deepmind:deepmind-google-blog-introducing-gemini-4-neon",
-        "generatedAt": "2026-12-08T20:50:00Z",
-        "topic": "LLMs",
-        "paperTitle": "Introducing Gemini 4 Neon",
-        "kind": "benchmark",
-        "gist": "Google DeepMind's Gemini 4 Neon brings a 1M-token multimodal context window at $3/$15 per million tokens ($0.15 cached), ranking #2 on the Vals Index (70.9%) and #1 on AutomationBench (56.3%).",
-        "builder": {
-          "code": "Gemini API, Google AI Studio, Google Antigravity & Gemini app",
-          "scope": "Complex coding, enterprise spreadsheets/PDFs/audio/video, and scientific reasoning",
-          "baseline": "Score 61 (#3 Artificial Analysis), 70.9% (#2 Vals), 1336 (#2 Agent Arena) at $3/$15 per M",
-          "catch": "Top AAII score uses xhigh thinking; no peer latency numbers shared"
-        },
-        "slides": [
-          {
-            "type": "cover",
-            "tag": "Google DeepMind · Frontier Model",
-            "heading": "Gemini 4 Neon: frontier agentic and enterprise reasoning at $3/$15 per M",
-            "metric": {
-              "value": "70.9%",
-              "label": "Vals Index (#2 overall, Pareto frontier) · 56.3% AutomationBench (#1)",
-              "baseline": "$3 input ($0.15 cached) / $15 output per 1M tokens · 1M context"
-            }
-          },
-          {
-            "type": "compare",
-            "tag": "Before & After",
-            "heading": "Pushing cost-performance onto the Pareto frontier",
-            "before": {
-              "label": "Larger, slower frontier models",
-              "text": "Deliver strong reasoning across software, finance, and science, but carry higher per-token costs and slower end-to-end completion across long multi-step enterprise workflows."
-            },
-            "after": {
-              "label": "Gemini 4 Neon (1M multimodal context)",
-              "text": "Ranks #3 overall (score 61 at xhigh thinking) on the Artificial Analysis Intelligence Index and #2 on the Vals Index while pricing input at $3/M ($0.15/M cached — 95% off) and output at $15/M."
-            },
-            "takeaway": "Neon pairs lower API pricing with #2 steerability on the Agent Arena Index and DeepMind's lowest fabrication rate yet in internal Google Antigravity testing."
-          },
-          {
-            "type": "visual",
-            "tag": "Google DeepMind Release",
-            "heading": "Gemini 4 Neon rolls out across API, AI Studio, and Antigravity",
-            "mediaUrl": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/gemini-4-neon__blog-header__sm.width-1300.png",
-            "mediaKind": "image",
-            "caption": "Gemini 4 Neon synthesizes spreadsheets, PDFs, charts, audio, and video inside a single 1 million-token context window.",
-            "lookAt": "Rolling out in the Gemini API, Google AI Studio, Gemini for business, and for paid Google AI Pro and Ultra subscribers in Google Antigravity and the Gemini app."
-          },
-          {
-            "type": "steps",
-            "tag": "How It Works",
-            "heading": "What distinguishes Neon in agentic and analytical workflows",
-            "steps": [
-              {
-                "title": "Ingest enterprise modalities in 1M tokens",
-                "text": "Synthesizes spreadsheets, PDFs, dense professional charts (73.5% on Chartography), audio, and video inside one 1M-token context window to produce structured deliverables."
-              },
-              {
-                "title": "Cut repeat-context spend with 95% cache discount",
-                "text": "Prompt caching drops input pricing from $3.00 to $0.15 per million tokens, lowering the cost floor for multi-turn agent loops and long-document analysis."
-              },
-              {
-                "title": "Adapt cleanly to mid-task user corrections",
-                "text": "Ranks #2 on steerability and #2 globally (1336) on Arena's Agent Arena Index across 4,200+ real-world agent sessions, alongside stronger multi-step instruction following."
-              },
-              {
-                "title": "Scale thinking depth on science & math",
-                "text": "Uses xhigh thinking for peak reasoning — hitting 84.0% on RiemannBench, 71.3% on HLE-Diamond, and 70.5% on Terminal-Bench Science."
-              }
-            ]
-          },
-          {
-            "type": "bullets",
-            "tag": "Reported Benchmarks",
-            "heading": "Where Gemini 4 Neon leads across agent, enterprise, and science evals",
-            "bullets": [
-              {
-                "lead": "Agent & workflow automation:",
-                "text": "#1 overall on Zapier AutomationBench (56.3%), #1 on Andon Labs Vending-Bench 2 ($16,843), #2 on Agent Arena Index (1336), and 75.8% on Agents' Last Exam v1.1."
-              },
-              {
-                "lead": "Enterprise, legal & finance:",
-                "text": "#2 on Vals Index (70.9%), #1 on Legal Research Bench and Tax Agent Bench, and #1 on most Surge AI finance, accounting, spreadsheet, and constraint-following benchmarks."
-              },
-              {
-                "lead": "Science & mathematics:",
-                "text": "Best-in-class scores on RiemannBench (84.0%), HLE-Diamond (71.3%), and Terminal-Bench Science (70.5%), plus 73.5% on Chartography."
-              },
-              {
-                "lead": "Reduced fabrication:",
-                "text": "Recorded Google DeepMind's lowest fabrication rate yet in internal Google Antigravity testing while keeping multi-step steering responsive."
-              }
-            ]
-          },
-          {
-            "type": "catch",
-            "tag": "The Catch",
-            "heading": "What the launch post leaves unsaid",
-            "limitations": [
-              {
-                "lead": "No side-by-side peer benchmark table",
-                "text": "The post reports Neon's leaderboard ranks and scores without printing head-to-head peer scores or measured end-to-end latency numbers."
-              },
-              {
-                "lead": "xhigh thinking cost and latency trade-off",
-                "text": "The #3 Artificial Analysis Intelligence Index score (61) uses xhigh thinking mode, where extended reasoning tokens bill at the $15/M output tier."
-              },
-              {
-                "lead": "Tiered consumer rollout",
-                "text": "Access in Google Antigravity and the Gemini app starts with paid Google AI Pro and Ultra subscribers alongside Gemini API and business availability."
-              }
-            ],
-            "bestUsedWhen": "Best used when running high-volume multimodal agent loops, spreadsheet/PDF synthesis, or quantitative workflows that benefit from $0.15/M cached input tokens."
-          },
-          {
-            "type": "outro",
-            "tag": "Google DeepMind",
-            "heading": "Why it matters",
-            "points": [
-              "Pricing a Pareto-frontier 1M-context multimodal model at $3/$15 per million tokens ($0.15 cached) makes long-horizon enterprise and coding agents far more economical.",
-              "Explicitly benchmarking mid-task steerability and fabrication rates reflects a practical shift from static exam scores toward interactive agent ergonomics.",
-              "Read the full announcement and follow the linked leaderboard evaluations on deepmind.google below."
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": "blog-anthropic:www-anthropic-com-claude-fable-and-mythos-5-2",
-      "sourceKind": "lab_blog",
-      "sourceName": "Anthropic",
-      "title": "Introducing Claude Fable 5.2 and Claude Mythos 5.2",
-      "url": "https://www.anthropic.com/claude-fable-and-mythos-5-2",
-      "articleDomain": "anthropic.com",
-      "authors": [
-        "Anthropic"
-      ],
-      "publishedDate": "2026-11-09",
-      "points": 0,
-      "numComments": 0,
-      "tags": [
-        "Anthropic",
-        "LLMs",
-        "Coding",
-        "Cybersecurity"
-      ],
-      "deck": {
-        "arxivId": "blog-anthropic:www-anthropic-com-claude-fable-and-mythos-5-2",
-        "generatedAt": "2026-12-08T20:50:00Z",
-        "topic": "LLMs",
-        "paperTitle": "Introducing Claude Fable 5.2 and Claude Mythos 5.2",
-        "kind": "empirical",
-        "gist": "Anthropic's Claude Fable 5.2 and Mythos 5.2 share one upgraded frontier model priced at $8/$40 per million tokens, generating up to 30% faster while topping FrontierCode 2.0 (49.1%) and FrontierSWE v2 (69.9%).",
-        "builder": {
-          "code": "API, Claude apps, Claude Code & Cyber/Life Sciences Verification Programs",
-          "scope": "Long-horizon coding, hardware CAD, scientific agents, and defensive cybersecurity",
-          "baseline": "49.1% FrontierCode 2.0 & 69.9% FrontierSWE v2 vs Opus 5.5 (45.5% / 62.3%) and Fable 5.1 (32.4% / 56.3%)",
-          "catch": "Mythos access is gated; fast mode doubles API price to $16/$80 per M"
-        },
-        "slides": [
-          {
-            "type": "cover",
-            "tag": "Anthropic · Frontier Models",
-            "heading": "One underlying model, two access tiers: Claude Fable 5.2 and Mythos 5.2",
-            "metric": {
-              "value": "49.1%",
-              "label": "FrontierCode 2.0 at Xhigh effort (69.9% FrontierSWE v2)",
-              "baseline": "vs 32.4% Fable 5.1 · 45.5% Opus 5.5 · 42.8% GPT-6 Astra"
-            }
-          },
-          {
-            "type": "compare",
-            "tag": "Before & After",
-            "heading": "Higher coding and science scores at lower cost and effort",
-            "before": {
-              "label": "Claude Fable 5.1 & Opus 5.5",
-              "text": "Required higher token budgets and pricing to hit top coding, research, and chart-reading scores, with Fable 5.1 at 32.4% on FrontierCode 2.0 and 52.6% on Terminal-Bench-Science 0.1."
-            },
-            "after": {
-              "label": "Claude Fable 5.2 & Mythos 5.2",
-              "text": "Generates outputs up to 30% faster at $8 input / $40 output per million tokens, matching Opus 5.5's top FrontierCode 2.0 score at High effort for roughly half the cost per task."
-            },
-            "takeaway": "Fable 5.2 lets teams reserve frontier compute for hard tasks while acting as an Advisor or Orchestrator alongside Haiku, Sonnet, and Opus 5.5."
-          },
-          {
-            "type": "visual",
-            "tag": "Anthropic Release",
-            "heading": "Claude Fable 5.2 and Claude Mythos 5.2",
-            "mediaUrl": "https://assets.claude.com/21b3240f9264f8e4c8ab1390e2702cf1401b2367.jpg",
-            "mediaKind": "image",
-            "caption": "Fable 5.2 ships broadly with cyber and biology safeguards; Mythos 5.2 opens full cyber and biomedical capabilities to vetted defenders and researchers.",
-            "lookAt": "Both names share the same underlying model — differing in safeguards, fewer unnecessary blocks than 5.1, and stronger anti-distillation protections."
-          },
-          {
-            "type": "steps",
-            "tag": "How It Works",
-            "heading": "How engineering teams deploy Fable 5.2 and Mythos 5.2",
-            "steps": [
-              {
-                "title": "Start routine work on Opus 5.5, escalate upward",
-                "text": "Anthropic recommends Claude Opus 5.5 as a daily driver for coding and knowledge tasks, stepping up to Fable 5.2 for open-ended migrations, CAD, or multi-hour audits."
-              },
-              {
-                "title": "Run as Advisor or multi-agent Orchestrator",
-                "text": "Smaller models (Haiku, Sonnet, Opus) can consult Fable 5.2 on hard subproblems, or Fable 5.2 can dispatch subagents — as in an 8-day OS prototype coordinating 1,000+ subagents."
-              },
-              {
-                "title": "Tune effort levels and optional fast mode",
-                "text": "Default Medium effort cuts token usage vs Fable 5.1; High and Xhigh push peak scores, while optional fast mode speeds token generation up to 2.5× at $16/$80 per million tokens."
-              },
-              {
-                "title": "Route cyber defense through vetted Mythos 5.2",
-                "text": "Vetted Cyber Verification Program organizations and Claude Enterprise users via Claude Security access Mythos 5.2, which found 14.4% more CVEs than Mythos 5.1 across 1,829 snapshots."
-              }
-            ]
-          },
-          {
-            "type": "results",
-            "tag": "Benchmarks",
-            "heading": "Fable 5.2 & Mythos 5.2 vs prior Claude and peer frontier models",
-            "columns": [
-              {
-                "label": "FrontierCode 2.0",
-                "better": "higher"
-              },
-              {
-                "label": "FrontierSWE v2",
-                "better": "higher"
-              },
-              {
-                "label": "TB-Science 0.1",
-                "better": "higher"
-              }
-            ],
-            "rows": [
-              {
-                "method": "Fable 5.1",
-                "values": [
-                  "32.4%",
-                  "56.3%",
-                  "52.6%"
-                ]
-              },
-              {
-                "method": "Gemini 4 Carbon",
-                "values": [
-                  "41.1%",
-                  "61.2%",
-                  "64.8%"
-                ]
-              },
-              {
-                "method": "GPT-6 Astra",
-                "values": [
-                  "42.8%",
-                  "65.5%",
-                  "68.1%"
-                ]
-              },
-              {
-                "method": "Opus 5.5",
-                "values": [
-                  "45.5%",
-                  "62.3%",
-                  "58.7%"
-                ]
-              },
-              {
-                "method": "Fable 5.2 (Mythos 5.2)",
-                "values": [
-                  "49.1%",
-                  "69.9%",
-                  "74.6%"
-                ],
-                "highlight": true,
-                "badge": "Top"
-              }
-            ],
-            "footnote": "TB-Science 0.1 = Terminal-Bench-Science 0.1 (Mythos 5.2 scores 75.3%). FrontierCode 2.0 uses Xhigh effort for Fable 5.1/5.2 and Medium for Gemini 4 Carbon. BenchCAD 2.1 reaches 83.5 vs 65.3 Opus 5.5.",
-            "source": "Anthropic Benchmark Table"
-          },
-          {
-            "type": "catch",
-            "tag": "The Catch",
-            "heading": "Access gates, pricing, and benchmark caveats",
-            "limitations": [
-              {
-                "lead": "Cybersecurity blocked on public Fable 5.2",
-                "text": "Fable 5.2's safeguards block most cybersecurity tasks; full cyber or biomedical capabilities require approval via Anthropic's Verification Programs or Claude Security."
-              },
-              {
-                "lead": "Not #1 across every workflow benchmark",
-                "text": "On AutomationBench business workflows, Fable 5.2 reaches 51.4% — up from 31.4% on Fable 5.1, but behind Gemini 4 Carbon's 53.9%."
-              },
-              {
-                "lead": "Fast mode doubles API token pricing",
-                "text": "Turning on 2.5× faster generation doubles rates from $8/$40 to $16/$80 per million input/output tokens, and Anthropic advises Opus 5.5 for routine daily tasks."
-              }
-            ],
-            "bestUsedWhen": "Best used when tackling open-ended software migrations, hardware CAD, scientific agents, or vetted cybersecurity audits where daily-driver models stall."
-          },
-          {
-            "type": "outro",
-            "tag": "Anthropic",
-            "heading": "Why it matters",
-            "points": [
-              "Efficiency gains rival the headline scores: Fable 5.2 matches Opus 5.5 on FrontierCode 2.0 at roughly half the cost per task and beats it on Chartography (66.4% vs 64.4%) for under one-tenth the cost.",
-              "Shipping one base checkpoint as a safeguarded public model (Fable) and a vetted specialist (Mythos) establishes a clear dual-use release pattern for cyber and biology.",
-              "Read the full benchmark notes, engineering case studies, and System Card references on anthropic.com below."
             ]
           }
         ]
