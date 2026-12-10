@@ -1392,6 +1392,35 @@ export type CarouselSlide =
       whyItMatters?: string;
     };
 
+/** Concise human-readable chapter label for a rendered slide (used in nav cues and cover deck outline). */
+export function getCarouselSlideLabel(slide: CarouselSlide): string {
+  const cleanTag = slide.tag?.trim();
+  if (slide.kind === 'cover') return 'Overview';
+  if (slide.kind === 'visual') {
+    if (cleanTag && cleanTag.length <= 18) return cleanTag;
+    return slide.mediaKind === 'video' ? 'Demo' : 'Figure';
+  }
+  if (cleanTag && cleanTag.length <= 20) return cleanTag;
+  switch (slide.kind) {
+    case 'compare':
+      return 'Before & After';
+    case 'steps':
+      return 'How it works';
+    case 'results':
+      return 'Results';
+    case 'equation':
+      return 'Core Equation';
+    case 'bullets':
+      return 'Key Points';
+    case 'catch':
+      return 'Limitations';
+    case 'outro':
+      return 'Takeaways';
+    default:
+      return 'Slide';
+  }
+}
+
 export function buildCarouselSlides(briefing: PaperBriefing): CarouselSlide[] {
   const allowedImageUrls = new Set(
     briefing.visuals.filter((v) => v.mediaKind === 'image').map((v) => v.mediaUrl),
@@ -1407,9 +1436,9 @@ export function buildCarouselSlides(briefing: PaperBriefing): CarouselSlide[] {
             briefing.gist &&
             !textOverlaps(briefing.gist, s.heading) &&
             !(s.metric && textOverlaps(briefing.gist, s.metric.label))
-              ? trimAtWordBoundary(briefing.gist, 220)
+              ? trimAtWordBoundary(briefing.gist, 300)
               : !s.metric && briefing.gist
-                ? trimAtWordBoundary(briefing.gist, 200)
+                ? trimAtWordBoundary(briefing.gist, 280)
                 : undefined;
           slides.push({
             kind: 'cover',
@@ -1419,7 +1448,7 @@ export function buildCarouselSlides(briefing: PaperBriefing): CarouselSlide[] {
             overview: coverOverview,
             paperTitle: briefing.paperTitle,
             paperKind: briefing.kind,
-            swipeCta: 'Swipe to read',
+            swipeCta: 'Start deck',
           });
           break;
         }

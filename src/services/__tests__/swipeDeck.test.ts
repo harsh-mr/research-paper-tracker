@@ -9,11 +9,13 @@ import {
   hasSavedFeedViewMode,
   loadFeedViewMode,
   loadPassedIds,
+  loadSlideNavHintSeen,
   loadSwipeHintSeen,
   prunePassedIds,
   resolveSwipeIntent,
   saveFeedViewMode,
   savePassedIds,
+  saveSlideNavHintSeen,
   saveSwipeHintSeen,
   sliceSwipeBatch,
   swipeIntentStrength,
@@ -141,10 +143,16 @@ describe('swipe persistence', () => {
     expect(loadPassedIds(now)).toEqual({});
   });
 
-  it('remembers that the first-run hint was dismissed', () => {
+  it('remembers that the first-run hints were dismissed', () => {
     expect(loadSwipeHintSeen()).toBe(false);
     saveSwipeHintSeen();
     expect(loadSwipeHintSeen()).toBe(true);
+
+    expect(loadSlideNavHintSeen()).toBe(false);
+    window.localStorage.setItem('quanta.slide.nav.hint.v1', 'true');
+    expect(loadSlideNavHintSeen()).toBe(false);
+    saveSlideNavHintSeen();
+    expect(loadSlideNavHintSeen()).toBe(true);
   });
 
   it('keeps only the most recent passed ids', () => {

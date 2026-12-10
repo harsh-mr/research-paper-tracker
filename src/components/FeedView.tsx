@@ -59,6 +59,7 @@ import {
   computeReadTime,
   extractPaperBriefing,
   formatCleanDisplayUrl,
+  getCarouselSlideLabel,
   getDeckPalette,
   getDeckStyleVars,
   getTopicSlug,
@@ -81,9 +82,11 @@ import {
   hasSavedFeedViewMode,
   loadFeedViewMode,
   loadPassedIds,
+  loadSlideNavHintSeen,
   loadSwipeHintSeen,
   saveFeedViewMode,
   savePassedIds,
+  saveSlideNavHintSeen,
   saveSwipeHintSeen,
   sliceSwipeBatch,
   type FeedViewMode,
@@ -312,6 +315,9 @@ export function FeedView({
   /** The batch ends when this many decisions have been made (15, 30, ...). */
   const [batchEnd, setBatchEnd] = useState<number>(SWIPE_BATCH_SIZE);
   const [swipeHintSeen, setSwipeHintSeen] = useState<boolean>(() => loadSwipeHintSeen());
+  const [slideNavHintSeen, setSlideNavHintSeen] = useState<boolean>(() => loadSlideNavHintSeen());
+  const slideNavHintSeenRef = useRef<boolean>(slideNavHintSeen);
+  slideNavHintSeenRef.current = slideNavHintSeen;
   /** After a swipe session, papers just triaged sit at the end of the scroll feed. */
   const [keepTriagedInPlace, setKeepTriagedInPlace] = useState<boolean>(false);
   const deckHeadRef = useRef<string[]>([]);
@@ -478,9 +484,17 @@ export function FeedView({
     [onTasteSignal],
   );
 
+  const dismissSlideNavHint = useCallback(() => {
+    if (slideNavHintSeenRef.current) return;
+    slideNavHintSeenRef.current = true;
+    setSlideNavHintSeen(true);
+    saveSlideNavHintSeen();
+  }, []);
+
   const checkSlideSignals = useCallback(
     (item: TrendingPaper, slideIdx: number, slides: CarouselSlide[]) => {
       if (slideIdx <= 0) return;
+      dismissSlideNavHint();
       interactedSessionRef.current.add(item.arxivId);
       let sent = swipeSignalSentRef.current.get(item.arxivId);
       if (!sent) {
@@ -498,7 +512,7 @@ export function FeedView({
         fireSignal(item, 'deep_swipe');
       }
     },
-    [fireSignal],
+    [fireSignal, dismissSlideNavHint],
   );
 
   const refreshForYouSnapshot = useCallback(() => {
@@ -1380,19 +1394,34 @@ export function FeedView({
   );
 
   const scrollToCardSlide = useCallback(
-    (arxivId: string, targetIdx: number) => {
-      programmaticScrollUntilRef.current[arxivId] = Date.now() + 450;
+    (arxivId: string, targetIdx: number, options?: { userInitiated?: boolean }) => {
+      const slides = slidesById.get(arxivId);
+      const maxIdx = slides ? Math.max(0, slides.length - 1) : Math.max(0, targetIdx);
+      const clamped = Math.max(0, Math.min(targetIdx, maxIdx));
+      const prevIdx = activeSlideRef.current[arxivId] ?? 0;
+      const isMultiSlideJump = Math.abs(clamped - prevIdx) > 1;
+      const reducedMotion =
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const instant = isMultiSlideJump || reducedMotion;
+
+      programmaticScrollUntilRef.current[arxivId] = Date.now() + (instant ? 180 : 450);
       setActiveSlideById((prev) =>
-        prev[arxivId] === targetIdx ? prev : { ...prev, [arxivId]: targetIdx },
+        prev[arxivId] === clamped ? prev : { ...prev, [arxivId]: clamped },
       );
       const track = carouselRefs.current.get(arxivId);
       if (track) {
-        track.scrollTo({ left: targetIdx * track.clientWidth, behavior: 'smooth' });
+        track.scrollTo({
+          left: clamped * track.clientWidth,
+          behavior: instant ? 'auto' : 'smooth',
+        });
       }
-      const item = itemById.get(arxivId);
-      const slides = slidesById.get(arxivId);
-      if (item && slides && targetIdx > 0) {
-        checkSlideSignals(item, targetIdx, slides);
+      if (options?.userInitiated !== false) {
+        const item = itemById.get(arxivId);
+        if (item && slides && clamped > 0) {
+          checkSlideSignals(item, clamped, slides);
+        }
       }
     },
     [itemById, slidesById, checkSlideSignals],
@@ -1448,7 +1477,7 @@ export function FeedView({
     appliedDeepSlideKeyRef.current = key;
 
     const raf = window.requestAnimationFrame(() => {
-      scrollToCardSlide(targetItem.arxivId, clamped);
+      scrollToCardSlide(targetItem.arxivId, clamped, { userInitiated: false });
     });
     return () => window.cancelAnimationFrame(raf);
   }, [focusedArxivId, focusedSlideIndex, visibleItems, slidesById, scrollToCardSlide]);
@@ -2253,9 +2282,12 @@ export function FeedView({
                   const slides =
                     slidesById.get(item.arxivId) ??
                     buildCarouselSlides({ ...briefing, visuals: safeVisuals });
-                  const activeSlide = Math.min(
-                    activeSlideById[item.arxivId] ?? 0,
-                    Math.max(0, slides.length - 1),
+                  const activeSlide = Math.max(
+                    0,
+                    Math.min(
+                      activeSlideById[item.arxivId] ?? 0,
+                      Math.max(0, slides.length - 1),
+                    ),
                   );
                   const computedReadTime = computeReadTime(slides.length);
                   const deckStyle = getDeckStyleVars(palette) as CSSProperties;
@@ -2376,7 +2408,11 @@ export function FeedView({
                             const track = e.currentTarget;
                             const width = track.clientWidth;
                             if (!width) return;
-                            const nextIdx = Math.round(track.scrollLeft / width);
+                            const rawIdx = Math.round(track.scrollLeft / width);
+                            const nextIdx = Math.max(
+                              0,
+                              Math.min(Math.max(0, slides.length - 1), rawIdx),
+                            );
                             if (activeSlideRef.current[item.arxivId] !== nextIdx) {
                               setActiveSlideById((prev) => ({
                                 ...prev,
@@ -2388,6 +2424,13 @@ export function FeedView({
                         >
                           {slides.map((slide, sIdx) => {
                             const isSlideDormant = Math.abs(sIdx - activeSlide) > slideWindow;
+                            const cardChapters =
+                              sIdx === 0 && slides.length > 1
+                                ? slides.slice(1).map((sl, cIdx) => ({
+                                    index: cIdx + 1,
+                                    label: getCarouselSlideLabel(sl),
+                                  }))
+                                : undefined;
                             return (
                               <PaperSlide
                                 key={sIdx}
@@ -2397,7 +2440,15 @@ export function FeedView({
                                 fitToCard
                                 isActive={isFocused && activeSlide === sIdx}
                                 hasNext={slides.length > 1}
-                                coverCtaLabel="Tap →"
+                                coverCtaLabel={
+                                  slides.length > 1
+                                    ? `Next: ${getCarouselSlideLabel(slides[1])}`
+                                    : undefined
+                                }
+                                coverChapters={cardChapters}
+                                onSelectSlide={(targetIdx) =>
+                                  scrollToCardSlide(item.arxivId, targetIdx)
+                                }
                                 arxivId={item.arxivId}
                                 displayTitle={displayTitle}
                                 authorLine={authorLine}
@@ -2606,6 +2657,110 @@ export function FeedView({
                           </button>
                         </aside>
                       </div>
+
+                      {slides.length > 1 && (
+                        <nav className="inshorts-slide-nav" aria-label="Slide navigation">
+                          <button
+                            type="button"
+                            className="inshorts-nav-btn inshorts-nav-btn--prev"
+                            disabled={activeSlide === 0}
+                            aria-label="Previous slide"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (activeSlide > 0) scrollToCardSlide(item.arxivId, activeSlide - 1);
+                            }}
+                          >
+                            <ChevronLeft size={16} />
+                          </button>
+
+                          <div
+                            className="inshorts-nav-center"
+                            aria-live={isFocused ? 'polite' : undefined}
+                            aria-atomic="true"
+                          >
+                            {!slideNavHintSeen && isFocused && activeSlide === 0 ? (
+                              <span className="inshorts-nav-hint">
+                                Swipe or tap · {slides.length} slides
+                              </span>
+                            ) : (
+                              <span className="inshorts-nav-status">
+                                <strong className="inshorts-nav-counter">
+                                  {String(activeSlide + 1).padStart(2, '0')}/
+                                  {String(slides.length).padStart(2, '0')}
+                                </strong>
+                                <span className="inshorts-nav-chapter">
+                                  {getCarouselSlideLabel(activeSlideObj ?? slides[0])}
+                                </span>
+                              </span>
+                            )}
+                          </div>
+
+                          {activeSlide < slides.length - 1 ? (
+                            <button
+                              type="button"
+                              className={`inshorts-nav-btn inshorts-nav-btn--next ${
+                                activeSlide === 0 ? 'inshorts-nav-btn--primary' : ''
+                              }`}
+                              aria-label={`Next slide: ${getCarouselSlideLabel(slides[activeSlide + 1])}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                scrollToCardSlide(item.arxivId, activeSlide + 1);
+                              }}
+                            >
+                              <span>
+                                {activeSlide === 0
+                                  ? `Next: ${getCarouselSlideLabel(slides[1])}`
+                                  : 'Next'}
+                              </span>
+                              <ChevronRight size={15} />
+                            </button>
+                          ) : idx < visibleItems.length - 1 ? (
+                            <button
+                              type="button"
+                              className="inshorts-nav-btn inshorts-nav-btn--next inshorts-nav-btn--paper"
+                              aria-label="Next paper"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                const nextItem = visibleItems[idx + 1];
+                                const nextEl = nextItem ? cardRefs.current.get(nextItem.arxivId) : null;
+                                const scroller = inshortsScrollerRef.current;
+                                const reducedMotion =
+                                  typeof window !== 'undefined' &&
+                                  typeof window.matchMedia === 'function' &&
+                                  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                                keyboardScrollUntilRef.current = Date.now() + 450;
+                                setFocusedIndex(idx + 1);
+                                if (scroller) {
+                                  scroller.scrollTo({
+                                    top: nextEl ? nextEl.offsetTop : (idx + 1) * scroller.clientHeight,
+                                    behavior: reducedMotion ? 'auto' : 'smooth',
+                                  });
+                                } else {
+                                  nextEl?.scrollIntoView({
+                                    behavior: reducedMotion ? 'auto' : 'smooth',
+                                    block: 'start',
+                                  });
+                                }
+                              }}
+                            >
+                              <span>Next paper</span>
+                              <ChevronDown size={15} />
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              className="inshorts-nav-btn inshorts-nav-btn--next"
+                              aria-label="Back to cover slide"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                scrollToCardSlide(item.arxivId, 0);
+                              }}
+                            >
+                              <span>Cover</span>
+                            </button>
+                          )}
+                        </nav>
+                      )}
                     </article>
                   );
                 })}
@@ -2740,9 +2895,12 @@ export function FeedView({
             const slides =
               slidesById.get(item.arxivId) ??
               buildCarouselSlides({ ...briefing, visuals: safeVisuals });
-            const activeSlide = Math.min(
-              activeSlideById[item.arxivId] ?? 0,
-              Math.max(0, slides.length - 1),
+            const activeSlide = Math.max(
+              0,
+              Math.min(
+                activeSlideById[item.arxivId] ?? 0,
+                Math.max(0, slides.length - 1),
+              ),
             );
             const computedReadTime = computeReadTime(slides.length);
             const palette = getDeckPalette(item.topic, item.arxivId);
@@ -2862,6 +3020,41 @@ export function FeedView({
                   </button>
                 </header>
 
+                {idx === 0 && !slideNavHintSeen && slides.length > 1 && (
+                  <div
+                    className="slide-nav-onboarding-bar"
+                    role="note"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <span className="slide-nav-onboarding-text">
+                      {isMobileViewport
+                        ? `${slides.length} slides — swipe left or tap sides`
+                        : `${slides.length}-slide summary — use arrows, tap the card, or press ← →`}
+                    </span>
+                    <div className="slide-nav-onboarding-actions">
+                      <button
+                        type="button"
+                        className="slide-nav-onboarding-next"
+                        onClick={() => {
+                          setFocusedIndex(idx);
+                          scrollToCardSlide(item.arxivId, 1);
+                        }}
+                      >
+                        <span>Next slide</span>
+                        <ChevronRight size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        className="slide-nav-onboarding-close"
+                        aria-label="Dismiss slide navigation tip"
+                        onClick={dismissSlideNavHint}
+                      >
+                        <X size={13} />
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 {/* 4:5 Portrait Editorial Carousel Stage */}
                 {isDormant ? (
                   <div className="post-stage post-stage--dormant" aria-hidden="true" />
@@ -2918,6 +3111,7 @@ export function FeedView({
                       aria-label="Previous slide"
                       onClick={(e) => {
                         e.stopPropagation();
+                        setFocusedIndex(idx);
                         scrollToCardSlide(item.arxivId, activeSlide - 1);
                       }}
                     >
@@ -2932,6 +3126,7 @@ export function FeedView({
                       aria-label="Next slide"
                       onClick={(e) => {
                         e.stopPropagation();
+                        setFocusedIndex(idx);
                         scrollToCardSlide(item.arxivId, activeSlide + 1);
                       }}
                     >
@@ -2949,7 +3144,11 @@ export function FeedView({
                       const track = e.currentTarget;
                       const width = track.clientWidth;
                       if (!width) return;
-                      const nextIdx = Math.round(track.scrollLeft / width);
+                      const rawIdx = Math.round(track.scrollLeft / width);
+                      const nextIdx = Math.max(
+                        0,
+                        Math.min(Math.max(0, slides.length - 1), rawIdx),
+                      );
                       if (activeSlideRef.current[item.arxivId] !== nextIdx) {
                         setActiveSlideById((prev) => ({
                           ...prev,
@@ -2969,6 +3168,11 @@ export function FeedView({
                           dormant={isSlideDormant}
                           isActive={isFocused && activeSlide === sIdx}
                           hasNext={slides.length > 1}
+                          coverCtaLabel={
+                            slides.length > 1
+                              ? `Next: ${getCarouselSlideLabel(slides[1])}`
+                              : undefined
+                          }
                           arxivId={item.arxivId}
                           displayTitle={displayTitle}
                           authorLine={authorLine}
@@ -2977,7 +3181,10 @@ export function FeedView({
                           readTime={computedReadTime}
                           coverMotif={palette.motif}
                           sourceLinks={slide.kind === 'outro' ? sourceLinks : undefined}
-                          onAdvance={() => scrollToCardSlide(item.arxivId, 1)}
+                          onAdvance={() => {
+                            setFocusedIndex(idx);
+                            scrollToCardSlide(item.arxivId, 1);
+                          }}
                           onZoomFigure={(mediaUrl) => openFigureLightbox(item.arxivId, safeVisuals, mediaUrl)}
                           onBrokenImage={markImageBroken}
                           outroActions={
@@ -3033,25 +3240,66 @@ export function FeedView({
                 </div>
                 )}
 
-                {/* Pagination Dots + Title + Action Bar */}
+                {/* Pagination Stepper + Title + Action Bar */}
                 <div className="post-footer">
                   {slides.length > 1 && (
-                    <div className="post-dots" role="tablist" aria-label="Slide selector">
-                      {slides.map((_, dIdx) => (
-                        <button
-                          key={dIdx}
-                          type="button"
-                          role="tab"
-                          aria-selected={activeSlide === dIdx}
-                          aria-label={`Go to slide ${dIdx + 1}`}
-                          className={`post-dot ${activeSlide === dIdx ? 'active' : ''}`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            scrollToCardSlide(item.arxivId, dIdx);
-                          }}
-                        />
-                      ))}
-                    </div>
+                    <nav className="post-stepper" aria-label="Slide navigation">
+                      <button
+                        type="button"
+                        className="post-stepper-btn"
+                        disabled={activeSlide === 0}
+                        aria-label="Previous slide"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setFocusedIndex(idx);
+                          if (activeSlide > 0) scrollToCardSlide(item.arxivId, activeSlide - 1);
+                        }}
+                      >
+                        <ChevronLeft size={14} />
+                      </button>
+
+                      <div className="post-dots" role="group" aria-label="Slide selector">
+                        {slides.map((_, dIdx) => (
+                          <button
+                            key={dIdx}
+                            type="button"
+                            aria-current={activeSlide === dIdx ? 'step' : undefined}
+                            aria-label={`Go to slide ${dIdx + 1} of ${slides.length}`}
+                            className={`post-dot ${activeSlide === dIdx ? 'active' : ''}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setFocusedIndex(idx);
+                              scrollToCardSlide(item.arxivId, dIdx);
+                            }}
+                          />
+                        ))}
+                      </div>
+
+                      <span
+                        className="post-stepper-count"
+                        aria-live={isFocused ? 'polite' : undefined}
+                        aria-atomic="true"
+                        aria-label={`Slide ${activeSlide + 1} of ${slides.length}`}
+                      >
+                        {activeSlide + 1}/{slides.length}
+                      </span>
+
+                      <button
+                        type="button"
+                        className="post-stepper-btn"
+                        disabled={activeSlide >= slides.length - 1}
+                        aria-label="Next slide"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setFocusedIndex(idx);
+                          if (activeSlide < slides.length - 1) {
+                            scrollToCardSlide(item.arxivId, activeSlide + 1);
+                          }
+                        }}
+                      >
+                        <ChevronRight size={14} />
+                      </button>
+                    </nav>
                   )}
 
                   <button
