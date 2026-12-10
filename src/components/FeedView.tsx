@@ -96,6 +96,8 @@ import {
 import { DeckResultsTable } from './DeckResultsTable';
 import { EquationMath } from './EquationMath';
 import { CarouselVideo, PaperSlide, type SlideSourceLink } from './PaperSlide';
+import { CoachMark } from './CoachMark';
+import { useHint, useLearnHint } from '../state/hints';
 import type { SwipeSessionStats } from './SwipeDeck';
 
 // Only people who open Swipe mode download the card stack.
@@ -483,12 +485,16 @@ export function FeedView({
     [onTasteSignal],
   );
 
+  const learnHint = useLearnHint();
+
   const dismissSlideNavHint = useCallback(() => {
+    // Any move past slide 1, in any view, means the person has found the slides.
+    learnHint('cards-slide-swipe');
     if (slideNavHintSeenRef.current) return;
     slideNavHintSeenRef.current = true;
     setSlideNavHintSeen(true);
     saveSlideNavHintSeen();
-  }, []);
+  }, [learnHint]);
 
   const checkSlideSignals = useCallback(
     (item: TrendingPaper, slideIdx: number, slides: CarouselSlide[]) => {
@@ -806,6 +812,73 @@ export function FeedView({
     : !isMobileViewport && viewMode === 'snap'
       ? 'scroll'
       : viewMode;
+
+  // First-run gesture hints for Cards view: one at a time, only over the card in view,
+  // and never while a sheet, menu or modal has the person's attention.
+  const focusedSnapItem = effectiveViewMode === 'snap' ? visibleItems[focusedIndex] : undefined;
+  const focusedSnapSlideCount = focusedSnapItem
+    ? (slidesById.get(focusedSnapItem.arxivId)?.length ?? 0)
+    : 0;
+  const focusedSnapSlide = focusedSnapItem ? (activeSlideById[focusedSnapItem.arxivId] ?? 0) : 0;
+  const snapHintsAllowed =
+    Boolean(focusedSnapItem) &&
+    !isModalOpen &&
+    !compareModalOpen &&
+    !deeperArxivId &&
+    !lightboxState &&
+    !tuneOpen &&
+    !viewMenuOpen &&
+    !showViewOnboarding;
+  const slideSwipeHint = useHint(
+    'cards-slide-swipe',
+    snapHintsAllowed && focusedSnapSlideCount > 1 && focusedSnapSlide === 0,
+    1100,
+  );
+  // Teach "next paper" once they are into a deck, so it does not compete with the slides.
+  const nextPaperHint = useHint(
+    'cards-next-paper',
+    snapHintsAllowed && focusedSnapSlide >= 1 && focusedIndex < visibleItems.length - 1,
+    2600,
+  );
+  const slideSwipeHintVisibleRef = useRef(false);
+  slideSwipeHintVisibleRef.current = slideSwipeHint.visible;
+
+  // The focused card also moves without the person doing anything (a re-rank can carry the
+  // snapped card far down the list), so only count moves that closely follow their input.
+  const snapInputAtRef = useRef<number>(0);
+  useEffect(() => {
+    if (effectiveViewMode !== 'snap' || visibleItems.length === 0) return;
+    const scroller = inshortsScrollerRef.current;
+    if (!scroller) return;
+    const noteInput = () => {
+      snapInputAtRef.current = Date.now();
+    };
+    const inputEvents = ['touchstart', 'touchmove', 'pointerdown', 'wheel'] as const;
+    for (const type of inputEvents) {
+      scroller.addEventListener(type, noteInput, { passive: true });
+    }
+    window.addEventListener('keydown', noteInput);
+    return () => {
+      for (const type of inputEvents) scroller.removeEventListener(type, noteInput);
+      window.removeEventListener('keydown', noteInput);
+    };
+  }, [effectiveViewMode, visibleItems.length]);
+
+  // Moving to a later card in Cards view is the "next paper" gesture.
+  const lastSnapIndexRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (effectiveViewMode !== 'snap') {
+      lastSnapIndexRef.current = null;
+      return;
+    }
+    const prev = lastSnapIndexRef.current;
+    lastSnapIndexRef.current = focusedIndex;
+    if (prev === null || focusedIndex <= prev) return;
+    if (Date.now() - snapInputAtRef.current > 1500) return;
+    learnHint('cards-next-paper');
+    // They saw the slide hint and moved on anyway: it has done its job.
+    if (slideSwipeHintVisibleRef.current) learnHint('cards-slide-swipe');
+  }, [effectiveViewMode, focusedIndex, learnHint]);
 
   // Auto-hide the mobile mode switcher on downward scroll (Scroll view only — collapsing it
   // in full-screen Cards view resizes the scroll-snap container and shifts every snap offset).
@@ -2643,6 +2716,39 @@ export function FeedView({
                             <Share2 size={15} />
                           </button>
                         </aside>
+
+                        {isFocused &&
+                          slideSwipeHint.visible &&
+                          activeSlide === 0 &&
+                          slides.length > 1 && (
+                            <CoachMark
+                              gesture="swipe-left"
+                              label="Swipe for the breakdown"
+                              peekKey={item.arxivId}
+                              getPeekTargets={() => {
+                                const track = carouselRefs.current.get(item.arxivId);
+                                return track
+                                  ? (Array.from(track.children).slice(0, 2) as HTMLElement[])
+                                  : [];
+                              }}
+                            />
+                          )}
+
+                        {isFocused &&
+                          nextPaperHint.visible &&
+                          idx < visibleItems.length - 1 && (
+                            <CoachMark
+                              gesture="swipe-up"
+                              label="Swipe up for next paper"
+                              peekKey={item.arxivId}
+                              getPeekTargets={() =>
+                                [
+                                  cardRefs.current.get(item.arxivId),
+                                  cardRefs.current.get(visibleItems[idx + 1]?.arxivId ?? ''),
+                                ].filter((el): el is HTMLElement => Boolean(el))
+                              }
+                            />
+                          )}
                       </div>
 
                       {slides.length > 1 && (

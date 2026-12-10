@@ -8,6 +8,7 @@ import './styles/base.css';
 import './styles/shell.css';
 import './styles/components.css';
 import { App } from './App';
+import { HintProvider } from './state/hints';
 
 const revealTimer = (window as Window & { __qfRevealStaticTimer?: number }).__qfRevealStaticTimer;
 if (revealTimer !== undefined) {
@@ -16,6 +17,8 @@ if (revealTimer !== undefined) {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <HintProvider>
+      <App />
+    </HintProvider>
   </StrictMode>,
 );
