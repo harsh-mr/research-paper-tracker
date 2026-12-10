@@ -1,3 +1,5 @@
+import { isValidArxivId } from '../../shared/arxivFigures.ts';
+
 interface Env {
   DB?: D1Database;
 }
@@ -24,7 +26,8 @@ function normalizeCanonicalArxivId(raw: string): string {
     .toLowerCase()
     .replace(/^arxiv:/, '')
     .replace(/v\d+$/, '');
-  return CANONICAL_ARXIV_RE.test(clean) ? clean : '';
+  // Only real arXiv identifiers (YYMM.NNNNN or archive/NNNNNNN) can collect votes.
+  return CANONICAL_ARXIV_RE.test(clean) && isValidArxivId(clean) ? clean : '';
 }
 
 async function hashClientIdentity(rawClientId: string): Promise<string> {

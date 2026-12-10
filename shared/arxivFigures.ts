@@ -9,7 +9,15 @@ const NOISE_SRC_RE =
   /(?:static\.arxiv\.org|\/logos?\/|arxiv-logo|orcid|github|huggingface|badge|favicon|avatar|icon|emoji|spinner|pixel|tracker)/i;
 
 export function isValidArxivId(raw: string): boolean {
-  return VALID_ARXIV_ID_RE.test(raw.trim());
+  const id = raw.trim();
+  if (!VALID_ARXIV_ID_RE.test(id)) return false;
+  // New-style IDs are YYMM.NNNNN: reject impossible months such as 9999.99999.
+  const yymm = id.match(/^(\d{2})(\d{2})\./);
+  if (yymm) {
+    const month = Number(yymm[2]);
+    if (month < 1 || month > 12) return false;
+  }
+  return true;
 }
 
 function decodeHtmlEntities(raw: string): string {

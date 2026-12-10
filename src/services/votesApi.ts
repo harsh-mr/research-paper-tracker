@@ -53,17 +53,34 @@ export function getOrCreateClientId(): string {
   }
 }
 
+/** The votes endpoint reads at most this many IDs per request. */
+const VOTES_BATCH_SIZE = 100;
+
 export async function fetchCommunityCounts(
   arxivIds: string[],
 ): Promise<CommunityVotesResponse> {
   const canonicalIds = Array.from(
     new Set(arxivIds.map((id) => normalizeCanonicalArxivId(id)).filter(Boolean)),
-  ).slice(0, 100);
+  );
 
   if (canonicalIds.length === 0) {
     return { enabled: false, counts: {} };
   }
 
+  const batches: string[][] = [];
+  for (let i = 0; i < canonicalIds.length; i += VOTES_BATCH_SIZE) {
+    batches.push(canonicalIds.slice(i, i + VOTES_BATCH_SIZE));
+  }
+  const results = await Promise.all(batches.map((ids) => fetchCommunityCountsBatch(ids)));
+  const enabled = results.some((r) => r.enabled);
+  const counts: Record<string, PaperCommunityCounts> = {};
+  for (const r of results) Object.assign(counts, r.counts);
+  return { enabled, counts };
+}
+
+async function fetchCommunityCountsBatch(
+  canonicalIds: string[],
+): Promise<CommunityVotesResponse> {
   try {
     const res = await fetch(
       `/api/votes?ids=${encodeURIComponent(canonicalIds.join(','))}`,

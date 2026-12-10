@@ -246,6 +246,8 @@ function getSlideDensityClass(slide: CarouselSlide): string {
         slide.bullets.reduce((acc, b) => acc + b.lead.length + b.text.length, 0);
       if (slide.bullets.length >= 4 && len > 580) return ' post-slide--very-dense';
       if (slide.bullets.length >= 4 || len > 480) return ' post-slide--dense';
+      // Few short bullets: rows stretched to fill a tall card leave big empty bands.
+      if (slide.bullets.length <= 3 && len < 360) return ' post-slide--sparse';
       return '';
     }
     case 'results': {
@@ -341,23 +343,37 @@ export function PaperSlide({
     }
 
     let cancelled = false;
-    const hasOverflow = () => {
-      if (el.clientHeight <= 0) return false;
-      if (el.scrollHeight > el.clientHeight + 2) return true;
+    /** Pixels of content that don't fit in the slide (or its body / cover column). */
+    const overflowPx = () => {
+      if (el.clientHeight <= 0) return 0;
+      let over = el.scrollHeight - el.clientHeight;
       const body = el.querySelector<HTMLElement>('.post-slide-body, .post-cover-main');
-      if (body && body.clientHeight > 0 && body.scrollHeight > body.clientHeight + 2) {
-        return true;
+      if (body && body.clientHeight > 0) {
+        over = Math.max(over, body.scrollHeight - body.clientHeight);
       }
-      return false;
+      return over;
+    };
+
+    const setLevel = (level: (typeof CARD_FIT_LEVELS)[number]) => {
+      if (level) el.dataset.fit = level;
+      else delete el.dataset.fit;
     };
 
     const applyFit = () => {
       if (cancelled) return;
       delete el.dataset.fit;
       if (el.clientHeight <= 0) return;
-      for (let i = 1; i < CARD_FIT_LEVELS.length; i++) {
-        if (!hasOverflow()) break;
-        el.dataset.fit = CARD_FIT_LEVELS[i];
+      let over = overflowPx();
+      for (let i = 1; i < CARD_FIT_LEVELS.length && over > 2; i++) {
+        setLevel(CARD_FIT_LEVELS[i]);
+        const next = overflowPx();
+        if (next >= over - 1) {
+          // Shrinking didn't help, so the overflow isn't text needing room (e.g. a few
+          // px of KaTeX strut depth). Keep the larger size instead of sliding to micro.
+          setLevel(CARD_FIT_LEVELS[i - 1]);
+          break;
+        }
+        over = next;
       }
     };
 
@@ -780,10 +796,18 @@ export function PaperSlide({
           onError={() => onBrokenImage(slide.mediaUrl)}
         />
         {onZoomFigure && (
-          <span className="post-figure-zoom-badge" aria-hidden="true">
-            <ZoomIn size={13} />
-            <span>Zoom</span>
-          </span>
+          <button
+            type="button"
+            className="post-figure-zoom-badge"
+            onClick={(e) => {
+              e.stopPropagation();
+              onZoomFigure(slide.mediaUrl);
+            }}
+            aria-label={`Zoom figure: ${slide.heading}`}
+          >
+            <ZoomIn size={13} aria-hidden="true" />
+            <span aria-hidden="true">Zoom</span>
+          </button>
         )}
       </>
     );
@@ -794,21 +818,14 @@ export function PaperSlide({
         <div className="post-slide-head">
           <h3 className="post-slide-heading post-slide-heading--sm">{slide.heading}</h3>
         </div>
-        {onZoomFigure ? (
-          <button
-            type="button"
-            className="post-figure-plate"
-            onClick={(e) => {
-              e.stopPropagation();
-              onZoomFigure(slide.mediaUrl);
-            }}
-            aria-label={`Zoom figure: ${slide.heading}`}
-          >
-            {plateContent}
-          </button>
-        ) : (
-          <div className="post-figure-plate">{plateContent}</div>
-        )}
+        {/* Taps on the plate go through the card's tap zones (left = back, rest = zoom),
+            so the figure no longer swallows "previous slide" taps. */}
+        <div
+          className="post-figure-plate"
+          data-zoom-figure={onZoomFigure ? slide.mediaUrl : undefined}
+        >
+          {plateContent}
+        </div>
         <div className="post-figure-notes">
           {hasLookAt ? (
             <div className="post-figure-callout">

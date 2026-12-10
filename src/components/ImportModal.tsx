@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { UNKNOWN_CREATOR } from './feedFormat';
 import {
   AlertCircle,
   Check,
@@ -134,7 +135,7 @@ export function ImportModal({
     const authorLine =
       item.authors.length > 0
         ? `${item.authors[0]}${item.authors.length > 1 ? ' et al.' : ''}`
-        : item.orgName || 'arXiv Preprint';
+        : item.orgName || UNKNOWN_CREATOR;
     return {
       item,
       briefing,

@@ -3579,7 +3579,7 @@
 
 .deck-results-th {
   font-family: var(--font-mono);
-  font-size: clamp(10px, 2.05cqw, 11.4px);
+  font-size: clamp(10.5px, 2.05cqw, 11.4px);
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -3657,7 +3657,7 @@
   background: color-mix(in srgb, var(--deck-accent, var(--accent)) 16%, transparent);
   color: var(--deck-accent, var(--accent));
   font-family: var(--font-mono);
-  font-size: clamp(9.2px, 1.85cqw, 10.4px);
+  font-size: clamp(10px, 1.85cqw, 10.4px);
   font-weight: 600;
   line-height: 1.25;
 }
@@ -3695,11 +3695,11 @@
 }
 
 .deck-results-table--dense .deck-results-th {
-  font-size: clamp(9.5px, 1.9cqw, 10.8px);
+  font-size: clamp(10.2px, 1.9cqw, 10.8px);
 }
 
 .deck-results-table--dense .deck-results-val {
-  font-size: clamp(10.6px, 2.1cqw, 12.4px);
+  font-size: clamp(11px, 2.1cqw, 12.4px);
 }
 
 .deck-results-row--highlight .deck-results-val {
@@ -3786,9 +3786,18 @@
   touch-action: pan-x pan-y;
   display: flex;
   align-items: center;
-  justify-content: center;
+  /* Center with auto margins, not justify-content: when a formula is wider than
+     the box, auto margins collapse to 0 so its left edge stays scrollable
+     (justify-content: center pushed it off the left, where it can't be reached). */
+  justify-content: flex-start;
   color: var(--slide-ink);
   flex-shrink: 0;
+}
+
+.post-eq-box > .post-eq-formula {
+  flex: 0 0 auto;
+  margin-inline: auto;
+  max-width: none;
 }
 
 .post-eq-formula .katex-display {
@@ -3890,6 +3899,15 @@
   border-bottom: 1px solid var(--slide-hairline);
 }
 
+.post-slide--sparse .post-bullets-list {
+  justify-content: center;
+}
+
+.post-slide--sparse .post-bullet-row {
+  flex: 0 0 auto;
+  padding: clamp(14px, 3.2cqw, 20px) 0;
+}
+
 .post-bullet-num {
   font-family: var(--font-mono);
   font-size: clamp(13px, 2.75cqw, 15px);
@@ -3931,8 +3949,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  cursor: zoom-in;
   overflow: hidden;
+}
+
+.post-figure-plate[data-zoom-figure] {
+  cursor: zoom-in;
 }
 
 .post-figure-plate img {
@@ -3958,8 +3979,10 @@
   letter-spacing: 0.04em;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 4px;
-  pointer-events: none;
+  border: 0;
+  cursor: zoom-in;
 }
 
 .post-figure-notes {
@@ -8152,7 +8175,7 @@
 
   .inshorts-stage .post-slide[data-fit='micro'] .post-outro-link-label,
   .inshorts-stage .post-slide[data-fit='micro'] .post-outro-link-url {
-    font-size: 9.8px;
+    font-size: 10.4px;
   }
 
   .inshorts-stage .post-slide[data-fit='micro'] .post-outro-pills {
@@ -8294,7 +8317,7 @@
 
   .inshorts-stage .post-slide[data-fit='micro'] .deck-results-method-name,
   .inshorts-stage .post-slide[data-fit='micro'] .deck-results-val {
-    font-size: 9.8px;
+    font-size: 10.4px;
     line-height: 1.12;
   }
 
@@ -8313,7 +8336,7 @@
 
   .inshorts-stage .post-slide[data-fit='micro'] .post-eq-sym,
   .inshorts-stage .post-slide[data-fit='micro'] .post-eq-def {
-    font-size: 9.8px;
+    font-size: 10.4px;
     line-height: 1.2;
   }
 

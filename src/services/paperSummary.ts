@@ -125,7 +125,7 @@ export function distillThreeBullets(input: BulletDistillInput): PaperBullet[] {
     abstractSentences.find((s) => introPattern.test(s)) ??
     abstractSentences[0] ??
     stripLatex(input.title);
-  const whatText = truncateSentence(whatCandidate, 145);
+  const whatText = truncateSentence(whatCandidate, 210);
 
   // Bullet 2: How — concrete mechanism or benchmark outcome distinct from bullet 1
   const normalizedWhat = whatCandidate.slice(0, 40).toLowerCase();
@@ -163,7 +163,7 @@ export function distillThreeBullets(input: BulletDistillInput): PaperBullet[] {
     (input.aiKeywords && input.aiKeywords.length > 0
       ? `Built around ${input.aiKeywords.slice(0, 3).join(', ')}.`
       : 'Evaluated on standard domain benchmarks against baseline models.');
-  const howText = truncateSentence(howCandidate, 145);
+  const howText = truncateSentence(howCandidate, 210);
 
   // Bullet 3: Signal — code/stars/lab/demo/result cue
   const signalParts: string[] = [];
@@ -191,7 +191,7 @@ export function distillThreeBullets(input: BulletDistillInput): PaperBullet[] {
   } else {
     const resultCandidate = remaining.find((s) => s !== howCandidate);
     signalText = resultCandidate
-      ? truncateSentence(resultCandidate, 145)
+      ? truncateSentence(resultCandidate, 210)
       : 'Fresh arXiv release ready for quick preview or PDF deep-dive.';
   }
 

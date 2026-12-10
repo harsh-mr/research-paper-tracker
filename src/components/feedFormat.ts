@@ -20,7 +20,11 @@ export function formatRelativeAge(dateStr: string): string {
   return formatShortDate(dateStr);
 }
 
+/** Byline when a paper has no authors or org: kept identical everywhere. */
+export const UNKNOWN_CREATOR = 'arXiv preprint';
+
 export function getMonogram(name: string): string {
+  if (name === UNKNOWN_CREATOR) return 'aX';
   const words = name.replace(/[^a-zA-Z0-9\s]/g, ' ').trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return 'OP';
   if (words.length === 1) {

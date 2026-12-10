@@ -78,6 +78,17 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/** Library tags are kebab-case like the seed tags: "Latent Reasoning" -> "latent-reasoning". */
+function normalizeTag(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/^#+/, '')
+    .replace(/\s+/g, '-')
+    .replace(/-{2,}/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
 function ensureUniqueBibtexKey(baseKey: string, existingPapers: Paper[], excludeId?: string): string {
   const taken = new Set(
     existingPapers.filter((p) => p.id !== excludeId).map((p) => p.bibtexKey.toLowerCase()),
@@ -547,7 +558,7 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
         priority: options.priority ?? 'medium',
         rating: 0,
         tags: Array.from(
-          new Set((options.tags ?? []).map((t) => t.trim().toLowerCase()).filter(Boolean)),
+          new Set((options.tags ?? []).map(normalizeTag).filter(Boolean)),
         ),
         collectionIds: options.collectionIds ?? [],
         summary: options.summary ?? '',
@@ -779,12 +790,27 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
                 text: `${lim.lead}: ${lim.text}`,
               });
             }
-            if (slide.whyItMatters) {
+            const bestUsed = slide.bestUsedWhen?.trim();
+            const why = slide.whyItMatters?.trim();
+            if (bestUsed) {
+              extracted.push({
+                id: makeId('tk'),
+                category: 'method',
+                text: /^best used when\b/i.test(bestUsed) ? bestUsed : `Best used when: ${bestUsed}`,
+              });
+            } else if (why) {
               extracted.push({
                 id: makeId('tk'),
                 category: 'finding',
-                text: `Why it matters: ${slide.whyItMatters}`,
+                text: `Why it matters: ${why}`,
               });
+            }
+          } else if (slide.type === 'outro') {
+            for (const point of slide.points ?? []) {
+              const text = point?.trim();
+              if (text) {
+                extracted.push({ id: makeId('tk'), category: 'finding', text });
+              }
             }
           }
         }
@@ -805,7 +831,12 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
 
       const isTech = isTechFeedItem(item);
       const resourceLines: string[] = [];
-      if (item.githubRepo) resourceLines.push(`- GitHub repository: ${item.githubRepo}`);
+      if (item.githubRepo) {
+        const codeLabel = /^https:\/\/github\.com\//i.test(item.githubRepo)
+          ? 'GitHub repository'
+          : 'Code / project page';
+        resourceLines.push(`- ${codeLabel}: ${item.githubRepo}`);
+      }
       if (isTech) {
         resourceLines.push(`- Article: ${item.url}`);
         if (item.discussionUrl) resourceLines.push(`- Discussion: ${item.discussionUrl}`);

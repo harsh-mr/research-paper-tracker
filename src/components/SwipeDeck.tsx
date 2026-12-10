@@ -36,7 +36,7 @@ import {
   type SwipeDecisionKind,
 } from '../services/swipeDeck';
 import { PaperSlide, type SlideSourceLink } from './PaperSlide';
-import { formatRelativeAge, getMonogram } from './feedFormat';
+import { formatRelativeAge, getMonogram, UNKNOWN_CREATOR } from './feedFormat';
 
 export interface SwipeSessionStats {
   save: number;
@@ -475,7 +475,7 @@ export function SwipeDeck({
                 : slide.kind === 'outro' && slide.points && slide.points.length > 0
                   ? 'outro-v2'
                   : slide.kind;
-            const creator = item.orgName || item.authors[0] || 'arXiv preprint';
+            const creator = item.orgName || item.authors[0] || UNKNOWN_CREATOR;
             const showAvatar = Boolean(
               item.orgAvatar &&
                 !item.orgAvatar.includes('gravatar.com') &&
