@@ -81,6 +81,12 @@ describe('parseShareLocation', () => {
       focusedArxivId: '2601.12345',
       focusedSlideIndex: undefined,
     });
+    expect(parseShareLocation({ pathname: '/', search: '', hash: '' })).toEqual({
+      view: 'flow',
+    });
+    expect(parseShareLocation({ pathname: '/', search: '', hash: '#feed' })).toEqual({
+      view: 'feed',
+    });
     expect(parseShareLocation({ pathname: '/', search: '', hash: '#radar' })).toEqual({
       view: 'radar',
     });

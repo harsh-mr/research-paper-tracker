@@ -115,6 +115,10 @@ export function TopBar({
   }, [mobileMenuOpen]);
 
   const handleGoHome = () => {
+    onNavigateView('flow');
+  };
+
+  const handleOpenFeed = () => {
     onNavigateView('feed');
     window.dispatchEvent(new CustomEvent('quanta:reveal-modes'));
   };
@@ -136,11 +140,23 @@ export function TopBar({
 
           <nav className="nav-rail-links" aria-label="Main sections">
             <button
+              id="nav-flow"
+              type="button"
+              className={`nav-rail-item ${activeView === 'flow' ? 'active' : ''}`}
+              aria-current={activeView === 'flow' ? 'page' : undefined}
+              onClick={handleGoHome}
+              title="Flow"
+            >
+              <GalleryVerticalEnd size={19} strokeWidth={activeView === 'flow' ? 2.2 : 1.75} />
+              <span className="nav-rail-label">Flow</span>
+            </button>
+
+            <button
               id="nav-feed"
               type="button"
               className={`nav-rail-item ${activeView === 'feed' ? 'active' : ''}`}
               aria-current={activeView === 'feed' ? 'page' : undefined}
-              onClick={handleGoHome}
+              onClick={handleOpenFeed}
               title="Feed"
             >
               <Newspaper size={19} strokeWidth={activeView === 'feed' ? 2.2 : 1.75} />
@@ -157,18 +173,6 @@ export function TopBar({
             >
               <LayoutGrid size={19} strokeWidth={activeView === 'explore' ? 2.2 : 1.75} />
               <span className="nav-rail-label">Explore</span>
-            </button>
-
-            <button
-              id="nav-flow"
-              type="button"
-              className={`nav-rail-item ${activeView === 'flow' ? 'active' : ''}`}
-              aria-current={activeView === 'flow' ? 'page' : undefined}
-              onClick={() => onNavigateView('flow')}
-              title="Flow"
-            >
-              <GalleryVerticalEnd size={19} strokeWidth={activeView === 'flow' ? 2.2 : 1.75} />
-              <span className="nav-rail-label">Flow</span>
             </button>
 
             <button

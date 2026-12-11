@@ -320,7 +320,7 @@ export function App() {
       nextUrl = `${parsed.pathname}${parsed.search}`;
     } else if (selectedPaperId && activeView === 'library') {
       nextUrl = `/#paper/${encodeURIComponent(selectedPaperId)}`;
-    } else if (activeView !== 'feed') {
+    } else if (activeView !== 'flow') {
       nextUrl = `/#${activeView}`;
     }
 
@@ -1099,6 +1099,16 @@ export function App() {
 
       <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
         <button
+          id="nav-mobile-flow"
+          type="button"
+          className={`mobile-bottom-btn ${activeView === 'flow' ? 'active' : ''}`}
+          onClick={() => setActiveView('flow')}
+        >
+          <GalleryVerticalEnd size={19} strokeWidth={activeView === 'flow' ? 2.2 : 1.75} />
+          <span>Flow</span>
+        </button>
+
+        <button
           id="nav-mobile-feed"
           type="button"
           className={`mobile-bottom-btn ${activeView === 'feed' ? 'active' : ''}`}
@@ -1121,16 +1131,6 @@ export function App() {
         >
           <LayoutGrid size={19} strokeWidth={activeView === 'explore' ? 2.2 : 1.75} />
           <span>Explore</span>
-        </button>
-
-        <button
-          id="nav-mobile-flow"
-          type="button"
-          className={`mobile-bottom-btn ${activeView === 'flow' ? 'active' : ''}`}
-          onClick={() => setActiveView('flow')}
-        >
-          <GalleryVerticalEnd size={19} strokeWidth={activeView === 'flow' ? 2.2 : 1.75} />
-          <span>Flow</span>
         </button>
 
         <button
