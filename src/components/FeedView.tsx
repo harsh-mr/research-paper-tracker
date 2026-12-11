@@ -2399,7 +2399,8 @@ export function FeedView({
                     }}
                   >
                     {slides.map((slide, sIdx) => {
-                      const isSlideDormant = Math.abs(sIdx - activeSlide) > (isFocused ? 1 : 0);
+                      const isSlideDormant =
+                        !focusedArxivId && Math.abs(sIdx - activeSlide) > (isFocused ? 1 : 0);
                       return (
                         <PaperSlide
                           key={sIdx}

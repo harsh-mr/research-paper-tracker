@@ -27,12 +27,14 @@ function buildRobotsTxt(method: string): Response {
     ...AI_AND_SEARCH_BOTS.flatMap((bot) => [
       `User-agent: ${bot}`,
       'Allow: /',
-      'Disallow: /api/',
+      'Disallow: /api/arxiv',
+      'Disallow: /api/fetch-meta',
       '',
     ]),
     'User-agent: *',
     'Allow: /',
-    'Disallow: /api/',
+    'Disallow: /api/arxiv',
+    'Disallow: /api/fetch-meta',
     '',
     'Sitemap: https://quantafeed.com/sitemap.xml',
   ];

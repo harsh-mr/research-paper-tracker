@@ -197,22 +197,31 @@ export const onRequest: PagesFunction = async (context) => {
     const response = await context.next();
     const isSpaFallback =
       response.status === 200 && (response.headers.get('content-type') ?? '').includes('text/html');
-    if (url.pathname.startsWith('/api/') && isSpaFallback) {
-      return new Response(
-        context.request.method === 'HEAD' ? null : JSON.stringify({ error: 'Not found' }),
-        {
-          status: 404,
-          headers: {
-            'content-type': 'application/json; charset=utf-8',
-            'cache-control': 'public, max-age=60',
-            'x-content-type-options': 'nosniff',
+    if (url.pathname.startsWith('/api/')) {
+      if (isSpaFallback) {
+        return new Response(
+          context.request.method === 'HEAD' ? null : JSON.stringify({ error: 'Not found' }),
+          {
+            status: 404,
+            headers: {
+              'content-type': 'application/json; charset=utf-8',
+              'cache-control': 'public, max-age=60',
+              'x-robots-tag': 'noindex, nofollow',
+              'x-content-type-options': 'nosniff',
+            },
           },
-        },
-      );
+        );
+      }
+      const apiHeaders = new Headers(response.headers);
+      apiHeaders.set('x-robots-tag', 'noindex, nofollow');
+      return new Response(response.body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers: apiHeaders,
+      });
     }
     if (
       (context.request.method === 'GET' || context.request.method === 'HEAD') &&
-      !url.pathname.startsWith('/api/') &&
       !url.pathname.startsWith('/.well-known/') &&
       response.status === 200 &&
       (response.headers.get('content-type') ?? '').includes('text/html')

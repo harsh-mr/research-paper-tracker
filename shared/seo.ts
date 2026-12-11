@@ -598,6 +598,17 @@ export function jsonLdScript(data: unknown): string {
   return `<script type="application/ld+json">${json}</script>`;
 }
 
+export interface SsrBootstrapPayload {
+  deck?: PaperDeck;
+  techItem?: CuratedTechItem;
+}
+
+/** Inline JSON bootstrap embedded in `<head>` so React hydrates `/?paper=<id>` on Frame 1 with zero fetch latency. */
+export function bootstrapScript(data: SsrBootstrapPayload): string {
+  const json = JSON.stringify(data).replace(/</g, '\\u003c');
+  return `<script id="__qf-bootstrap" type="application/json">${json}</script>`;
+}
+
 function buildBreadcrumbList(crumbs: ReadonlyArray<{ name: string; url: string }>) {
   return {
     '@type': 'BreadcrumbList',
@@ -776,6 +787,7 @@ export function renderPaperHead(deck: PaperDeck): string {
     `<meta name="twitter:image" content="${escapeHtml(image)}" />`,
     `<meta name="twitter:image:alt" content="${escapeHtml(imageAlt)}" />`,
     jsonLdScript(graph),
+    bootstrapScript({ deck }),
   ].join('\n    ');
 }
 
@@ -989,6 +1001,7 @@ export function renderTechHead(item: CuratedTechItem): string {
     `<meta name="twitter:image" content="${escapeHtml(image)}" />`,
     `<meta name="twitter:image:alt" content="${escapeHtml(imageAlt)}" />`,
     jsonLdScript(graph),
+    bootstrapScript({ techItem: item }),
   ].join('\n    ');
 }
 

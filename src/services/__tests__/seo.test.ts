@@ -507,4 +507,20 @@ describe('seo rendering', () => {
     expect(llms).toContain('https://quantafeed.com/papers');
     expect(llms).toContain('https://quantafeed.com/rss.xml');
   });
+
+  it('allows render-critical JSON APIs in robots.txt, sets noindex on /api/*, and embeds #__qf-bootstrap on ?paper= pages', () => {
+    const fnDir = path.resolve(__dirname, '../../../functions');
+    const robotsSrc = fs.readFileSync(path.join(fnDir, 'robots.txt.ts'), 'utf8');
+    // Blocking /api/ prevents Googlebot WRS from fetching /api/decks, /api/trending, /api/tech-feed!
+    expect(robotsSrc).not.toContain("'Disallow: /api/'");
+    expect(robotsSrc).toContain("'Disallow: /api/arxiv'");
+    expect(robotsSrc).toContain("'Disallow: /api/fetch-meta'");
+
+    const mwSrc = fs.readFileSync(path.join(fnDir, '_middleware.ts'), 'utf8');
+    expect(mwSrc).toContain("apiHeaders.set('x-robots-tag', 'noindex, nofollow')");
+
+    const paperHtml = renderSeoHtml(SHELL, '2612.00001', file);
+    expect(paperHtml).toContain('<script id="__qf-bootstrap" type="application/json">');
+    expect(paperHtml).toContain('"arxivId":"2612.00001"');
+  });
 });

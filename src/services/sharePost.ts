@@ -378,7 +378,7 @@ export async function resolveSharedPostById(
   }
 
   // 2. Tech posts (Hacker News or AI Lab blog): resolve via /api/post (with Algolia fallback for HN)
-  if (/^(?:hn:\d+|blog-[a-z0-9-]+-)/i.test(postId)) {
+  if (/^(?:hn:\d+|blog-[a-z0-9-]+[:\-])/i.test(postId)) {
     try {
       const res = await fetch(`/api/post?id=${encodeURIComponent(postId)}`, {
         headers: { Accept: 'application/json' },

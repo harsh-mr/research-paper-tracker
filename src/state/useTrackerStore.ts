@@ -54,9 +54,43 @@ import {
 import {
   fetchTechFeedItems,
   isTechFeedItem,
+  normalizeTechFeedItems,
   readCachedTechFeedItems,
 } from '../services/techFeedApi';
+import type { RawTechFeedItem } from '../../shared/techFeedParser';
 import { loadWorkspace, saveWorkspace } from '../services/storage';
+
+interface SsrBootstrapData {
+  items: TrendingPaper[];
+  decks: Record<string, PaperDeck>;
+}
+
+function readSsrBootstrap(): SsrBootstrapData {
+  try {
+    if (typeof document === 'undefined') return { items: [], decks: {} };
+    const raw = document.getElementById('__qf-bootstrap')?.textContent;
+    if (!raw) return { items: [], decks: {} };
+    const parsed = JSON.parse(raw) as { deck?: PaperDeck; techItem?: RawTechFeedItem } | null;
+    if (!parsed || typeof parsed !== 'object') return { items: [], decks: {} };
+    const items: TrendingPaper[] = [];
+    const decks: Record<string, PaperDeck> = {};
+    if (parsed.deck && typeof parsed.deck.arxivId === 'string') {
+      const id = parsed.deck.arxivId.trim();
+      if (id) {
+        decks[id] = parsed.deck;
+        const built = buildFallbackTrendingFromDecks({ [id]: parsed.deck });
+        items.push(...built);
+      }
+    }
+    if (parsed.techItem && typeof parsed.techItem.id === 'string') {
+      const normalized = normalizeTechFeedItems([parsed.techItem]);
+      items.push(...normalized);
+    }
+    return { items, decks };
+  } catch {
+    return { items: [], decks: {} };
+  }
+}
 
 export interface ToastMessage {
   id: string;
@@ -147,23 +181,39 @@ export interface TrackerStoreOptions {
 
 export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
   const pinnedArxivIdsRef = useRef<string[]>(linkedArxivId ? [linkedArxivId] : []);
+  const ssrBootstrapRef = useRef<SsrBootstrapData | null>(null);
+  if (ssrBootstrapRef.current === null) {
+    ssrBootstrapRef.current = readSsrBootstrap();
+  }
+  const ssrBootstrap = ssrBootstrapRef.current;
+
   const [workspace, setWorkspace] = useState<WorkspaceState>(() => createInitialWorkspaceState());
   const [hydrated, setHydrated] = useState(false);
   const [trendingPapers, setTrendingPapers] = useState<TrendingPaper[]>(() => {
     const cached = [...readCachedTrendingPapers(), ...readCachedTechFeedItems()];
-    if (cached.length === 0) return [];
+    const merged: TrendingPaper[] = [];
+    const seen = new Set<string>();
+    for (const item of [...ssrBootstrap.items, ...cached]) {
+      const key = normalizeArxivId(item.arxivId);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      merged.push(item);
+    }
+    if (merged.length === 0) return [];
     if (linkedArxivId) {
       const target = normalizeArxivId(linkedArxivId);
-      const hasLinked = cached.some((item) => normalizeArxivId(item.arxivId) === target);
+      const hasLinked = merged.some((item) => normalizeArxivId(item.arxivId) === target);
       if (!hasLinked) return [];
     }
-    return cached;
+    return merged;
   });
-  const [curatedDecks, setCuratedDecks] = useState<Record<string, PaperDeck>>({});
+  const [curatedDecks, setCuratedDecks] = useState<Record<string, PaperDeck>>(
+    () => ssrBootstrap.decks,
+  );
   const [customFeedPapers, setCustomFeedPapers] = useState<TrendingPaper[]>(() =>
     readCustomFeedPapers(),
   );
-  const [trendingLoading, setTrendingLoading] = useState(true);
+  const [trendingLoading, setTrendingLoading] = useState(() => ssrBootstrap.items.length === 0);
   const [trendingError, setTrendingError] = useState('');
   const [radarProgress, setRadarProgress] = useState<RadarRefreshProgress>({
     running: false,
@@ -309,15 +359,25 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
   );
 
   const refreshTrending = useCallback(async () => {
-    setTrendingLoading(true);
+    const boot = ssrBootstrapRef.current ?? { items: [], decks: {} };
+    if (boot.items.length === 0) {
+      setTrendingLoading(true);
+    }
     setTrendingError('');
+    const withBootItems = (list: TrendingPaper[]): TrendingPaper[] => {
+      if (boot.items.length === 0) return list;
+      const seen = new Set(list.map((i) => normalizeArxivId(i.arxivId)));
+      const missing = boot.items.filter((b) => !seen.has(normalizeArxivId(b.arxivId)));
+      return missing.length > 0 ? [...missing, ...list] : list;
+    };
     try {
       const [trendingRes, decksRes, techRes] = await Promise.allSettled([
         fetchTrendingPapers(60),
         fetchCuratedDecks(),
         fetchTechFeedItems(),
       ]);
-      const decks = decksRes.status === 'fulfilled' ? decksRes.value : {};
+      const fetchedDecks = decksRes.status === 'fulfilled' ? decksRes.value : {};
+      const decks = { ...boot.decks, ...fetchedDecks };
       if (Object.keys(decks).length > 0) {
         setCuratedDecks(decks);
       }
@@ -326,28 +386,32 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
       if (trendingRes.status === 'fulfilled') {
         const mergedPapers = mergeCuratedDecks(trendingRes.value, decks, pinnedArxivIdsRef.current);
         writeCachedTrendingPapers(mergedPapers);
-        setTrendingPapers([...mergedPapers, ...techItems]);
+        setTrendingPapers(withBootItems([...mergedPapers, ...techItems]));
         return;
       }
 
       const cached = readCachedTrendingPapers();
       if (cached.length > 0) {
-        setTrendingPapers([
-          ...mergeCuratedDecks(cached, decks, pinnedArxivIdsRef.current),
-          ...techItems,
-        ]);
+        setTrendingPapers(
+          withBootItems([
+            ...mergeCuratedDecks(cached, decks, pinnedArxivIdsRef.current),
+            ...techItems,
+          ]),
+        );
         return;
       }
 
       const deckFallback = buildFallbackTrendingFromDecks(decks);
-      if (deckFallback.length > 0 || techItems.length > 0) {
-        setTrendingPapers([...deckFallback, ...techItems]);
+      if (deckFallback.length > 0 || techItems.length > 0 || boot.items.length > 0) {
+        setTrendingPapers(withBootItems([...deckFallback, ...techItems]));
         return;
       }
 
       throw trendingRes.reason;
     } catch (err) {
-      setTrendingError(err instanceof Error ? err.message : 'Unable to fetch visual feed.');
+      if (boot.items.length === 0) {
+        setTrendingError(err instanceof Error ? err.message : 'Unable to fetch visual feed.');
+      }
     } finally {
       setTrendingLoading(false);
     }
