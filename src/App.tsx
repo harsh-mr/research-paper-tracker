@@ -44,6 +44,7 @@ import {
   type ShareablePost,
 } from './services/sharePost';
 import { stripLatex } from './services/paperSummary';
+import type { BriefsFilter } from './services/topicCatalog';
 import { TopBar, type ThemeMode } from './components/TopBar';
 import { FeedView } from './components/FeedView';
 import { ExploreView } from './components/ExploreView';
@@ -102,6 +103,7 @@ export function App() {
   const { workspace } = store;
 
   const [activeView, setActiveView] = useState<AppView>(initialRoute.view);
+  const [briefsFilter, setBriefsFilter] = useState<BriefsFilter | null>(null);
   const [focusedFeedArxivId, setFocusedFeedArxivId] = useState<string | null>(
     initialRoute.focusedArxivId ?? null,
   );
@@ -578,6 +580,9 @@ export function App() {
         activeView={activeView}
         onNavigateView={(view) => {
           setActiveView(view);
+          if (view === 'flow') {
+            setBriefsFilter(null);
+          }
           if (view === 'feed') {
             setSelectedPaperId(null);
             setFocusedFeedArxivId(null);
@@ -945,7 +950,8 @@ export function App() {
               <ExploreView
                 items={feedItems}
                 papers={workspace.papers}
-                radarCount={workspace.radarEntries.length}
+                watches={workspace.watches}
+                tasteProfile={store.tasteProfile}
                 savedArxivSet={store.savedArxivSet}
                 likedSet={store.likedSet}
                 searchQuery={searchQuery}
@@ -954,6 +960,14 @@ export function App() {
                   store.saveTrendingPaperToLibrary(item, options, handleOpenPaper, behavior)
                 }
                 onToggleLike={(arxivId) => store.toggleLikeArxiv(arxivId)}
+                onToggleFollowTopic={store.toggleFollowTopic}
+                onCreateRadarWatch={(watch) => {
+                  store.saveWatch(watch);
+                }}
+                onLaunchBriefsFilter={(filter) => {
+                  setBriefsFilter(filter);
+                  setActiveView('flow');
+                }}
                 onOpenPaper={handleOpenPaper}
                 onSharePost={(item, slideIdx, slideCount) =>
                   setShareTarget(trendingItemToShareablePost(item, undefined, slideIdx, slideCount))
@@ -969,6 +983,8 @@ export function App() {
                 tasteProfile={store.tasteProfile}
                 savedArxivSet={store.savedArxivSet}
                 likedSet={store.likedSet}
+                filter={briefsFilter}
+                onClearFilter={() => setBriefsFilter(null)}
                 onSaveItem={(item, options?: AddPaperOptions, behavior?: { silent?: boolean }) =>
                   store.saveTrendingPaperToLibrary(item, options, handleOpenPaper, behavior)
                 }
@@ -1108,7 +1124,10 @@ export function App() {
           id="nav-mobile-flow"
           type="button"
           className={`mobile-bottom-btn ${activeView === 'flow' ? 'active' : ''}`}
-          onClick={() => setActiveView('flow')}
+          onClick={() => {
+            setBriefsFilter(null);
+            setActiveView('flow');
+          }}
         >
           <Layers size={19} strokeWidth={activeView === 'flow' ? 2.2 : 1.75} />
           <span>Briefs</span>

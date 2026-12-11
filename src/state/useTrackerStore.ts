@@ -1032,6 +1032,40 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
     });
   }, []);
 
+  const toggleFollowTopic = useCallback(
+    (topic: string) => {
+      let nowFollowing = false;
+      setWorkspace((prev) => {
+        const current = prev.tasteProfile ?? createDefaultTasteProfile();
+        const prevWeight = current.topicWeights[topic] ?? 0;
+        const nextWeights = { ...current.topicWeights };
+        if (prevWeight >= 6) {
+          delete nextWeights[topic];
+          nowFollowing = false;
+        } else {
+          nextWeights[topic] = Math.max(10, prevWeight + 10);
+          nowFollowing = true;
+        }
+        return {
+          ...prev,
+          tasteProfile: {
+            ...current,
+            topicWeights: nextWeights,
+            interactionCount: Math.max(current.interactionCount, 3) + 1,
+            updatedAt: new Date().toISOString(),
+          },
+        };
+      });
+      pushToast({
+        tone: 'info',
+        message: nowFollowing
+          ? `Following ${topic} — boosted in For You Briefs.`
+          : `Removed ${topic} boost from For You.`,
+      });
+    },
+    [pushToast],
+  );
+
   const resetTasteProfile = useCallback(() => {
     setWorkspace((prev) => ({
       ...prev,
@@ -1567,6 +1601,7 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
     restoreTasteProfile,
     markFeedPaperSeen,
     setTastePreset,
+    toggleFollowTopic,
     resetTasteProfile,
     unmuteArxiv,
     dismissRadarEntry,

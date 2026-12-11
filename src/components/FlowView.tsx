@@ -42,6 +42,7 @@ import {
   type PaperBriefing,
 } from '../services/deckBuilder';
 import { stripLatex } from '../services/paperSummary';
+import { matchesBriefsFilter, type BriefsFilter } from '../services/topicCatalog';
 import { PaperSlide, type SlideSourceLink } from './PaperSlide';
 import { UNKNOWN_CREATOR } from './feedFormat';
 
@@ -54,6 +55,8 @@ export interface FlowViewProps {
   tasteProfile: TasteProfile;
   savedArxivSet: Set<string>;
   likedSet: Set<string>;
+  filter?: BriefsFilter | null;
+  onClearFilter?: () => void;
   onSaveItem: (
     item: TrendingPaper,
     options?: AddPaperOptions,
@@ -473,6 +476,8 @@ export function FlowView({
   tasteProfile,
   savedArxivSet,
   likedSet,
+  filter,
+  onClearFilter,
   onSaveItem,
   onToggleLike,
   onTasteSignal,
@@ -513,8 +518,37 @@ export function FlowView({
     return map;
   }, [papers]);
 
-  // Channel-aware briefing stack: personalized For You, pure Research Papers, or Tech/HN/AI Labs
+  // Reset vertical scroll position whenever a Topics filter is launched or cleared
+  useEffect(() => {
+    activeIdxRef.current = 0;
+    setActiveIdx(0);
+    if (vScrollerRef.current) {
+      vScrollerRef.current.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, [filter?.kind, filter?.value]);
+
+  // Channel-aware briefing stack (or focused Topic/Lens/Lab stack launched from Topics)
   const activeEntries = useMemo(() => {
+    if (filter) {
+      return items
+        .filter((item) => matchesBriefsFilter(item, briefingsById.get(item.arxivId), filter))
+        .sort((a, b) => {
+          if (filter.kind === 'lens' && filter.value === 'open-code') {
+            return (
+              (b.githubStars ?? 0) - (a.githubStars ?? 0) ||
+              b.upvotes - a.upvotes ||
+              b.publishedDate.localeCompare(a.publishedDate)
+            );
+          }
+          return (
+            (b.deck ? 1 : 0) - (a.deck ? 1 : 0) ||
+            b.upvotes - a.upvotes ||
+            b.publishedDate.localeCompare(a.publishedDate)
+          );
+        })
+        .map((item) => ({ item, score: item.upvotes }));
+    }
+
     if (channel === 'for-you') {
       return rankForYouFeed({
         items,
@@ -536,7 +570,7 @@ export function FlowView({
           b.publishedDate.localeCompare(a.publishedDate),
       )
       .map((item) => ({ item, score: item.upvotes }));
-  }, [channel, items, briefingsById, tasteProfile, papers, watches]);
+  }, [filter, channel, items, briefingsById, tasteProfile, papers, watches]);
 
   const safeIdx =
     activeEntries.length === 0 ? 0 : Math.max(0, Math.min(activeIdx, activeEntries.length - 1));
@@ -779,28 +813,43 @@ export function FlowView({
         <div
           className={`flow-card-shell ${isActiveDeepSlide ? 'flow-card--deep' : 'flow-card--paper'}`}
         >
-          {/* Pinned Editorial Channel Switcher (0px extra chrome — replaces Instagram avatar header) */}
+          {/* Pinned Editorial Channel Switcher or Active Topic Filter Pill (0px extra chrome) */}
           <header className="briefs-top-bar">
-            <div className="briefs-channel-switch" role="tablist" aria-label="Briefs channel">
-              {(
-                [
-                  { id: 'for-you', label: 'For You' },
-                  { id: 'papers', label: 'Papers' },
-                  { id: 'tech', label: 'Tech' },
-                ] as const
-              ).map((tab) => (
+            {filter ? (
+              <div className="briefs-filter-bar">
                 <button
-                  key={tab.id}
                   type="button"
-                  role="tab"
-                  aria-selected={channel === tab.id}
-                  className={`briefs-channel-pill ${channel === tab.id ? 'active' : ''}`}
-                  onClick={() => handleSwitchChannel(tab.id)}
+                  className="briefs-channel-pill briefs-filter-back"
+                  onClick={() => onClearFilter?.()}
+                  aria-label="Back to all Briefs"
                 >
-                  {tab.label}
+                  <ChevronLeft size={13} />
+                  <span>All Briefs</span>
                 </button>
-              ))}
-            </div>
+                <span className="briefs-filter-label">{filter.label}</span>
+              </div>
+            ) : (
+              <div className="briefs-channel-switch" role="tablist" aria-label="Briefs channel">
+                {(
+                  [
+                    { id: 'for-you', label: 'For You' },
+                    { id: 'papers', label: 'Papers' },
+                    { id: 'tech', label: 'Tech' },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={channel === tab.id}
+                    className={`briefs-channel-pill ${channel === tab.id ? 'active' : ''}`}
+                    onClick={() => handleSwitchChannel(tab.id)}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            )}
             {activeEntries.length > 0 && (
               <span className="briefs-counter">
                 {safeIdx + 1}/{activeEntries.length}
@@ -814,7 +863,10 @@ export function FlowView({
               <button
                 type="button"
                 className="post-pill post-pill--primary"
-                onClick={() => handleSwitchChannel('for-you')}
+                onClick={() => {
+                  if (filter && onClearFilter) onClearFilter();
+                  else handleSwitchChannel('for-you');
+                }}
               >
                 Back to For You
               </button>
