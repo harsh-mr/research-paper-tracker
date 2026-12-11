@@ -295,6 +295,14 @@ export function FlowView({
     });
   }
 
+  const activeSlideObj = currentSlides[activeSlide];
+  const isDeepSlide =
+    !activeSlideObj ||
+    activeSlideObj.kind === 'cover' ||
+    activeSlideObj.kind === 'equation' ||
+    activeSlideObj.kind === 'outro' ||
+    (activeSlideObj.kind === 'visual' && activeSlideObj.mediaKind === 'video');
+
   const cardWidth = stageRef.current?.clientWidth ?? 420;
   const dragXPct = dragOffset.axis === 'x' ? (dragOffset.px / Math.max(1, cardWidth)) * 100 : 0;
   const cardDragY = dragOffset.axis === 'y' ? Math.max(-140, Math.min(140, dragOffset.px * 0.45)) : 0;
@@ -310,106 +318,103 @@ export function FlowView({
       }
       onWheel={handleWheel}
     >
-      <div className="flow-center">
-        {/* Top creator strip cleanly above the floating card */}
-        <header className="flow-header">
-          <div className="flow-header-left">
-            <button
-              type="button"
-              className="flow-back-btn"
-              onClick={onBackToFeed}
-              aria-label="Back to Feed"
-            >
-              <ChevronLeft size={18} />
-            </button>
-            <span
-              className="ig-avatar-sq"
-              style={{ background: palette.deepSoft, color: palette.glow }}
-              aria-hidden="true"
-            >
-              {getMonogram(creator)}
-            </span>
-            <div className="flow-header-meta">
-              <strong>{creator}</strong>
-              <span>
-                {currentItem.topic} · {formatRelativeAge(currentItem.publishedDate)}
-              </span>
+      <div className="flow-stage-row">
+        <div
+          ref={stageRef}
+          className={`flow-card-shell ${isDeepSlide ? 'flow-card-shell--deep' : 'flow-card-shell--paper'}`}
+          style={{
+            transform: cardDragY ? `translate3d(0, ${cardDragY}px, 0)` : undefined,
+            transition: dragOffset.axis === 'y' ? 'none' : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+          }}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerEnd}
+          onPointerCancel={handlePointerEnd}
+        >
+          {currentSlides.length > 1 && (
+            <div className="post-progress-bar" aria-hidden="true">
+              {currentSlides.map((_, sIdx) => (
+                <button
+                  key={sIdx}
+                  type="button"
+                  className={`post-progress-seg post-progress-seg--btn ${
+                    sIdx < activeSlide
+                      ? 'is-done'
+                      : sIdx === activeSlide
+                        ? 'is-active'
+                        : ''
+                  }`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setActiveSlide(sIdx);
+                  }}
+                  aria-label={`Slide ${sIdx + 1}`}
+                />
+              ))}
             </div>
-          </div>
+          )}
 
-          <div className="flow-header-right">
-            <span className="flow-paper-counter">
-              {safePaperIdx + 1} / {orderedItems.length}
-            </span>
-          </div>
-        </header>
-
-        {/* Main Row: Floating 4:5 Card + External Action Rail (Zero Overlap!) */}
-        <div className="flow-stage-row">
-          <div
-            ref={stageRef}
-            className="flow-card-shell"
-            style={{
-              transform: cardDragY ? `translate3d(0, ${cardDragY}px, 0)` : undefined,
-              transition: dragOffset.axis === 'y' ? 'none' : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
-            }}
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerEnd}
-            onPointerCancel={handlePointerEnd}
-          >
-            {currentSlides.length > 1 && (
-              <div className="post-progress-bar" aria-hidden="true">
-                {currentSlides.map((_, sIdx) => (
-                  <button
-                    key={sIdx}
-                    type="button"
-                    className={`post-progress-seg post-progress-seg--btn ${
-                      sIdx < activeSlide
-                        ? 'is-done'
-                        : sIdx === activeSlide
-                          ? 'is-active'
-                          : ''
-                    }`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setActiveSlide(sIdx);
-                    }}
-                    aria-label={`Slide ${sIdx + 1}`}
-                  />
-                ))}
-              </div>
-            )}
-
-            {activeSlide > 0 && (
+          {/* Slim overlaid creator strip inside top of full-bleed card (0px dead margin) */}
+          <header className="flow-overlay-top">
+            <div className="flow-overlay-left">
               <button
                 type="button"
-                className="post-carousel-arrow post-carousel-arrow--prev"
-                aria-label="Previous slide"
+                className="flow-overlay-back"
                 onClick={(e) => {
                   e.stopPropagation();
-                  setActiveSlide(activeSlide - 1);
+                  onBackToFeed();
                 }}
+                aria-label="Back to Feed"
               >
                 <ChevronLeft size={16} />
               </button>
-            )}
-
-            {activeSlide < currentSlides.length - 1 && (
-              <button
-                type="button"
-                className="post-carousel-arrow post-carousel-arrow--next"
-                aria-label="Next slide"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setActiveSlide(activeSlide + 1);
-                }}
+              <span
+                className="flow-overlay-avatar"
+                style={{ background: palette.deepSoft, color: palette.glow }}
+                aria-hidden="true"
               >
-                <ChevronRight size={16} />
-              </button>
-            )}
+                {getMonogram(creator)}
+              </span>
+              <span className="flow-overlay-meta">
+                <strong>{creator}</strong>
+                <span>· {currentItem.topic} · {formatRelativeAge(currentItem.publishedDate)}</span>
+              </span>
+            </div>
+            <span className="flow-overlay-count">
+              {safePaperIdx + 1}/{orderedItems.length}
+            </span>
+          </header>
 
-            {/* GPU Horizontal Slide Track */}
+          {activeSlide > 0 && (
+            <button
+              type="button"
+              className="post-carousel-arrow post-carousel-arrow--prev"
+              aria-label="Previous slide"
+              onClick={(e) => {
+                e.stopPropagation();
+                setActiveSlide(activeSlide - 1);
+              }}
+            >
+              <ChevronLeft size={16} />
+            </button>
+          )}
+
+          {activeSlide < currentSlides.length - 1 && (
+            <button
+              type="button"
+              className="post-carousel-arrow post-carousel-arrow--next"
+              aria-label="Next slide"
+              onClick={(e) => {
+                e.stopPropagation();
+                setActiveSlide(activeSlide + 1);
+              }}
+            >
+              <ChevronRight size={16} />
+            </button>
+          )}
+
+          {/* GPU Horizontal Slide Track — Fills 100% of available height */}
+          <div className="flow-slides-viewport">
             <div
               className="flow-h-track"
               style={{
@@ -472,95 +477,185 @@ export function FlowView({
             </div>
           </div>
 
-          {/* External Action Rail (cleanly beside card on desktop, below card on mobile) */}
-          <aside className="flow-actions-rail" aria-label="Briefing actions">
-            <button
-              type="button"
-              className="flow-rail-btn"
-              disabled={safePaperIdx === 0}
-              onClick={() => stepPaper(-1)}
-              aria-label="Previous briefing"
-              title="Previous briefing (↑)"
-            >
-              <ChevronUp size={18} />
-            </button>
+          {/* Mobile Flush Action Dock — Integrated into card bottom edge (0px void) */}
+          <footer
+            className="flow-mobile-dock"
+            aria-label="Briefing actions"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flow-dock-left">
+              <button
+                type="button"
+                className={`flow-dock-btn flow-dock-btn--vote ${isLiked ? 'active' : ''}`}
+                onClick={() => onToggleLike(currentItem.arxivId)}
+                aria-label="Upvote"
+              >
+                <ArrowUp size={16} strokeWidth={2.2} />
+                <span>{currentItem.upvotes + (isLiked ? 1 : 0)}</span>
+              </button>
 
-            <button
-              type="button"
-              className={`flow-rail-btn flow-rail-btn--count ${isLiked ? 'active' : ''}`}
-              onClick={() => onToggleLike(currentItem.arxivId)}
-              aria-label="Upvote"
-            >
-              <ArrowUp size={17} strokeWidth={2.2} />
-              <span>{currentItem.upvotes + (isLiked ? 1 : 0)}</span>
-            </button>
+              <button
+                type="button"
+                className={`flow-dock-btn ${isSaved ? 'active' : ''}`}
+                onClick={() => {
+                  if (savedPaper) onOpenPaper(savedPaper.id);
+                  else onSaveItem(currentItem);
+                }}
+                aria-label={isSaved ? 'Open saved paper' : 'Save paper'}
+              >
+                {isSaved ? <BookmarkCheck size={17} /> : <Bookmark size={17} />}
+              </button>
 
-            <button
-              type="button"
-              className={`flow-rail-btn ${isSaved ? 'active' : ''}`}
-              onClick={() => {
-                if (savedPaper) onOpenPaper(savedPaper.id);
-                else onSaveItem(currentItem);
-              }}
-              aria-label={isSaved ? 'Open saved paper' : 'Save paper'}
-            >
-              {isSaved ? <BookmarkCheck size={17} /> : <Bookmark size={17} />}
-            </button>
+              <a
+                href={isTechFeedItem(currentItem) ? currentItem.url : currentItem.pdfUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="flow-dock-btn"
+                aria-label={isTechFeedItem(currentItem) ? 'Read article' : 'Open PDF'}
+              >
+                {isTechFeedItem(currentItem) ? <ExternalLink size={16} /> : <FileText size={16} />}
+              </a>
 
+              {currentItem.githubRepo && (
+                <a
+                  href={currentItem.githubRepo}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flow-dock-btn"
+                  aria-label="Open Code"
+                >
+                  <Code2 size={16} />
+                </a>
+              )}
+
+              {onSharePost && (
+                <button
+                  type="button"
+                  className="flow-dock-btn"
+                  onClick={() => onSharePost(currentItem, activeSlide, currentSlides.length)}
+                  aria-label="Share briefing"
+                >
+                  <Share2 size={16} />
+                </button>
+              )}
+            </div>
+
+            <div className="flow-dock-right">
+              <button
+                type="button"
+                className="flow-dock-step"
+                disabled={activeSlide === 0}
+                onClick={() => setActiveSlide(activeSlide - 1)}
+                aria-label="Previous slide"
+              >
+                <ChevronLeft size={16} />
+              </button>
+              <span className="flow-dock-counter">
+                {activeSlide + 1}/{currentSlides.length}
+              </span>
+              {activeSlide < currentSlides.length - 1 ? (
+                <button
+                  type="button"
+                  className="flow-dock-step"
+                  onClick={() => setActiveSlide(activeSlide + 1)}
+                  aria-label="Next slide"
+                >
+                  <ChevronRight size={16} />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="flow-dock-step flow-dock-step--next-paper"
+                  disabled={safePaperIdx >= orderedItems.length - 1}
+                  onClick={() => stepPaper(1)}
+                  aria-label="Next briefing"
+                >
+                  <ChevronDown size={16} />
+                </button>
+              )}
+            </div>
+          </footer>
+        </div>
+
+        {/* Desktop External Action Rail (hidden on mobile where flush dock is used) */}
+        <aside className="flow-actions-rail" aria-label="Briefing actions">
+          <button
+            type="button"
+            className="flow-rail-btn"
+            disabled={safePaperIdx === 0}
+            onClick={() => stepPaper(-1)}
+            aria-label="Previous briefing"
+            title="Previous briefing (↑)"
+          >
+            <ChevronUp size={18} />
+          </button>
+
+          <button
+            type="button"
+            className={`flow-rail-btn flow-rail-btn--count ${isLiked ? 'active' : ''}`}
+            onClick={() => onToggleLike(currentItem.arxivId)}
+            aria-label="Upvote"
+          >
+            <ArrowUp size={17} strokeWidth={2.2} />
+            <span>{currentItem.upvotes + (isLiked ? 1 : 0)}</span>
+          </button>
+
+          <button
+            type="button"
+            className={`flow-rail-btn ${isSaved ? 'active' : ''}`}
+            onClick={() => {
+              if (savedPaper) onOpenPaper(savedPaper.id);
+              else onSaveItem(currentItem);
+            }}
+            aria-label={isSaved ? 'Open saved paper' : 'Save paper'}
+          >
+            {isSaved ? <BookmarkCheck size={17} /> : <Bookmark size={17} />}
+          </button>
+
+          <a
+            href={isTechFeedItem(currentItem) ? currentItem.url : currentItem.pdfUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="flow-rail-btn"
+            aria-label={isTechFeedItem(currentItem) ? 'Read article' : 'Open PDF'}
+          >
+            {isTechFeedItem(currentItem) ? <ExternalLink size={16} /> : <FileText size={16} />}
+          </a>
+
+          {currentItem.githubRepo && (
             <a
-              href={isTechFeedItem(currentItem) ? currentItem.url : currentItem.pdfUrl}
+              href={currentItem.githubRepo}
               target="_blank"
               rel="noreferrer"
               className="flow-rail-btn"
-              aria-label={isTechFeedItem(currentItem) ? 'Read article' : 'Open PDF'}
+              aria-label="Open Code"
             >
-              {isTechFeedItem(currentItem) ? <ExternalLink size={16} /> : <FileText size={16} />}
+              <Code2 size={16} />
             </a>
+          )}
 
-            {currentItem.githubRepo && (
-              <a
-                href={currentItem.githubRepo}
-                target="_blank"
-                rel="noreferrer"
-                className="flow-rail-btn"
-                aria-label="Open Code"
-              >
-                <Code2 size={16} />
-              </a>
-            )}
-
-            {onSharePost && (
-              <button
-                type="button"
-                className="flow-rail-btn"
-                onClick={() => onSharePost(currentItem, activeSlide, currentSlides.length)}
-                aria-label="Share briefing"
-              >
-                <Share2 size={16} />
-              </button>
-            )}
-
+          {onSharePost && (
             <button
               type="button"
               className="flow-rail-btn"
-              disabled={safePaperIdx >= orderedItems.length - 1}
-              onClick={() => stepPaper(1)}
-              aria-label="Next briefing"
-              title="Next briefing (↓)"
+              onClick={() => onSharePost(currentItem, activeSlide, currentSlides.length)}
+              aria-label="Share briefing"
             >
-              <ChevronDown size={18} />
+              <Share2 size={16} />
             </button>
-          </aside>
-        </div>
+          )}
 
-        {/* Calm caption below card */}
-        <div className="flow-caption">
-          <strong className="flow-caption-title">{displayTitle}</strong>
-          <p className="flow-caption-gist">{currentBriefing.gist}</p>
-          <span className="flow-caption-meta">
-            {activeSlide + 1}/{currentSlides.length} · {readTime} read · Swipe ↑↓ papers · ←→ slides
-          </span>
-        </div>
+          <button
+            type="button"
+            className="flow-rail-btn"
+            disabled={safePaperIdx >= orderedItems.length - 1}
+            onClick={() => stepPaper(1)}
+            aria-label="Next briefing"
+            title="Next briefing (↓)"
+          >
+            <ChevronDown size={18} />
+          </button>
+        </aside>
       </div>
     </div>
   );

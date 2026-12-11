@@ -817,8 +817,15 @@
     padding-bottom: calc(54px + env(safe-area-inset-bottom, 0px));
   }
 
+  .app-shell--flow .topbar--mobile {
+    display: none;
+  }
+
+  .app-shell:has(.feed-shell) .topbar--mobile {
+    position: relative;
+  }
+
   .app-shell:has(.feed-shell--swipe) .topbar,
-  .app-shell--flow .topbar,
   .app-shell:has(.feed-shell--swipe) .offline-banner,
   .app-shell--flow .offline-banner {
     flex-shrink: 0;

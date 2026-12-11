@@ -1663,7 +1663,7 @@
 }
 
 /* ============================================================================
-   6. AMBIENT FULL-SCREEN FLOW VIEW (Zero Rail Collision, Axis-Locked 60fps)
+   6. FULL-BLEED FLOW VIEW (Reels / Inshorts Content-First Viewport)
    ============================================================================ */
 .flow-shell {
   width: 100%;
@@ -1685,93 +1685,21 @@
   transition: background 320ms var(--ease-out);
 }
 
-.flow-center {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  max-width: 100%;
-  max-height: 100%;
-}
-
-.flow-header {
-  width: min(468px, calc(100vw - 48px));
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.flow-header-left {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
-.flow-back-btn {
-  width: 34px;
-  height: 34px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  color: #f3f2ec;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: background var(--duration-fast) var(--ease-out);
-}
-
-.flow-back-btn:hover {
-  background: rgba(255, 255, 255, 0.16);
-}
-
-.flow-header-meta {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.flow-header-meta strong {
-  font-size: 13.5px;
-  font-weight: 650;
-  color: #f3f2ec;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.flow-header-meta span {
-  font-size: 11.5px;
-  color: rgba(243, 242, 236, 0.68);
-}
-
-.flow-paper-counter {
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  font-variant-numeric: tabular-nums;
-  color: rgba(243, 242, 236, 0.72);
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  flex-shrink: 0;
-}
-
 .flow-stage-row {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 16px;
+  gap: 18px;
+  height: 100%;
+  max-width: 100%;
 }
 
 .flow-card-shell {
   position: relative;
-  width: min(416px, calc((100dvh - 188px) * 0.8), calc(100vw - 120px));
-  aspect-ratio: 4 / 5;
+  display: flex;
+  flex-direction: column;
+  height: min(840px, calc(100dvh - 32px));
+  width: min(500px, calc((100dvh - 32px) * 0.72), calc(100vw - 120px));
   border-radius: 16px;
   overflow: hidden;
   background: var(--deck-deep, #12233e);
@@ -1785,10 +1713,154 @@
   top: 10px;
   left: 16px;
   right: 16px;
+  z-index: 8;
+}
+
+.flow-card-shell .post-progress-seg {
+  height: 2.5px;
+  background: rgba(255, 255, 255, 0.26);
+}
+
+.flow-card-shell .post-progress-seg.is-done {
+  background: rgba(255, 255, 255, 0.64);
+}
+
+.flow-card-shell .post-progress-seg.is-active {
+  background: var(--deck-glow, #ffffff);
+}
+
+[data-theme='light'] .flow-card-shell--paper .post-progress-seg {
+  background: color-mix(in srgb, var(--deck-ink, #141518) 16%, transparent);
+}
+
+[data-theme='light'] .flow-card-shell--paper .post-progress-seg.is-done {
+  background: color-mix(in srgb, var(--deck-ink, #141518) 42%, transparent);
+}
+
+[data-theme='light'] .flow-card-shell--paper .post-progress-seg.is-active {
+  background: var(--deck-mark, #1d54a8);
+}
+
+/* Slim Overlaid Creator Strip Inside Top of Full-Bleed Card */
+.flow-overlay-top {
+  position: absolute;
+  top: 20px;
+  left: 16px;
+  right: 16px;
+  z-index: 7;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+  color: var(--deck-paper, #f3f2ec);
+}
+
+.flow-overlay-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  pointer-events: auto;
+}
+
+.flow-overlay-back {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background var(--duration-fast) var(--ease-out);
+}
+
+.flow-overlay-back:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.flow-overlay-avatar {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.flow-overlay-meta {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.flow-overlay-meta strong {
+  font-weight: 700;
+}
+
+.flow-overlay-meta span {
+  opacity: 0.72;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.flow-overlay-count {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.76;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  flex-shrink: 0;
+}
+
+/* Light-Mode Contrast Sync when Flow shows a Light Interior Slide */
+[data-theme='light'] .flow-card-shell--paper .flow-overlay-top {
+  color: var(--deck-ink, #141518);
+}
+
+[data-theme='light'] .flow-card-shell--paper .flow-overlay-back,
+[data-theme='light'] .flow-card-shell--paper .flow-overlay-count {
+  background: color-mix(in srgb, var(--deck-ink, #141518) 10%, transparent);
+}
+
+.flow-slides-viewport {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
 }
 
 .flow-card-shell .post-slide {
+  padding-top: 56px;
   padding-inline: 36px;
+}
+
+.flow-card-shell .post-cover-headline {
+  font-size: clamp(1.7rem, 7.6cqw, 2.45rem);
+}
+
+.flow-card-shell .post-cover-metric-val {
+  font-size: clamp(2.3rem, 11cqw, 3.35rem);
+}
+
+.flow-card-shell .post-slide-heading {
+  font-size: clamp(1.52rem, 6.6cqw, 2.15rem);
 }
 
 .flow-card-shell .post-carousel-arrow {
@@ -1828,7 +1900,12 @@
   height: 100%;
 }
 
-/* External Action Rail Beside Card on Desktop (Zero Overlap!) */
+/* Mobile Flush Dock (Hidden on Desktop where External Rail is Used) */
+.flow-mobile-dock {
+  display: none;
+}
+
+/* Desktop External Action Rail Beside Card (Zero Overlap!) */
 .flow-actions-rail {
   display: flex;
   flex-direction: column;
@@ -1886,43 +1963,8 @@
   cursor: default;
 }
 
-.flow-caption {
-  width: min(468px, calc(100vw - 48px));
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  text-align: center;
-}
-
-.flow-caption-title {
-  font-family: var(--font-serif);
-  font-size: 14.5px;
-  font-weight: 650;
-  color: #f3f2ec;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.flow-caption-gist {
-  margin: 0;
-  font-size: 12.5px;
-  line-height: 1.4;
-  color: rgba(243, 242, 236, 0.74);
-  display: -webkit-box;
-  -webkit-line-clamp: 1;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.flow-caption-meta {
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  color: rgba(243, 242, 236, 0.56);
-}
-
 /* ============================================================================
-   7. RESPONSIVE BREAKPOINTS (Tablet & Mobile Polish)
+   7. RESPONSIVE BREAKPOINTS (Tablet & Content-First Mobile Polish)
    ============================================================================ */
 @media (max-width: 1120px) {
   .feed-layout {
@@ -1943,11 +1985,12 @@
 @media (max-width: 767px) {
   .feed-layout {
     grid-template-columns: 1fr;
-    padding: 0 0 76px;
+    padding: 0 0 72px;
   }
 
+  /* Inshorts-style single sticky top category strip (topbar scrolls away naturally) */
   .ig-feed-tabs-bar {
-    top: calc(46px + env(safe-area-inset-top, 0px));
+    top: 0;
     padding: 0 14px;
     margin-bottom: 0;
     transition: transform 200ms var(--ease-out);
@@ -1962,30 +2005,51 @@
   }
 
   .ig-feed-tabs-bar .feed-mode-tab {
-    padding: 10px 1px;
-    font-size: 14px;
+    padding: 9px 1px;
+    font-size: 13.5px;
   }
 
+  /* Hide redundant subtitle row on mobile unless a filter is actively applied */
   .ig-feed-subtitle-row {
-    padding: 8px 14px 4px;
+    display: none;
+    padding: 6px 14px 2px;
+  }
+
+  .ig-feed-subtitle-row:has(.ig-clear-filter-btn) {
+    display: flex;
   }
 
   .feed-post {
-    padding: 8px 0 16px;
+    padding: 4px 0 12px;
     background: var(--canvas);
   }
 
   .feed-post .post-header {
-    padding: 4px 14px 10px;
+    padding: 6px 14px 8px;
   }
 
+  .feed-post .ig-avatar-sq {
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+    font-size: 10.5px;
+  }
+
+  /* Fuller 3:4 vertical slide proportion on mobile Feed for maximum readable content */
   .feed-post .post-stage {
+    aspect-ratio: 3 / 4;
     border-radius: 0;
     box-shadow: none;
   }
 
   .feed-post .post-footer {
-    padding: 8px 10px 0;
+    padding: 6px 10px 0;
+    gap: 2px;
+  }
+
+  /* Slide already prints slide count, read time & arXiv ID — avoid duplicating below */
+  .ig-post-meta-line {
+    display: none;
   }
 
   .post-brief-panel {
@@ -2013,61 +2077,147 @@
     border-radius: 8px;
   }
 
-  /* Mobile Flow: Card centered, Action Bar cleanly BELOW card (Zero overlap!) */
+  /* Mobile Flow: 100% Full-Bleed Reels / Inshorts Screen (0px Black Void!) */
   .flow-shell {
-    padding: 10px 12px 12px;
-  }
-
-  .flow-center {
-    width: 100%;
-    height: 100%;
-    gap: 8px;
-  }
-
-  .flow-header {
-    width: 100%;
+    padding: 0;
+    align-items: stretch;
+    justify-content: stretch;
   }
 
   .flow-stage-row {
-    flex-direction: column;
-    gap: 10px;
     width: 100%;
-    flex: 1;
-    min-height: 0;
+    height: 100%;
+    flex-direction: column;
+    gap: 0;
   }
 
   .flow-card-shell {
-    width: min(100%, calc((100dvh - 260px) * 0.8));
-    max-width: 400px;
-    border-radius: 14px;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .flow-card-shell .post-progress-bar {
+    top: calc(8px + env(safe-area-inset-top, 0px));
+    left: 14px;
+    right: 14px;
+  }
+
+  .flow-overlay-top {
+    top: calc(18px + env(safe-area-inset-top, 0px));
+    left: 14px;
+    right: 14px;
+  }
+
+  .flow-card-shell .post-slide {
+    padding: calc(54px + env(safe-area-inset-top, 0px)) 22px 16px;
+  }
+
+  .flow-card-shell .post-slide-num-counter {
+    display: none;
   }
 
   .flow-actions-rail {
-    flex-direction: row;
-    justify-content: center;
-    gap: 10px;
-  }
-
-  .flow-rail-btn {
-    width: 40px;
-    height: 40px;
-  }
-
-  .flow-rail-btn--count {
-    width: auto;
-    height: 40px;
-    flex-direction: row;
-    padding: 0 12px;
-    gap: 5px;
-  }
-
-  .flow-caption {
-    width: 100%;
-    padding: 0 6px;
-  }
-
-  .flow-caption-gist {
     display: none;
+  }
+
+  .flow-mobile-dock {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    height: 46px;
+    padding: 0 12px;
+    flex-shrink: 0;
+    background: color-mix(in srgb, var(--deck-deep, #12233e) 88%, #07080b);
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    color: var(--deck-paper, #f3f2ec);
+  }
+
+  [data-theme='light'] .flow-card-shell--paper .flow-mobile-dock {
+    background: color-mix(in srgb, var(--deck-paper, #f5f4ef) 92%, var(--deck-paper-alt, #e8e6df));
+    border-top-color: color-mix(in srgb, var(--deck-ink, #141518) 12%, transparent);
+    color: var(--deck-ink, #141518);
+  }
+
+  .flow-dock-left,
+  .flow-dock-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .flow-dock-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 36px;
+    min-width: 36px;
+    padding: 0 7px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    text-decoration: none;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    opacity: 0.86;
+  }
+
+  .flow-dock-btn:active {
+    background: rgba(255, 255, 255, 0.1);
+  }
+
+  .flow-dock-btn.active {
+    color: var(--deck-glow, #96c5ff);
+    opacity: 1;
+  }
+
+  [data-theme='light'] .flow-card-shell--paper .flow-dock-btn.active {
+    color: var(--deck-mark, #1d54a8);
+  }
+
+  .flow-dock-step {
+    width: 32px;
+    height: 32px;
+    border: 0;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.08);
+    color: inherit;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+
+  [data-theme='light'] .flow-card-shell--paper .flow-dock-step {
+    background: color-mix(in srgb, var(--deck-ink, #141518) 8%, transparent);
+  }
+
+  .flow-dock-step:disabled {
+    opacity: 0.3;
+    cursor: default;
+  }
+
+  .flow-dock-step--next-paper {
+    background: var(--deck-glow, #96c5ff);
+    color: var(--deck-deep, #12233e);
+  }
+
+  .flow-dock-counter {
+    min-width: 34px;
+    text-align: center;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    opacity: 0.78;
   }
 }
 
