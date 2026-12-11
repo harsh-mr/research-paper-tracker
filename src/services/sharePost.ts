@@ -25,6 +25,15 @@ export interface ShareablePost {
   slideIndex?: number;
   /** Total slide count when sharing from a visual deck. */
   slideCount?: number;
+  enableConciseCard?: boolean;
+  finding?: string;
+  caveat?: string;
+  metricValue?: string;
+  metricLabel?: string;
+  metricBaseline?: string;
+  authorsLine?: string;
+  publishedDate?: string;
+  surface?: 'feed' | 'topics' | 'radar' | 'library' | 'shared_link';
 }
 
 export interface ParsedShareLocation {
@@ -51,6 +60,9 @@ export interface ShareChannelLinks {
 
 const ARXIV_ID_RE = /^(?:\d{4}\.\d{4,5}(?:v\d+)?|[a-z-]+(?:\.[a-z-]+)?\/\d{7}(?:v\d+)?)$/i;
 
+const ABBREVIATION_END_RE =
+  /\b(?:vs|e\.g|i\.e|et al|fig|figs|eq|eqs|tab|tabs|sec|secs|dr|prof|mr|mrs|ms|no|nos|vol|pp|approx|cf|etc|al|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\.$/i;
+
 function getDefaultOrigin(): string {
   if (typeof window !== 'undefined' && window.location?.origin) {
     return window.location.origin;
@@ -62,6 +74,113 @@ function clampSentence(text: string, maxLen: number): string {
   const clean = stripLatex(text).replace(/\s+/g, ' ').trim();
   if (clean.length <= maxLen) return clean;
   return `${clean.slice(0, Math.max(0, maxLen - 1)).trimEnd()}…`;
+}
+
+function sliceToCodePoints(str: string, maxCodePoints: number): string {
+  if (maxCodePoints <= 0) return '';
+  const chars = Array.from(str);
+  if (chars.length <= maxCodePoints) return str;
+  return chars.slice(0, maxCodePoints).join('');
+}
+
+function findSentenceEndIndices(clean: string): number[] {
+  const ends: number[] = [];
+  for (let i = 0; i < clean.length; i++) {
+    const ch = clean[i];
+    if (ch === '。' || ch === '！' || ch === '？') {
+      ends.push(i + 1);
+      continue;
+    }
+    if (ch !== '.' && ch !== '!' && ch !== '?') continue;
+
+    let end = i + 1;
+    while (end < clean.length && /["'”’)\]]/.test(clean[end])) {
+      end++;
+    }
+
+    const next = clean[end];
+    if (next !== undefined && !/\s/.test(next)) continue;
+
+    if (ch === '.') {
+      const before = clean.slice(0, i + 1);
+      if (ABBREVIATION_END_RE.test(before)) continue;
+      if (/(?:^|\s)[A-Z]\.$/.test(before)) continue;
+      if (/^\d+\.$/.test(before.trim())) continue;
+    }
+
+    ends.push(end);
+  }
+  return ends;
+}
+
+export function pickCompleteSentence(text: string, maxLen: number): string {
+  if (!text || maxLen <= 0) return '';
+  const clean = stripLatex(text).replace(/\s+/g, ' ').trim();
+  if (!clean) return '';
+  if (clean.length <= maxLen) return clean;
+  if (maxLen === 1) return '…';
+
+  const ends = findSentenceEndIndices(clean).filter((end) => end <= maxLen);
+  const minAcceptableSentenceEnd = Math.min(18, Math.floor(maxLen * 0.25));
+  const lastEnd = ends.length > 0 ? ends[ends.length - 1] : 0;
+  if (lastEnd >= minAcceptableSentenceEnd) {
+    return clean.slice(0, lastEnd).trim();
+  }
+
+  const budget = Math.max(1, maxLen - 1);
+  const rawSlice = sliceToCodePoints(clean, budget);
+  const remainder = clean.slice(rawSlice.length);
+  const endsOnCompleteWord =
+    !remainder || /^\s/.test(remainder) || /^[,.;:!?)}\]]+(?:\s|$)/.test(remainder);
+
+  let candidate = rawSlice;
+  if (!endsOnCompleteWord) {
+    const lastSpace = rawSlice.lastIndexOf(' ');
+    const minClauseIdx = Math.floor(rawSlice.length * 0.68);
+    let clauseBreak = -1;
+    for (const m of rawSlice.matchAll(/[,;:—–](?=\s)/g)) {
+      const idx = m.index ?? -1;
+      if (idx >= minClauseIdx) {
+        clauseBreak = idx;
+      }
+    }
+    if (clauseBreak > 0) {
+      candidate = rawSlice.slice(0, clauseBreak);
+    } else if (lastSpace > 0) {
+      candidate = rawSlice.slice(0, lastSpace);
+    } else {
+      const hasCjk = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af]/.test(rawSlice);
+      if (!hasCjk) {
+        const sepMatch = Math.max(
+          rawSlice.lastIndexOf('/'),
+          rawSlice.lastIndexOf('-'),
+          rawSlice.lastIndexOf('_'),
+          rawSlice.lastIndexOf('&'),
+          rawSlice.lastIndexOf('?'),
+        );
+        if (sepMatch >= Math.floor(rawSlice.length * 0.4)) {
+          candidate = rawSlice.slice(0, sepMatch + 1);
+        }
+      }
+    }
+  }
+
+  const stripped = candidate.replace(/[,:;.\-–—\s]+$/, '').trim();
+  return stripped ? `${stripped}…` : `${rawSlice.trim()}…`;
+}
+
+function extractFirstCompleteSentence(text: string, maxLen: number): string {
+  if (!text || maxLen <= 0) return '';
+  const clean = stripLatex(text).replace(/\s+/g, ' ').trim();
+  if (!clean) return '';
+  const ends = findSentenceEndIndices(clean);
+  if (ends.length > 0) {
+    const firstEnd = ends[0];
+    if (firstEnd >= 18 && firstEnd <= maxLen) {
+      return clean.slice(0, firstEnd).trim();
+    }
+  }
+  return pickCompleteSentence(clean, maxLen);
 }
 
 export function buildPostShareUrl(
@@ -149,7 +268,7 @@ export function parseShareLocation(loc: {
     }
   }
 
-  // 4. Hash routes (including legacy #feed/<id>, #flow, #explore)
+  // 4. Hash routes (including legacy #feed/<id>, #flow, #explore, #topics/<slug>, #explore/<slug>)
   if (!rawHash || rawHash === 'briefs' || rawHash === 'flow') return { view: 'flow' };
   if (rawHash === 'feed') return { view: 'feed' };
   if (rawHash.startsWith('feed/')) {
@@ -165,6 +284,36 @@ export function parseShareLocation(loc: {
     }
   }
   if (rawHash === 'topics' || rawHash === 'explore') return { view: 'explore' };
+  const lowerHash = rawHash.toLowerCase();
+  if (lowerHash.startsWith('topics/') || lowerHash.startsWith('explore/')) {
+    const slashIdx = rawHash.indexOf('/');
+    const rawSlug = rawHash.slice(slashIdx + 1).replace(/\/+$/, '').trim();
+    let slug = rawSlug;
+    try {
+      slug = decodeURIComponent(rawSlug).replace(/\/+$/, '').trim();
+    } catch {
+      // Keep rawSlug if malformed URI component
+    }
+    if (slug) {
+      const topicPage = findSeoCollectionPage(`/topics/${slug}`);
+      const fallbackPage = !topicPage ? findSeoCollectionPage(`/${slug}`) : undefined;
+      const seoPage =
+        topicPage ?? (fallbackPage?.kind === 'lens' ? fallbackPage : undefined);
+      if (seoPage?.kind === 'topic') {
+        return {
+          view: 'explore',
+          initialTopicRoom: { kind: 'topic', value: seoPage.filterValue, label: seoPage.label },
+        };
+      }
+      if (seoPage?.kind === 'lens') {
+        return {
+          view: 'explore',
+          initialTopicRoom: { kind: 'lens', value: seoPage.filterValue, label: seoPage.label },
+        };
+      }
+    }
+    return { view: 'explore' };
+  }
   if (rawHash === 'radar') return { view: 'radar' };
   if (rawHash === 'library' || rawHash === 'saved') return { view: 'library' };
   if (rawHash === 'graph') return { view: 'graph' };
@@ -180,10 +329,91 @@ export function parseShareLocation(loc: {
   return { view: 'flow' };
 }
 
-export function buildShareChannels(
+export function buildConciseShareChannels(
   target: ShareablePost,
   options: { origin?: string; includeSlide?: boolean } = {},
 ): ShareChannelLinks {
+  const slideNumber =
+    options.includeSlide && typeof target.slideIndex === 'number' && target.slideIndex > 0
+      ? target.slideIndex + 1
+      : undefined;
+
+  const url = target.postId
+    ? buildPostShareUrl(target.postId, { origin: options.origin, slideNumber })
+    : target.externalUrl || getDefaultOrigin();
+
+  const title = pickCompleteSentence(target.title, 140);
+  const slideSuffix = slideNumber ? ` (Slide ${slideNumber})` : '';
+
+  const rawFinding = (target.finding || target.summary || '').trim();
+  const cleanRawFinding = stripLatex(rawFinding).replace(/\s+/g, ' ').trim();
+  const finding =
+    cleanRawFinding && cleanRawFinding.toLowerCase() !== title.toLowerCase()
+      ? extractFirstCompleteSentence(rawFinding, 260)
+      : '';
+
+  const metricValue = target.metricValue
+    ? stripLatex(target.metricValue).replace(/\s+/g, ' ').trim()
+    : '';
+  const metricLabel = target.metricLabel ? pickCompleteSentence(target.metricLabel, 80) : '';
+  const metricBaseline = target.metricBaseline ? pickCompleteSentence(target.metricBaseline, 80) : '';
+  const metricText = metricValue
+    ? [
+        metricValue,
+        metricLabel,
+        metricBaseline
+          ? metricBaseline.startsWith('(') && metricBaseline.endsWith(')')
+            ? metricBaseline
+            : `(${metricBaseline})`
+          : '',
+      ]
+        .filter(Boolean)
+        .join(' ')
+    : '';
+
+  const cleanCaveat = target.caveat ? pickCompleteSentence(target.caveat, 120) : '';
+  const cleanSource = stripLatex(target.sourceLabel || 'Quanta Feed')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const lines = [`${title}${slideSuffix}`];
+  if (finding) lines.push(finding);
+  if (metricText) lines.push(`Result: ${metricText}`);
+  if (cleanCaveat) lines.push(`Caveat: ${cleanCaveat}`);
+  if (cleanSource) lines.push(`Source: ${cleanSource}`);
+
+  const shareText = lines.join('\n');
+  const textWithUrl = `${shareText}\n${url}`;
+
+  const tweetCandidate = finding
+    ? `${title}${slideSuffix} — ${finding}`
+    : `${title}${slideSuffix} (${cleanSource || 'Quanta Feed'})`;
+  const shortTweetText = pickCompleteSentence(tweetCandidate, 215);
+
+  return {
+    url,
+    title,
+    summary: finding,
+    shareText,
+    textWithUrl,
+    whatsappUrl: `https://wa.me/?text=${encodeURIComponent(textWithUrl)}`,
+    xUrl: `https://x.com/intent/tweet?text=${encodeURIComponent(shortTweetText)}&url=${encodeURIComponent(url)}`,
+    linkedinUrl: `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`,
+    emailUrl: `mailto:?subject=${encodeURIComponent(`${title || 'Research Briefing'} — Quanta Feed`)}&body=${encodeURIComponent(`${shareText}\n\nRead the full visual briefing on Quanta Feed:\n${url}`)}`,
+  };
+}
+
+export function buildShareChannels(
+  target: ShareablePost,
+  options: { origin?: string; includeSlide?: boolean; format?: 'standard' | 'concise' } = {},
+): ShareChannelLinks {
+  if (
+    options.format === 'concise' ||
+    (target.enableConciseCard && options.format !== 'standard')
+  ) {
+    return buildConciseShareChannels(target, options);
+  }
+
   const slideNumber =
     options.includeSlide && typeof target.slideIndex === 'number' && target.slideIndex > 0
       ? target.slideIndex + 1
@@ -219,34 +449,122 @@ export function buildShareChannels(
   };
 }
 
+export interface TrendingShareOptions {
+  enableConciseCard?: boolean;
+  surface?: ShareablePost['surface'];
+}
+
+function formatAuthorsLine(
+  authors: readonly string[] | undefined,
+  orgName?: string,
+): string | undefined {
+  const clean = (authors ?? []).map((a) => stripLatex(a).trim()).filter(Boolean);
+  if (clean.length === 0) {
+    const org = orgName ? stripLatex(orgName).trim() : '';
+    return org || undefined;
+  }
+  if (clean.length === 1) return clean[0];
+  if (clean.length === 2) return `${clean[0]}, ${clean[1]}`;
+  if (clean.length === 3) {
+    const three = `${clean[0]}, ${clean[1]}, ${clean[2]}`;
+    if (three.length <= 68) return three;
+  }
+  return `${clean[0]}, ${clean[1]} et al.`;
+}
+
 export function trendingItemToShareablePost(
   item: TrendingPaper,
   briefing?: PaperBriefing,
   slideIndex?: number,
   slideCount?: number,
+  options?: TrendingShareOptions,
 ): ShareablePost {
   const isTech = isTechFeedItem(item);
   const title = stripLatex(briefing?.paperTitle || item.title);
-  const summary =
+  const rawSummary =
     briefing?.gist ||
+    item.deck?.gist ||
     briefing?.hookHeadline ||
     item.aiSummary ||
     item.bullets[0]?.text ||
     item.abstract ||
     '';
+  const summary =
+    rawSummary.trim().toLowerCase() === title.trim().toLowerCase() ? '' : rawSummary;
   const sourceLabel = isTech
     ? item.sourceName || item.articleDomain || 'Quanta Feed'
     : `arXiv:${item.arxivId}`;
+
+  const coverSlide = item.deck?.slides.find(
+    (s): s is Extract<PaperDeck['slides'][number], { type: 'cover' }> => s.type === 'cover',
+  );
+  const catchSlide = item.deck?.slides.find(
+    (s): s is Extract<PaperDeck['slides'][number], { type: 'catch' }> => s.type === 'catch',
+  );
+
+  const findingCandidates = [
+    briefing?.gist,
+    item.deck?.gist,
+    briefing?.outroPoints?.[0],
+    briefing?.glanceBullets?.[0]?.text,
+    item.aiSummary,
+    item.bullets[0]?.text,
+    item.abstract,
+  ];
+  let finding: string | undefined;
+  for (const cand of findingCandidates) {
+    if (!cand) continue;
+    const picked = extractFirstCompleteSentence(cand, 260);
+    if (picked && picked.toLowerCase() !== title.trim().toLowerCase()) {
+      finding = picked;
+      break;
+    }
+  }
+
+  const firstLim = briefing?.limitations?.[0] ?? catchSlide?.limitations?.[0];
+  const rawCaveat =
+    briefing?.builder.catch?.trim() ||
+    item.deck?.builder?.catch?.trim() ||
+    (firstLim ? firstLim.text?.trim() || firstLim.lead?.trim() : '');
+  const caveat = rawCaveat ? pickCompleteSentence(rawCaveat, 140) : undefined;
+
+  const isSurvey = item.deck?.kind === 'survey' || briefing?.kind === 'survey';
+  const rawMetric = isSurvey
+    ? coverSlide?.metric
+    : briefing?.metric ?? coverSlide?.metric;
+  const metricValue = rawMetric?.value?.trim() || undefined;
+  const metricLabel = metricValue ? rawMetric?.label?.trim() || undefined : undefined;
+  const metricBaseline = metricValue ? rawMetric?.baseline?.trim() || undefined : undefined;
+
+  const authorsLine = formatAuthorsLine(
+    item.authors?.length ? item.authors : item.deck?.authors,
+    item.orgName || item.deck?.orgName,
+  );
+  const publishedDate =
+    item.publishedDate?.trim() ||
+    (item.deck?.generatedAt ? item.deck.generatedAt.slice(0, 10) : undefined) ||
+    undefined;
 
   return {
     postId: item.arxivId,
     externalUrl: item.url,
     title,
-    summary: summary.trim().toLowerCase() === title.trim().toLowerCase() ? '' : summary,
+    summary,
     sourceLabel,
     topic: item.topic,
     slideIndex,
     slideCount,
+    ...(finding ? { finding } : {}),
+    ...(caveat ? { caveat } : {}),
+    ...(metricValue ? { metricValue } : {}),
+    ...(metricLabel ? { metricLabel } : {}),
+    ...(metricBaseline ? { metricBaseline } : {}),
+    ...(authorsLine ? { authorsLine } : {}),
+    ...(publishedDate ? { publishedDate } : {}),
+    ...(options?.enableConciseCard !== undefined
+      ? { enableConciseCard: options.enableConciseCard }
+      : {}),
+    ...(options?.surface !== undefined ? { surface: options.surface } : {}),
   };
 }
 

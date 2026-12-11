@@ -1,10 +1,25 @@
 import type { TrendingPaper } from '../types/paper';
-import type { PaperBriefing } from './deckBuilder';
+import { parseNumericCell, type PaperBriefing } from './deckBuilder';
 import { isTechFeedItem } from './techFeedApi';
 import { stripLatex } from './paperSummary';
 import { UNKNOWN_CREATOR } from '../components/feedFormat';
+import { matchesParsedSearchQuery, parseSearchQuery } from './searchQuery';
 
 export type SmartLensId = 'open-code' | 'benchmarks' | 'systems-infra' | 'surveys';
+
+export type CodeLinkKind =
+  | 'implementation'
+  | 'resource_list'
+  | 'weights'
+  | 'project_page'
+  | 'unknown'
+  | 'none';
+
+export interface CodeLinkClassification {
+  kind: CodeLinkKind;
+  label: string;
+  url?: string;
+}
 
 export interface BriefsFilter {
   kind: 'topic' | 'lens' | 'org' | 'search';
@@ -24,7 +39,7 @@ export const SMART_LENSES: SmartLensMeta[] = [
   {
     id: 'open-code',
     label: 'Open Code',
-    subtitle: 'Papers & launches with public GitHub repos',
+    subtitle: 'Papers & launches with public implementation repos',
     paletteTopic: 'Systems',
     paletteSeed: 'lens-open-code',
   },
@@ -127,20 +142,162 @@ export const TOPIC_CATALOG: TopicMeta[] = [
   },
 ];
 
+const RESOURCE_LIST_PATH_RE =
+  /(?:^|\/)awesome(?:$|[-_/])|(?:^|[/_-])(?:reading[-_]?list|papers?[-_]?list|curated[-_]?list)(?:$|[/_-])/i;
+const SURVEY_RESOURCE_PATH_RE =
+  /(?:^|\/|[-_])(?:awesome|papers?|reading|survey|list|resources?)(?:$|\/|[-_])/i;
+const SURVEY_RESOURCE_TITLE_RE =
+  /\b(?:awesome|papers?\s+list|reading\s+list|curated\s+list|resource\s+list|resources)\b/i;
+
+const CODE_HOSTS = new Set([
+  'github.com',
+  'gitlab.com',
+  'codeberg.org',
+  'bitbucket.org',
+  'sr.ht',
+  'git.sr.ht',
+]);
+
+const NON_REPO_FIRST_SEGMENTS = new Set([
+  'orgs',
+  'topics',
+  'explore',
+  'sponsors',
+  'settings',
+  'search',
+  'marketplace',
+  'features',
+]);
+
+function isCodeHostRepoPath(host: string, pathname: string): boolean {
+  if (!CODE_HOSTS.has(host)) return false;
+  const segments = pathname.split('/').filter(Boolean);
+  if (segments.length < 2) return false;
+  return !NON_REPO_FIRST_SEGMENTS.has(segments[0].toLowerCase());
+}
+
+export function classifyCodeLink(item: TrendingPaper): CodeLinkClassification {
+  const raw = item.githubRepo?.trim();
+  if (!raw) {
+    return { kind: 'none', label: '' };
+  }
+
+  let parsedUrl: URL;
+  try {
+    parsedUrl = new URL(raw);
+  } catch {
+    return { kind: 'none', label: '' };
+  }
+
+  if (parsedUrl.protocol !== 'https:' && parsedUrl.protocol !== 'http:') {
+    return { kind: 'none', label: '' };
+  }
+
+  const url = parsedUrl.toString();
+  const host = parsedUrl.hostname.toLowerCase().replace(/^www\./, '');
+  const path = parsedUrl.pathname.replace(/\/+$/, '');
+  const builderCode = item.deck?.builder?.code ?? '';
+
+  // 1. Resource / reading / awesome lists (must never qualify as runnable implementation code)
+  const isSurveyResourceList =
+    item.deck?.kind === 'survey' &&
+    (SURVEY_RESOURCE_PATH_RE.test(path) || SURVEY_RESOURCE_TITLE_RE.test(item.title));
+  if (RESOURCE_LIST_PATH_RE.test(path) || isSurveyResourceList) {
+    return { kind: 'resource_list', label: 'Resource list', url };
+  }
+
+  // 2. Weights / checkpoints
+  const isCodeRepo = isCodeHostRepoPath(host, path);
+  const isHfWeights = host === 'huggingface.co' && !/^\/papers(?:\/|$)/i.test(parsedUrl.pathname);
+  const isWeightsText =
+    /\bweights?\s+only\b/i.test(builderCode) || (!isCodeRepo && /\bcheckpoints?\b/i.test(builderCode));
+  if (isHfWeights || isWeightsText) {
+    return { kind: 'weights', label: 'Weights', url };
+  }
+
+  // 3. Verified code host repository (<owner>/<repo>)
+  if (isCodeRepo) {
+    return { kind: 'implementation', label: 'Code', url };
+  }
+
+  // 4. Project pages (*.github.io or explicit project page label)
+  if (host.endsWith('.github.io') || /\bproject\s+page\b/i.test(builderCode)) {
+    return { kind: 'project_page', label: 'Project page', url };
+  }
+
+  // 5. Any other valid external URL
+  return { kind: 'unknown', label: 'Link', url };
+}
+
+export function hasImplementationCode(item: TrendingPaper): boolean {
+  return classifyCodeLink(item).kind === 'implementation';
+}
+
+const BENCHMARK_EVAL_UNIT_RE =
+  /%|pass@|\b(?:accuracy|acc|f1|bleu|fid|fvd|psnr|ssim|iou|miou|wer|elo|sota|mmlu|gsm8k|swe|humaneval|speedup|latency|throughput|fps|error|loss|score|rate|success|ndcg|auc|nauc|lpips|recall|precision)\b|tok\/s|×|\bx\s+faster\b|\d+(?:\.\d+)?x\b/i;
+const CASE_SENSITIVE_MAP_RE = /\bmAP(?:@\d+)?\b/;
+const STRUCTURAL_COUNT_RE =
+  /\b\d+(?:\.\d+)?[kKmMbB]?\s*[- ]?(?:part|stage|step|layer|pillar|module|component|axis|axes|track|category|categories|paper|model|smell|sample|param|parameter)s?\b/i;
+const HN_ENGAGEMENT_BASELINE_RE =
+  /^\s*[\d,]+\s+pts\s*·\s*[\d,]+\s+comments?\s+on\s+(?:Hacker News|Show HN)\s*$/i;
+
+function hasEvalTerms(text: string): boolean {
+  return BENCHMARK_EVAL_UNIT_RE.test(text) || CASE_SENSITIVE_MAP_RE.test(text);
+}
+
+export function isMeasuredBenchmarkMetric(
+  metric: { value: string; label?: string; baseline?: string } | undefined | null,
+): boolean {
+  if (!metric || !metric.value?.trim()) return false;
+  if (parseNumericCell(metric.value) === null) return false;
+
+  const trimmedBaseline = metric.baseline?.trim() ?? '';
+  const hasBaseline =
+    trimmedBaseline.length > 0 && !HN_ENGAGEMENT_BASELINE_RE.test(trimmedBaseline);
+  const valueHasEvalUnit = /%/.test(metric.value) || hasEvalTerms(metric.value);
+  const labelOrValueHasEvalUnit = hasEvalTerms(`${metric.value} ${metric.label ?? ''}`);
+
+  if (STRUCTURAL_COUNT_RE.test(metric.value) && !valueHasEvalUnit && !hasBaseline) {
+    return false;
+  }
+
+  return hasBaseline || labelOrValueHasEvalUnit;
+}
+
 export function hasMeasuredBenchmark(item: TrendingPaper, briefing?: PaperBriefing): boolean {
-  if (briefing?.metric?.value) return true;
-  if (item.deck?.kind === 'benchmark') return true;
-  return Boolean(item.deck?.slides.some((s) => s.type === 'results'));
+  const slides = item.deck?.slides;
+  if (slides) {
+    const hasMeasuredResultsTable = slides.some(
+      (s) =>
+        s.type === 'results' &&
+        s.rows.length >= 2 &&
+        s.rows.some((row) => row.values.some((cell) => parseNumericCell(cell) !== null)),
+    );
+    if (hasMeasuredResultsTable) return true;
+  }
+
+  if (item.deck?.kind === 'benchmark') {
+    const coverMetric = slides?.find(
+      (s): s is Extract<typeof s, { type: 'cover' }> => s.type === 'cover',
+    )?.metric;
+    const metric = briefing !== undefined ? briefing.metric : coverMetric;
+    return Boolean(metric && isMeasuredBenchmarkMetric(metric));
+  }
+
+  return false;
 }
 
 export function isSystemsInfraItem(item: TrendingPaper): boolean {
   return item.topic === 'Systems' || item.deck?.kind === 'system';
 }
 
+const SURVEY_TITLE_RE =
+  /\b(survey|literature review|systematic review|comprehensive review|state[- ]of[- ]the[- ]art review|a review of|field guide|taxonomy|primer on|tutorial on)\b/i;
+const NON_SURVEY_REVIEW_RE = /\b(?:code|peer|pr|pull request)\s+review\b/i;
+
 export function isSurveyOrDeepGuide(item: TrendingPaper): boolean {
   if (item.deck?.kind === 'survey') return true;
-  if (/\bsurvey\b|\breview\b|\bfield guide\b|\bfoundations\b/i.test(item.title)) return true;
-  return (item.deck?.slides.length ?? 0) >= 9;
+  return SURVEY_TITLE_RE.test(item.title) && !NON_SURVEY_REVIEW_RE.test(item.title);
 }
 
 export function matchesSmartLens(
@@ -150,7 +307,7 @@ export function matchesSmartLens(
 ): boolean {
   switch (lens) {
     case 'open-code':
-      return Boolean(item.githubRepo);
+      return hasImplementationCode(item);
     case 'benchmarks':
       return hasMeasuredBenchmark(item, briefing);
     case 'systems-infra':
@@ -178,18 +335,30 @@ export function matchesBriefsFilter(
     return label === target;
   }
   if (filter.kind === 'search') {
-    const q = filter.value.trim().toLowerCase();
-    if (!q) return true;
-    return (
-      item.title.toLowerCase().includes(q) ||
-      item.topic.toLowerCase().includes(q) ||
-      item.arxivId.toLowerCase().includes(q) ||
-      (item.orgName ?? '').toLowerCase().includes(q) ||
-      (item.sourceName ?? '').toLowerCase().includes(q) ||
-      item.authors.some((a) => a.toLowerCase().includes(q)) ||
-      (briefing?.hookHeadline.toLowerCase().includes(q) ?? false) ||
-      (briefing?.gist.toLowerCase().includes(q) ?? false) ||
-      (briefing?.metric?.value.toLowerCase().includes(q) ?? false)
+    const parsed = parseSearchQuery(filter.value);
+    if (parsed.inputKind === 'empty') return true;
+    const baseFields: Array<string | undefined> = [
+      item.title,
+      item.topic,
+      item.arxivId,
+      item.orgName,
+      item.sourceName,
+      ...item.authors,
+      briefing?.paperTitle,
+      briefing?.hookHeadline,
+      briefing?.gist,
+      briefing?.metric?.value,
+    ];
+    const searchFields =
+      parsed.inputKind === 'url' || parsed.inputKind === 'doi'
+        ? [...baseFields, item.url, item.discussionUrl, item.githubRepo, item.articleDomain]
+        : baseFields;
+    return matchesParsedSearchQuery(
+      {
+        arxivId: item.arxivId,
+        fields: searchFields,
+      },
+      parsed,
     );
   }
   return true;
@@ -229,7 +398,7 @@ export function buildFrontierHubs(
     let codeCount = 0;
     let benchmarkCount = 0;
     for (const it of matching) {
-      if (it.githubRepo) codeCount += 1;
+      if (hasImplementationCode(it)) codeCount += 1;
       if (hasMeasuredBenchmark(it, briefingsById.get(it.arxivId))) benchmarkCount += 1;
     }
 

@@ -24,6 +24,7 @@ import type {
   LibrarySortField,
   PaperDetailTab,
   Priority,
+  ReadingProgress,
   ReadingStatus,
   TrendingPaper,
 } from './types/paper';
@@ -45,6 +46,11 @@ import {
 } from './services/sharePost';
 import { stripLatex } from './services/paperSummary';
 import type { BriefsFilter } from './services/topicCatalog';
+import { matchesParsedSearchQuery, parseSearchQuery } from './services/searchQuery';
+import { deriveRadarStatus } from './services/radarStatus';
+import { recordReadingMetric } from './services/readingMetrics';
+import { extractPaperBriefing } from './services/deckBuilder';
+import { normalizeArxivId } from './services/trendingApi';
 import { TopBar, type ThemeMode } from './components/TopBar';
 import { FeedView } from './components/FeedView';
 import { ExploreView } from './components/ExploreView';
@@ -62,6 +68,8 @@ import { SharePostSheet } from './components/SharePostSheet';
 import { ToastStack } from './components/Toast';
 import { findSeoCollectionPage, SEO_COLLECTION_PAGES, SITE_TITLE } from '../shared/seo';
 
+type SearchSection = 'feed' | 'explore' | 'radar' | 'library';
+
 const COLLECTION_COLORS = [
   '#d64218',
   '#1b4f8a',
@@ -76,18 +84,6 @@ const PRIORITY_RANK: Record<Priority, number> = {
   medium: 2,
   low: 1,
 };
-
-function formatRelativeTime(iso?: string): string {
-  if (!iso) return 'Never synced';
-  const diffMs = Date.now() - new Date(iso).getTime();
-  if (!Number.isFinite(diffMs) || diffMs < 60_000) return 'Just now';
-  const mins = Math.floor(diffMs / 60_000);
-  if (mins < 60) return `${mins}m ago`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  const days = Math.floor(hrs / 24);
-  return `${days}d ago`;
-}
 
 export function App() {
   const initialRoute = useMemo(
@@ -129,8 +125,19 @@ export function App() {
       : 'light',
   );
 
+  // Per-section search state (preserved independently across Feed, Topics, Radar, Library)
+  const [sectionQueries, setSectionQueries] = useState<Record<SearchSection, string>>({
+    feed: '',
+    explore: '',
+    radar: '',
+    library: '',
+  });
+  const setSectionQuery = useCallback((section: SearchSection, value: string) => {
+    setSectionQueries((prev) => (prev[section] === value ? prev : { ...prev, [section]: value }));
+  }, []);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+
   // Library filters & mode
-  const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<ReadingStatus | 'all'>('all');
   const [priorityFilter, setPriorityFilter] = useState<Priority | 'all'>('all');
   const [minRatingFilter, setMinRatingFilter] = useState(0);
@@ -206,6 +213,11 @@ export function App() {
   const [renamingColName, setRenamingColName] = useState('');
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const desktopSearchInputRef = useRef<HTMLInputElement | null>(null);
+  const mobileSearchToggleRef = useRef<HTMLButtonElement | null>(null);
+  const navigatingFromHistoryRef = useRef(false);
+  const hasSyncedInitialUrlRef = useRef(false);
+  const [historySyncTick, setHistorySyncTick] = useState(0);
 
   // Strip one-shot PWA launch params (`?share=1&...`, `?action=import`) after reading them
   useEffect(() => {
@@ -226,8 +238,9 @@ export function App() {
     }
   }, [theme]);
 
-  // Lazy-load Radar when opened & reset scroll position on top-level view switches
+  // Lazy-load Radar when opened & reset scroll position / mobile search drawer on top-level view switches
   useEffect(() => {
+    setMobileSearchOpen(false);
     if (activeView === 'radar') {
       void store.ensureRadarLoaded();
     }
@@ -245,24 +258,17 @@ export function App() {
         setBriefsFilter(null);
       } else if (parsed.view === 'flow') {
         setBriefsChannel('for-you');
+        setBriefsFilter(null);
       }
       if (parsed.view === 'explore') {
         setTopicRoom(parsed.initialTopicRoom ?? null);
+      } else {
+        setTopicRoom(null);
       }
-      if (parsed.selectedPaperId) {
-        setSelectedPaperId(parsed.selectedPaperId);
-      }
+      setSelectedPaperId(parsed.selectedPaperId ?? null);
     };
     const onHashChange = () => {
-      applyParsed(
-        parseShareLocation({
-          pathname: '/',
-          search: '',
-          hash: window.location.hash,
-        }),
-      );
-    };
-    const onPopState = () => {
+      navigatingFromHistoryRef.current = true;
       applyParsed(
         parseShareLocation({
           pathname: window.location.pathname,
@@ -270,6 +276,18 @@ export function App() {
           hash: window.location.hash,
         }),
       );
+      setHistorySyncTick((t) => t + 1);
+    };
+    const onPopState = () => {
+      navigatingFromHistoryRef.current = true;
+      applyParsed(
+        parseShareLocation({
+          pathname: window.location.pathname,
+          search: window.location.search,
+          hash: window.location.hash,
+        }),
+      );
+      setHistorySyncTick((t) => t + 1);
     };
     window.addEventListener('hashchange', onHashChange);
     window.addEventListener('popstate', onPopState);
@@ -324,6 +342,12 @@ export function App() {
 
   // Keep browser URL cleanly synced with canonical SEO pillar/topic paths and ?paper= deep links
   useEffect(() => {
+    if (navigatingFromHistoryRef.current) {
+      navigatingFromHistoryRef.current = false;
+      hasSyncedInitialUrlRef.current = true;
+      return;
+    }
+
     let nextUrl = '/';
     if (activeView === 'feed' && focusedFeedArxivId) {
       const full = buildPostShareUrl(focusedFeedArxivId, {
@@ -360,8 +384,16 @@ export function App() {
     }
 
     const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (!hasSyncedInitialUrlRef.current) {
+      hasSyncedInitialUrlRef.current = true;
+      if (currentUrl !== nextUrl) {
+        window.history.replaceState(null, '', nextUrl);
+      }
+      return;
+    }
+
     if (currentUrl !== nextUrl) {
-      window.history.replaceState(null, '', nextUrl);
+      window.history.pushState(null, '', nextUrl);
     }
   }, [
     activeView,
@@ -371,6 +403,7 @@ export function App() {
     focusedFeedArxivId,
     focusedFeedSlideIndex,
     selectedPaperId,
+    historySyncTick,
   ]);
 
   // Keep document.title aligned with the focused shared post or active SEO pillar page
@@ -420,8 +453,12 @@ export function App() {
     return counts;
   }, [workspace.papers]);
 
+  const parsedLibraryQuery = useMemo(
+    () => parseSearchQuery(sectionQueries.library),
+    [sectionQueries.library],
+  );
+
   const filteredLibraryPapers = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
     const list = workspace.papers.filter((p) => {
       if (statusFilter !== 'all' && p.status !== statusFilter) return false;
       if (priorityFilter !== 'all' && p.priority !== priorityFilter) return false;
@@ -436,18 +473,27 @@ export function App() {
       ) {
         return false;
       }
-      if (!q) return true;
-      return (
-        p.title.toLowerCase().includes(q) ||
-        p.authors.some((a) => a.toLowerCase().includes(q)) ||
-        p.venue.toLowerCase().includes(q) ||
-        p.tags.some((t) => t.toLowerCase().includes(q)) ||
-        (p.arxivId ?? '').toLowerCase().includes(q) ||
-        (p.doi ?? '').toLowerCase().includes(q) ||
-        p.bibtexKey.toLowerCase().includes(q) ||
-        p.abstract.toLowerCase().includes(q) ||
-        p.notes.toLowerCase().includes(q) ||
-        p.summary.toLowerCase().includes(q)
+      if (parsedLibraryQuery.inputKind === 'empty') return true;
+      return matchesParsedSearchQuery(
+        {
+          arxivId: p.arxivId,
+          doi: p.doi,
+          fields: [
+            p.title,
+            ...p.authors,
+            p.venue,
+            ...p.tags,
+            p.arxivId,
+            p.doi,
+            p.bibtexKey,
+            p.abstract,
+            p.notes,
+            p.summary,
+            p.url,
+            p.pdfUrl,
+          ],
+        },
+        parsedLibraryQuery,
       );
     });
 
@@ -473,7 +519,7 @@ export function App() {
     return list;
   }, [
     workspace.papers,
-    searchQuery,
+    parsedLibraryQuery,
     statusFilter,
     priorityFilter,
     minRatingFilter,
@@ -533,13 +579,44 @@ export function App() {
 
   // Global keyboard shortcuts
   useEffect(() => {
+    const focusSearchWithoutSlash = (el: HTMLInputElement | null) => {
+      if (!el) return;
+      const cleanup = () => {
+        el.removeEventListener('keypress', onKeyPress, true);
+        el.removeEventListener('beforeinput', onBeforeInput, true);
+        window.removeEventListener('keyup', onKeyUp, true);
+        window.clearTimeout(timer);
+      };
+      const onKeyPress = (ev: KeyboardEvent) => {
+        if (ev.key === '/') {
+          ev.preventDefault();
+        } else {
+          cleanup();
+        }
+      };
+      const onBeforeInput = (ev: InputEvent) => {
+        if (ev.data === '/') {
+          ev.preventDefault();
+        }
+        cleanup();
+      };
+      const onKeyUp = (ev: KeyboardEvent) => {
+        if (ev.key === '/') cleanup();
+      };
+      const timer = window.setTimeout(cleanup, 150);
+      el.addEventListener('keypress', onKeyPress, true);
+      el.addEventListener('beforeinput', onBeforeInput, true);
+      window.addEventListener('keyup', onKeyUp, true);
+      el.focus();
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       const isTyping =
         target?.tagName === 'INPUT' ||
         target?.tagName === 'TEXTAREA' ||
         target?.tagName === 'SELECT' ||
-        target?.isContentEditable;
+        Boolean(target?.isContentEditable);
 
       if (e.key === 'Escape') {
         if (shareTarget) {
@@ -567,19 +644,33 @@ export function App() {
           setSelectedPaperId(null);
           return;
         }
+        if (mobileSearchOpen) {
+          setMobileSearchOpen(false);
+          return;
+        }
       }
 
-      if (isTyping || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (isTyping || isAnyModalOpen || e.metaKey || e.ctrlKey || e.altKey) return;
 
       if (e.key === '/') {
-        e.preventDefault();
-        if (searchInputRef.current && searchInputRef.current.offsetParent !== null) {
-          searchInputRef.current.focus();
-        } else {
-          setActiveView('explore');
-          requestAnimationFrame(() => {
-            document.querySelector<HTMLInputElement>('.explore-search-input')?.focus();
-          });
+        if (
+          activeView === 'feed' ||
+          activeView === 'explore' ||
+          activeView === 'radar' ||
+          activeView === 'library'
+        ) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (desktopSearchInputRef.current && desktopSearchInputRef.current.offsetParent !== null) {
+            focusSearchWithoutSlash(desktopSearchInputRef.current);
+          } else if (activeView === 'explore') {
+            focusSearchWithoutSlash(
+              document.querySelector<HTMLInputElement>('.explore-search-input'),
+            );
+          } else {
+            setMobileSearchOpen(true);
+            requestAnimationFrame(() => focusSearchWithoutSlash(searchInputRef.current));
+          }
         }
       } else if (e.key === 'i') {
         e.preventDefault();
@@ -599,12 +690,132 @@ export function App() {
     shortcutsOpen,
     installGuideOpen,
     selectedPaperId,
+    mobileSearchOpen,
+    isAnyModalOpen,
     activeView,
   ]);
 
   const isSavedSection =
     activeView === 'library' || activeView === 'graph' || activeView === 'watches';
   const enabledWatchesCount = workspace.watches.filter((w) => w.enabled).length;
+
+  const briefingIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const item of feedItems) {
+      const norm = normalizeArxivId(item.arxivId);
+      if (norm) ids.add(norm);
+    }
+    for (const [key, deck] of Object.entries(store.curatedDecks)) {
+      const norm = normalizeArxivId(deck.arxivId || key);
+      if (norm) ids.add(norm);
+    }
+    return ids;
+  }, [feedItems, store.curatedDecks]);
+
+  const selectedPaperHasBriefing = useMemo(() => {
+    if (!selectedPaper?.arxivId) return false;
+    const trimmed = selectedPaper.arxivId.trim();
+    if (!trimmed || /^custom:/i.test(trimmed)) return false;
+    return (
+      briefingIds.has(trimmed) ||
+      briefingIds.has(trimmed.toLowerCase()) ||
+      briefingIds.has(normalizeArxivId(trimmed))
+    );
+  }, [selectedPaper, briefingIds]);
+
+  const radarStatus = useMemo(
+    () =>
+      deriveRadarStatus({
+        watches: workspace.watches,
+        entries: workspace.radarEntries,
+        radarProgress: store.radarProgress,
+        lastRadarRefreshAt: workspace.settings.lastRadarRefreshAt,
+        radarSetupCompleted: workspace.settings.radarSetupCompleted,
+        isOnline: pwa.isOnline,
+      }),
+    [
+      workspace.watches,
+      workspace.radarEntries,
+      store.radarProgress,
+      workspace.settings.lastRadarRefreshAt,
+      workspace.settings.radarSetupCompleted,
+      pwa.isOnline,
+    ],
+  );
+
+  const handleOpenBriefing = useCallback((postId: string) => {
+    setFocusedFeedArxivId(postId);
+    setFocusedFeedSlideIndex(null);
+    setSelectedPaperId(null);
+    setActiveView('feed');
+  }, []);
+
+  const handleResumeReading = useCallback((progress: ReadingProgress) => {
+    setFocusedFeedArxivId(progress.postId);
+    setFocusedFeedSlideIndex(progress.slideIndex);
+    setSelectedPaperId(null);
+    setActiveView('feed');
+  }, []);
+
+  const handleOpenImportWithInput = useCallback((raw: string) => {
+    setSharedImportInput(raw);
+    setImportOpen(true);
+  }, []);
+
+  const handleFeedSearchChange = useCallback(
+    (v: string) => setSectionQuery('feed', v),
+    [setSectionQuery],
+  );
+  const handleExploreSearchChange = useCallback(
+    (v: string) => setSectionQuery('explore', v),
+    [setSectionQuery],
+  );
+  const handleRadarSearchChange = useCallback(
+    (v: string) => setSectionQuery('radar', v),
+    [setSectionQuery],
+  );
+  const handleLibrarySearchChange = useCallback(
+    (v: string) => setSectionQuery('library', v),
+    [setSectionQuery],
+  );
+
+  const activeSearchSection: SearchSection | null =
+    activeView === 'feed' ||
+    activeView === 'explore' ||
+    activeView === 'radar' ||
+    activeView === 'library'
+      ? activeView
+      : null;
+  const topBarSearchQuery = activeSearchSection ? sectionQueries[activeSearchSection] : '';
+  const handleTopBarSearchChange = useCallback(
+    (value: string) => {
+      if (!activeSearchSection) return;
+      setSectionQuery(activeSearchSection, value);
+    },
+    [activeSearchSection, setSectionQuery],
+  );
+  const showMobileSearch =
+    activeView === 'feed' || activeView === 'radar' || activeView === 'library';
+  const searchMeta =
+    activeView === 'feed'
+      ? {
+          placeholder: 'Search Feed titles, topics, labs, or arXiv link…',
+          ariaLabel: 'Search Feed briefings',
+        }
+      : activeView === 'radar'
+        ? {
+            placeholder: 'Search Radar matches or paste arXiv link…',
+            ariaLabel: 'Search Radar matches',
+          }
+        : activeView === 'library'
+          ? {
+              placeholder: 'Search saved papers, notes, tags, or arXiv link…',
+              ariaLabel: 'Search saved Library',
+            }
+          : {
+              placeholder: 'Search papers, topics, arXiv…',
+              ariaLabel: 'Search papers',
+            };
 
   const submitNewCollection = () => {
     const trimmed = newColName.trim();
@@ -647,9 +858,15 @@ export function App() {
         }}
         unreadRadarCount={store.unreadRadarCount}
         totalPapersCount={workspace.papers.length}
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
+        searchQuery={topBarSearchQuery}
+        onSearchChange={handleTopBarSearchChange}
         searchInputRef={searchInputRef}
+        showMobileSearch={showMobileSearch}
+        searchPlaceholder={searchMeta.placeholder}
+        searchAriaLabel={searchMeta.ariaLabel}
+        mobileSearchOpen={mobileSearchOpen}
+        onMobileSearchOpenChange={setMobileSearchOpen}
+        mobileSearchToggleRef={mobileSearchToggleRef}
         theme={theme}
         onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
         onOpenDataSettings={() => setDataSettingsOpen(true)}
@@ -679,13 +896,9 @@ export function App() {
                   {enabledWatchesCount} active {enabledWatchesCount === 1 ? 'watch' : 'watches'}
                 </span>
                 <span className="radar-subbar-sep">·</span>
-                <span>Synced {formatRelativeTime(workspace.settings.lastRadarRefreshAt)}</span>
-                {store.radarProgress.running && store.radarProgress.currentWatchName && (
-                  <span className="radar-subbar-progress">
-                    Scanning {store.radarProgress.currentWatchName} ({store.radarProgress.completed}/
-                    {store.radarProgress.total})…
-                  </span>
-                )}
+                <span className={store.radarProgress.running ? 'radar-subbar-progress' : undefined}>
+                  {radarStatus.headerStatusText}
+                </span>
               </div>
 
               <div className="radar-subbar-actions">
@@ -721,7 +934,11 @@ export function App() {
         )}
 
         {isSavedSection && (
-          <div className="saved-subnav">
+          <div
+            className={`saved-subnav ${
+              activeView === 'library' && workspace.papers.length === 0 ? 'saved-subnav--empty' : ''
+            }`}
+          >
             <div className="saved-subnav-inner">
               <nav className="saved-tabs" aria-label="Saved workspace sections">
                 <button
@@ -963,6 +1180,7 @@ export function App() {
                 watches={workspace.watches}
                 collections={workspace.collections}
                 tasteProfile={store.tasteProfile}
+                followedTopics={store.followedTopics}
                 savedArxivSet={store.savedArxivSet}
                 likedSet={store.likedSet}
                 customArxivSet={store.customArxivSet}
@@ -970,14 +1188,20 @@ export function App() {
                 communityVotesEnabled={store.communityVotesEnabled}
                 unreadRadarCount={store.unreadRadarCount}
                 radarEntriesCount={workspace.radarEntries.length}
+                radarEntries={workspace.radarEntries}
+                dismissedArxivIds={workspace.dismissedArxivIds}
+                lastRadarRefreshAt={workspace.settings.lastRadarRefreshAt}
+                radarProgress={store.radarProgress}
+                isOnline={pwa.isOnline}
                 totalPapersCount={workspace.papers.length}
                 statusCounts={store.statusCounts}
-                searchQuery={searchQuery}
+                searchQuery={sectionQueries.feed}
+                desktopSearchInputRef={desktopSearchInputRef}
                 focusedArxivId={focusedFeedArxivId}
                 focusedSlideIndex={focusedFeedSlideIndex}
                 resolvingFocusedPost={resolvingSharedPost}
                 isModalOpen={isAnyModalOpen}
-                onSearchChange={setSearchQuery}
+                onSearchChange={handleFeedSearchChange}
                 onRefresh={() => void store.refreshTrending()}
                 onSaveItem={(item, options?: AddPaperOptions, behavior?: { silent?: boolean }) =>
                   store.saveTrendingPaperToLibrary(item, options, handleOpenPaper, behavior)
@@ -990,7 +1214,9 @@ export function App() {
                 onSetTastePreset={store.setTastePreset}
                 onResetTaste={store.resetTasteProfile}
                 onUnmuteArxiv={store.unmuteArxiv}
+                onReadingProgress={store.updateReadingProgress}
                 onOpenPaper={handleOpenPaper}
+                onOpenImportWithInput={handleOpenImportWithInput}
                 onOpenRadar={() => setActiveView('radar')}
                 onOpenSaved={() => setActiveView('library')}
                 onClearFocusedArxiv={() => {
@@ -1008,12 +1234,16 @@ export function App() {
                 papers={workspace.papers}
                 watches={workspace.watches}
                 tasteProfile={store.tasteProfile}
+                followedTopics={store.followedTopics}
                 savedArxivSet={store.savedArxivSet}
                 likedSet={store.likedSet}
-                searchQuery={searchQuery}
+                communityCounts={store.communityCounts}
+                communityVotesEnabled={store.communityVotesEnabled}
+                searchQuery={sectionQueries.explore}
+                desktopSearchInputRef={desktopSearchInputRef}
                 activeRoom={topicRoom}
                 onRoomChange={setTopicRoom}
-                onSearchChange={setSearchQuery}
+                onSearchChange={handleExploreSearchChange}
                 onSaveItem={(item, options?: AddPaperOptions, behavior?: { silent?: boolean }) =>
                   store.saveTrendingPaperToLibrary(item, options, handleOpenPaper, behavior)
                 }
@@ -1027,8 +1257,17 @@ export function App() {
                   setActiveView('flow');
                 }}
                 onOpenPaper={handleOpenPaper}
+                onOpenImportWithInput={handleOpenImportWithInput}
                 onSharePost={(item, slideIdx, slideCount) =>
-                  setShareTarget(trendingItemToShareablePost(item, undefined, slideIdx, slideCount))
+                  setShareTarget(
+                    trendingItemToShareablePost(
+                      item,
+                      extractPaperBriefing(item),
+                      slideIdx,
+                      slideCount,
+                      { enableConciseCard: true, surface: 'topics' },
+                    ),
+                  )
                 }
               />
             )}
@@ -1067,20 +1306,29 @@ export function App() {
                 papers={workspace.papers}
                 savedArxivSet={store.savedArxivSet}
                 dismissedSet={store.dismissedSet}
-                searchQuery={searchQuery}
+                searchQuery={sectionQueries.radar}
+                onSearchChange={handleRadarSearchChange}
+                desktopSearchInputRef={desktopSearchInputRef}
                 lastDigestSeenAt={workspace.settings.lastDigestSeenAt}
+                lastRadarRefreshAt={workspace.settings.lastRadarRefreshAt}
+                radarSetupCompleted={workspace.settings.radarSetupCompleted ?? false}
+                isOnline={pwa.isOnline}
                 radarProgress={store.radarProgress}
                 isModalOpen={isAnyModalOpen}
                 onRefreshRadar={(watchId) => void store.refreshRadar(watchId)}
+                onRetryFailedWatches={store.retryFailedWatches}
+                onCompleteRadarSetup={store.completeRadarSetup}
+                onSkipRadarSetup={store.skipRadarSetup}
                 onSaveEntry={(entry, options) =>
                   store.saveRadarEntryToLibrary(entry, options, handleOpenPaper)
                 }
                 onDismissEntry={store.dismissRadarEntry}
                 onUndismissEntry={store.undismissRadarEntry}
                 onOpenPaper={handleOpenPaper}
+                onOpenImportWithInput={handleOpenImportWithInput}
                 onOpenWatches={() => setActiveView('watches')}
                 onMarkDigestSeen={store.markDigestSeen}
-                onSharePost={setShareTarget}
+                onSharePost={(target) => setShareTarget({ ...target, surface: 'radar' })}
                 onNotify={(message) => store.pushToast({ tone: 'info', message })}
               />
             )}
@@ -1101,6 +1349,16 @@ export function App() {
                 collectionFilter={collectionFilter}
                 onlyHasNotes={onlyHasNotes}
                 sortBy={sortBy}
+                searchQuery={sectionQueries.library}
+                onSearchChange={handleLibrarySearchChange}
+                desktopSearchInputRef={desktopSearchInputRef}
+                readingProgress={store.readingProgress}
+                onResumeReading={handleResumeReading}
+                onDismissReadingProgress={store.clearReadingProgress}
+                onOpenDataSettings={() => setDataSettingsOpen(true)}
+                onOpenImportWithInput={handleOpenImportWithInput}
+                onOpenBriefing={handleOpenBriefing}
+                briefingIds={briefingIds}
                 onChangeStatusFilter={setStatusFilter}
                 onChangePriorityFilter={setPriorityFilter}
                 onChangeMinRatingFilter={setMinRatingFilter}
@@ -1159,6 +1417,7 @@ export function App() {
               links={workspace.links}
               allTags={store.allTags}
               activeTab={detailTab}
+              hasBriefing={selectedPaperHasBriefing}
               onChangeTab={setDetailTab}
               onClose={() => setSelectedPaperId(null)}
               onSelectPaper={(id) => setSelectedPaperId(id)}
@@ -1172,6 +1431,7 @@ export function App() {
               onAddCitationLink={store.addCitationLink}
               onRemoveCitationLink={store.removeCitationLink}
               onImportReferencedPaper={(draft) => store.addPaper(draft).paper}
+              onOpenBriefing={handleOpenBriefing}
               onSharePost={setShareTarget}
               onNotify={(message) => store.pushToast({ tone: 'info', message })}
             />
@@ -1305,6 +1565,14 @@ export function App() {
           target={shareTarget}
           onClose={() => setShareTarget(null)}
           onNotify={(message) => store.pushToast({ tone: 'success', message })}
+          onShareAction={() => {
+            if (shareTarget.surface) {
+              recordReadingMetric({
+                event: 'share_initiated',
+                surface: shareTarget.surface,
+              });
+            }
+          }}
         />
       )}
 

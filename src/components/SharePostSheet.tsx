@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   Copy,
+  Download,
   Link2,
   Mail,
   MessageCircle,
@@ -10,14 +11,37 @@ import {
   X,
 } from 'lucide-react';
 import {
+  buildConciseShareChannels,
   buildShareChannels,
   type ShareablePost,
 } from '../services/sharePost';
+
+export type ShareActionChannel =
+  | 'copy_link'
+  | 'copy_summary'
+  | 'native'
+  | 'download_card'
+  | 'whatsapp'
+  | 'x'
+  | 'linkedin'
+  | 'email';
 
 interface SharePostSheetProps {
   target: ShareablePost;
   onClose: () => void;
   onNotify?: (message: string) => void;
+  onShareAction?: (channel: ShareActionChannel) => void;
+}
+
+function isAbortError(err: unknown): boolean {
+  if (err instanceof DOMException && err.name === 'AbortError') return true;
+  if (err instanceof Error && err.name === 'AbortError') return true;
+  return (
+    typeof err === 'object' &&
+    err !== null &&
+    'name' in err &&
+    (err as { name?: unknown }).name === 'AbortError'
+  );
 }
 
 async function copyTextToClipboard(text: string): Promise<boolean> {
@@ -49,6 +73,7 @@ export function SharePostSheet({
   target,
   onClose,
   onNotify,
+  onShareAction,
 }: SharePostSheetProps) {
   const canLinkSlide =
     Boolean(target.postId) &&
@@ -58,13 +83,29 @@ export function SharePostSheet({
     target.slideCount > 1;
 
   const [includeSlide, setIncludeSlide] = useState(false);
-  const [copiedMode, setCopiedMode] = useState<'url' | 'summary' | null>(null);
+  const [format, setFormat] = useState<'concise' | 'standard'>(
+    target.enableConciseCard ? 'concise' : 'standard',
+  );
+  const [copiedMode, setCopiedMode] = useState<'url' | 'summary' | 'card' | null>(null);
+  const [downloadingCard, setDownloadingCard] = useState(false);
   const copyBtnRef = useRef<HTMLButtonElement | null>(null);
   const timerRef = useRef<number | null>(null);
 
+  useEffect(() => {
+    setFormat(target.enableConciseCard ? 'concise' : 'standard');
+  }, [target]);
+
+  const isConciseMode = Boolean(target.enableConciseCard) && format === 'concise';
+
   const channels = useMemo(
-    () => buildShareChannels(target, { includeSlide: canLinkSlide && includeSlide }),
-    [target, canLinkSlide, includeSlide],
+    () =>
+      isConciseMode
+        ? buildConciseShareChannels(target, { includeSlide: canLinkSlide && includeSlide })
+        : buildShareChannels(target, {
+            includeSlide: canLinkSlide && includeSlide,
+            format: 'standard',
+          }),
+    [target, isConciseMode, canLinkSlide, includeSlide],
   );
 
   const supportsNativeShare =
@@ -85,7 +126,7 @@ export function SharePostSheet({
     };
   }, [onClose]);
 
-  const flashCopied = (mode: 'url' | 'summary') => {
+  const flashCopied = (mode: 'url' | 'summary' | 'card') => {
     setCopiedMode(mode);
     if (timerRef.current !== null) window.clearTimeout(timerRef.current);
     timerRef.current = window.setTimeout(() => setCopiedMode(null), 2000);
@@ -95,6 +136,7 @@ export function SharePostSheet({
     const ok = await copyTextToClipboard(channels.url);
     if (ok) {
       flashCopied('url');
+      onShareAction?.('copy_link');
       onNotify?.(
         canLinkSlide && includeSlide
           ? `Copied link to Slide ${(target.slideIndex ?? 0) + 1}`
@@ -109,6 +151,7 @@ export function SharePostSheet({
     const ok = await copyTextToClipboard(channels.textWithUrl);
     if (ok) {
       flashCopied('summary');
+      onShareAction?.('copy_summary');
       onNotify?.('Copied post summary + link');
     } else {
       onNotify?.(`Share link: ${channels.url}`);
@@ -123,12 +166,37 @@ export function SharePostSheet({
         text: channels.shareText,
         url: channels.url,
       });
+      onShareAction?.('native');
       onClose();
     } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') {
+      if (isAbortError(err)) {
         return;
       }
       await handleCopyUrl();
+    }
+  };
+
+  const handleDownloadCard = async () => {
+    if (downloadingCard) return;
+    setDownloadingCard(true);
+    try {
+      const { downloadResultCard } = await import('../services/shareCardCanvas');
+      const result = await downloadResultCard(target, channels.url);
+      if (result.ok) {
+        flashCopied('card');
+        onShareAction?.('download_card');
+        onNotify?.(
+          result.format === 'png'
+            ? 'Downloaded share card (PNG)'
+            : 'Downloaded share card (SVG)',
+        );
+      } else {
+        onNotify?.('Could not download share card on this device');
+      }
+    } catch {
+      onNotify?.('Could not download share card on this device');
+    } finally {
+      setDownloadingCard(false);
     }
   };
 
@@ -166,10 +234,84 @@ export function SharePostSheet({
             <div className="share-preview-meta">
               {target.topic && <span className="share-preview-topic">{target.topic}</span>}
               <span className="share-preview-source">{target.sourceLabel}</span>
+              {target.enableConciseCard && (
+                <div
+                  role="group"
+                  aria-label="Share format"
+                  style={{
+                    marginLeft: 'auto',
+                    display: 'inline-flex',
+                    borderRadius: 'var(--radius-sm)',
+                    border: '1px solid var(--border-strong)',
+                    background: 'var(--surface)',
+                    overflow: 'hidden',
+                  }}
+                >
+                  <button
+                    type="button"
+                    aria-pressed={format === 'concise'}
+                    onClick={() => setFormat('concise')}
+                    style={{
+                      border: 0,
+                      padding: '2px 9px',
+                      fontSize: '11.5px',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      background: format === 'concise' ? 'var(--accent)' : 'transparent',
+                      color: format === 'concise' ? 'var(--accent-ink)' : 'var(--ink-secondary)',
+                    }}
+                  >
+                    Concise
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={format === 'standard'}
+                    onClick={() => setFormat('standard')}
+                    style={{
+                      border: 0,
+                      borderLeft: '1px solid var(--border)',
+                      padding: '2px 9px',
+                      fontSize: '11.5px',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      background: format === 'standard' ? 'var(--accent)' : 'transparent',
+                      color: format === 'standard' ? 'var(--accent-ink)' : 'var(--ink-secondary)',
+                    }}
+                  >
+                    Standard
+                  </button>
+                </div>
+              )}
             </div>
-            <p className="share-preview-title">{channels.title}</p>
-            {channels.summary && (
-              <p className="share-preview-summary">{channels.summary}</p>
+
+            {target.enableConciseCard ? (
+              <>
+                <p className="share-preview-title">{channels.title}</p>
+                <div
+                  data-testid="share-live-preview"
+                  style={{
+                    marginTop: '4px',
+                    padding: '8px 10px',
+                    borderRadius: 'var(--radius-sm)',
+                    border: '1px solid var(--border)',
+                    background: 'var(--surface)',
+                    fontSize: '0.8rem',
+                    lineHeight: 1.48,
+                    color: 'var(--ink-secondary)',
+                    whiteSpace: 'pre-wrap',
+                    wordBreak: 'break-word',
+                  }}
+                >
+                  {channels.textWithUrl}
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="share-preview-title">{channels.title}</p>
+                {channels.summary && (
+                  <p className="share-preview-summary">{channels.summary}</p>
+                )}
+              </>
             )}
           </div>
 
@@ -239,11 +381,30 @@ export function SharePostSheet({
                 <span>{copiedMode === 'summary' ? 'Copied summary' : 'Copy + summary'}</span>
               </button>
 
+              {target.enableConciseCard && (
+                <button
+                  type="button"
+                  className={`share-channel-btn ${copiedMode === 'card' ? 'copied' : ''}`}
+                  disabled={downloadingCard}
+                  onClick={() => void handleDownloadCard()}
+                >
+                  {copiedMode === 'card' ? <Check size={15} /> : <Download size={15} />}
+                  <span>
+                    {downloadingCard
+                      ? 'Preparing card…'
+                      : copiedMode === 'card'
+                        ? 'Card downloaded'
+                        : 'Download card'}
+                  </span>
+                </button>
+              )}
+
               <a
                 href={channels.whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="share-channel-btn"
+                onClick={() => onShareAction?.('whatsapp')}
               >
                 <MessageCircle size={15} />
                 <span>WhatsApp</span>
@@ -254,6 +415,7 @@ export function SharePostSheet({
                 target="_blank"
                 rel="noopener noreferrer"
                 className="share-channel-btn"
+                onClick={() => onShareAction?.('x')}
               >
                 <span className="share-channel-x-glyph" aria-hidden="true">𝕏</span>
                 <span>Post on X</span>
@@ -264,12 +426,17 @@ export function SharePostSheet({
                 target="_blank"
                 rel="noopener noreferrer"
                 className="share-channel-btn"
+                onClick={() => onShareAction?.('linkedin')}
               >
                 <span className="share-channel-in-glyph" aria-hidden="true">in</span>
                 <span>LinkedIn</span>
               </a>
 
-              <a href={channels.emailUrl} className="share-channel-btn">
+              <a
+                href={channels.emailUrl}
+                className="share-channel-btn"
+                onClick={() => onShareAction?.('email')}
+              >
                 <Mail size={15} />
                 <span>Email</span>
               </a>

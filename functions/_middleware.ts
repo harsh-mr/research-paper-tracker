@@ -1,4 +1,12 @@
 import {
+  buildWeeklyRoundup,
+  isValidWeeklyDate,
+  listWeeklyEditionDates,
+  renderWeeklyBody,
+  renderWeeklyHead,
+  renderWeeklyMarkdown,
+} from '../shared/roundup.ts';
+import {
   findDeck,
   findSeoCollectionPage,
   findTechItem,
@@ -53,7 +61,12 @@ function prefersMarkdown(request: Request): boolean {
   return accept.includes('text/markdown') && !accept.includes('text/html');
 }
 
-function markdownResponse(markdown: string, method: string, hostname: string): Response {
+function markdownResponse(
+  markdown: string,
+  method: string,
+  hostname: string,
+  noIndexFollow = false,
+): Response {
   const headers = new Headers({
     'content-type': 'text/markdown; charset=utf-8',
     'cache-control': 'public, max-age=300',
@@ -63,6 +76,8 @@ function markdownResponse(markdown: string, method: string, hostname: string): R
   });
   if (isPreviewHost(hostname)) {
     headers.set('x-robots-tag', 'noindex, nofollow');
+  } else if (noIndexFollow) {
+    headers.set('x-robots-tag', 'noindex, follow');
   }
   return new Response(method === 'HEAD' ? null : markdown, { status: 200, headers });
 }
@@ -139,6 +154,84 @@ export const onRequest: PagesFunction = async (context) => {
     }
   }
 
+  // Weekly AI Research Roundup (`/weekly` and `/weekly/<YYYY-MM-DD>`; `/weekly/rss.xml` passes through to its Function)
+  const lowerPathname = url.pathname.toLowerCase();
+  if (
+    (lowerPathname === '/weekly' || lowerPathname.startsWith('/weekly/')) &&
+    lowerPathname !== '/weekly/rss.xml'
+  ) {
+    let weekEnding: string | undefined;
+    if (lowerPathname === '/weekly/') {
+      url.pathname = '/weekly';
+      return Response.redirect(url.toString(), 301);
+    }
+    if (lowerPathname === '/weekly' && url.pathname !== '/weekly') {
+      url.pathname = '/weekly';
+      return Response.redirect(url.toString(), 301);
+    }
+    if (lowerPathname.startsWith('/weekly/')) {
+      const rawSegment = url.pathname.slice('/weekly/'.length);
+      if (rawSegment.endsWith('/')) {
+        const trimmed = rawSegment.replace(/\/+$/, '');
+        if (!trimmed || !isValidWeeklyDate(trimmed)) {
+          return notFoundResponse(url.pathname, context.request.method);
+        }
+        url.pathname = `/weekly/${trimmed}`;
+        return Response.redirect(url.toString(), 301);
+      }
+      if (!isValidWeeklyDate(rawSegment)) {
+        return notFoundResponse(url.pathname, context.request.method);
+      }
+      weekEnding = rawSegment;
+    }
+
+    if (context.request.method !== 'GET' && context.request.method !== 'HEAD') {
+      return withNoIndexIfPreview(await context.next(), url.hostname);
+    }
+
+    const decksFile = await loadDecksFile();
+    const roundup = buildWeeklyRoundup(decksFile, weekEnding ? { weekEnding } : undefined);
+    const editionDates = listWeeklyEditionDates(decksFile);
+    const hasQueryParams = url.searchParams.size > 0;
+
+    if (prefersMarkdown(context.request)) {
+      return markdownResponse(
+        renderWeeklyMarkdown(roundup),
+        context.request.method,
+        url.hostname,
+        hasQueryParams,
+      );
+    }
+
+    const shellRes = await fetchSpaShell(context, url);
+    if (!shellRes.ok || !(shellRes.headers.get('content-type') ?? '').includes('text/html')) {
+      return withNoIndexIfPreview(shellRes, url.hostname);
+    }
+
+    const body =
+      context.request.method === 'HEAD'
+        ? null
+        : injectSeo(await shellRes.text(), {
+            head: renderWeeklyHead(roundup),
+            body: renderWeeklyBody(roundup, editionDates),
+          });
+
+    const outHeaders = new Headers(shellRes.headers);
+    outHeaders.delete('content-length');
+    outHeaders.delete('etag');
+    outHeaders.delete('last-modified');
+    outHeaders.set('content-type', 'text/html; charset=utf-8');
+    outHeaders.set('cache-control', 'public, max-age=0, must-revalidate');
+    outHeaders.set('vary', 'Accept');
+    outHeaders.set('link', DISCOVERY_LINK_HEADER);
+    if (isPreviewHost(url.hostname)) {
+      outHeaders.set('x-robots-tag', 'noindex, nofollow');
+    } else if (hasQueryParams) {
+      outHeaders.set('x-robots-tag', 'noindex, follow');
+    }
+    return new Response(body, { status: 200, headers: outHeaders });
+  }
+
   // Programmatic SEO Pillar & Topic Pages (`/papers`, `/tech-news`, `/topics`, `/open-code`, `/benchmarks`, `/topics/<slug>`)
   const collectionPage = url.pathname !== '/' ? findSeoCollectionPage(url.pathname) : undefined;
   if (collectionPage) {
@@ -155,12 +248,14 @@ export const onRequest: PagesFunction = async (context) => {
     const [decksFile, techFile] = await Promise.all([loadDecksFile(), loadTechDecksFile()]);
     const decks = sortedDecks(decksFile);
     const techItems = sortedTechItems(techFile);
+    const hasQueryParams = url.searchParams.size > 0;
 
     if (prefersMarkdown(context.request)) {
       return markdownResponse(
         renderCollectionMarkdown(collectionPage, decks, techItems),
         context.request.method,
         url.hostname,
+        hasQueryParams,
       );
     }
 
@@ -187,6 +282,8 @@ export const onRequest: PagesFunction = async (context) => {
     outHeaders.set('link', DISCOVERY_LINK_HEADER);
     if (isPreviewHost(url.hostname)) {
       outHeaders.set('x-robots-tag', 'noindex, nofollow');
+    } else if (hasQueryParams) {
+      outHeaders.set('x-robots-tag', 'noindex, follow');
     }
     return new Response(body, { status: 200, headers: outHeaders });
   }

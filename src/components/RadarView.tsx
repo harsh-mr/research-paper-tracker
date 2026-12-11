@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type React from 'react';
 import {
   AlertCircle,
   BookmarkCheck,
@@ -13,6 +14,7 @@ import {
   RotateCcw,
   Share2,
   SlidersHorizontal,
+  WifiOff,
   X,
 } from 'lucide-react';
 import {
@@ -24,11 +26,17 @@ import {
   type RadarWatch,
   type ReadingStatus,
 } from '../types/paper';
+import { SUGGESTED_RADAR_WATCHES } from '../data/seedData';
 import { exportDigestMarkdown, generateBibtexKey, paperToBibtex } from '../services/bibtex';
+import { deriveRadarStatus } from '../services/radarStatus';
+import { recordReadingMetric } from '../services/readingMetrics';
+import { matchesParsedSearchQuery, parseSearchQuery } from '../services/searchQuery';
 import { radarEntryToShareablePost, type ShareablePost } from '../services/sharePost';
+import { normalizeArxivId } from '../services/trendingApi';
 import type { AddPaperOptions } from '../state/useTrackerStore';
+import { SectionSearchBar } from './SectionSearchBar';
 
-interface RadarViewProps {
+export interface RadarViewProps {
   entries: RadarEntry[];
   watches: RadarWatch[];
   collections: Collection[];
@@ -48,6 +56,22 @@ interface RadarViewProps {
   onMarkDigestSeen: () => void;
   onSharePost?: (target: ShareablePost) => void;
   onNotify: (message: string) => void;
+  onSearchChange?: (value: string) => void;
+  desktopSearchInputRef?: React.RefObject<HTMLInputElement | null>;
+  lastRadarRefreshAt?: string;
+  radarSetupCompleted?: boolean;
+  isOnline?: boolean;
+  onRetryFailedWatches?: () => void;
+  onCompleteRadarSetup?: (
+    watches: Array<Omit<RadarWatch, 'id'> & { id?: string }>,
+    options?: { scanNow?: boolean },
+  ) => void;
+  onSkipRadarSetup?: () => void;
+  onOpenImportWithInput?: (rawInput: string) => void;
+}
+
+function canonicalEntryKey(arxivId: string): string {
+  return normalizeArxivId(arxivId) || arxivId.trim().toLowerCase();
 }
 
 function daysSince(dateStr: string): number {
@@ -69,7 +93,7 @@ export function RadarView({
   papers,
   savedArxivSet,
   dismissedSet,
-  searchQuery,
+  searchQuery = '',
   lastDigestSeenAt,
   radarProgress,
   isModalOpen,
@@ -82,6 +106,15 @@ export function RadarView({
   onMarkDigestSeen,
   onSharePost,
   onNotify,
+  onSearchChange,
+  desktopSearchInputRef,
+  lastRadarRefreshAt,
+  radarSetupCompleted = true,
+  isOnline = true,
+  onRetryFailedWatches,
+  onCompleteRadarSetup,
+  onSkipRadarSetup,
+  onOpenImportWithInput,
 }: RadarViewProps) {
   const [selectedWatchId, setSelectedWatchId] = useState<string>('all');
   const [onlyNew, setOnlyNew] = useState(false);
@@ -92,7 +125,21 @@ export function RadarView({
   const [saveStatus, setSaveStatus] = useState<ReadingStatus>('to_read');
   const [saveCollectionId, setSaveCollectionId] = useState<string>('');
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+
+  const [selectedSetupIds, setSelectedSetupIds] = useState<Record<string, boolean>>(() => {
+    const firstId = SUGGESTED_RADAR_WATCHES[0]?.id;
+    return firstId ? { [firstId]: true } : {};
+  });
+  const [setupKeywords, setSetupKeywords] = useState<Record<string, string>>(() =>
+    Object.fromEntries(SUGGESTED_RADAR_WATCHES.map((w) => [w.id, w.keywords])),
+  );
+
   const previewPaneRef = useRef<HTMLElement | null>(null);
+  const lastNoResultsKeyRef = useRef<string>('');
+
+  useEffect(() => {
+    recordReadingMetric({ event: 'discovery_entry', surface: 'radar' });
+  }, []);
 
   useEffect(() => {
     if (previewPaneRef.current) {
@@ -100,44 +147,219 @@ export function RadarView({
     }
   }, [previewEntry?.arxivId]);
 
-  const radarSecondaryFilterCount = (onlyNew ? 1 : 0) + (showDismissed ? 1 : 0);
+  // Deduplicate incoming entries by canonical arXiv ID so counts and lists stay consistent.
+  const dedupedEntries = useMemo(() => {
+    const map = new Map<string, RadarEntry>();
+    for (const entry of entries) {
+      const key = canonicalEntryKey(entry.arxivId);
+      if (!key) continue;
+      const existing = map.get(key);
+      if (!existing) {
+        map.set(key, {
+          ...entry,
+          matchedWatchIds: Array.from(new Set(entry.matchedWatchIds)),
+        });
+        continue;
+      }
+      const mergedWatchIds = Array.from(
+        new Set([...existing.matchedWatchIds, ...entry.matchedWatchIds]),
+      );
+      const earliestFirstSeen =
+        existing.firstSeenAt && entry.firstSeenAt
+          ? existing.firstSeenAt <= entry.firstSeenAt
+            ? existing.firstSeenAt
+            : entry.firstSeenAt
+          : existing.firstSeenAt || entry.firstSeenAt;
+      const mergedIsBaseline =
+        existing.isBaseline === false || entry.isBaseline === false
+          ? false
+          : existing.isBaseline === true && entry.isBaseline === true
+            ? true
+            : existing.isBaseline ?? entry.isBaseline;
+      const preferIncoming = Boolean(
+        entry.updatedDate && existing.updatedDate && entry.updatedDate > existing.updatedDate,
+      );
+      map.set(key, {
+        ...(preferIncoming ? entry : existing),
+        matchedWatchIds: mergedWatchIds,
+        firstSeenAt: earliestFirstSeen,
+        ...(mergedIsBaseline !== undefined ? { isBaseline: mergedIsBaseline } : {}),
+      });
+    }
+    return Array.from(map.values());
+  }, [entries]);
+
+  const savedCanonSet = useMemo(() => {
+    const set = new Set<string>();
+    for (const id of savedArxivSet) {
+      const canon = canonicalEntryKey(id);
+      if (canon) set.add(canon);
+    }
+    for (const p of papers) {
+      if (p.arxivId) {
+        const canon = canonicalEntryKey(p.arxivId);
+        if (canon) set.add(canon);
+      }
+    }
+    return set;
+  }, [savedArxivSet, papers]);
+
+  const dismissedCanonMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const id of dismissedSet) {
+      const canon = canonicalEntryKey(id);
+      if (canon && !map.has(canon)) {
+        map.set(canon, id);
+      }
+    }
+    return map;
+  }, [dismissedSet]);
+
+  const isEntrySaved = (entry: RadarEntry): boolean =>
+    savedArxivSet.has(entry.arxivId.toLowerCase()) ||
+    savedCanonSet.has(canonicalEntryKey(entry.arxivId));
+
+  const isEntryDismissed = (entry: RadarEntry): boolean =>
+    dismissedSet.has(entry.arxivId) || dismissedCanonMap.has(canonicalEntryKey(entry.arxivId));
+
+  const resolveDismissedId = (entry: RadarEntry): string =>
+    dismissedSet.has(entry.arxivId)
+      ? entry.arxivId
+      : dismissedCanonMap.get(canonicalEntryKey(entry.arxivId)) ?? entry.arxivId;
+
+  const findSavedPaper = (entry: RadarEntry): Paper | undefined => {
+    const targetLower = entry.arxivId.toLowerCase();
+    const targetCanon = canonicalEntryKey(entry.arxivId);
+    return papers.find((p) => {
+      if (!p.arxivId) return false;
+      return (
+        p.arxivId.toLowerCase() === targetLower ||
+        canonicalEntryKey(p.arxivId) === targetCanon
+      );
+    });
+  };
 
   const watchMap = useMemo(() => new Map(watches.map((w) => [w.id, w])), [watches]);
+  const effectiveWatchId =
+    selectedWatchId !== 'all' && watchMap.has(selectedWatchId) ? selectedWatchId : 'all';
+
+  const radarSecondaryFilterCount = (onlyNew ? 1 : 0) + (showDismissed ? 1 : 0);
+  const hasActiveRadarFilters =
+    effectiveWatchId !== 'all' || onlyNew || showDismissed;
 
   const isEntryNew = (entry: RadarEntry): boolean => {
-    if (savedArxivSet.has(entry.arxivId.toLowerCase())) return false;
+    if (entry.isBaseline) return false;
+    if (
+      savedArxivSet.has(entry.arxivId.toLowerCase()) ||
+      savedCanonSet.has(canonicalEntryKey(entry.arxivId))
+    ) {
+      return false;
+    }
     if (!lastDigestSeenAt) return true;
     return entry.firstSeenAt > lastDigestSeenAt;
   };
 
+  const parsedQuery = useMemo(() => parseSearchQuery(searchQuery), [searchQuery]);
+
+  const radarStatus = useMemo(
+    () =>
+      deriveRadarStatus({
+        watches,
+        entries: dedupedEntries,
+        radarProgress,
+        lastRadarRefreshAt,
+        radarSetupCompleted,
+        isOnline,
+      }),
+    [watches, dedupedEntries, radarProgress, lastRadarRefreshAt, radarSetupCompleted, isOnline],
+  );
+
   const watchCounts = useMemo(() => {
     const map = new Map<string, number>();
-    for (const e of entries) {
-      if (!showDismissed && dismissedSet.has(e.arxivId)) continue;
+    for (const e of dedupedEntries) {
+      const dismissed =
+        dismissedSet.has(e.arxivId) || dismissedCanonMap.has(canonicalEntryKey(e.arxivId));
+      if (showDismissed ? !dismissed : dismissed) continue;
       for (const wid of e.matchedWatchIds) {
         map.set(wid, (map.get(wid) ?? 0) + 1);
       }
     }
     return map;
-  }, [entries, dismissedSet, showDismissed]);
+  }, [dedupedEntries, dismissedSet, dismissedCanonMap, showDismissed]);
+
+  const activeNonDismissedCount = useMemo(
+    () =>
+      dedupedEntries.filter(
+        (e) =>
+          !dismissedSet.has(e.arxivId) &&
+          !dismissedCanonMap.has(canonicalEntryKey(e.arxivId)),
+      ).length,
+    [dedupedEntries, dismissedSet, dismissedCanonMap],
+  );
+
+  const matchesEntrySearch = (e: RadarEntry): boolean =>
+    matchesParsedSearchQuery(
+      {
+        arxivId: e.arxivId,
+        doi: e.doi,
+        fields: [
+          e.title,
+          e.abstract,
+          e.arxivId,
+          e.doi,
+          e.primaryCategory,
+          e.url,
+          e.pdfUrl,
+          ...e.categories,
+          ...e.authors,
+          ...e.matchedWatchIds.map((wid) => watchMap.get(wid)?.name),
+        ],
+      },
+      parsedQuery,
+    );
 
   const filteredEntries = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return entries.filter((e) => {
-      const isDismissed = dismissedSet.has(e.arxivId);
+    return dedupedEntries.filter((e) => {
+      const isDismissed =
+        dismissedSet.has(e.arxivId) || dismissedCanonMap.has(canonicalEntryKey(e.arxivId));
       if (showDismissed ? !isDismissed : isDismissed) return false;
-      if (selectedWatchId !== 'all' && !e.matchedWatchIds.includes(selectedWatchId)) return false;
+      if (effectiveWatchId !== 'all' && !e.matchedWatchIds.includes(effectiveWatchId)) return false;
       if (onlyNew && !isEntryNew(e)) return false;
-      if (!q) return true;
-      return (
-        e.title.toLowerCase().includes(q) ||
-        e.abstract.toLowerCase().includes(q) ||
-        e.arxivId.toLowerCase().includes(q) ||
-        e.primaryCategory.toLowerCase().includes(q) ||
-        e.authors.some((a) => a.toLowerCase().includes(q))
-      );
+      return matchesEntrySearch(e);
     });
-  }, [entries, dismissedSet, showDismissed, selectedWatchId, onlyNew, searchQuery, lastDigestSeenAt, savedArxivSet]);
+  }, [
+    dedupedEntries,
+    dismissedSet,
+    dismissedCanonMap,
+    showDismissed,
+    effectiveWatchId,
+    onlyNew,
+    parsedQuery,
+    lastDigestSeenAt,
+    savedArxivSet,
+    savedCanonSet,
+    watchMap,
+  ]);
+
+  const matchingAnyFilterEntries = useMemo(() => {
+    if (!parsedQuery.trimmed) return [];
+    return dedupedEntries.filter((e) => matchesEntrySearch(e));
+  }, [dedupedEntries, parsedQuery, watchMap]);
+
+  useEffect(() => {
+    if (parsedQuery.inputKind === 'empty' || filteredEntries.length > 0) {
+      lastNoResultsKeyRef.current = '';
+      return;
+    }
+    const key = `${parsedQuery.inputKind}:${parsedQuery.lower}:${effectiveWatchId}:${onlyNew}:${showDismissed}`;
+    if (lastNoResultsKeyRef.current === key) return;
+    lastNoResultsKeyRef.current = key;
+    recordReadingMetric({
+      event: 'no_results',
+      surface: 'radar',
+      inputType: parsedQuery.inputKind,
+    });
+  }, [parsedQuery, filteredEntries.length, effectiveWatchId, onlyNew, showDismissed]);
 
   const groupedEntries = useMemo(() => {
     const recent: RadarEntry[] = [];
@@ -162,6 +384,17 @@ export function RadarView({
     () => groupedEntries.flatMap((g) => g.items),
     [groupedEntries],
   );
+
+  const handleSaveEntry = (entry: RadarEntry, options?: AddPaperOptions) => {
+    const alreadySaved = isEntrySaved(entry);
+    onSaveEntry(entry, options);
+    if (!alreadySaved) {
+      recordReadingMetric(
+        { event: 'save_success', surface: 'radar' },
+        { dedupeKey: canonicalEntryKey(entry.arxivId) },
+      );
+    }
+  };
 
   // Keyboard triage shortcuts (j/k/s/x/o/p)
   useEffect(() => {
@@ -190,23 +423,22 @@ export function RadarView({
         const entry = flatVisible[focusedIndex];
         if (e.key === 's') {
           e.preventDefault();
-          onSaveEntry(entry);
+          handleSaveEntry(entry);
         } else if (e.key === 'x') {
           e.preventDefault();
-          if (dismissedSet.has(entry.arxivId)) {
-            onUndismissEntry(entry.arxivId);
+          if (isEntryDismissed(entry)) {
+            onUndismissEntry(resolveDismissedId(entry));
           } else {
             onDismissEntry(entry.arxivId);
           }
         } else if (e.key === 'o' || e.key === 'Enter') {
           e.preventDefault();
-          const existing = papers.find(
-            (p) => p.arxivId?.toLowerCase() === entry.arxivId.toLowerCase(),
-          );
+          const existing = findSavedPaper(entry);
           if (existing) onOpenPaper(existing.id);
           else setPreviewEntry(entry);
         } else if (e.key === 'p' && entry.pdfUrl) {
           e.preventDefault();
+          recordReadingMetric({ event: 'source_open', surface: 'radar' });
           window.open(entry.pdfUrl, '_blank', 'noopener,noreferrer');
         }
       }
@@ -219,6 +451,9 @@ export function RadarView({
     focusedIndex,
     isModalOpen,
     dismissedSet,
+    dismissedCanonMap,
+    savedArxivSet,
+    savedCanonSet,
     papers,
     onSaveEntry,
     onDismissEntry,
@@ -250,7 +485,7 @@ export function RadarView({
   };
 
   const openEntryOrPaper = (entry: RadarEntry) => {
-    const saved = papers.find((p) => p.arxivId?.toLowerCase() === entry.arxivId.toLowerCase());
+    const saved = findSavedPaper(entry);
     if (saved) {
       setPreviewEntry(null);
       onOpenPaper(saved.id);
@@ -259,154 +494,706 @@ export function RadarView({
     }
   };
 
+  const resetRadarFilters = () => {
+    setSelectedWatchId('all');
+    setOnlyNew(false);
+    setShowDismissed(false);
+  };
+
+  const clearSearchAndFilters = () => {
+    onSearchChange?.('');
+    resetRadarFilters();
+  };
+
+  const handleRetryFailed = () => {
+    if (onRetryFailedWatches) {
+      onRetryFailedWatches();
+    } else {
+      onRefreshRadar();
+    }
+  };
+
+  const selectedSetupWatches = useMemo(
+    () =>
+      SUGGESTED_RADAR_WATCHES.filter((w) => Boolean(selectedSetupIds[w.id])).map((w) => ({
+        id: w.id,
+        name: w.name,
+        categories: [...w.categories],
+        keywords: (setupKeywords[w.id] ?? w.keywords).trim(),
+        authors: [...w.authors],
+        maxResults: w.maxResults,
+        enabled: true,
+        color: w.color,
+        baselineEstablished: false,
+      })),
+    [selectedSetupIds, setupKeywords],
+  );
+
+  const handleCompleteSetup = () => {
+    if (selectedSetupWatches.length === 0) return;
+    onCompleteRadarSetup?.(selectedSetupWatches, { scanNow: true });
+  };
+
   const unseenCount = filteredEntries.filter(isEntryNew).length;
+  const hasSearchQuery = parsedQuery.trimmed.length > 0;
+  const showSetupOnboarding = radarStatus.phase === 'setup' && !hasSearchQuery;
+  const inlineScanningEmpty =
+    radarStatus.phase === 'scanning' && dedupedEntries.length === 0 && !hasSearchQuery;
+  const showTopStatusBanner =
+    !inlineScanningEmpty &&
+    (radarProgress.running || (!radarProgress.running && radarProgress.errors.length > 0));
+
+  const renderEmptyState = () => {
+    if (hasSearchQuery) {
+      if (matchingAnyFilterEntries.length > 0) {
+        const firstMatch = matchingAnyFilterEntries[0];
+        const hiddenBecauseDismissed = !showDismissed && isEntryDismissed(firstMatch);
+        const hiddenBecauseActiveOnly = showDismissed && !isEntryDismissed(firstMatch);
+        const hiddenBecauseOnlyNew = onlyNew && !isEntryNew(firstMatch);
+        const hiddenReason = hiddenBecauseDismissed
+          ? 'This match is currently in your Dismissed list.'
+          : hiddenBecauseActiveOnly
+            ? 'This match is in your active digest (Dismissed view is currently active).'
+            : hiddenBecauseOnlyNew
+              ? 'Only Unseen is enabled, which hides seen or Baseline matches.'
+              : 'This match belongs to another Radar watch.';
+
+        return (
+          <div className="empty-state">
+            <Radar size={28} strokeWidth={1.6} style={{ color: 'var(--accent)' }} aria-hidden="true" />
+            <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.12rem' }}>
+              {parsedQuery.arxivId
+                ? `arXiv:${parsedQuery.arxivId} is hidden by your Radar filters`
+                : 'Match hidden by current Radar filters'}
+            </h2>
+            <p style={{ maxWidth: '50ch', fontSize: '0.9rem' }}>{hiddenReason}</p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 4 }}>
+              <button type="button" className="btn btn-primary" onClick={resetRadarFilters}>
+                <span>Reset Radar filters</span>
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => onSearchChange?.('')}
+              >
+                <span>Clear search</span>
+              </button>
+            </div>
+          </div>
+        );
+      }
+
+      if (parsedQuery.canonicalPaperId) {
+        const importLabel = parsedQuery.arxivId
+          ? `Import arXiv:${parsedQuery.arxivId}`
+          : 'Import paper';
+        const arxivHref = parsedQuery.arxivId
+          ? `https://arxiv.org/abs/${encodeURIComponent(parsedQuery.arxivId)}`
+          : null;
+
+        return (
+          <div className="empty-state">
+            <Radar size={28} strokeWidth={1.6} style={{ color: 'var(--accent)' }} aria-hidden="true" />
+            <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.12rem' }}>
+              {parsedQuery.arxivId
+                ? `arXiv:${parsedQuery.arxivId} is not in your Radar matches`
+                : 'Paper is not in your Radar matches'}
+            </h2>
+            <p style={{ maxWidth: '52ch', fontSize: '0.9rem' }}>
+              Radar tracks recent releases matching your configured watches. Import this paper directly
+              to preview or save it, or open it on arXiv.
+            </p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 4 }}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => onOpenImportWithInput?.(searchQuery.trim())}
+              >
+                <BookmarkPlus size={15} strokeWidth={1.75} />
+                <span>{importLabel}</span>
+              </button>
+              {arxivHref && (
+                <a
+                  href={arxivHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn"
+                  onClick={() => recordReadingMetric({ event: 'source_open', surface: 'radar' })}
+                >
+                  <ExternalLink size={14} strokeWidth={1.75} />
+                  <span>Open on arXiv</span>
+                </a>
+              )}
+              <button type="button" className="btn" onClick={() => onSearchChange?.('')}>
+                <span>Clear search</span>
+              </button>
+              {hasActiveRadarFilters && (
+                <button type="button" className="btn btn-ghost" onClick={clearSearchAndFilters}>
+                  <span>Reset Radar filters</span>
+                </button>
+              )}
+            </div>
+          </div>
+        );
+      }
+
+      return (
+        <div className="empty-state">
+          <Radar size={28} strokeWidth={1.6} style={{ color: 'var(--accent)' }} aria-hidden="true" />
+          <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.12rem' }}>
+            No Radar matches for &ldquo;{parsedQuery.trimmed}&rdquo;
+          </h2>
+          <p style={{ maxWidth: '48ch', fontSize: '0.9rem' }}>
+            Try another keyword, paste an arXiv link or ID, or adjust your active Radar filters.
+          </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 4 }}>
+            <button type="button" className="btn btn-primary" onClick={() => onSearchChange?.('')}>
+              <span>Clear search</span>
+            </button>
+            {hasActiveRadarFilters && (
+              <button type="button" className="btn" onClick={clearSearchAndFilters}>
+                <span>Clear search &amp; filters</span>
+              </button>
+            )}
+            <button type="button" className="btn" onClick={onOpenWatches}>
+              <SlidersHorizontal size={15} strokeWidth={1.75} />
+              <span>Configure Watches</span>
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    if (inlineScanningEmpty) {
+      return (
+        <div className="empty-state" role="status" aria-live="polite">
+          <RefreshCw
+            size={28}
+            strokeWidth={1.75}
+            className="spin-icon"
+            style={{ color: 'var(--accent)' }}
+            aria-hidden="true"
+          />
+          <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.12rem' }}>
+            Scanning <strong>{radarProgress.currentWatchName || 'arXiv'}</strong> (
+            {radarProgress.completed} of {radarProgress.total} watches)…
+          </h2>
+          <p style={{ maxWidth: '48ch', fontSize: '0.9rem' }}>
+            Pulling recent matching preprints from arXiv. Matches will appear here as each watch
+            finishes.
+          </p>
+        </div>
+      );
+    }
+
+    if (radarStatus.phase === 'failed_empty') {
+      return (
+        <div className="empty-state">
+          <AlertCircle size={28} strokeWidth={1.6} style={{ color: 'var(--danger-ink)' }} aria-hidden="true" />
+          <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.12rem' }}>
+            Unable to load arXiv Radar matches
+          </h2>
+          <p style={{ maxWidth: '50ch', fontSize: '0.9rem' }}>
+            Every active watch scan failed on the last attempt. Retry the failed watches above or
+            review your watch queries.
+          </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 4 }}>
+            <button type="button" className="btn" onClick={onOpenWatches}>
+              <SlidersHorizontal size={15} strokeWidth={1.75} />
+              <span>Configure Watches</span>
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    if (radarStatus.phase === 'offline_empty') {
+      return (
+        <div className="empty-state">
+          <WifiOff size={28} strokeWidth={1.6} style={{ color: 'var(--accent)' }} aria-hidden="true" />
+          <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.12rem' }}>
+            You are offline
+          </h2>
+          <p style={{ maxWidth: '48ch', fontSize: '0.9rem' }}>
+            Reconnect to the internet to scan arXiv across your configured Radar watches.
+          </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 4 }}>
+            <button type="button" className="btn" onClick={onOpenWatches}>
+              <SlidersHorizontal size={15} strokeWidth={1.75} />
+              <span>Configure Watches</span>
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    if (radarStatus.phase === 'no_watches') {
+      const hasPausedWatches = watches.length > 0;
+      return (
+        <div className="empty-state">
+          <Radar size={28} strokeWidth={1.6} style={{ color: 'var(--accent)' }} aria-hidden="true" />
+          <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.12rem' }}>
+            {hasPausedWatches ? 'All Radar watches are paused' : 'No Radar watches configured'}
+          </h2>
+          <p style={{ maxWidth: '50ch', fontSize: '0.9rem' }}>
+            {hasPausedWatches
+              ? 'Enable at least one watch in Radar Watches to scan arXiv for new preprints.'
+              : 'Create an arXiv Radar watch with your preferred categories, keywords, or authors to start scanning.'}
+          </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 4 }}>
+            <button type="button" className="btn btn-primary" onClick={onOpenWatches}>
+              <SlidersHorizontal size={15} strokeWidth={1.75} />
+              <span>Configure Watches</span>
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    if (radarStatus.phase === 'never_scanned') {
+      return (
+        <div className="empty-state">
+          <Radar size={28} strokeWidth={1.6} style={{ color: 'var(--accent)' }} aria-hidden="true" />
+          <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.12rem' }}>
+            Your Radar Digest is ready to scan
+          </h2>
+          <p style={{ maxWidth: '48ch', fontSize: '0.9rem' }}>
+            Pull the latest arXiv releases across your active Radar watches. Your first scan builds a
+            readable baseline without flooding your unread count.
+          </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 4 }}>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => onRefreshRadar()}
+              disabled={radarProgress.running}
+            >
+              <RefreshCw size={15} strokeWidth={1.75} />
+              <span>Scan arXiv Now</span>
+            </button>
+            <button type="button" className="btn" onClick={onOpenWatches}>
+              <SlidersHorizontal size={15} strokeWidth={1.75} />
+              <span>Configure Watches</span>
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    if (radarStatus.phase === 'empty_success') {
+      return (
+        <div className="empty-state">
+          <Radar size={28} strokeWidth={1.6} style={{ color: 'var(--accent)' }} aria-hidden="true" />
+          <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.12rem' }}>
+            No matching preprints found yet
+          </h2>
+          <p style={{ maxWidth: '48ch', fontSize: '0.9rem' }}>
+            Your latest scan completed with no matching arXiv releases. Broaden your watch keywords
+            or categories, or scan again later.
+          </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 4 }}>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => onRefreshRadar()}
+              disabled={radarProgress.running}
+            >
+              <RefreshCw size={15} strokeWidth={1.75} />
+              <span>Scan arXiv Now</span>
+            </button>
+            <button type="button" className="btn" onClick={onOpenWatches}>
+              <SlidersHorizontal size={15} strokeWidth={1.75} />
+              <span>Configure Watches</span>
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="empty-state">
+        <Radar size={28} strokeWidth={1.6} style={{ color: 'var(--accent)' }} aria-hidden="true" />
+        <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.12rem' }}>
+          {showDismissed ? 'No dismissed papers' : 'No matching papers in this filter'}
+        </h2>
+        <p style={{ maxWidth: '48ch', fontSize: '0.9rem' }}>
+          {showDismissed
+            ? 'Papers you dismiss from Radar appear here so you can restore them anytime.'
+            : 'Try switching watches, turning off Only Unseen, or adjusting your Radar Watch queries.'}
+        </p>
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 4 }}>
+          {hasActiveRadarFilters && (
+            <button type="button" className="btn btn-primary" onClick={resetRadarFilters}>
+              <span>Reset Radar filters</span>
+            </button>
+          )}
+          <button type="button" className="btn" onClick={onOpenWatches}>
+            <SlidersHorizontal size={15} strokeWidth={1.75} />
+            <span>Configure Watches</span>
+          </button>
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div style={{ display: 'flex', height: '100%', minHeight: 0 }}>
       <div className="main-scroll">
-        <div className="filter-strip">
-          <div className="filter-strip-primary">
-            <div className="filter-pills" role="group" aria-label="Filter by Radar Watch">
-              <button
-                type="button"
-                className={`filter-pill ${selectedWatchId === 'all' ? 'active' : ''}`}
-                onClick={() => setSelectedWatchId('all')}
-              >
-                <span>All Watches</span>
-                <span className="mono">{entries.filter((e) => !dismissedSet.has(e.arxivId)).length}</span>
-              </button>
-              {watches.map((w) => (
+        <SectionSearchBar
+          id="radar-search-input"
+          sectionLabel="Radar"
+          placeholder="Search Radar matches or paste arXiv link…"
+          ariaLabel="Search Radar matches"
+          value={searchQuery}
+          resultCount={filteredEntries.length}
+          totalCount={dedupedEntries.length}
+          inputRef={desktopSearchInputRef}
+          onChange={(v) => onSearchChange?.(v)}
+          onClear={() => onSearchChange?.('')}
+        />
+
+        {!showSetupOnboarding && (
+          <div className="filter-strip">
+            <div className="filter-strip-primary">
+              <div className="filter-pills" role="group" aria-label="Filter by Radar Watch">
                 <button
-                  key={w.id}
                   type="button"
-                  className={`filter-pill ${selectedWatchId === w.id ? 'active' : ''}`}
-                  onClick={() => setSelectedWatchId(w.id)}
+                  className={`filter-pill ${effectiveWatchId === 'all' ? 'active' : ''}`}
+                  onClick={() => setSelectedWatchId('all')}
                 >
-                  <span className="watch-dot" style={{ backgroundColor: w.color }} />
-                  <span>{w.name}</span>
-                  <span className="mono">{watchCounts.get(w.id) ?? 0}</span>
+                  <span>All Watches</span>
+                  <span className="mono">{activeNonDismissedCount}</span>
                 </button>
-              ))}
+                {watches.map((w) => (
+                  <button
+                    key={w.id}
+                    type="button"
+                    className={`filter-pill ${effectiveWatchId === w.id ? 'active' : ''}`}
+                    onClick={() => setSelectedWatchId(w.id)}
+                  >
+                    <span className="watch-dot" style={{ backgroundColor: w.color }} />
+                    <span>{w.name}</span>
+                    <span className="mono">{watchCounts.get(w.id) ?? 0}</span>
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                className={`mobile-filter-toggle ${
+                  mobileFiltersOpen || radarSecondaryFilterCount > 0 ? 'active' : ''
+                }`}
+                aria-expanded={mobileFiltersOpen}
+                onClick={() => setMobileFiltersOpen((v) => !v)}
+              >
+                <SlidersHorizontal size={14} />
+                <span>Filters</span>
+                {radarSecondaryFilterCount > 0 && (
+                  <span className="mobile-filter-count">{radarSecondaryFilterCount}</span>
+                )}
+              </button>
             </div>
 
-            <button
-              type="button"
-              className={`mobile-filter-toggle ${
-                mobileFiltersOpen || radarSecondaryFilterCount > 0 ? 'active' : ''
-              }`}
-              aria-expanded={mobileFiltersOpen}
-              onClick={() => setMobileFiltersOpen((v) => !v)}
-            >
-              <SlidersHorizontal size={14} />
-              <span>Filters</span>
-              {radarSecondaryFilterCount > 0 && (
-                <span className="mobile-filter-count">{radarSecondaryFilterCount}</span>
+            <div className={`filter-controls ${mobileFiltersOpen ? 'mobile-open' : ''}`}>
+              <button
+                type="button"
+                className={`filter-pill ${onlyNew ? 'active' : ''}`}
+                onClick={() => setOnlyNew((v) => !v)}
+              >
+                <span>Only Unseen</span>
+              </button>
+              <button
+                type="button"
+                className={`filter-pill ${showDismissed ? 'active' : ''}`}
+                onClick={() => setShowDismissed((v) => !v)}
+              >
+                <span>Dismissed ({dismissedCanonMap.size || dismissedSet.size})</span>
+              </button>
+              {unseenCount > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={onMarkDigestSeen}
+                  title="Mark current radar entries as seen"
+                >
+                  <Check size={14} strokeWidth={1.75} />
+                  <span>Catch Up</span>
+                </button>
               )}
-            </button>
+              {filteredEntries.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={handleCopyDigest}
+                  title="Copy visible digest as Markdown"
+                >
+                  <Copy size={14} strokeWidth={1.75} />
+                  <span>Copy Digest</span>
+                </button>
+              )}
+            </div>
           </div>
+        )}
 
-          <div className={`filter-controls ${mobileFiltersOpen ? 'mobile-open' : ''}`}>
-            <button
-              type="button"
-              className={`filter-pill ${onlyNew ? 'active' : ''}`}
-              onClick={() => setOnlyNew((v) => !v)}
-            >
-              <span>Only Unseen</span>
-            </button>
-            <button
-              type="button"
-              className={`filter-pill ${showDismissed ? 'active' : ''}`}
-              onClick={() => setShowDismissed((v) => !v)}
-            >
-              <span>Dismissed ({dismissedSet.size})</span>
-            </button>
-            {unseenCount > 0 && (
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={onMarkDigestSeen}
-                title="Mark current radar entries as seen"
-              >
-                <Check size={14} strokeWidth={1.75} />
-                <span>Catch Up</span>
-              </button>
-            )}
-            {filteredEntries.length > 0 && (
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={handleCopyDigest}
-                title="Copy visible digest as Markdown"
-              >
-                <Copy size={14} strokeWidth={1.75} />
-                <span>Copy Digest</span>
-              </button>
+        {showTopStatusBanner && (
+          <div
+            className={`status-banner ${
+              !radarProgress.running && radarProgress.errors.length > 0 ? 'error-banner' : ''
+            }`}
+            role="status"
+            aria-live="polite"
+            style={{ flexWrap: 'wrap' }}
+          >
+            {radarProgress.running ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <RefreshCw
+                  size={15}
+                  strokeWidth={1.75}
+                  className="spin-icon"
+                  style={{ color: 'var(--accent)' }}
+                  aria-hidden="true"
+                />
+                <span>
+                  Scanning <strong>{radarProgress.currentWatchName || 'arXiv'}</strong> (
+                  {radarProgress.completed} of {radarProgress.total} watches)…
+                  {radarProgress.errors.length > 0
+                    ? ` · ${radarProgress.errors.length} failed`
+                    : ''}
+                </span>
+              </div>
+            ) : (
+              <>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: 10,
+                    minWidth: 0,
+                    flex: 1,
+                  }}
+                >
+                  <AlertCircle
+                    size={16}
+                    strokeWidth={1.75}
+                    style={{ flexShrink: 0, marginTop: 2 }}
+                    aria-hidden="true"
+                  />
+                  <div style={{ minWidth: 0 }}>
+                    <div>
+                      <strong>
+                        {radarProgress.errors.length} watch scan
+                        {radarProgress.errors.length === 1 ? '' : 's'} failed
+                      </strong>
+                      {dedupedEntries.length > 0
+                        ? ' — previously fetched papers remain visible below.'
+                        : '.'}
+                    </div>
+                    <ul
+                      className="radar-failed-list"
+                      style={{ margin: '4px 0 0', paddingLeft: 18, fontSize: '0.82rem' }}
+                    >
+                      {radarProgress.errors.map((err) => (
+                        <li key={err.watchId}>
+                          {err.watchName}: {err.message}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, flexShrink: 0 }}>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-primary"
+                    onClick={handleRetryFailed}
+                  >
+                    <RefreshCw size={13} strokeWidth={1.75} />
+                    <span>Retry failed watches</span>
+                  </button>
+                  <button type="button" className="btn btn-sm" onClick={() => onRefreshRadar()}>
+                    <span>Scan all</span>
+                  </button>
+                </div>
+              </>
             )}
           </div>
-        </div>
+        )}
 
-        {radarProgress.running && (
-          <div className="status-banner" role="status">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <RefreshCw
-                size={15}
-                strokeWidth={1.75}
-                style={{ animation: 'spin 1s linear infinite', color: 'var(--accent)' }}
+        {showSetupOnboarding ? (
+          <section
+            className="radar-setup-card"
+            aria-label="Set up arXiv Radar"
+            style={{
+              background: 'var(--surface)',
+              border: '1px solid var(--border)',
+              borderRadius: 'var(--radius-lg)',
+              padding: '20px 22px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 14,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+              <Radar
+                size={24}
+                strokeWidth={1.7}
+                style={{ color: 'var(--accent)', flexShrink: 0, marginTop: 2 }}
+                aria-hidden="true"
               />
-              <span>
-                Scanning <strong>{radarProgress.currentWatchName}</strong> ({radarProgress.completed}{' '}
-                of {radarProgress.total} watches)…
-              </span>
+              <div>
+                <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.18rem', margin: 0 }}>
+                  Set up your arXiv Radar
+                </h2>
+                <p
+                  style={{
+                    margin: '4px 0 0',
+                    fontSize: '0.9rem',
+                    color: 'var(--ink-secondary)',
+                    lineHeight: 1.5,
+                  }}
+                >
+                  Choose one or more starter watches to track fresh arXiv preprints automatically.
+                </p>
+              </div>
             </div>
-          </div>
-        )}
 
-        {radarProgress.errors.length > 0 && !radarProgress.running && (
-          <div className="status-banner error-banner" role="alert">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <AlertCircle size={16} strokeWidth={1.75} />
-              <span>
-                {radarProgress.errors.length} watch scan failed:{' '}
-                {radarProgress.errors.map((err) => err.watchName).join(', ')}
-              </span>
+            <div
+              style={{
+                padding: '10px 12px',
+                borderRadius: 'var(--radius-md)',
+                border: '1px solid var(--border)',
+                background: 'var(--surface-subtle)',
+                fontSize: '0.83rem',
+                lineHeight: 1.5,
+                color: 'var(--ink-secondary)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 4,
+              }}
+            >
+              <p style={{ margin: 0 }}>
+                <strong>Watch arXiv vs Follow:</strong> <strong>Watch arXiv</strong> fetches live
+                arXiv preprints into Radar, whereas <strong>Follow</strong> in Topics only boosts a
+                topic in your Feed and Briefs.
+              </p>
+              <p style={{ margin: 0 }}>
+                <strong>Baseline &amp; auto-sync cadence:</strong> Your first scan builds a readable{' '}
+                <strong>Baseline</strong> without flooding your unread count — only newer releases
+                afterward count as unread. Enabled watches auto-sync on your configured cadence
+                (default every 12 hours, adjustable in Radar Watches).
+              </p>
             </div>
-            <button type="button" className="btn btn-sm" onClick={() => onRefreshRadar()}>
-              Retry Scan
-            </button>
-          </div>
-        )}
 
-        {groupedEntries.length === 0 ? (
-          <div className="empty-state">
-            <Radar size={28} strokeWidth={1.6} style={{ color: 'var(--accent)' }} />
-            <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.12rem' }}>
-              {entries.length === 0
-                ? 'Your Radar Digest is ready to scan'
-                : showDismissed
-                  ? 'No dismissed papers'
-                  : 'No matching papers in this filter'}
-            </h2>
-            <p style={{ maxWidth: '48ch', fontSize: '0.9rem' }}>
-              {entries.length === 0
-                ? 'Pull the latest arXiv releases across your AI/LLMs and Systems/Security watches.'
-                : 'Try switching watches, clearing your search, or adjusting your Radar Watch queries.'}
-            </p>
-            <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {SUGGESTED_RADAR_WATCHES.map((watch) => {
+                const checked = Boolean(selectedSetupIds[watch.id]);
+                const kwValue = setupKeywords[watch.id] ?? '';
+                return (
+                  <div
+                    key={watch.id}
+                    style={{
+                      padding: '12px 14px',
+                      borderRadius: 'var(--radius-md)',
+                      border: checked ? '1px solid var(--accent-border)' : '1px solid var(--border)',
+                      background: checked ? 'var(--accent-soft)' : 'var(--surface)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 8,
+                    }}
+                  >
+                    <label
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 9,
+                        cursor: 'pointer',
+                        fontWeight: 620,
+                        fontSize: '0.94rem',
+                        color: 'var(--ink)',
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) =>
+                          setSelectedSetupIds((prev) => ({
+                            ...prev,
+                            [watch.id]: e.target.checked,
+                          }))
+                        }
+                      />
+                      <span
+                        className="watch-dot"
+                        style={{ backgroundColor: watch.color }}
+                        aria-hidden="true"
+                      />
+                      <span>{watch.name}</span>
+                    </label>
+
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, paddingLeft: 24 }}>
+                      {watch.categories.map((cat) => (
+                        <span key={cat} className="mono-chip">
+                          {cat}
+                        </span>
+                      ))}
+                    </div>
+
+                    <div style={{ paddingLeft: 24 }}>
+                      <label
+                        htmlFor={`radar-setup-kw-${watch.id}`}
+                        style={{
+                          display: 'block',
+                          fontSize: '0.76rem',
+                          fontWeight: 600,
+                          color: 'var(--ink-muted)',
+                          marginBottom: 4,
+                        }}
+                      >
+                        Keywords (optional, comma-separated)
+                      </label>
+                      <input
+                        id={`radar-setup-kw-${watch.id}`}
+                        type="text"
+                        className="input"
+                        value={kwValue}
+                        placeholder="e.g. agent, reasoning, speculative decoding"
+                        onChange={(e) =>
+                          setSetupKeywords((prev) => ({
+                            ...prev,
+                            [watch.id]: e.target.value,
+                          }))
+                        }
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 4 }}>
               <button
                 type="button"
                 className="btn btn-primary"
-                onClick={() => onRefreshRadar()}
-                disabled={radarProgress.running}
+                disabled={selectedSetupWatches.length === 0}
+                onClick={handleCompleteSetup}
               >
-                <RefreshCw size={15} strokeWidth={1.75} />
-                <span>{radarProgress.running ? 'Scanning arXiv...' : 'Scan arXiv Now'}</span>
+                <Radar size={15} strokeWidth={1.75} />
+                <span>Start watching selected</span>
               </button>
-              <button type="button" className="btn" onClick={onOpenWatches}>
-                <SlidersHorizontal size={15} strokeWidth={1.75} />
-                <span>Configure Watches</span>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => onSkipRadarSetup?.()}
+              >
+                <span>Skip for now</span>
+              </button>
+              <button type="button" className="btn btn-ghost" onClick={onOpenWatches}>
+                <SlidersHorizontal size={14} strokeWidth={1.75} />
+                <span>Custom Watch</span>
               </button>
             </div>
-          </div>
+          </section>
+        ) : groupedEntries.length === 0 ? (
+          renderEmptyState()
         ) : (
           groupedEntries.map((group) => (
             <section key={group.key} className="digest-group">
@@ -418,20 +1205,21 @@ export function RadarView({
               </div>
               <div className="register-list" style={{ marginTop: 8 }}>
                 {group.items.map((entry) => {
-                  const savedPaper = papers.find(
-                    (p) => p.arxivId?.toLowerCase() === entry.arxivId.toLowerCase(),
-                  );
+                  const savedPaper = findSavedPaper(entry);
                   const isSaved = Boolean(savedPaper);
-                  const isDismissed = dismissedSet.has(entry.arxivId);
-                  const isExpanded = Boolean(expandedIds[entry.arxivId]);
+                  const isDismissed = isEntryDismissed(entry);
+                  const entryKey = canonicalEntryKey(entry.arxivId);
+                  const isExpanded = Boolean(expandedIds[entry.arxivId] || expandedIds[entryKey]);
                   const flatIdx = flatVisible.indexOf(entry);
                   const isKbFocused = flatIdx === focusedIndex;
 
                   return (
                     <article
-                      key={entry.arxivId}
+                      key={entryKey}
                       className={`register-row ${
-                        previewEntry?.arxivId === entry.arxivId ? 'selected' : ''
+                        previewEntry && canonicalEntryKey(previewEntry.arxivId) === entryKey
+                          ? 'selected'
+                          : ''
                       } ${isKbFocused ? 'keyboard-focus' : ''}`}
                       onClick={() => setFocusedIndex(flatIdx)}
                     >
@@ -450,7 +1238,11 @@ export function RadarView({
                           >
                             {entry.title}
                           </button>
-                          {isEntryNew(entry) && <span className="new-badge">NEW</span>}
+                          {entry.isBaseline ? (
+                            <span className="baseline-badge">Baseline</span>
+                          ) : (
+                            isEntryNew(entry) && <span className="new-badge">NEW</span>
+                          )}
                         </div>
 
                         <div className="row-authors">{formatAuthors(entry.authors)}</div>
@@ -483,7 +1275,8 @@ export function RadarView({
                             onClick={() =>
                               setExpandedIds((prev) => ({
                                 ...prev,
-                                [entry.arxivId]: !prev[entry.arxivId],
+                                [entry.arxivId]: !isExpanded,
+                                [entryKey]: !isExpanded,
                               }))
                             }
                           >
@@ -512,7 +1305,7 @@ export function RadarView({
                             <button
                               type="button"
                               className="btn btn-sm btn-primary"
-                              onClick={() => onSaveEntry(entry)}
+                              onClick={() => handleSaveEntry(entry)}
                             >
                               <BookmarkPlus size={14} strokeWidth={1.75} />
                               <span>Save</span>
@@ -523,7 +1316,7 @@ export function RadarView({
                             <button
                               type="button"
                               className="btn btn-sm"
-                              onClick={() => onUndismissEntry(entry.arxivId)}
+                              onClick={() => onUndismissEntry(resolveDismissedId(entry))}
                               title="Restore to digest"
                             >
                               <RotateCcw size={13} strokeWidth={1.75} />
@@ -550,6 +1343,9 @@ export function RadarView({
                               rel="noopener noreferrer"
                               className="btn btn-sm"
                               title="Open PDF on arXiv"
+                              onClick={() =>
+                                recordReadingMetric({ event: 'source_open', surface: 'radar' })
+                              }
                             >
                               <FileText size={13} strokeWidth={1.75} />
                               <span>PDF</span>
@@ -592,6 +1388,7 @@ export function RadarView({
             <div className="detail-topbar-meta">
               <span className="mono-chip">arXiv:{previewEntry.arxivId}</span>
               <span className="mono-chip">{previewEntry.publishedDate}</span>
+              {previewEntry.isBaseline && <span className="baseline-badge">Baseline</span>}
             </div>
             <button
               type="button"
@@ -617,6 +1414,7 @@ export function RadarView({
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn btn-sm"
+                onClick={() => recordReadingMetric({ event: 'source_open', surface: 'radar' })}
               >
                 <ExternalLink size={13} strokeWidth={1.75} />
                 <span>arXiv Abstract</span>
@@ -626,6 +1424,7 @@ export function RadarView({
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn btn-sm"
+                onClick={() => recordReadingMetric({ event: 'source_open', surface: 'radar' })}
               >
                 <FileText size={13} strokeWidth={1.75} />
                 <span>Open PDF</span>
@@ -690,7 +1489,7 @@ export function RadarView({
               className="btn btn-primary btn-sm"
               style={{ marginLeft: 'auto' }}
               onClick={() => {
-                onSaveEntry(previewEntry, {
+                handleSaveEntry(previewEntry, {
                   status: saveStatus,
                   collectionIds: saveCollectionId ? [saveCollectionId] : [],
                 });

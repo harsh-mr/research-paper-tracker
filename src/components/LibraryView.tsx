@@ -1,11 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import type React from 'react';
 import {
   BookOpen,
   Copy,
   Download,
+  ExternalLink,
   FileText,
   GitFork,
   Kanban,
+  Layers,
   List,
   SlidersHorizontal,
   StickyNote,
@@ -20,12 +23,18 @@ import {
   type LibrarySortField,
   type Paper,
   type Priority,
+  type ReadingProgress,
   type ReadingStatus,
 } from '../types/paper';
 import { paperToBibtex } from '../services/bibtex';
+import { stripLatex } from '../services/paperSummary';
+import { recordReadingMetric } from '../services/readingMetrics';
+import { canonicalizePaperId, parseSearchQuery } from '../services/searchQuery';
+import { normalizeArxivId } from '../services/trendingApi';
+import { SectionSearchBar } from './SectionSearchBar';
 import { StarRating } from './StarRating';
 
-interface LibraryViewProps {
+export interface LibraryViewProps {
   papers: Paper[];
   allPapersCount: number;
   collections: Collection[];
@@ -40,6 +49,16 @@ interface LibraryViewProps {
   collectionFilter: string | 'all';
   onlyHasNotes: boolean;
   sortBy: LibrarySortField;
+  searchQuery?: string;
+  onSearchChange?: (value: string) => void;
+  desktopSearchInputRef?: React.RefObject<HTMLInputElement | null>;
+  readingProgress?: ReadingProgress | null;
+  onResumeReading?: (progress: ReadingProgress) => void;
+  onDismissReadingProgress?: () => void;
+  onOpenDataSettings?: () => void;
+  onOpenImportWithInput?: (rawInput: string) => void;
+  onOpenBriefing?: (postId: string) => void;
+  briefingIds?: Set<string>;
   onChangeStatusFilter: (status: ReadingStatus | 'all') => void;
   onChangePriorityFilter: (priority: Priority | 'all') => void;
   onChangeMinRatingFilter: (rating: number) => void;
@@ -67,6 +86,18 @@ function formatAuthorsShort(authors: string[], fallback?: string): string {
   return `${authors[0]} et al.`;
 }
 
+function hasBriefingMatch(arxivId: string | undefined, briefingIds?: Set<string>): boolean {
+  if (!arxivId || !briefingIds || briefingIds.size === 0) return false;
+  const trimmed = arxivId.trim();
+  if (!trimmed || /^custom:/i.test(trimmed)) return false;
+  return (
+    briefingIds.has(trimmed) ||
+    briefingIds.has(trimmed.toLowerCase()) ||
+    briefingIds.has(canonicalizePaperId(trimmed)) ||
+    briefingIds.has(normalizeArxivId(trimmed))
+  );
+}
+
 export function LibraryView({
   papers,
   allPapersCount,
@@ -82,6 +113,16 @@ export function LibraryView({
   collectionFilter,
   onlyHasNotes,
   sortBy,
+  searchQuery,
+  onSearchChange,
+  desktopSearchInputRef,
+  readingProgress,
+  onResumeReading,
+  onDismissReadingProgress,
+  onOpenDataSettings,
+  onOpenImportWithInput,
+  onOpenBriefing,
+  briefingIds,
   onChangeStatusFilter,
   onChangePriorityFilter,
   onChangeMinRatingFilter,
@@ -103,6 +144,10 @@ export function LibraryView({
   const [dragOverCol, setDragOverCol] = useState<ReadingStatus | null>(null);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
+  useEffect(() => {
+    recordReadingMetric({ event: 'discovery_entry', surface: 'library' });
+  }, []);
+
   const collectionMap = new Map(collections.map((c) => [c.id, c]));
 
   const secondaryFilterCount =
@@ -113,6 +158,35 @@ export function LibraryView({
     (onlyHasNotes ? 1 : 0);
 
   const hasActiveFilters = statusFilter !== 'all' || secondaryFilterCount > 0;
+  const rawSearchQuery = searchQuery ?? '';
+  const trimmedSearch = rawSearchQuery.trim();
+  const hasSearchQuery = trimmedSearch.length > 0;
+  const parsedSearch = useMemo(() => parseSearchQuery(trimmedSearch), [trimmedSearch]);
+  const arxivRecoveryId = parsedSearch.arxivId;
+  const arxivRecoveryUrl = arxivRecoveryId
+    ? `https://arxiv.org/abs/${arxivRecoveryId}`
+    : undefined;
+
+  const resumeInfo = useMemo(() => {
+    if (!readingProgress) return null;
+    const rawSlideNum = Math.max(1, Math.floor(readingProgress.slideIndex) + 1);
+    const hasSlideCount =
+      typeof readingProgress.slideCount === 'number' &&
+      Number.isFinite(readingProgress.slideCount) &&
+      readingProgress.slideCount > 0;
+    const clampedSlideNum = hasSlideCount
+      ? Math.min(rawSlideNum, readingProgress.slideCount!)
+      : rawSlideNum;
+    const slideLabel = hasSlideCount
+      ? `Slide ${clampedSlideNum} of ${readingProgress.slideCount}`
+      : `Slide ${clampedSlideNum}`;
+    const progressToResume =
+      readingProgress.slideIndex === clampedSlideNum - 1
+        ? readingProgress
+        : { ...readingProgress, slideIndex: clampedSlideNum - 1 };
+    const title = stripLatex(readingProgress.title) || readingProgress.postId;
+    return { title, slideLabel, progressToResume };
+  }, [readingProgress]);
 
   const linkCountForPaper = (paperId: string) =>
     links.filter((l) => l.fromPaperId === paperId || l.toPaperId === paperId).length;
@@ -125,6 +199,80 @@ export function LibraryView({
 
   return (
     <div className="main-scroll">
+      <SectionSearchBar
+        id="library-search-input"
+        sectionLabel="Library"
+        placeholder="Search saved papers, authors, notes, tags, or arXiv link…"
+        ariaLabel="Search saved Library"
+        value={rawSearchQuery}
+        resultCount={papers.length}
+        totalCount={allPapersCount}
+        inputRef={desktopSearchInputRef}
+        onChange={(v) => onSearchChange?.(v)}
+        onClear={() => onSearchChange?.('')}
+      />
+
+      {resumeInfo && (
+        <div className="library-resume-row" role="region" aria-label="Continue reading">
+          <div
+            style={{
+              minWidth: 0,
+              flex: '1 1 220px',
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'baseline',
+              gap: '4px 10px',
+            }}
+          >
+            <span
+              style={{
+                fontSize: '0.72rem',
+                fontWeight: 700,
+                textTransform: 'uppercase',
+                letterSpacing: '0.04em',
+                color: 'var(--accent)',
+                flexShrink: 0,
+              }}
+            >
+              Continue reading
+            </span>
+            <span
+              style={{
+                fontWeight: 600,
+                fontSize: '0.9rem',
+                color: 'var(--ink)',
+                minWidth: 0,
+                overflowWrap: 'anywhere',
+              }}
+            >
+              {resumeInfo.title}
+            </span>
+            <span
+              className="mono"
+              style={{ fontSize: '0.77rem', color: 'var(--ink-muted)', flexShrink: 0 }}
+            >
+              {resumeInfo.slideLabel}
+            </span>
+          </div>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+            <button
+              type="button"
+              className="btn btn-sm btn-primary"
+              onClick={() => onResumeReading?.(resumeInfo.progressToResume)}
+            >
+              Resume
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost"
+              onClick={() => onDismissReadingProgress?.()}
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
       {(allPapersCount > 0 || hasActiveFilters) && (
       <div className="filter-strip">
         <div className="filter-strip-primary">
@@ -290,15 +438,145 @@ export function LibraryView({
         <div className="empty-state">
           <BookOpen size={28} strokeWidth={1.6} style={{ color: 'var(--accent)' }} />
           <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.12rem' }}>
-            {allPapersCount === 0 ? 'Your saved library is empty' : 'No papers match these filters'}
+            {hasSearchQuery && hasActiveFilters
+              ? 'No papers match your search and filters'
+              : hasSearchQuery
+                ? allPapersCount === 0
+                  ? 'Your saved library is empty'
+                  : 'No saved papers match this search'
+                : allPapersCount === 0
+                  ? 'Your saved library is empty'
+                  : 'No papers match these filters'}
           </h2>
           <p style={{ maxWidth: '46ch', fontSize: '0.9rem' }}>
-            {allPapersCount === 0
-              ? 'Bookmark papers from the Feed, triage discoveries in Radar, or import any paper by arXiv ID, DOI, URL, or BibTeX.'
-              : 'Clear a filter or widen your search query to view your saved papers.'}
+            {hasSearchQuery && hasActiveFilters
+              ? arxivRecoveryId
+                ? `No saved papers match arXiv:${arxivRecoveryId} with your active filters. Clear search and filters, or import it directly.`
+                : `No saved papers match “${trimmedSearch}” with your active filters.`
+              : hasSearchQuery
+                ? arxivRecoveryId
+                  ? `arXiv:${arxivRecoveryId} isn't in your saved Library yet. Import it to your library or open it directly on arXiv.`
+                  : allPapersCount === 0
+                    ? `Your library has no saved papers yet to match “${trimmedSearch}”. Clear your search, browse the Feed, or import a paper.`
+                    : `No saved papers match “${trimmedSearch}”. Clear your search or import a paper by ID, DOI, or URL.`
+                : allPapersCount === 0
+                  ? 'Bookmark papers from the Feed, triage discoveries in Radar, import any paper by arXiv ID, DOI, URL, or BibTeX, or restore a backup.'
+                  : 'Clear a filter to view your saved papers.'}
           </p>
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
-            {hasActiveFilters ? (
+            {hasSearchQuery && hasActiveFilters ? (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => {
+                    onSearchChange?.('');
+                    onClearFilters();
+                  }}
+                >
+                  Clear search &amp; filters
+                </button>
+                {arxivRecoveryId && (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={() =>
+                        onOpenImportWithInput
+                          ? onOpenImportWithInput(trimmedSearch)
+                          : onOpenImport()
+                      }
+                    >
+                      Import arXiv:{arxivRecoveryId}
+                    </button>
+                    <a
+                      href={arxivRecoveryUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn btn-secondary"
+                      onClick={() =>
+                        recordReadingMetric({ event: 'source_open', surface: 'library' })
+                      }
+                    >
+                      <ExternalLink size={14} strokeWidth={1.75} />
+                      <span>Open on arXiv</span>
+                    </a>
+                  </>
+                )}
+              </>
+            ) : hasSearchQuery ? (
+              <>
+                {arxivRecoveryId ? (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      onClick={() =>
+                        onOpenImportWithInput
+                          ? onOpenImportWithInput(trimmedSearch)
+                          : onOpenImport()
+                      }
+                    >
+                      Import arXiv:{arxivRecoveryId}
+                    </button>
+                    <a
+                      href={arxivRecoveryUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn btn-secondary"
+                      onClick={() =>
+                        recordReadingMetric({ event: 'source_open', surface: 'library' })
+                      }
+                    >
+                      <ExternalLink size={14} strokeWidth={1.75} />
+                      <span>Open on arXiv</span>
+                    </a>
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      onClick={() => onSearchChange?.('')}
+                    >
+                      Clear search
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      onClick={() => onSearchChange?.('')}
+                    >
+                      Clear search
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={() =>
+                        onOpenImportWithInput
+                          ? onOpenImportWithInput(trimmedSearch)
+                          : onOpenImport()
+                      }
+                    >
+                      Import Paper
+                    </button>
+                  </>
+                )}
+                {allPapersCount === 0 && onOpenFeed && (
+                  <button type="button" className="btn btn-secondary" onClick={onOpenFeed}>
+                    Browse Feed
+                  </button>
+                )}
+                {allPapersCount === 0 && onOpenDataSettings && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={onOpenDataSettings}
+                  >
+                    Restore Backup
+                  </button>
+                )}
+              </>
+            ) : hasActiveFilters ? (
               <button type="button" className="btn btn-primary" onClick={onClearFilters}>
                 Reset Filters
               </button>
@@ -316,6 +594,15 @@ export function LibraryView({
                 >
                   Import Paper
                 </button>
+                {onOpenDataSettings && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={onOpenDataSettings}
+                  >
+                    Restore Backup
+                  </button>
+                )}
                 {onLoadSampleLibrary && (
                   <button
                     type="button"
@@ -342,6 +629,9 @@ export function LibraryView({
           {papers.map((paper) => {
             const linkCount = linkCountForPaper(paper.id);
             const hasNotes = Boolean(paper.notes.trim() || paper.summary.trim() || paper.takeaways.length > 0);
+            const canOpenBriefing = Boolean(
+              onOpenBriefing && hasBriefingMatch(paper.arxivId, briefingIds),
+            );
             return (
               <div
                 key={paper.id}
@@ -448,6 +738,20 @@ export function LibraryView({
                     style={{ justifyContent: 'flex-end' }}
                     onClick={(e) => e.stopPropagation()}
                   >
+                    {canOpenBriefing && paper.arxivId && (
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        title={`Open visual briefing for ${paper.title}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onOpenBriefing?.(paper.arxivId!);
+                        }}
+                      >
+                        <Layers size={13} strokeWidth={1.75} />
+                        <span>Open briefing</span>
+                      </button>
+                    )}
                     {paper.pdfUrl && (
                       <a
                         href={paper.pdfUrl}
@@ -456,6 +760,9 @@ export function LibraryView({
                         className="btn btn-sm btn-icon"
                         title="Open PDF"
                         aria-label={`Open PDF for ${paper.title}`}
+                        onClick={() =>
+                          recordReadingMetric({ event: 'source_open', surface: 'library' })
+                        }
                       >
                         <FileText size={14} strokeWidth={1.75} />
                       </a>
@@ -591,6 +898,20 @@ export function LibraryView({
           })}
         </div>
       )}
+
+      <aside className="library-local-notice" aria-label="Browser storage notice">
+        <span style={{ minWidth: 0, flex: '1 1 240px' }}>
+          Saved papers, notes, and collections stay locally in this browser (no account required). Export a backup to move to another device.
+        </span>
+        <button
+          type="button"
+          className="btn btn-sm btn-secondary"
+          style={{ flexShrink: 0 }}
+          onClick={() => onOpenDataSettings?.()}
+        >
+          Backup &amp; Restore
+        </button>
+      </aside>
     </div>
   );
 }

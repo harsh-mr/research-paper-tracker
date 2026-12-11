@@ -1,10 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { PaperDeck, TrendingPaper } from '../../types/paper';
+import type { Paper, PaperDeck, TrendingPaper } from '../../types/paper';
+import { extractPaperBriefing } from '../deckBuilder';
 import {
+  buildConciseShareChannels,
   buildPostShareUrl,
   buildShareChannels,
   getFallbackExternalUrlForPostId,
+  paperToShareablePost,
   parseShareLocation,
+  pickCompleteSentence,
   resolveSharedPostById,
   trendingItemToShareablePost,
 } from '../sharePost';
@@ -137,9 +141,67 @@ describe('parseShareLocation', () => {
       initialTopicRoom: { kind: 'lens', value: 'benchmarks', label: 'Benchmarks' },
     });
   });
+
+  it('parses legacy #topics/<slug> and #explore/<slug> hash routes including lenses', () => {
+    expect(parseShareLocation({ pathname: '/', search: '', hash: '#topics/agents' })).toEqual({
+      view: 'explore',
+      initialTopicRoom: { kind: 'topic', value: 'Agents', label: 'Agents' },
+    });
+    expect(parseShareLocation({ pathname: '/', search: '', hash: '#explore/video-3d' })).toEqual({
+      view: 'explore',
+      initialTopicRoom: { kind: 'topic', value: 'Video & 3D', label: 'Video & 3D' },
+    });
+    expect(parseShareLocation({ pathname: '/', search: '', hash: '#topics/open-code' })).toEqual({
+      view: 'explore',
+      initialTopicRoom: { kind: 'lens', value: 'open-code', label: 'Open Code' },
+    });
+    expect(parseShareLocation({ pathname: '/', search: '', hash: '#explore/benchmarks' })).toEqual({
+      view: 'explore',
+      initialTopicRoom: { kind: 'lens', value: 'benchmarks', label: 'Benchmarks' },
+    });
+    expect(parseShareLocation({ pathname: '/', search: '', hash: '#topics/ai-research/' })).toEqual({
+      view: 'explore',
+      initialTopicRoom: { kind: 'topic', value: 'AI Research', label: 'AI Research' },
+    });
+    expect(parseShareLocation({ pathname: '/', search: '', hash: '#topics/nonexistent' })).toEqual({
+      view: 'explore',
+    });
+  });
 });
 
-describe('buildShareChannels & trendingItemToShareablePost', () => {
+describe('pickCompleteSentence', () => {
+  it('strips LaTeX, normalizes whitespace, and picks complete sentences within maxLen', () => {
+    const raw =
+      'We propose \\textbf{UrbanAtlas}, improving by 35.9\\% over \\textit{Qwen3-VL} with $O(n^2)$ bounds \\cite{liu2025}.   Evaluation spans 8 cities across Europe and Asia with consistent gains.';
+    const picked = pickCompleteSentence(raw, 100);
+    expect(picked).toBe('We propose UrbanAtlas, improving by 35.9% over Qwen3-VL with O(n^2) bounds.');
+    expect(picked.length).toBeLessThanOrEqual(100);
+  });
+
+  it('does not falsely split on abbreviations or decimal numbers and never cuts mid-word', () => {
+    const text =
+      'Achieves 69.6% vs. 55.4% in Fig. 2 on v2.0 benchmarks, beating prior autoregressive baselines across multi-turn coding environments.';
+    const picked = pickCompleteSentence(text, 84);
+    expect(picked.endsWith('…')).toBe(true);
+    expect(picked.length).toBeLessThanOrEqual(84);
+    // Must not cut "autoregressive" or "baselines" mid-word
+    expect(picked).not.toMatch(/autoregressiv…$/);
+    expect(picked).not.toMatch(/baselin…$/);
+  });
+
+  it('handles non-ASCII Unicode and CJK sentences cleanly', () => {
+    const cjk = '本論文では新しい推論手法を提案する。実験により従来手法を大幅に上回る性能を達成した。';
+    expect(pickCompleteSentence(cjk, 25)).toBe('本論文では新しい推論手法を提案する。');
+
+    const unicode =
+      'Bielik 11B v3.2 improves Polish and Czech reasoning by 12.4%. Łukasz Flis & Asbjørn Munk publish weights.';
+    expect(pickCompleteSentence(unicode, 70)).toBe(
+      'Bielik 11B v3.2 improves Polish and Czech reasoning by 12.4%.',
+    );
+  });
+});
+
+describe('buildShareChannels & buildConciseShareChannels & trendingItemToShareablePost', () => {
   it('keeps canonical Quanta Feed postId for Hacker News and AI Lab blog items', () => {
     const hnItem: TrendingPaper = {
       arxivId: 'hn:43210987',
@@ -174,6 +236,203 @@ describe('buildShareChannels & trendingItemToShareablePost', () => {
     expect(channels.xUrl).toContain(encodeURIComponent(channels.url));
     expect(channels.linkedinUrl).toContain(encodeURIComponent(channels.url));
     expect(channels.emailUrl).toContain('mailto:?subject=');
+  });
+
+  it('builds concise share text with 1 complete finding, optional metric/caveat, attribution, and &slide=3', () => {
+    const deck: PaperDeck = {
+      arxivId: '2612.14777',
+      generatedAt: '2026-12-10T00:00:00Z',
+      topic: 'Video & 3D',
+      paperTitle:
+        'Fault Limits of Key-Bound Masked Publication for ML-DSA-44: Cross-ISA Counterexamples, Key Recovery, and a Hardened Release Decision',
+      authors: ['Asbjørn Munk', 'Łukasz Flis', 'Amélie Royer', 'Mads Nielsen'],
+      kind: 'empirical',
+      gist: 'Object Anchor improves consistency in generative video rendering via InstRoPE. Extra secondary note omitted from 1-sentence finding.',
+      builder: {
+        catch: 'Indoor artist scenes only; high latency without few-step distillation',
+      },
+      slides: [
+        {
+          type: 'cover',
+          tag: 'Video & 3D',
+          heading: 'Consistent object appearance',
+          metric: {
+            value: '71.3',
+            label: '6-metric average score (Table 2)',
+            baseline: 'vs 63.2 for Cosmos3-Nano',
+          },
+        },
+        {
+          type: 'bullets',
+          tag: 'Method',
+          heading: 'How it works',
+          bullets: [
+            { lead: 'Identity', text: 'Uses persistent 6-DoF anchors.' },
+            { lead: 'Data', text: 'Trained on 22k scenes.' },
+          ],
+        },
+      ],
+    };
+
+    const item: TrendingPaper = {
+      arxivId: '2612.14777',
+      title: deck.paperTitle!,
+      abstract: 'Long abstract.',
+      aiKeywords: ['Video & 3D'],
+      authors: deck.authors!,
+      publishedDate: '2026-12-10',
+      upvotes: 15,
+      numComments: 2,
+      thumbnailUrl: '',
+      mediaUrls: [],
+      url: 'https://arxiv.org/abs/2612.14777',
+      pdfUrl: 'https://arxiv.org/pdf/2612.14777',
+      topic: 'Video & 3D',
+      bullets: [],
+      deck,
+    };
+
+    const briefing = extractPaperBriefing(item);
+    const post = trendingItemToShareablePost(item, briefing, 2, 5, {
+      enableConciseCard: true,
+      surface: 'feed',
+    });
+
+    expect(post.enableConciseCard).toBe(true);
+    expect(post.surface).toBe('feed');
+    expect(post.authorsLine).toBe('Asbjørn Munk, Łukasz Flis et al.');
+    expect(post.publishedDate).toBe('2026-12-10');
+    expect(post.finding).toBe(
+      'Object Anchor improves consistency in generative video rendering via InstRoPE.',
+    );
+    expect(post.metricValue).toBe('71.3');
+    expect(post.caveat).toBe('Indoor artist scenes only; high latency without few-step distillation');
+
+    const channels = buildConciseShareChannels(post, {
+      origin: 'https://quantafeed.com',
+      includeSlide: true,
+    });
+    expect(channels.url).toBe('https://quantafeed.com/?paper=2612.14777&slide=3');
+    expect(channels.shareText).toContain('(Slide 3)');
+    expect(channels.shareText).toContain(
+      'Object Anchor improves consistency in generative video rendering via InstRoPE.',
+    );
+    expect(channels.shareText).not.toContain('Extra secondary note omitted');
+    expect(channels.shareText).toContain('Result: 71.3 6-metric average score (Table 2) (vs 63.2 for Cosmos3-Nano)');
+    expect(channels.shareText).toContain('Caveat: Indoor artist scenes only');
+    expect(channels.shareText).toContain('Source: arXiv:2612.14777');
+    expect(channels.textWithUrl.endsWith('https://quantafeed.com/?paper=2612.14777&slide=3')).toBe(
+      true,
+    );
+  });
+
+  it('never fabricates metrics for surveys or metric-less posts', () => {
+    const surveyDeck: PaperDeck = {
+      arxivId: '2612.17181',
+      generatedAt: '2026-12-09T00:00:00Z',
+      topic: 'Video & 3D',
+      paperTitle: '3D Coding: Foundations, Representations, Methods, Benchmarks, and Applications',
+      kind: 'survey',
+      gist: 'This 115-page survey unifies 3D coding across 500+ methods, 50 datasets, and 71 benchmarks.',
+      builder: {
+        catch: 'Purposive survey; includes 2025–2026 preprints without kappa coding',
+      },
+      slides: [
+        {
+          type: 'cover',
+          tag: 'Video & 3D',
+          heading: '3D coding survey',
+        },
+        {
+          type: 'catch',
+          tag: 'The Catch',
+          heading: 'Scope',
+          limitations: [{ lead: 'Purposive census', text: 'Non-exhaustive survey.' }],
+          bestUsedWhen: 'When picking a 3D representation.',
+        },
+      ],
+    };
+
+    const surveyItem: TrendingPaper = {
+      arxivId: '2612.17181',
+      title: surveyDeck.paperTitle!,
+      abstract: 'Survey of 3D coding.',
+      aiKeywords: ['3D'],
+      authors: ['Jane Doe'],
+      publishedDate: '2026-12-09',
+      upvotes: 10,
+      numComments: 1,
+      thumbnailUrl: '',
+      mediaUrls: [],
+      url: 'https://arxiv.org/abs/2612.17181',
+      pdfUrl: 'https://arxiv.org/pdf/2612.17181',
+      topic: 'Video & 3D',
+      bullets: [],
+      deck: surveyDeck,
+    };
+
+    const briefing = extractPaperBriefing(surveyItem);
+    const post = trendingItemToShareablePost(surveyItem, briefing, 0, 4, {
+      enableConciseCard: true,
+    });
+    expect(post.metricValue).toBeUndefined();
+    expect(post.metricLabel).toBeUndefined();
+    expect(post.metricBaseline).toBeUndefined();
+
+    const channels = buildConciseShareChannels(post, { origin: 'https://quantafeed.com' });
+    expect(channels.shareText).not.toContain('Result:');
+    expect(channels.shareText).toContain('Caveat: Purposive survey');
+    expect(channels.shareText).toContain('Source: arXiv:2612.17181');
+  });
+
+  it('never leaks personal notes or local library IDs in paperToShareablePost URLs or share text', () => {
+    const libraryPaper: Paper = {
+      id: 'local-lib-secret-id-999',
+      title: 'Memory-Efficient Transformers',
+      authors: ['Alice Smith'],
+      abstract: 'Reduces memory footprint during training.',
+      publishedDate: '2026-12-01',
+      year: 2026,
+      venue: 'arXiv',
+      categories: ['cs.LG'],
+      arxivId: '2612.01010',
+      url: 'https://arxiv.org/abs/2612.01010',
+      pdfUrl: 'https://arxiv.org/pdf/2612.01010',
+      status: 'reading',
+      priority: 'high',
+      rating: 5,
+      tags: ['LLMs'],
+      collectionIds: ['private-grant-collection'],
+      summary: 'Reduces memory footprint during training.',
+      takeaways: [{ id: 't1', category: 'finding', text: 'Private personal takeaway' }],
+      notes: 'SECRET PERSONAL NOTES DO NOT SHARE',
+      bibtexKey: 'smith2026memory',
+      sourceWatchIds: ['watch-secret-1'],
+      addedAt: '2026-12-02T00:00:00Z',
+      updatedAt: '2026-12-02T00:00:00Z',
+    };
+
+    const post = paperToShareablePost(libraryPaper);
+    const channels = buildShareChannels(post, { origin: 'https://quantafeed.com' });
+    const serialized = JSON.stringify({ post, channels });
+
+    expect(channels.url).toBe('https://quantafeed.com/?paper=2612.01010');
+    expect(serialized).not.toContain('local-lib-secret-id-999');
+    expect(serialized).not.toContain('SECRET PERSONAL NOTES');
+    expect(serialized).not.toContain('private-grant-collection');
+    expect(serialized).not.toContain('Private personal takeaway');
+    expect(serialized).not.toContain('watch-secret-1');
+
+    const urlOnlyPost = paperToShareablePost({
+      ...libraryPaper,
+      arxivId: undefined,
+      doi: undefined,
+      url: 'https://example.org/paper-landing',
+    });
+    const urlOnlyChannels = buildShareChannels(urlOnlyPost, { origin: 'https://quantafeed.com' });
+    expect(urlOnlyChannels.url).toBe('https://example.org/paper-landing');
+    expect(urlOnlyChannels.url).not.toContain('local-lib-secret-id-999');
+    expect(JSON.stringify({ urlOnlyPost, urlOnlyChannels })).not.toContain('SECRET PERSONAL NOTES');
   });
 });
 

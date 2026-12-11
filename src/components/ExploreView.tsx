@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import type React from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from 'react';
 import {
   ArrowLeft,
   ArrowUp,
@@ -14,8 +23,10 @@ import {
   ExternalLink,
   FileText,
   Layers,
+  Newspaper,
   Plus,
   Radar,
+  Rss,
   Search,
   Share2,
   X,
@@ -36,7 +47,10 @@ import {
 import {
   buildActiveLabs,
   buildFrontierHubs,
+  classifyCodeLink,
+  hasImplementationCode,
   hasMeasuredBenchmark,
+  isSurveyOrDeepGuide,
   matchesBriefsFilter,
   matchesSmartLens,
   SMART_LENSES,
@@ -44,7 +58,13 @@ import {
   type BriefsFilter,
   type SmartLensId,
 } from '../services/topicCatalog';
+import { computeCatalogCounts } from '../services/catalogCounts';
+import { recordReadingMetric } from '../services/readingMetrics';
+import { matchesParsedSearchQuery, parseSearchQuery } from '../services/searchQuery';
+import { formatVoteDisplay } from '../services/voteDisplay';
+import { normalizeCanonicalArxivId, type PaperCommunityCounts } from '../services/votesApi';
 import { stripLatex } from '../services/paperSummary';
+import { topicPathForName } from '../../shared/seo';
 import { DeckCoverArt } from './DeckCoverArt';
 import { PaperSlide, type SlideSourceLink } from './PaperSlide';
 import { formatCompactStars, formatRelativeAge, UNKNOWN_CREATOR } from './feedFormat';
@@ -54,10 +74,14 @@ export interface ExploreViewProps {
   papers: Paper[];
   watches: RadarWatch[];
   tasteProfile: TasteProfile;
+  followedTopics?: string[];
   savedArxivSet: Set<string>;
   likedSet: Set<string>;
+  communityCounts?: Record<string, PaperCommunityCounts>;
+  communityVotesEnabled?: boolean;
   searchQuery: string;
   activeRoom?: BriefsFilter | null;
+  desktopSearchInputRef?: React.RefObject<HTMLInputElement | null>;
   onRoomChange?: (room: BriefsFilter | null) => void;
   onSearchChange: (value: string) => void;
   onSaveItem: (
@@ -70,6 +94,7 @@ export interface ExploreViewProps {
   onCreateRadarWatch: (watch: Omit<RadarWatch, 'id'>) => void;
   onLaunchBriefsFilter: (filter: BriefsFilter) => void;
   onOpenPaper: (paperId: string) => void;
+  onOpenImportWithInput?: (rawInput: string) => void;
   onSharePost?: (item: TrendingPaper, slideIndex: number, slideCount: number) => void;
 }
 
@@ -98,10 +123,14 @@ export function ExploreView({
   papers,
   watches,
   tasteProfile,
+  followedTopics = [],
   savedArxivSet,
   likedSet,
+  communityCounts = {},
+  communityVotesEnabled = false,
   searchQuery,
   activeRoom: controlledRoom,
+  desktopSearchInputRef,
   onRoomChange,
   onSearchChange,
   onSaveItem,
@@ -110,6 +139,7 @@ export function ExploreView({
   onCreateRadarWatch,
   onLaunchBriefsFilter,
   onOpenPaper,
+  onOpenImportWithInput,
   onSharePost,
 }: ExploreViewProps) {
   const [internalRoom, setInternalRoom] = useState<BriefsFilter | null>(controlledRoom ?? null);
@@ -120,6 +150,21 @@ export function ExploreView({
   const [modalSlideIdx, setModalSlideIdx] = useState<number>(0);
   const modalTrackRef = useRef<HTMLDivElement | null>(null);
   const searchRef = useRef<HTMLInputElement | null>(null);
+  const lastNoResultsKeyRef = useRef<string>('');
+
+  const setSearchInputRef = useCallback(
+    (el: HTMLInputElement | null) => {
+      searchRef.current = el;
+      if (desktopSearchInputRef) {
+        desktopSearchInputRef.current = el;
+      }
+    },
+    [desktopSearchInputRef],
+  );
+
+  useEffect(() => {
+    recordReadingMetric({ event: 'discovery_entry', surface: 'topics' });
+  }, []);
 
   const markImageBroken = useCallback((url: string) => {
     setBrokenImages((prev) => (prev.has(url) ? prev : new Set(prev).add(url)));
@@ -128,7 +173,14 @@ export function ExploreView({
   const savedPaperByArxiv = useMemo(() => {
     const map = new Map<string, Paper>();
     for (const p of papers) {
-      if (p.arxivId) map.set(p.arxivId.toLowerCase().trim(), p);
+      if (p.arxivId) {
+        const lower = p.arxivId.toLowerCase().trim();
+        map.set(lower, p);
+        const canonical = normalizeCanonicalArxivId(p.arxivId);
+        if (canonical && !map.has(canonical)) {
+          map.set(canonical, p);
+        }
+      }
     }
     return map;
   }, [papers]);
@@ -144,6 +196,24 @@ export function ExploreView({
   const frontierHubs = useMemo(
     () => buildFrontierHubs(items, briefingsById),
     [items, briefingsById],
+  );
+
+  const catalogCounts = useMemo(
+    () =>
+      computeCatalogCounts({
+        items,
+        savedArxivSet,
+        radarEntries: [],
+        dismissedArxivIds: [],
+        radarProgress: {
+          running: false,
+          currentWatchName: '',
+          completed: 0,
+          total: 0,
+          errors: [],
+        },
+      }),
+    [items, savedArxivSet],
   );
 
   const lensCounts = useMemo(() => {
@@ -164,15 +234,29 @@ export function ExploreView({
 
   const activeLabs = useMemo(() => buildActiveLabs(items, 14), [items]);
 
+  const followedTopicsSet = useMemo(() => new Set(followedTopics ?? []), [followedTopics]);
+
   const followedTopicsCount = useMemo(
     () =>
       TOPIC_CATALOG.filter(
-        (t) => t.id !== 'Tech & Labs' && (tasteProfile.topicWeights[t.id] ?? 0) >= 6,
+        (t) => t.id !== 'Tech & Labs' && followedTopicsSet.has(t.id),
       ).length,
-    [tasteProfile.topicWeights],
+    [followedTopicsSet],
+  );
+
+  const handleToggleFollow = useCallback(
+    (topicId: string) => {
+      const willFollow = !followedTopicsSet.has(topicId);
+      onToggleFollowTopic(topicId);
+      if (willFollow) {
+        recordReadingMetric({ event: 'explicit_follow', surface: 'topics' });
+      }
+    },
+    [followedTopicsSet, onToggleFollowTopic],
   );
 
   const trimmedQuery = searchQuery.trim();
+  const parsedQuery = useMemo(() => parseSearchQuery(trimmedQuery), [trimmedQuery]);
   const effectiveFilter: BriefsFilter | null = trimmedQuery
     ? { kind: 'search', value: trimmedQuery, label: `“${trimmedQuery}”` }
     : activeRoom;
@@ -199,20 +283,55 @@ export function ExploreView({
 
   const roomItems = useMemo(() => {
     if (roomSubFilter === 'all') return roomBaseItems;
-    if (roomSubFilter === 'code') return roomBaseItems.filter((it) => Boolean(it.githubRepo));
+    if (roomSubFilter === 'code') return roomBaseItems.filter((it) => hasImplementationCode(it));
     return roomBaseItems.filter((it) =>
       hasMeasuredBenchmark(it, briefingsById.get(it.arxivId)),
     );
   }, [roomBaseItems, roomSubFilter, briefingsById]);
 
   const roomCodeCount = useMemo(
-    () => roomBaseItems.filter((it) => Boolean(it.githubRepo)).length,
+    () => roomBaseItems.filter((it) => hasImplementationCode(it)).length,
     [roomBaseItems],
   );
   const roomBenchCount = useMemo(
     () => roomBaseItems.filter((it) => hasMeasuredBenchmark(it, briefingsById.get(it.arxivId))).length,
     [roomBaseItems, briefingsById],
   );
+
+  const canonicalMatchInItems = useMemo(() => {
+    if (!parsedQuery.canonicalPaperId) return undefined;
+    return items.find((it) =>
+      matchesParsedSearchQuery({ arxivId: it.arxivId, fields: [] }, parsedQuery),
+    );
+  }, [items, parsedQuery]);
+
+  useEffect(() => {
+    if (!trimmedQuery || parsedQuery.inputKind === 'empty' || roomItems.length > 0) {
+      if (!trimmedQuery || roomItems.length > 0) {
+        lastNoResultsKeyRef.current = '';
+      }
+      return;
+    }
+    const key = `${parsedQuery.inputKind}:${parsedQuery.lower}`;
+    if (lastNoResultsKeyRef.current === key) return;
+    lastNoResultsKeyRef.current = key;
+    recordReadingMetric({
+      event: 'no_results',
+      surface: 'topics',
+      inputType: parsedQuery.inputKind,
+    });
+  }, [trimmedQuery, parsedQuery, roomItems.length]);
+
+  const handleSearchKeyDown = (e: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== 'Escape') return;
+    if (searchQuery.length > 0) {
+      e.preventDefault();
+      e.stopPropagation();
+      onSearchChange('');
+    } else {
+      e.currentTarget.blur();
+    }
+  };
 
   // Modal state & keyboard navigation
   const modalItem = useMemo(
@@ -301,8 +420,17 @@ export function ExploreView({
     effectiveFilter?.kind === 'topic' && effectiveFilter.value !== 'Tech & Labs',
   );
   const isFollowingRoom = Boolean(
-    canFollowRoom && effectiveFilter && (tasteProfile.topicWeights[effectiveFilter.value] ?? 0) >= 6,
+    canFollowRoom && effectiveFilter && followedTopicsSet.has(effectiveFilter.value),
   );
+
+  const topicBasePath =
+    effectiveFilter?.kind === 'topic' ? topicPathForName(effectiveFilter.value) : null;
+  const topicRssHref =
+    topicBasePath && topicBasePath !== '/topics'
+      ? `${topicBasePath}/rss.xml`
+      : topicBasePath === '/topics'
+        ? '/rss.xml'
+        : null;
 
   const canWatchRoom = Boolean(
     effectiveFilter && (effectiveFilter.kind === 'topic' || effectiveFilter.kind === 'org'),
@@ -352,9 +480,14 @@ export function ExploreView({
           <div>
             <h1 className="topics-title">Topics</h1>
             <p className="topics-subtitle">
-              {frontierHubs.length} frontiers · {items.length} briefings
+              {frontierHubs.length} frontiers · {catalogCounts.fullDeckCount}{' '}
+              {catalogCounts.fullDeckCount === 1 ? 'deck' : 'decks'} ·{' '}
+              {catalogCounts.otherStoriesCount}{' '}
+              {catalogCounts.otherStoriesCount === 1 ? 'other story' : 'other stories'} (
+              {catalogCounts.totalFeedItems}{' '}
+              {catalogCounts.totalFeedItems === 1 ? 'briefing' : 'briefings'})
               {followedTopicsCount > 0
-                ? ` · ${followedTopicsCount} boosted in For You`
+                ? ` · ${followedTopicsCount} followed`
                 : ' · Follow any topic to tune For You'}
             </p>
           </div>
@@ -363,25 +496,49 @@ export function ExploreView({
         <div className="explore-search-wrap">
           <Search size={16} className="explore-search-icon" aria-hidden="true" />
           <input
-            ref={searchRef}
+            ref={setSearchInputRef}
             type="search"
             className="explore-search-input"
-            placeholder="Search papers, benchmarks, labs, authors, or arXiv IDs…"
+            placeholder="Search papers, benchmarks, labs, authors, or paste arXiv / HF link…"
             aria-label="Search topics and briefings"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
+            onKeyDown={handleSearchKeyDown}
           />
           {searchQuery && (
             <button
               type="button"
               className="explore-search-clear"
-              onClick={() => onSearchChange('')}
+              onClick={() => {
+                onSearchChange('');
+                searchRef.current?.focus();
+              }}
               aria-label="Clear search"
             >
               <X size={14} />
             </button>
           )}
         </div>
+
+        {trimmedQuery.length > 0 && (
+          <div className="section-query-status" role="status" aria-live="polite">
+            <span className="section-query-count">
+              {roomItems.length} of {items.length} in Topics
+            </span>
+            <button
+              type="button"
+              className="section-query-chip"
+              onClick={() => {
+                onSearchChange('');
+                searchRef.current?.focus();
+              }}
+              aria-label={`Clear search query ${trimmedQuery}`}
+            >
+              <span>{trimmedQuery}</span>
+              <X size={12} aria-hidden="true" />
+            </button>
+          </div>
+        )}
       </header>
 
       {/* STATE 1: Visual Frontier Map + Smart Lenses + Active Labs */}
@@ -401,8 +558,9 @@ export function ExploreView({
                 const pal = getDeckPalette(hub.meta.paletteTopic, `hub-${hub.meta.id}`);
                 const hubStyle = getDeckStyleVars(pal) as CSSProperties;
                 const followable = hub.meta.id !== 'Tech & Labs';
-                const isFollowed =
-                  followable && (tasteProfile.topicWeights[hub.meta.id] ?? 0) >= 6;
+                const isFollowed = followable && followedTopicsSet.has(hub.meta.id);
+                const isSuggestedFromReading =
+                  followable && !isFollowed && (tasteProfile.topicWeights[hub.meta.id] ?? 0) >= 6;
                 const filterObj: BriefsFilter = {
                   kind: 'topic',
                   value: hub.meta.id,
@@ -440,7 +598,7 @@ export function ExploreView({
                             className={`frontier-follow-btn ${isFollowed ? 'active' : ''}`}
                             onClick={(e) => {
                               e.stopPropagation();
-                              onToggleFollowTopic(hub.meta.id);
+                              handleToggleFollow(hub.meta.id);
                             }}
                             aria-pressed={isFollowed}
                             title={
@@ -456,6 +614,26 @@ export function ExploreView({
                       </div>
 
                       <div className="frontier-lead">
+                        {isSuggestedFromReading && (
+                          <span
+                            className="frontier-suggested-hint"
+                            style={{
+                              alignSelf: 'flex-start',
+                              fontFamily: 'var(--font-sans)',
+                              fontSize: '10.5px',
+                              fontWeight: 600,
+                              lineHeight: 1.2,
+                              padding: '2px 7px',
+                              borderRadius: '999px',
+                              border: '1px solid rgba(255, 255, 255, 0.2)',
+                              background: 'rgba(9, 11, 16, 0.28)',
+                              color:
+                                'color-mix(in srgb, var(--deck-paper, #edf3fa) 82%, transparent)',
+                            }}
+                          >
+                            Suggested from your reading
+                          </span>
+                        )}
                         {hub.leadMetric && (
                           <span className="frontier-lead-metric">{hub.leadMetric.value}</span>
                         )}
@@ -618,7 +796,8 @@ export function ExploreView({
                   <button
                     type="button"
                     className={`topic-room-cta ${isFollowingRoom ? 'is-active' : ''}`}
-                    onClick={() => onToggleFollowTopic(effectiveFilter.value)}
+                    aria-pressed={isFollowingRoom}
+                    onClick={() => handleToggleFollow(effectiveFilter.value)}
                   >
                     {isFollowingRoom ? <Check size={14} /> : <Plus size={14} />}
                     <span>{isFollowingRoom ? 'Following in For You' : 'Follow in For You'}</span>
@@ -636,14 +815,49 @@ export function ExploreView({
                     <span>{isWatchingRoom ? 'Watched in Radar' : 'Watch in Radar'}</span>
                   </button>
                 )}
+
+                {topicRssHref && (
+                  <>
+                    <a
+                      href={topicRssHref}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="topic-room-cta"
+                      style={{
+                        height: '30px',
+                        padding: '0 11px',
+                        fontSize: '12px',
+                        opacity: 0.9,
+                        textDecoration: 'none',
+                      }}
+                    >
+                      <Rss size={13} aria-hidden="true" />
+                      <span>Topic RSS</span>
+                    </a>
+                    <a
+                      href="/weekly"
+                      className="topic-room-cta"
+                      style={{
+                        height: '30px',
+                        padding: '0 11px',
+                        fontSize: '12px',
+                        opacity: 0.9,
+                        textDecoration: 'none',
+                      }}
+                    >
+                      <Newspaper size={13} aria-hidden="true" />
+                      <span>Weekly Roundup</span>
+                    </a>
+                  </>
+                )}
               </div>
             </div>
           </section>
 
           {/* Compact Sub-Filter Bar inside Room */}
-          {roomBaseItems.length > 2 &&
+          {(roomBaseItems.length > 2 || roomSubFilter !== 'all') &&
             effectiveFilter.kind !== 'lens' &&
-            (roomCodeCount > 0 || roomBenchCount > 0) && (
+            (roomCodeCount > 0 || roomBenchCount > 0 || roomSubFilter !== 'all') && (
               <div className="room-subfilters" role="tablist" aria-label="Refine topic">
                 <button
                   type="button"
@@ -680,13 +894,168 @@ export function ExploreView({
             )}
 
           {roomItems.length === 0 ? (
-            <div className="empty-state" style={{ marginTop: 20 }}>
-              <h3>No matching briefings</h3>
-              <p>Try a broader query or return to all frontiers.</p>
-              <button type="button" className="btn btn-primary btn-sm" onClick={closeRoom}>
-                Back to Topics
-              </button>
-            </div>
+            (() => {
+              const isHiddenBySubFilter =
+                roomSubFilter !== 'all' &&
+                (Boolean(canonicalMatchInItems) || roomBaseItems.length > 0);
+              const importLabel = parsedQuery.arxivId
+                ? `Import arXiv:${parsedQuery.arxivId}`
+                : 'Import paper';
+              const arxivHref = parsedQuery.arxivId
+                ? `https://arxiv.org/abs/${encodeURIComponent(parsedQuery.arxivId)}`
+                : null;
+
+              if (isHiddenBySubFilter) {
+                return (
+                  <div className="empty-state" style={{ marginTop: 20 }}>
+                    <h3>Matching briefing hidden by room filter</h3>
+                    <p>
+                      This paper exists in Topics, but doesn’t match the active “
+                      {roomSubFilter === 'code' ? 'Open Code' : 'Benchmarks'}” filter.
+                    </p>
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        justifyContent: 'center',
+                        gap: '8px',
+                        marginTop: '4px',
+                      }}
+                    >
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={() => setRoomSubFilter('all')}
+                      >
+                        Reset room filter
+                      </button>
+                      {trimmedQuery && (
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => {
+                            onSearchChange('');
+                            searchRef.current?.focus();
+                          }}
+                        >
+                          Clear search
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={closeRoom}
+                      >
+                        Back to Topics
+                      </button>
+                    </div>
+                  </div>
+                );
+              }
+
+              if (parsedQuery.canonicalPaperId) {
+                return (
+                  <div className="empty-state" style={{ marginTop: 20 }}>
+                    <h3>
+                      {parsedQuery.arxivId
+                        ? `arXiv:${parsedQuery.arxivId} isn’t in today’s Topics catalog`
+                        : 'Paper not in today’s Topics catalog'}
+                    </h3>
+                    <p>
+                      Import this paper directly into your library or open the source page on
+                      arXiv.
+                    </p>
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        justifyContent: 'center',
+                        gap: '8px',
+                        marginTop: '4px',
+                      }}
+                    >
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={() => onOpenImportWithInput?.(trimmedQuery)}
+                      >
+                        <Plus size={14} aria-hidden="true" />
+                        <span>{importLabel}</span>
+                      </button>
+                      {arxivHref && (
+                        <a
+                          href={arxivHref}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() =>
+                            recordReadingMetric({ event: 'source_open', surface: 'topics' })
+                          }
+                        >
+                          <ExternalLink size={14} aria-hidden="true" />
+                          <span>Open on arXiv</span>
+                        </a>
+                      )}
+                      {trimmedQuery && (
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => {
+                            onSearchChange('');
+                            searchRef.current?.focus();
+                          }}
+                        >
+                          Clear search
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={closeRoom}
+                      >
+                        Back to Topics
+                      </button>
+                    </div>
+                  </div>
+                );
+              }
+
+              return (
+                <div className="empty-state" style={{ marginTop: 20 }}>
+                  <h3>No matching briefings</h3>
+                  <p>Try a broader query, paste an arXiv ID or URL, or return to all frontiers.</p>
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      justifyContent: 'center',
+                      gap: '8px',
+                      marginTop: '4px',
+                    }}
+                  >
+                    {trimmedQuery && (
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={() => {
+                          onSearchChange('');
+                          searchRef.current?.focus();
+                        }}
+                      >
+                        Clear search
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className={trimmedQuery ? 'btn btn-secondary btn-sm' : 'btn btn-primary btn-sm'}
+                      onClick={closeRoom}
+                    >
+                      Back to Topics
+                    </button>
+                  </div>
+                </div>
+              );
+            })()
           ) : (
             <div className="room-list" role="list" aria-label="Topic briefings">
               {roomItems.map((item) => {
@@ -700,15 +1069,33 @@ export function ExploreView({
                 const creator = item.orgName || item.sourceName || item.authors[0] || UNKNOWN_CREATOR;
                 const headline = briefing.hookHeadline || stripLatex(item.title);
                 const gist = briefing.gist || item.aiSummary || item.abstract;
+                const canonicalId = normalizeCanonicalArxivId(item.arxivId);
+                const communityCount = canonicalId ? communityCounts[canonicalId] : undefined;
+                const isLiked = likedSet.has(item.arxivId);
+                const voteInfo = formatVoteDisplay({
+                  item,
+                  isLiked,
+                  communityCount,
+                  communityVotesEnabled,
+                });
+                const codeLink = classifyCodeLink(item);
+                const isSurvey = isSurveyOrDeepGuide(item);
 
                 return (
-                  <button
+                  <article
                     key={item.arxivId}
-                    type="button"
                     role="listitem"
+                    tabIndex={0}
                     className="room-row"
                     style={rowStyle}
                     onClick={() => openModalFor(item.arxivId)}
+                    onKeyDown={(e) => {
+                      if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                        e.preventDefault();
+                        openModalFor(item.arxivId);
+                      }
+                    }}
+                    aria-label={headline}
                   >
                     <div className="room-row-main">
                       <div className="room-row-meta-top">
@@ -716,8 +1103,43 @@ export function ExploreView({
                           <span className="topic-card-dot" aria-hidden="true" />
                           {isTech ? 'TECH' : 'PAPER'} · {item.topic}
                         </span>
-                        <span className="room-row-right-meta">
-                          {slideCount} slides · ↑ {item.upvotes} · {formatRelativeAge(item.publishedDate)}
+                        <span
+                          className="room-row-right-meta"
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            flexWrap: 'wrap',
+                            justifyContent: 'flex-end',
+                            gap: '6px',
+                            flexShrink: 1,
+                            minWidth: 0,
+                          }}
+                        >
+                          <span>{slideCount} slides</span>
+                          {voteInfo.sourceBadgeText && (
+                            <span
+                              className="vote-source-pill"
+                              aria-label={voteInfo.sourceAriaLabel}
+                              title={voteInfo.sourceAriaLabel}
+                            >
+                              {voteInfo.sourceBadgeText}
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            className={`vote-quanta-btn ${isLiked ? 'active' : ''}`}
+                            aria-pressed={isLiked}
+                            aria-label={voteInfo.quantaAriaLabel}
+                            title={voteInfo.quantaTitle}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onToggleLike(item.arxivId);
+                            }}
+                          >
+                            <ArrowUp size={12} strokeWidth={2.2} aria-hidden="true" />
+                            <span>{voteInfo.quantaButtonText}</span>
+                          </button>
+                          <span>{formatRelativeAge(item.publishedDate)}</span>
                         </span>
                       </div>
 
@@ -730,17 +1152,45 @@ export function ExploreView({
                         {briefing.metric && (
                           <span className="room-row-metric">{briefing.metric.value}</span>
                         )}
-                        {item.githubRepo && (
+                        {isSurvey && (
                           <span className="room-row-code">
-                            <Code2 size={11} />
-                            {item.githubStars && item.githubStars > 0
-                              ? formatCompactStars(item.githubStars)
-                              : 'Code'}
+                            <BookOpen size={11} aria-hidden="true" />
+                            <span>Survey</span>
                           </span>
+                        )}
+                        {codeLink.kind !== 'none' && codeLink.url && (
+                          <a
+                            href={codeLink.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="room-row-code"
+                            style={{ textDecoration: 'none' }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              recordReadingMetric({
+                                event:
+                                  codeLink.kind === 'implementation' ? 'code_open' : 'source_open',
+                                surface: 'topics',
+                              });
+                            }}
+                          >
+                            {codeLink.kind === 'implementation' ? (
+                              <Code2 size={11} aria-hidden="true" />
+                            ) : (
+                              <ExternalLink size={11} aria-hidden="true" />
+                            )}
+                            <span>
+                              {codeLink.kind === 'implementation' &&
+                              item.githubStars &&
+                              item.githubStars > 0
+                                ? formatCompactStars(item.githubStars)
+                                : codeLink.label}
+                            </span>
+                          </a>
                         )}
                       </div>
                     </div>
-                  </button>
+                  </article>
                 );
               })}
             </div>
@@ -752,9 +1202,23 @@ export function ExploreView({
       {modalItem && modalBriefing && modalSlides.length > 0 && (() => {
         const pal = getDeckPalette(modalItem.topic, modalItem.arxivId);
         const deckStyle = getDeckStyleVars(pal) as CSSProperties;
-        const savedPaper = savedPaperByArxiv.get(modalItem.arxivId.toLowerCase());
-        const isSaved = Boolean(savedPaper) || savedArxivSet.has(modalItem.arxivId.toLowerCase());
+        const modalCanonicalId = normalizeCanonicalArxivId(modalItem.arxivId);
+        const savedPaper =
+          savedPaperByArxiv.get(modalItem.arxivId.toLowerCase().trim()) ??
+          (modalCanonicalId ? savedPaperByArxiv.get(modalCanonicalId) : undefined);
+        const isSaved =
+          Boolean(savedPaper) || savedArxivSet.has(modalItem.arxivId.toLowerCase());
         const isLiked = likedSet.has(modalItem.arxivId);
+        const modalCommunityCount = modalCanonicalId
+          ? communityCounts[modalCanonicalId]
+          : undefined;
+        const modalVoteInfo = formatVoteDisplay({
+          item: modalItem,
+          isLiked,
+          communityCount: modalCommunityCount,
+          communityVotesEnabled,
+        });
+        const modalCodeLink = classifyCodeLink(modalItem);
         const creator = modalItem.orgName || modalItem.authors[0] || UNKNOWN_CREATOR;
         const authorLine =
           modalItem.authors.length > 0
@@ -767,13 +1231,22 @@ export function ExploreView({
             label: isTechFeedItem(modalItem) ? 'Article' : 'Paper',
             displayUrl: formatCleanDisplayUrl(modalItem.url),
             href: modalItem.url,
+            onClick: () => {
+              recordReadingMetric({ event: 'source_open', surface: 'topics' });
+            },
           });
         }
-        if (modalItem.githubRepo) {
+        if (modalCodeLink.kind !== 'none' && modalCodeLink.url) {
           sourceLinks.push({
-            label: 'Code',
-            displayUrl: formatCleanDisplayUrl(modalItem.githubRepo),
-            href: modalItem.githubRepo,
+            label: modalCodeLink.label,
+            displayUrl: formatCleanDisplayUrl(modalCodeLink.url),
+            href: modalCodeLink.url,
+            onClick: () => {
+              recordReadingMetric({
+                event: modalCodeLink.kind === 'implementation' ? 'code_open' : 'source_open',
+                surface: 'topics',
+              });
+            },
           });
         }
 
@@ -889,6 +1362,9 @@ export function ExploreView({
                               target="_blank"
                               rel="noreferrer"
                               className="post-pill post-pill--primary"
+                              onClick={() =>
+                                recordReadingMetric({ event: 'source_open', surface: 'topics' })
+                              }
                             >
                               {isTechFeedItem(modalItem) ? (
                                 <ExternalLink size={13} />
@@ -918,15 +1394,30 @@ export function ExploreView({
               </div>
 
               <footer className="explore-modal-actions">
-                <div className="explore-modal-actions-left">
+                <div
+                  className="explore-modal-actions-left"
+                  style={{ flexWrap: 'wrap', gap: '6px' }}
+                >
+                  {modalVoteInfo.sourceBadgeText && (
+                    <span
+                      className="vote-source-pill"
+                      aria-label={modalVoteInfo.sourceAriaLabel}
+                      title={modalVoteInfo.sourceAriaLabel}
+                    >
+                      {modalVoteInfo.sourceBadgeText}
+                    </span>
+                  )}
+
                   <button
                     type="button"
-                    className={`post-action-btn ${isLiked ? 'active' : ''}`}
+                    className={`post-action-btn vote-quanta-btn ${isLiked ? 'active' : ''}`}
                     onClick={() => onToggleLike(modalItem.arxivId)}
-                    aria-label="Upvote"
+                    aria-pressed={isLiked}
+                    aria-label={modalVoteInfo.quantaAriaLabel}
+                    title={modalVoteInfo.quantaTitle}
                   >
-                    <ArrowUp size={17} strokeWidth={2} />
-                    <span>{modalItem.upvotes + (isLiked ? 1 : 0)}</span>
+                    <ArrowUp size={17} strokeWidth={2} aria-hidden="true" />
+                    <span>{modalVoteInfo.quantaButtonText}</span>
                   </button>
 
                   <a
@@ -935,23 +1426,56 @@ export function ExploreView({
                     rel="noreferrer"
                     className="post-action-btn"
                     title={isTechFeedItem(modalItem) ? 'Read article' : 'Open PDF'}
+                    aria-label={isTechFeedItem(modalItem) ? 'Read article' : 'Open PDF'}
+                    onClick={() =>
+                      recordReadingMetric({ event: 'source_open', surface: 'topics' })
+                    }
                   >
                     {isTechFeedItem(modalItem) ? (
-                      <ExternalLink size={16} />
+                      <ExternalLink size={16} aria-hidden="true" />
                     ) : (
-                      <FileText size={16} />
+                      <FileText size={16} aria-hidden="true" />
                     )}
                   </a>
 
-                  {modalItem.githubRepo && (
+                  {modalCodeLink.kind !== 'none' && modalCodeLink.url && (
                     <a
-                      href={modalItem.githubRepo}
+                      href={modalCodeLink.url}
                       target="_blank"
                       rel="noreferrer"
                       className="post-action-btn"
-                      title="Open Code"
+                      title={
+                        modalCodeLink.kind === 'implementation'
+                          ? 'Open Code'
+                          : `Open ${modalCodeLink.label}`
+                      }
+                      aria-label={
+                        modalCodeLink.kind === 'implementation' &&
+                        modalItem.githubStars &&
+                        modalItem.githubStars > 0
+                          ? `Open Code (${formatCompactStars(modalItem.githubStars)} stars)`
+                          : modalCodeLink.label
+                      }
+                      onClick={() =>
+                        recordReadingMetric({
+                          event:
+                            modalCodeLink.kind === 'implementation' ? 'code_open' : 'source_open',
+                          surface: 'topics',
+                        })
+                      }
                     >
-                      <Code2 size={16} />
+                      {modalCodeLink.kind === 'implementation' ? (
+                        <Code2 size={16} aria-hidden="true" />
+                      ) : (
+                        <ExternalLink size={15} aria-hidden="true" />
+                      )}
+                      <span>
+                        {modalCodeLink.kind === 'implementation' &&
+                        modalItem.githubStars &&
+                        modalItem.githubStars > 0
+                          ? formatCompactStars(modalItem.githubStars)
+                          : modalCodeLink.label}
+                      </span>
                     </a>
                   )}
 
@@ -971,8 +1495,17 @@ export function ExploreView({
                   type="button"
                   className={`post-action-btn ${isSaved ? 'active' : ''}`}
                   onClick={() => {
-                    if (savedPaper) onOpenPaper(savedPaper.id);
-                    else onSaveItem(modalItem);
+                    if (savedPaper) {
+                      onOpenPaper(savedPaper.id);
+                    } else {
+                      const res = onSaveItem(modalItem);
+                      if (!res.duplicate) {
+                        recordReadingMetric(
+                          { event: 'save_success', surface: 'topics' },
+                          { dedupeKey: modalItem.arxivId },
+                        );
+                      }
+                    }
                   }}
                   aria-label={isSaved ? 'Open saved paper' : 'Save paper'}
                 >
