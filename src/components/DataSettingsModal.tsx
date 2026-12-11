@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { AlertCircle, Check, Download, RefreshCw, Smartphone, Trash2, Upload, X } from 'lucide-react';
 import type { AppSettings, WorkspaceBackup, WorkspaceState } from '../types/paper';
 import { papersToBibtex } from '../services/bibtex';
+import { isReadingMetricsEnabled, setReadingMetricsEnabled } from '../services/readingMetrics';
 import { createBackupPayload, validateBackupJson } from '../services/storage';
 import type { PwaState } from '../state/usePwa';
 
-interface DataSettingsModalProps {
+export interface DataSettingsModalProps {
   workspace: WorkspaceState;
   pwa?: PwaState;
   onInstallApp?: () => void;
@@ -29,6 +30,7 @@ export function DataSettingsModal({
   const [restoreMode, setRestoreMode] = useState<'merge' | 'replace'>('merge');
   const [error, setError] = useState('');
   const [updateCheckNote, setUpdateCheckNote] = useState('');
+  const [metricsEnabled, setMetricsEnabled] = useState<boolean>(() => isReadingMetricsEnabled());
 
   const starterCount = workspace.papers.filter((p) => p.isStarter).length;
 
@@ -315,6 +317,51 @@ export function DataSettingsModal({
               )}
             </div>
           )}
+
+          <div
+            style={{
+              padding: 12,
+              border: '1px solid var(--border)',
+              borderRadius: 'var(--radius-md)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+            }}
+          >
+            <div style={{ minWidth: 0 }}>
+              <label
+                htmlFor="toggle-reading-metrics"
+                style={{ fontSize: '0.9rem', fontWeight: 700, display: 'block', cursor: 'pointer' }}
+              >
+                Privacy &amp; Usage Metrics
+              </label>
+              <span
+                id="reading-metrics-description"
+                style={{ fontSize: '0.8rem', color: 'var(--ink-muted)' }}
+              >
+                Optional anonymous action counts (no queries, URLs, notes, paper titles, or persistent IDs; disabled by default).
+              </span>
+            </div>
+            <input
+              id="toggle-reading-metrics"
+              type="checkbox"
+              checked={metricsEnabled}
+              aria-describedby="reading-metrics-description"
+              onChange={(e) => {
+                const next = e.target.checked;
+                setReadingMetricsEnabled(next);
+                setMetricsEnabled(next);
+              }}
+              style={{
+                width: 18,
+                height: 18,
+                accentColor: 'var(--accent)',
+                cursor: 'pointer',
+                flexShrink: 0,
+              }}
+            />
+          </div>
 
           {starterCount > 0 ? (
             <div

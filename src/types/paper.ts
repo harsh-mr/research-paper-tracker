@@ -62,6 +62,7 @@ export interface RadarWatch {
   color: string;
   lastCheckedAt?: string;
   lastCount?: number;
+  baselineEstablished?: boolean;
 }
 
 export interface RadarEntry {
@@ -78,6 +79,7 @@ export interface RadarEntry {
   doi?: string;
   matchedWatchIds: string[];
   firstSeenAt: string;
+  isBaseline?: boolean;
 }
 
 export interface Collection {
@@ -92,6 +94,7 @@ export interface AppSettings {
   autoRefreshHours: 0 | 6 | 12 | 24;
   lastRadarRefreshAt?: string;
   lastDigestSeenAt?: string;
+  radarSetupCompleted?: boolean;
 }
 
 export interface PaperBullet {
@@ -209,6 +212,9 @@ export interface DeckResultsSlide {
   footnote?: string;
   /** Where the numbers come from, e.g. "Table 2". */
   source?: string;
+  sourceUrl?: string;
+  differentSetup?: boolean;
+  reportedBy?: 'authors' | 'independent' | 'community';
 }
 
 /** v2: one display equation with a plain-English meaning and symbol glossary. */
@@ -247,6 +253,18 @@ export type DeckSlide =
 
 export type PaperKind = 'empirical' | 'benchmark' | 'system' | 'vision' | 'survey' | 'theory';
 
+export interface EvidenceReference {
+  claim?: string;
+  sourceUrl?: string;
+  location?: string;
+  evaluation?: string;
+  units?: string;
+  baseline?: string;
+  setup?: string;
+  differentSetup?: boolean;
+  reportedBy?: 'authors' | 'independent' | 'community';
+}
+
 export interface PaperDeck {
   arxivId: string;
   generatedAt: string;
@@ -266,6 +284,7 @@ export interface PaperDeck {
     baseline?: string;
     catch?: string;
   };
+  evidence?: EvidenceReference[];
   slides: DeckSlide[];
 }
 
@@ -341,12 +360,24 @@ export interface TasteProfile {
   updatedAt?: string;
 }
 
+export interface ReadingProgress {
+  postId: string;
+  title: string;
+  topic?: string;
+  slideIndex: number;
+  slideCount?: number;
+  source: 'feed' | 'shared_link';
+  updatedAt: string;
+}
+
 export interface WorkspaceState {
   papers: Paper[];
   watches: RadarWatch[];
   radarEntries: RadarEntry[];
   dismissedArxivIds: string[];
   likedArxivIds?: string[];
+  followedTopics?: string[];
+  readingProgress?: ReadingProgress | null;
   tasteProfile?: TasteProfile;
   collections: Collection[];
   links: CitationLink[];

@@ -1,12 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { Paper, RadarWatch, TrendingPaper } from '../../types/paper';
 import { createDefaultTasteProfile } from '../../data/seedData';
 import { extractPaperBriefing, type PaperBriefing } from '../deckBuilder';
 import {
   applyTasteSignal,
+  FEED_RANKING_POLICY_KEY,
   getTopLearnedInterests,
+  loadFeedRankingPolicy,
   rankForYouFeed,
   recordPapersSeen,
+  saveFeedRankingPolicy,
 } from '../feedRanker';
 
 function makePaperStub(overrides: Partial<TrendingPaper> = {}): TrendingPaper {
@@ -229,3 +232,365 @@ describe('feedRanker Research Taste Engine', () => {
     expect(ranked[4].reason).toBe('Frontier pick');
   });
 });
+
+describe('feedRanker Issue #14 explicit topic follows & policy persistence', () => {
+  afterEach(() => {
+    localStorage.clear();
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('defaults ranking policy to balanced_v2 and honors localStorage and ?rank= overrides', () => {
+    expect(loadFeedRankingPolicy()).toBe('balanced_v2');
+
+    saveFeedRankingPolicy('legacy');
+    expect(localStorage.getItem(FEED_RANKING_POLICY_KEY)).toBe('legacy');
+    expect(loadFeedRankingPolicy()).toBe('legacy');
+
+    window.history.replaceState(null, '', '/?rank=balanced_v2');
+    expect(loadFeedRankingPolicy()).toBe('balanced_v2');
+
+    window.history.replaceState(null, '', '/?rank=legacy');
+    saveFeedRankingPolicy('balanced_v2');
+    expect(loadFeedRankingPolicy()).toBe('legacy');
+  });
+
+  it('applies explicit follow boost once independently of topicWeights and preserves topicWeights on unfollow', () => {
+    const agentPaper = makePaperStub({
+      arxivId: '2612.40001',
+      topic: 'Agents',
+      upvotes: 10,
+      publishedDate: '2026-12-10',
+    });
+    const sysPaper = makePaperStub({
+      arxivId: '2612.40002',
+      topic: 'Systems',
+      upvotes: 12,
+      publishedDate: '2026-12-10',
+    });
+
+    const profile = {
+      ...createDefaultTasteProfile(),
+      topicWeights: { Systems: 7 },
+    };
+    const snapshot = structuredClone(profile.topicWeights);
+
+    // Cold/inferred Systems weight favors Systems initially, but explicit follow on Agents boosts it once
+    const followedLegacy = rankForYouFeed({
+      items: [sysPaper, agentPaper],
+      briefingsById: buildBriefingMap([sysPaper, agentPaper]),
+      tasteProfile: profile,
+      savedPapers: [],
+      watches: [],
+      sessionSeenSnapshot: {},
+      followedTopics: ['Agents', 'Agents'],
+      policy: 'legacy',
+      nowMs: Date.parse('2026-12-11T12:00:00Z'),
+    });
+
+    const followedBalanced = rankForYouFeed({
+      items: [sysPaper, agentPaper],
+      briefingsById: buildBriefingMap([sysPaper, agentPaper]),
+      tasteProfile: profile,
+      savedPapers: [],
+      watches: [],
+      sessionSeenSnapshot: {},
+      followedTopics: ['Agents', 'Agents'],
+      policy: 'balanced_v2',
+      nowMs: Date.parse('2026-12-11T12:00:00Z'),
+    });
+
+    // Duplicate entries in followedTopics only boost once (+11 in legacy, +14 in balanced_v2)
+    const singleFollowedBalanced = rankForYouFeed({
+      items: [sysPaper, agentPaper],
+      briefingsById: buildBriefingMap([sysPaper, agentPaper]),
+      tasteProfile: profile,
+      savedPapers: [],
+      watches: [],
+      sessionSeenSnapshot: {},
+      followedTopics: ['Agents'],
+      policy: 'balanced_v2',
+      nowMs: Date.parse('2026-12-11T12:00:00Z'),
+    });
+
+    expect(followedLegacy.find((r) => r.item.arxivId === '2612.40001')?.reason).toBe(
+      'Following Agents',
+    );
+    expect(followedBalanced[0].item.arxivId).toBe('2612.40001');
+    expect(followedBalanced[0].reason).toBe('Following Agents');
+    expect(followedBalanced[0].score).toBeCloseTo(singleFollowedBalanced[0].score, 6);
+
+    // Prioritize Following <Topic> ahead of More in <Topic>, after Radar/Saved
+    const inferredAndFollowed = {
+      ...createDefaultTasteProfile(),
+      topicWeights: { Agents: 10 },
+    };
+    const bothRanked = rankForYouFeed({
+      items: [agentPaper],
+      briefingsById: buildBriefingMap([agentPaper]),
+      tasteProfile: inferredAndFollowed,
+      savedPapers: [],
+      watches: [],
+      sessionSeenSnapshot: {},
+      followedTopics: ['Agents'],
+      policy: 'balanced_v2',
+      nowMs: Date.parse('2026-12-11T12:00:00Z'),
+    });
+    expect(bothRanked[0].reason).toBe('Following Agents');
+
+    // Unfollowing removes only the explicit boost while leaving topicWeights intact
+    const unfollowed = rankForYouFeed({
+      items: [agentPaper],
+      briefingsById: buildBriefingMap([agentPaper]),
+      tasteProfile: inferredAndFollowed,
+      savedPapers: [],
+      watches: [],
+      sessionSeenSnapshot: {},
+      followedTopics: [],
+      policy: 'balanced_v2',
+      nowMs: Date.parse('2026-12-11T12:00:00Z'),
+    });
+    expect(unfollowed[0].score).toBeCloseTo(bothRanked[0].score - 14, 6);
+    expect(unfollowed[0].reason).toBe('More in Agents');
+    expect(inferredAndFollowed.topicWeights.Agents).toBe(10);
+    expect(profile.topicWeights).toEqual(snapshot);
+  });
+});
+
+describe('feedRanker Issue #26 balanced_v2 policy', () => {
+  const NOW = Date.parse('2026-12-11T12:00:00Z');
+
+  it('ranks a fresh low-vote paper ahead of a stale viral HN story', () => {
+    const staleViralHn = makePaperStub({
+      arxivId: 'hn:50800001',
+      title: 'Old Viral Systems Thread',
+      topic: 'Systems',
+      sourceKind: 'hackernews',
+      sourceName: 'Hacker News',
+      orgName: 'Hacker News',
+      publishedDate: '2026-12-01',
+      upvotes: 850,
+    });
+    const freshPaper = makePaperStub({
+      arxivId: '2612.50001',
+      title: 'Fresh Sparse Attention Paper',
+      topic: 'Systems',
+      publishedDate: '2026-12-11T06:00:00Z',
+      upvotes: 3,
+      githubRepo: 'https://github.com/org/sparse',
+    });
+
+    const legacyRanked = rankForYouFeed({
+      items: [staleViralHn, freshPaper],
+      briefingsById: buildBriefingMap([staleViralHn, freshPaper]),
+      tasteProfile: createDefaultTasteProfile(),
+      savedPapers: [],
+      watches: [],
+      sessionSeenSnapshot: {},
+      policy: 'legacy',
+      nowMs: NOW,
+    });
+    expect(legacyRanked[0].item.arxivId).toBe('hn:50800001');
+
+    const balancedRanked = rankForYouFeed({
+      items: [staleViralHn, freshPaper],
+      briefingsById: buildBriefingMap([staleViralHn, freshPaper]),
+      tasteProfile: createDefaultTasteProfile(),
+      savedPapers: [],
+      watches: [],
+      sessionSeenSnapshot: {},
+      policy: 'balanced_v2',
+      nowMs: NOW,
+    });
+    expect(balancedRanked[0].item.arxivId).toBe('2612.50001');
+  });
+
+  it('uses percentile normalization for groups >= 4 and conservative fallback for sparse groups', () => {
+    const densePapers = [5, 15, 30, 80].map((upvotes, idx) =>
+      makePaperStub({
+        arxivId: `2612.6000${idx + 1}`,
+        topic: ['Systems', 'Agents', 'LLMs', 'Vision'][idx],
+        publishedDate: '2026-12-10',
+        upvotes,
+      }),
+    );
+    const sparseHn = makePaperStub({
+      arxivId: 'hn:50800002',
+      topic: 'Systems',
+      sourceKind: 'hackernews',
+      sourceName: 'Hacker News',
+      orgName: 'Hacker News',
+      publishedDate: '2026-12-10',
+      upvotes: 400,
+    });
+    const sparseBlog = makePaperStub({
+      arxivId: 'blog-cf:infire',
+      topic: 'Systems',
+      sourceKind: 'lab_blog',
+      sourceName: 'Cloudflare',
+      orgName: 'Cloudflare',
+      publishedDate: '2026-12-11T10:00:00Z',
+      upvotes: 0,
+      githubRepo: 'https://github.com/cloudflare/infire',
+      deck: {
+        arxivId: 'blog-cf:infire',
+        generatedAt: '2026-12-11T10:00:00Z',
+        topic: 'Systems',
+        gist: 'Open-sourcing Infire inference engine.',
+        slides: [
+          { type: 'cover', tag: 'Cloudflare', heading: 'Open-sourcing Infire' },
+          {
+            type: 'bullets',
+            tag: 'Overview',
+            heading: 'Highlights',
+            bullets: [
+              { lead: 'Fast', text: 'Low-latency inference engine.' },
+              { lead: 'Open', text: 'Available under Apache-2.0.' },
+            ],
+          },
+        ],
+      },
+    });
+
+    const items = [...densePapers, sparseHn, sparseBlog];
+    const ranked = rankForYouFeed({
+      items,
+      briefingsById: buildBriefingMap(items),
+      tasteProfile: createDefaultTasteProfile(),
+      savedPapers: [],
+      watches: [],
+      sessionSeenSnapshot: {},
+      policy: 'balanced_v2',
+      nowMs: NOW,
+    });
+
+    // Top paper in dense 0-2d group gets full 14 popularity percentile vs 0 for lowest in same group
+    const topDense = ranked.find((r) => r.item.arxivId === '2612.60004')!;
+    const bottomDense = ranked.find((r) => r.item.arxivId === '2612.60001')!;
+    expect(topDense.score - bottomDense.score).toBeCloseTo(14, 4);
+
+    // Sparse HN uses conservative /8 fallback (not unscaled log1p(400) or 14-pt percentile)
+    const hnEntry = ranked.find((r) => r.item.arxivId === 'hn:50800002')!;
+    const expectedHnPop = Math.min(12, Math.log1p(400 / 8) * 2.2);
+    const expectedHnFresh = 18 * Math.exp(-1.5 / 3.5);
+    expect(hnEntry.score).toBeCloseTo(expectedHnPop + expectedHnFresh + 2, 4);
+
+    // Sparse fresh curated lab blog (0 upvotes, open code) beats sparse 400-pt HN item
+    const blogEntry = ranked.find((r) => r.item.arxivId === 'blog-cf:infire')!;
+    expect(blogEntry.score).toBeGreaterThan(hnEntry.score);
+  });
+
+  it('deduplicates canonical arXiv IDs keeping first occurrence and excludes muted versions', () => {
+    const items = [
+      makePaperStub({ arxivId: 'arXiv:2612.70001', title: 'First Version', upvotes: 10 }),
+      makePaperStub({ arxivId: '2612.70001v2', title: 'Duplicate Second Version', upvotes: 99 }),
+      makePaperStub({ arxivId: '2612.70002v3', title: 'Muted Paper Version', upvotes: 80 }),
+      makePaperStub({ arxivId: '2612.70003', title: 'Visible Paper', upvotes: 5 }),
+    ];
+
+    let profile = createDefaultTasteProfile();
+    profile = applyTasteSignal(
+      profile,
+      makePaperStub({ arxivId: '2612.70002v1' }),
+      'mute',
+    );
+
+    const ranked = rankForYouFeed({
+      items,
+      briefingsById: buildBriefingMap(items),
+      tasteProfile: profile,
+      savedPapers: [],
+      watches: [],
+      sessionSeenSnapshot: {},
+      policy: 'balanced_v2',
+      nowMs: NOW,
+    });
+
+    expect(ranked.map((r) => r.item.arxivId)).toEqual(['arXiv:2612.70001', '2612.70003']);
+  });
+
+  it('avoids >2 consecutive items from the same source key and degrades gracefully on single-source feeds', () => {
+    const mixedItems = [
+      makePaperStub({
+        arxivId: 'hn:1',
+        topic: 'Systems',
+        sourceKind: 'hackernews',
+        sourceName: 'Hacker News',
+        orgName: 'Hacker News',
+        publishedDate: '2026-12-11',
+        upvotes: 500,
+      }),
+      makePaperStub({
+        arxivId: 'hn:2',
+        topic: 'Agents',
+        sourceKind: 'hackernews',
+        sourceName: 'Hacker News',
+        orgName: 'Hacker News',
+        publishedDate: '2026-12-11',
+        upvotes: 480,
+      }),
+      makePaperStub({
+        arxivId: 'hn:3',
+        topic: 'LLMs',
+        sourceKind: 'hackernews',
+        sourceName: 'Hacker News',
+        orgName: 'Hacker News',
+        publishedDate: '2026-12-11',
+        upvotes: 460,
+      }),
+      makePaperStub({
+        arxivId: '2612.80001',
+        topic: 'Vision',
+        publishedDate: '2026-12-11',
+        upvotes: 25,
+      }),
+      makePaperStub({
+        arxivId: '2612.80002',
+        topic: 'Robotics',
+        publishedDate: '2026-12-11',
+        upvotes: 20,
+      }),
+    ];
+
+    const mixedRanked = rankForYouFeed({
+      items: mixedItems,
+      briefingsById: buildBriefingMap(mixedItems),
+      tasteProfile: createDefaultTasteProfile(),
+      savedPapers: [],
+      watches: [],
+      sessionSeenSnapshot: {},
+      policy: 'balanced_v2',
+      nowMs: NOW,
+    });
+
+    const sourceKeys = mixedRanked.map((r) =>
+      (r.item.orgName || r.item.sourceName || r.item.sourceKind || 'paper').toLowerCase(),
+    );
+    for (let i = 2; i < sourceKeys.length; i++) {
+      expect(
+        sourceKeys[i] === sourceKeys[i - 1] && sourceKeys[i - 1] === sourceKeys[i - 2],
+      ).toBe(false);
+    }
+
+    // Single-source user choice still returns all items cleanly without dropping any
+    const singleSourceItems = [1, 2, 3, 4].map((n) =>
+      makePaperStub({
+        arxivId: `2612.9000${n}`,
+        topic: ['Agents', 'Systems', 'LLMs', 'Vision'][n - 1],
+        publishedDate: '2026-12-11',
+        upvotes: 20 - n,
+      }),
+    );
+    const singleRanked = rankForYouFeed({
+      items: singleSourceItems,
+      briefingsById: buildBriefingMap(singleSourceItems),
+      tasteProfile: createDefaultTasteProfile(),
+      savedPapers: [],
+      watches: [],
+      sessionSeenSnapshot: {},
+      policy: 'balanced_v2',
+      nowMs: NOW,
+    });
+    expect(singleRanked).toHaveLength(4);
+  });
+});
+

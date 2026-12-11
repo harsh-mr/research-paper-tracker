@@ -1,4 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import type React from 'react';
 import {
   ArrowLeftRight,
   ArrowUp,
@@ -6,6 +7,7 @@ import {
   Bookmark,
   BookmarkCheck,
   BookmarkPlus,
+  Check,
   ChevronLeft,
   ChevronRight,
   Code2,
@@ -27,7 +29,10 @@ import {
   STATUS_LABELS,
   type Collection,
   type Paper,
+  type RadarEntry,
+  type RadarRefreshProgress,
   type RadarWatch,
+  type ReadingProgress,
   type ReadingStatus,
   type TastePreset,
   type TasteProfile,
@@ -43,6 +48,7 @@ import { isTechFeedItem } from '../services/techFeedApi';
 import {
   buildPostShareUrl,
   getFallbackExternalUrlForPostId,
+  pickCompleteSentence,
   trendingItemToShareablePost,
   type ShareablePost,
 } from '../services/sharePost';
@@ -65,7 +71,10 @@ import { stripLatex } from '../services/paperSummary';
 import { normalizeArxivId } from '../services/trendingApi';
 import {
   getTopLearnedInterests,
+  loadFeedRankingPolicy,
   rankForYouFeed,
+  saveFeedRankingPolicy,
+  type FeedRankingPolicy,
 } from '../services/feedRanker';
 import {
   SWIPE_BATCH_SIZE,
@@ -89,8 +98,30 @@ import {
 import { DeckResultsTable } from './DeckResultsTable';
 import { EquationMath } from './EquationMath';
 import { CarouselVideo, PaperSlide, type SlideSourceLink } from './PaperSlide';
+import { SectionSearchBar } from './SectionSearchBar';
 import { useLearnHint } from '../state/hints';
 import type { SwipeSessionStats } from './SwipeDeck';
+import {
+  canonicalizePaperId,
+  matchesParsedSearchQuery,
+  parseSearchQuery,
+} from '../services/searchQuery';
+import { selectFeedPulse } from '../services/feedPulse';
+import {
+  dismissDailyPicksForDay,
+  getLocalDateKey,
+  isDailyPicksEnabled,
+  loadDailyPicksState,
+  markDailyPickCompleted,
+  saveDailyPicksState,
+  selectDailyPicks,
+  setDailyPicksEnabled,
+  type DailySelectionState,
+} from '../services/dailyPicks';
+import { formatVoteDisplay } from '../services/voteDisplay';
+import { computeCatalogCounts, type CatalogCounts } from '../services/catalogCounts';
+import { buildCorrectionIssueUrl, extractEvidenceSummary } from '../services/evidence';
+import { recordReadingMetric, type ReadingMetricInputType } from '../services/readingMetrics';
 
 // Only people who open Swipe mode download the card stack.
 const SwipeDeck = lazy(() => import('./SwipeDeck').then((m) => ({ default: m.SwipeDeck })));
@@ -100,6 +131,65 @@ import {
   formatShortDate,
   UNKNOWN_CREATOR,
 } from './feedFormat';
+
+const EMPTY_TOPICS: string[] = [];
+const EMPTY_RADAR_ENTRIES: RadarEntry[] = [];
+const EMPTY_DISMISSED_IDS: string[] = [];
+const DEFAULT_RADAR_PROGRESS: RadarRefreshProgress = {
+  running: false,
+  currentWatchName: '',
+  completed: 0,
+  total: 0,
+  errors: [],
+};
+
+function areDailyStatesEqual(
+  a: DailySelectionState | null,
+  b: DailySelectionState | null,
+): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  if (a.dateKey !== b.dateKey || a.dismissedDateKey !== b.dismissedDateKey) return false;
+  if (
+    a.pickIds.length !== b.pickIds.length ||
+    a.completedIds.length !== b.completedIds.length ||
+    a.lastVisitIds.length !== b.lastVisitIds.length
+  ) {
+    return false;
+  }
+  for (let i = 0; i < a.pickIds.length; i++) {
+    if (a.pickIds[i] !== b.pickIds[i]) return false;
+  }
+  for (let i = 0; i < a.completedIds.length; i++) {
+    if (a.completedIds[i] !== b.completedIds[i]) return false;
+  }
+  for (let i = 0; i < a.lastVisitIds.length; i++) {
+    if (a.lastVisitIds[i] !== b.lastVisitIds[i]) return false;
+  }
+  return true;
+}
+
+function formatFeedRadarSummary(counts: CatalogCounts, isOnline: boolean): string {
+  switch (counts.radarState) {
+    case 'scanning':
+      return 'Radar scanning…';
+    case 'error':
+      return 'Radar sync issue';
+    case 'never_scanned':
+      return isOnline ? 'Not scanned yet' : 'Offline · not scanned';
+    case 'empty':
+      return '0 new Radar matches';
+    case 'ready':
+      if (counts.radarUniqueOnlyCount > 0) {
+        return `${counts.radarUniqueOnlyCount} new Radar ${
+          counts.radarUniqueOnlyCount === 1 ? 'match' : 'matches'
+        }`;
+      }
+      return `${counts.radarMatchesCount} Radar ${
+        counts.radarMatchesCount === 1 ? 'match' : 'matches'
+      } (all in Feed)`;
+  }
+}
 
 const POSITIVE_TASTE_SIGNALS = new Set<TasteSignalKind>([
   'save',
@@ -135,6 +225,15 @@ export interface FeedViewProps {
   focusedSlideIndex?: number | null;
   resolvingFocusedPost?: boolean;
   isModalOpen: boolean;
+  followedTopics?: string[];
+  lastRadarRefreshAt?: string;
+  radarProgress?: RadarRefreshProgress;
+  isOnline?: boolean;
+  desktopSearchInputRef?: React.RefObject<HTMLInputElement | null>;
+  onOpenImportWithInput?: (rawInput: string) => void;
+  onReadingProgress?: (progress: ReadingProgress) => void;
+  radarEntries?: RadarEntry[];
+  dismissedArxivIds?: string[];
   onSearchChange: (value: string) => void;
   onRefresh: () => void;
   onSaveItem: (
@@ -197,13 +296,21 @@ export function FeedView({
   communityCounts = {},
   communityVotesEnabled = false,
   unreadRadarCount = 0,
-  radarEntriesCount = 0,
   totalPapersCount = papers.length,
   searchQuery,
   focusedArxivId,
   focusedSlideIndex,
   resolvingFocusedPost = false,
   isModalOpen,
+  followedTopics = EMPTY_TOPICS,
+  lastRadarRefreshAt,
+  radarProgress = DEFAULT_RADAR_PROGRESS,
+  isOnline = true,
+  desktopSearchInputRef,
+  onOpenImportWithInput,
+  onReadingProgress,
+  radarEntries = EMPTY_RADAR_ENTRIES,
+  dismissedArxivIds = EMPTY_DISMISSED_IDS,
   onSearchChange,
   onRefresh,
   onSaveItem,
@@ -226,6 +333,20 @@ export function FeedView({
   const [feedMode, setFeedMode] = useState<FeedMode>('trending');
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all');
   const [focusedIndex, setFocusedIndex] = useState<number>(0);
+  const [rankingPolicy, setRankingPolicy] = useState<FeedRankingPolicy>(() =>
+    loadFeedRankingPolicy(),
+  );
+  const [refreshAnchor, setRefreshAnchor] = useState<{
+    arxivId: string;
+    index: number;
+  } | null>(null);
+  const [focusedHeroExpanded, setFocusedHeroExpanded] = useState<boolean>(false);
+  const [dailyPicksEnabled, setDailyPicksEnabledState] = useState<boolean>(() =>
+    isDailyPicksEnabled(),
+  );
+  const [dailyPicksState, setDailyPicksState] = useState<DailySelectionState | null>(() =>
+    loadDailyPicksState(),
+  );
 
   const tasteProfile = useMemo(
     () => propTasteProfile ?? createDefaultTasteProfile(),
@@ -405,19 +526,18 @@ export function FeedView({
     return () => window.removeEventListener('quanta:reveal-modes', reveal);
   }, []);
 
-  const curatedDecksCount = useMemo(
-    () => items.filter((item) => Boolean(item.deck)).length,
-    [items],
-  );
+  const feedSurface: 'feed' | 'shared_link' = focusedArxivId ? 'shared_link' : 'feed';
 
-  const topRailItems = useMemo(
-    () =>
-      [...items]
-        .filter((it) => Boolean(it.deck))
-        .sort((a, b) => b.upvotes - a.upvotes || b.publishedDate.localeCompare(a.publishedDate))
-        .slice(0, 5),
-    [items],
-  );
+  useEffect(() => {
+    recordReadingMetric({
+      event: 'discovery_entry',
+      surface: feedSurface,
+    });
+  }, [feedSurface]);
+
+  useEffect(() => {
+    setFocusedHeroExpanded(false);
+  }, [focusedArxivId]);
 
   const savedPaperByArxiv = useMemo(() => {
     const map = new Map<string, Paper>();
@@ -463,6 +583,50 @@ export function FeedView({
     [tasteProfile],
   );
 
+  const parsedQuery = useMemo(() => parseSearchQuery(searchQuery), [searchQuery]);
+
+  const itemMatchesParsedSearch = useCallback(
+    (item: TrendingPaper, briefing: PaperBriefing | undefined) => {
+      if (parsedQuery.inputKind === 'empty') return true;
+      return matchesParsedSearchQuery(
+        {
+          arxivId: item.arxivId,
+          fields: [
+            item.title,
+            item.topic,
+            item.arxivId,
+            item.sourceName,
+            item.articleDomain,
+            item.orgName,
+            ...item.authors,
+            ...item.aiKeywords,
+            briefing?.paperTitle,
+            briefing?.shortTitle,
+            briefing?.hookHeadline,
+            briefing?.gist,
+            item.url,
+            item.discussionUrl,
+            item.githubRepo,
+          ],
+        },
+        parsedQuery,
+      );
+    },
+    [parsedQuery],
+  );
+
+  const matchedUnfilteredItem = useMemo(() => {
+    if (!parsedQuery.canonicalPaperId) return null;
+    const target = parsedQuery.canonicalPaperId;
+    return items.find((it) => canonicalizePaperId(it.arxivId) === target) ?? null;
+  }, [items, parsedQuery.canonicalPaperId]);
+
+  const isMatchedItemMuted = useMemo(() => {
+    if (!matchedUnfilteredItem) return false;
+    const canon = canonicalizePaperId(matchedUnfilteredItem.arxivId);
+    return tasteProfile.mutedArxivIds.some((id) => canonicalizePaperId(id) === canon);
+  }, [matchedUnfilteredItem, tasteProfile.mutedArxivIds]);
+
   const fireSignal = useCallback(
     (item: TrendingPaper, signal: TasteSignalKind) => {
       hasSessionActivityRef.current = true;
@@ -475,6 +639,46 @@ export function FeedView({
       }
     },
     [onTasteSignal],
+  );
+
+  const saveItemAndTrack = useCallback(
+    (
+      item: TrendingPaper,
+      options?: AddPaperOptions,
+      behavior?: { silent?: boolean },
+    ) => {
+      hasSessionActivityRef.current = true;
+      const res = onSaveItem(item, options, behavior);
+      if (!res.duplicate) {
+        recordReadingMetric(
+          { event: 'save_success', surface: feedSurface },
+          { dedupeKey: item.arxivId },
+        );
+      }
+      return res;
+    },
+    [onSaveItem, feedSurface],
+  );
+
+  const emitReadingProgress = useCallback(
+    (item: TrendingPaper, slideIdx: number, slidesLen?: number) => {
+      if (!onReadingProgress) return;
+      const slides = slidesById.get(item.arxivId);
+      const count = Math.max(1, slidesLen ?? slides?.length ?? 1);
+      const clampedSlide = Math.max(0, Math.min(Math.floor(slideIdx), count - 1));
+      const briefing = briefingsById.get(item.arxivId);
+      const displayTitle = briefing?.paperTitle || stripLatex(item.title);
+      onReadingProgress({
+        postId: item.arxivId,
+        title: displayTitle,
+        topic: item.topic,
+        slideIndex: clampedSlide,
+        slideCount: count,
+        source: focusedArxivId ? 'shared_link' : 'feed',
+        updatedAt: new Date().toISOString(),
+      });
+    },
+    [onReadingProgress, slidesById, briefingsById, focusedArxivId],
   );
 
   const learnHint = useLearnHint();
@@ -512,14 +716,24 @@ export function FeedView({
     [fireSignal, dismissSlideNavHint],
   );
 
+  const visibleItemsRef = useRef<TrendingPaper[]>([]);
+  const focusedIndexRef = useRef<number>(0);
+  focusedIndexRef.current = focusedIndex;
+
   const refreshForYouSnapshot = useCallback(() => {
+    const curList = visibleItemsRef.current;
+    const curIdx = focusedIndexRef.current;
+    const curItem = !focusedArxivId && viewMode !== 'swipe' ? curList[curIdx] : undefined;
+    if (curItem) {
+      setRefreshAnchor({ arxivId: curItem.arxivId, index: curIdx });
+    }
     setRankingSnapshot({
       tasteProfile: { ...latestTasteRef.current },
       savedPapers: latestPapersRef.current,
       watches: latestWatchesRef.current,
     });
     setPendingSignalCount(0);
-  }, []);
+  }, [focusedArxivId, viewMode]);
 
   const handleRefreshClick = useCallback(() => {
     refreshForYouSnapshot();
@@ -528,6 +742,7 @@ export function FeedView({
 
   const handlePresetChange = useCallback(
     (preset: TastePreset) => {
+      setRefreshAnchor(null);
       setRankingSnapshot({
         tasteProfile: { ...latestTasteRef.current, preset },
         savedPapers: latestPapersRef.current,
@@ -544,6 +759,7 @@ export function FeedView({
     swipeSignalSentRef.current.clear();
     interactedSessionRef.current.clear();
     fastSkipSentRef.current.clear();
+    setRefreshAnchor(null);
     setRankingSnapshot({
       tasteProfile: createDefaultTasteProfile(),
       savedPapers: latestPapersRef.current,
@@ -568,6 +784,10 @@ export function FeedView({
     });
     onNotify('Restored hidden papers');
   }, [tasteProfile.mutedArxivIds, onUnmuteArxiv, onNotify]);
+
+  useEffect(() => {
+    setRefreshAnchor(null);
+  }, [activeTrack, sourceFilter, feedMode, searchQuery, focusedArxivId]);
 
   // Topic counts across items (scoped to active sourceFilter so topic pills stay accurate)
   const trackCounts = useMemo(() => {
@@ -602,12 +822,11 @@ export function FeedView({
   const mutedKey = tasteProfile.mutedArxivIds.join(',');
 
   const { visibleItems: rankedVisibleItems, reasonById } = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
     const reasons = new Map<string, string>();
     const liveMutedSet = new Set(
       mutedKey
         .split(',')
-        .map((id) => id.toLowerCase().trim())
+        .map((id) => canonicalizePaperId(id))
         .filter(Boolean),
     );
 
@@ -630,20 +849,7 @@ export function FeedView({
       if (feedMode === 'code' && !item.githubRepo) {
         return false;
       }
-      if (!q) return true;
-      return (
-        item.title.toLowerCase().includes(q) ||
-        item.topic.toLowerCase().includes(q) ||
-        item.arxivId.toLowerCase().includes(q) ||
-        (item.sourceName ?? '').toLowerCase().includes(q) ||
-        (item.articleDomain ?? '').toLowerCase().includes(q) ||
-        (item.orgName ?? '').toLowerCase().includes(q) ||
-        item.authors.some((a) => a.toLowerCase().includes(q)) ||
-        item.aiKeywords.some((k) => k.toLowerCase().includes(q)) ||
-        (briefing?.shortTitle.toLowerCase().includes(q) ?? false) ||
-        (briefing?.hookHeadline.toLowerCase().includes(q) ?? false) ||
-        (briefing?.gist.toLowerCase().includes(q) ?? false)
-      );
+      return itemMatchesParsedSearch(item, briefing);
     };
 
     const isCustomItem = (it: TrendingPaper) =>
@@ -726,22 +932,35 @@ export function FeedView({
         savedPapers: rankingSnapshot.savedPapers,
         watches: rankingSnapshot.watches,
         sessionSeenSnapshot: rankingSnapshot.tasteProfile.seenArxivIds,
+        followedTopics,
+        policy: rankingPolicy,
       });
       const filtered: TrendingPaper[] = [];
       for (const entry of ranked) {
-        if (liveMutedSet.has(entry.item.arxivId.toLowerCase().trim())) continue;
+        if (liveMutedSet.has(canonicalizePaperId(entry.item.arxivId))) continue;
         if (!matchesTrackAndSearch(entry.item)) continue;
         filtered.push(entry.item);
-        if (entry.reason && !isCustomItem(entry.item)) {
+        if (isCustomItem(entry.item)) {
+          reasons.set(entry.item.arxivId, 'Added by you');
+        } else if (entry.reason) {
           reasons.set(entry.item.arxivId, entry.reason);
         }
+      }
+      if (rankingPolicy === 'balanced_v2') {
+        const custom: TrendingPaper[] = [];
+        const rest: TrendingPaper[] = [];
+        for (const item of filtered) {
+          if (isCustomItem(item)) custom.push(item);
+          else rest.push(item);
+        }
+        return { visibleItems: [...custom, ...rest], reasonById: reasons };
       }
       return { visibleItems: partitionCuratedFirst(filtered), reasonById: reasons };
     }
 
     const list = items.filter(
       (item) =>
-        !liveMutedSet.has(item.arxivId.toLowerCase().trim()) &&
+        !liveMutedSet.has(canonicalizePaperId(item.arxivId)) &&
         matchesTrackAndSearch(item),
     );
 
@@ -770,9 +989,11 @@ export function FeedView({
     activeTrack,
     feedMode,
     sourceFilter,
-    searchQuery,
+    itemMatchesParsedSearch,
     focusedArxivId,
     customArxivSet,
+    followedTopics,
+    rankingPolicy,
   ]);
 
   // Coming back to Scroll or Inshorts after swiping: what you just triaged moves to the end.
@@ -781,22 +1002,225 @@ export function FeedView({
       ? swipeDecisions.map((d) => d.arxivId).join(',')
       : '';
   const visibleItems = useMemo(() => {
-    if (!triagedKey) return rankedVisibleItems;
-    const triaged = new Set(triagedKey.split(','));
-    const fresh: TrendingPaper[] = [];
-    const later: TrendingPaper[] = [];
-    for (const item of rankedVisibleItems) {
-      (triaged.has(item.arxivId) ? later : fresh).push(item);
+    let base = rankedVisibleItems;
+    if (triagedKey) {
+      const triaged = new Set(triagedKey.split(','));
+      const fresh: TrendingPaper[] = [];
+      const later: TrendingPaper[] = [];
+      for (const item of rankedVisibleItems) {
+        (triaged.has(item.arxivId) ? later : fresh).push(item);
+      }
+      if (later.length > 0) {
+        base = [...fresh, ...later];
+      }
     }
-    return later.length === 0 ? rankedVisibleItems : [...fresh, ...later];
-  }, [rankedVisibleItems, triagedKey]);
+    if (refreshAnchor && !focusedArxivId && viewMode !== 'swipe' && base.length > 1) {
+      const anchorIdx = base.findIndex((item) => item.arxivId === refreshAnchor.arxivId);
+      if (anchorIdx >= 0) {
+        const targetIdx = Math.max(0, Math.min(refreshAnchor.index, base.length - 1));
+        if (anchorIdx !== targetIdx) {
+          const next = [...base];
+          const [anchored] = next.splice(anchorIdx, 1);
+          next.splice(targetIdx, 0, anchored);
+          base = next;
+        }
+      }
+    }
+    return base;
+  }, [rankedVisibleItems, triagedKey, refreshAnchor, focusedArxivId, viewMode]);
+  visibleItemsRef.current = visibleItems;
   const demotedCount = triagedKey ? swipeDecisions.length : 0;
 
   useEffect(() => {
+    if (refreshAnchor && !focusedArxivId && viewMode !== 'swipe') {
+      const anchorIdx = visibleItems.findIndex(
+        (item) => item.arxivId === refreshAnchor.arxivId,
+      );
+      if (anchorIdx >= 0) {
+        setFocusedIndex(anchorIdx);
+        return;
+      }
+    }
     setFocusedIndex((idx) =>
       visibleItems.length === 0 ? 0 : Math.min(idx, visibleItems.length - 1),
     );
-  }, [visibleItems.length]);
+  }, [visibleItems, refreshAnchor, focusedArxivId, viewMode]);
+
+  const eligiblePulseItems = useMemo(() => {
+    const liveMutedSet = new Set(
+      mutedKey
+        .split(',')
+        .map((id) => canonicalizePaperId(id))
+        .filter(Boolean),
+    );
+    return items.filter((item) => {
+      if (liveMutedSet.has(canonicalizePaperId(item.arxivId))) return false;
+      const itemIsTech = isTechFeedItem(item);
+      if (sourceFilter === 'papers' && itemIsTech) return false;
+      if (sourceFilter === 'tech' && !itemIsTech) return false;
+      if (activeTrack !== 'All' && item.topic !== activeTrack) return false;
+      return itemMatchesParsedSearch(item, briefingsById.get(item.arxivId));
+    });
+  }, [items, mutedKey, sourceFilter, activeTrack, itemMatchesParsedSearch, briefingsById]);
+
+  const pulseResult = useMemo(
+    () => selectFeedPulse(eligiblePulseItems, { windowHours: 24, limit: 5 }),
+    [eligiblePulseItems],
+  );
+
+  const catalogCounts = useMemo(
+    () =>
+      computeCatalogCounts({
+        items,
+        visibleFeedCount: visibleItems.length,
+        radarEntries,
+        dismissedArxivIds,
+        savedArxivSet,
+        radarProgress,
+        lastRadarRefreshAt,
+        isOnline,
+      }),
+    [
+      items,
+      visibleItems.length,
+      radarEntries,
+      dismissedArxivIds,
+      savedArxivSet,
+      radarProgress,
+      lastRadarRefreshAt,
+      isOnline,
+    ],
+  );
+
+  const dailyPicksResult = useMemo(() => {
+    if (focusedArxivId || !dailyPicksEnabled) return null;
+    return selectDailyPicks({
+      items,
+      briefingsById,
+      followedTopics,
+      mutedArxivIds: tasteProfile.mutedArxivIds,
+      savedArxivSet,
+      previousState: dailyPicksState,
+    });
+  }, [
+    focusedArxivId,
+    dailyPicksEnabled,
+    items,
+    briefingsById,
+    followedTopics,
+    tasteProfile.mutedArxivIds,
+    savedArxivSet,
+    dailyPicksState,
+  ]);
+
+  useEffect(() => {
+    if (!dailyPicksResult || items.length === 0) return;
+    if (dailyPicksResult.state.pickIds.length === 0 && !dailyPicksResult.isDismissed) {
+      return;
+    }
+    if (!areDailyStatesEqual(dailyPicksState, dailyPicksResult.state)) {
+      saveDailyPicksState(dailyPicksResult.state);
+      setDailyPicksState(dailyPicksResult.state);
+    }
+  }, [dailyPicksResult, dailyPicksState, items.length]);
+
+  const handleToggleDailyPickComplete = useCallback(
+    (arxivId: string) => {
+      const base = dailyPicksResult?.state ?? dailyPicksState ?? {
+        dateKey: getLocalDateKey(),
+        pickIds: [],
+        completedIds: [],
+        lastVisitIds: [],
+      };
+      const canon = canonicalizePaperId(arxivId);
+      const alreadyDone = base.completedIds.some((id) => canonicalizePaperId(id) === canon);
+      const next = alreadyDone
+        ? {
+            ...base,
+            completedIds: base.completedIds.filter((id) => canonicalizePaperId(id) !== canon),
+          }
+        : markDailyPickCompleted(base, arxivId);
+      saveDailyPicksState(next);
+      setDailyPicksState(next);
+    },
+    [dailyPicksResult, dailyPicksState],
+  );
+
+  const handleDismissDailyPicks = useCallback(() => {
+    const base = dailyPicksResult?.state ?? dailyPicksState ?? {
+      dateKey: getLocalDateKey(),
+      pickIds: [],
+      completedIds: [],
+      lastVisitIds: [],
+    };
+    const next = dismissDailyPicksForDay(base, dailyPicksResult?.dateKey ?? base.dateKey);
+    saveDailyPicksState(next);
+    setDailyPicksState(next);
+  }, [dailyPicksResult, dailyPicksState]);
+
+  const lastNoResultsKeyRef = useRef<string>('');
+  useEffect(() => {
+    if (
+      focusedArxivId ||
+      loading ||
+      items.length === 0 ||
+      visibleItems.length > 0 ||
+      parsedQuery.inputKind === 'empty'
+    ) {
+      if (visibleItems.length > 0 || parsedQuery.inputKind === 'empty') {
+        lastNoResultsKeyRef.current = '';
+      }
+      return;
+    }
+    const key = `${parsedQuery.lower}|${parsedQuery.inputKind}|${activeTrack}|${sourceFilter}|${feedMode}`;
+    if (lastNoResultsKeyRef.current === key) return;
+    const timer = window.setTimeout(() => {
+      if (lastNoResultsKeyRef.current === key) return;
+      lastNoResultsKeyRef.current = key;
+      recordReadingMetric({
+        event: 'no_results',
+        surface: 'feed',
+        inputType: parsedQuery.inputKind as ReadingMetricInputType,
+      });
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [
+    focusedArxivId,
+    loading,
+    items.length,
+    visibleItems.length,
+    parsedQuery.inputKind,
+    parsedQuery.lower,
+    activeTrack,
+    sourceFilter,
+    feedMode,
+  ]);
+
+  const focusedItem = focusedArxivId ? visibleItems[0] ?? null : null;
+  const relatedFocusedItems = useMemo(() => {
+    if (!focusedItem) return [];
+    const focusCanon = canonicalizePaperId(focusedItem.arxivId);
+    const mutedCanonSet = new Set(
+      mutedKey
+        .split(',')
+        .map((id) => canonicalizePaperId(id))
+        .filter(Boolean),
+    );
+    return items
+      .filter((candidate) => {
+        const canon = canonicalizePaperId(candidate.arxivId);
+        if (!canon || canon === focusCanon) return false;
+        if (mutedCanonSet.has(canon)) return false;
+        return candidate.topic === focusedItem.topic;
+      })
+      .sort(
+        (a, b) =>
+          (b.deck ? 1 : 0) - (a.deck ? 1 : 0) ||
+          b.upvotes - a.upvotes ||
+          b.publishedDate.localeCompare(a.publishedDate),
+      )
+      .slice(0, 3);
+  }, [focusedItem, items, mutedKey]);
 
   // A shared paper link (?paper=<id> or #feed/<id>) always opens as a normal post; vertical Flow lives in its own tab.
   const effectiveViewMode: FeedViewMode =
@@ -810,7 +1234,7 @@ export function FeedView({
 
   useEffect(() => {
     if (effectiveViewMode === 'swipe') {
-      if (typeof window !== 'undefined' && window.scrollY > 0) {
+      if (typeof window !== 'undefined' && window.scrollY > 0 && typeof window.scrollTo === 'function') {
         window.scrollTo(0, 0);
       }
     }
@@ -925,8 +1349,9 @@ export function FeedView({
           }
         }
 
-        if (bestIdx >= 0 && now >= keyboardScrollUntilRef.current) {
-          setFocusedIndex((prev) => (prev === bestIdx ? prev : bestIdx));
+        if (bestIdx >= 0 && now >= keyboardScrollUntilRef.current && focusedIndexRef.current !== bestIdx) {
+          setRefreshAnchor((anchor) => (anchor && anchor.index === bestIdx ? anchor : null));
+          setFocusedIndex(bestIdx);
         }
       },
       {
@@ -1024,7 +1449,7 @@ export function FeedView({
         fireSignal(item, kind === 'must_read' ? 'must_read' : 'save');
         const existing = savedPaperByArxiv.get(item.arxivId.toLowerCase().trim());
         if (!existing) {
-          const { paper, duplicate } = onSaveItem(
+          const { paper, duplicate } = saveItemAndTrack(
             item,
             kind === 'must_read' ? { priority: 'high' } : undefined,
             { silent: true },
@@ -1051,7 +1476,7 @@ export function FeedView({
         return next;
       });
     },
-    [fireSignal, savedPaperByArxiv, onSaveItem, onMarkFeedSeen, feedMode, swipeHintSeen],
+    [fireSignal, savedPaperByArxiv, saveItemAndTrack, onMarkFeedSeen, feedMode, swipeHintSeen],
   );
 
   const handleSwipeUndo = useCallback(() => {
@@ -1158,6 +1583,20 @@ export function FeedView({
   const deeperSavedPaper = deeperItem
     ? savedPaperByArxiv.get(deeperItem.arxivId.toLowerCase()) ?? null
     : null;
+  const deeperEvidence = useMemo(
+    () =>
+      deeperItem && deeperBriefing
+        ? extractEvidenceSummary(deeperItem, deeperBriefing)
+        : null,
+    [deeperItem, deeperBriefing],
+  );
+  const deeperCorrectionUrl = useMemo(
+    () =>
+      deeperItem && deeperBriefing
+        ? buildCorrectionIssueUrl(deeperItem, deeperBriefing.results?.source)
+        : '',
+    [deeperItem, deeperBriefing],
+  );
 
   const compareItemA = compareIds[0] ? itemById.get(compareIds[0]) ?? null : null;
   const compareItemB = compareIds[1] ? itemById.get(compareIds[1]) ?? null : null;
@@ -1208,14 +1647,21 @@ export function FeedView({
     setCompareModalOpen(true);
   };
 
-  const openDeeperDrawer = (arxivId: string, initialTab: DeeperTab = 'builder') => {
-    interactedSessionRef.current.add(arxivId);
-    setDeeperArxivId(arxivId);
-    setDeeperTab(initialTab);
-    setSaveNote('');
-    setSaveCollectionId('');
-    setSaveStatus('to_read');
-  };
+  const openDeeperDrawer = useCallback(
+    (arxivId: string, initialTab: DeeperTab = 'builder') => {
+      interactedSessionRef.current.add(arxivId);
+      setDeeperArxivId(arxivId);
+      setDeeperTab(initialTab);
+      setSaveNote('');
+      setSaveCollectionId('');
+      setSaveStatus('to_read');
+      const target = itemById.get(arxivId);
+      if (target) {
+        emitReadingProgress(target, activeSlideRef.current[arxivId] ?? 0);
+      }
+    },
+    [itemById, emitReadingProgress],
+  );
 
   const handleSharePaper = useCallback(
     async (item: TrendingPaper, slideIndex?: number, slideCount?: number) => {
@@ -1232,7 +1678,10 @@ export function FeedView({
 
       if (onSharePost) {
         onSharePost(
-          trendingItemToShareablePost(item, briefing, resolvedSlideIndex, resolvedSlideCount),
+          trendingItemToShareablePost(item, briefing, resolvedSlideIndex, resolvedSlideCount, {
+            enableConciseCard: true,
+            surface: feedSurface,
+          }),
         );
         return;
       }
@@ -1253,6 +1702,7 @@ export function FeedView({
             text: shareText,
             url: shareUrl,
           });
+          recordReadingMetric({ event: 'share_initiated', surface: feedSurface });
           return;
         } catch (err) {
           if (err instanceof DOMException && err.name === 'AbortError') {
@@ -1262,6 +1712,7 @@ export function FeedView({
       }
       try {
         await navigator.clipboard.writeText(shareUrl);
+        recordReadingMetric({ event: 'share_initiated', surface: feedSurface });
         onNotify(
           isTech
             ? `Copied Quanta Feed link for ${item.sourceName || 'briefing'}`
@@ -1271,7 +1722,7 @@ export function FeedView({
         onNotify(`Share link: ${shareUrl}`);
       }
     },
-    [briefingsById, slidesById, onSharePost, onNotify],
+    [briefingsById, slidesById, onSharePost, onNotify, feedSurface],
   );
 
   const handleCopyBibtex = async (item: TrendingPaper, paperTitle?: string) => {
@@ -1341,7 +1792,7 @@ export function FeedView({
         prev[arxivId] === clamped ? prev : { ...prev, [arxivId]: clamped },
       );
       const track = carouselRefs.current.get(arxivId);
-      if (track) {
+      if (track && typeof track.scrollTo === 'function') {
         track.scrollTo({
           left: clamped * track.clientWidth,
           behavior: instant ? 'auto' : 'smooth',
@@ -1349,12 +1800,15 @@ export function FeedView({
       }
       if (options?.userInitiated !== false) {
         const item = itemById.get(arxivId);
-        if (item && slides && clamped > 0) {
-          checkSlideSignals(item, clamped, slides);
+        if (item) {
+          if (slides && clamped > 0) {
+            checkSlideSignals(item, clamped, slides);
+          }
+          emitReadingProgress(item, clamped, slides?.length);
         }
       }
     },
-    [itemById, slidesById, checkSlideSignals],
+    [itemById, slidesById, checkSlideSignals, emitReadingProgress],
   );
 
   // Restore saved horizontal slide offset when a previously dormant card mounts its track.
@@ -1389,28 +1843,60 @@ export function FeedView({
   }, []);
 
   const appliedDeepSlideKeyRef = useRef<string>('');
+  const lastFocusedProgressKeyRef = useRef<string>('');
 
   useEffect(() => {
-    if (!focusedArxivId || typeof focusedSlideIndex !== 'number' || focusedSlideIndex < 1) {
+    if (!focusedArxivId) {
+      appliedDeepSlideKeyRef.current = '';
       return;
     }
+    if (typeof focusedSlideIndex !== 'number' || !Number.isFinite(focusedSlideIndex)) {
+      return;
+    }
+    const focusKey = normalizeArxivId(focusedArxivId);
     const targetItem = visibleItems.find(
-      (i) => i.arxivId.toLowerCase() === focusedArxivId.toLowerCase(),
+      (i) => normalizeArxivId(i.arxivId) === focusKey,
     );
     if (!targetItem) return;
     const slides = slidesById.get(targetItem.arxivId);
-    if (!slides || slides.length <= 1) return;
+    if (!slides || slides.length === 0) return;
 
-    const clamped = Math.min(focusedSlideIndex, slides.length - 1);
-    const key = `${targetItem.arxivId}:${clamped}`;
+    const clamped = Math.max(0, Math.min(Math.floor(focusedSlideIndex), slides.length - 1));
+    const key = `${targetItem.arxivId}:${focusedSlideIndex}:${clamped}`;
     if (appliedDeepSlideKeyRef.current === key) return;
     appliedDeepSlideKeyRef.current = key;
+
+    setActiveSlideById((prev) =>
+      prev[targetItem.arxivId] === clamped ? prev : { ...prev, [targetItem.arxivId]: clamped },
+    );
 
     const raf = window.requestAnimationFrame(() => {
       scrollToCardSlide(targetItem.arxivId, clamped, { userInitiated: false });
     });
     return () => window.cancelAnimationFrame(raf);
   }, [focusedArxivId, focusedSlideIndex, visibleItems, slidesById, scrollToCardSlide]);
+
+  useEffect(() => {
+    if (!focusedArxivId) {
+      lastFocusedProgressKeyRef.current = '';
+      return;
+    }
+    const focusKey = normalizeArxivId(focusedArxivId);
+    const targetItem = visibleItems.find(
+      (i) => normalizeArxivId(i.arxivId) === focusKey,
+    );
+    if (!targetItem) return;
+    const slides = slidesById.get(targetItem.arxivId);
+    const count = Math.max(1, slides?.length ?? 1);
+    const initialSlide =
+      typeof focusedSlideIndex === 'number' && Number.isFinite(focusedSlideIndex)
+        ? Math.max(0, Math.min(Math.floor(focusedSlideIndex), count - 1))
+        : Math.max(0, Math.min(activeSlideRef.current[targetItem.arxivId] ?? 0, count - 1));
+    const key = `${targetItem.arxivId}:${initialSlide}:${count}`;
+    if (lastFocusedProgressKeyRef.current === key) return;
+    lastFocusedProgressKeyRef.current = key;
+    emitReadingProgress(targetItem, initialSlide, count);
+  }, [focusedArxivId, focusedSlideIndex, visibleItems, slidesById, emitReadingProgress]);
 
   // Feed-specific keyboard navigation: j/k card move, Left/Right swipe, b brief, o deeper, c compare, s save, Shift+S share, l like, Esc close
   useEffect(() => {
@@ -1448,23 +1934,25 @@ export function FeedView({
         e.preventDefault();
         const nextIdx = Math.min(focusedIndex + 1, visibleItems.length - 1);
         keyboardScrollUntilRef.current = Date.now() + 450;
+        setRefreshAnchor(null);
         setFocusedIndex(nextIdx);
         const nextItem = visibleItems[nextIdx];
         if (nextItem) {
           cardRefs.current
             .get(nextItem.arxivId)
-            ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            ?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
         }
       } else if (e.key === 'k') {
         e.preventDefault();
         const prevIdx = Math.max(focusedIndex - 1, 0);
         keyboardScrollUntilRef.current = Date.now() + 450;
+        setRefreshAnchor(null);
         setFocusedIndex(prevIdx);
         const prevItem = visibleItems[prevIdx];
         if (prevItem) {
           cardRefs.current
             .get(prevItem.arxivId)
-            ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            ?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
         }
       } else if (
         (e.key === 'ArrowRight' || e.key === 'ArrowLeft') &&
@@ -1488,7 +1976,11 @@ export function FeedView({
         toggleBrief(current.arxivId);
       } else if (e.key === 'o' && current) {
         e.preventDefault();
-        setDeeperArxivId((prev) => (prev === current.arxivId ? null : current.arxivId));
+        if (deeperArxivId === current.arxivId) {
+          setDeeperArxivId(null);
+        } else {
+          openDeeperDrawer(current.arxivId, 'builder');
+        }
       } else if (e.key === 'c' && current) {
         e.preventDefault();
         toggleCompare(current.arxivId);
@@ -1507,7 +1999,7 @@ export function FeedView({
           onOpenPaper(existing.id);
         } else {
           fireSignal(current, 'save');
-          onSaveItem(current);
+          saveItemAndTrack(current);
         }
       } else if (e.key === 'l' && current) {
         e.preventDefault();
@@ -1533,10 +2025,11 @@ export function FeedView({
     scrollToCardSlide,
     toggleBrief,
     toggleCompare,
+    openDeeperDrawer,
     handleSharePaper,
     fireSignal,
     onOpenPaper,
-    onSaveItem,
+    saveItemAndTrack,
     onToggleLike,
   ]);
 
@@ -1549,6 +2042,10 @@ export function FeedView({
     lightboxState && lightboxVisuals[lightboxState.visualIndex]
       ? lightboxVisuals[lightboxState.visualIndex]
       : null;
+
+  const hasSearchQuery = searchQuery.trim().length > 0;
+  const hasFeedScopeFilters =
+    activeTrack !== 'All' || sourceFilter !== 'all' || feedMode !== 'trending';
 
   const hasActiveFilters =
     activeTrack !== 'All' ||
@@ -1572,6 +2069,114 @@ export function FeedView({
                 ? 'Visual demos, architecture diagrams, and benchmark plots'
                 : 'A blend of trending AI papers, lab blogs, and Hacker News';
 
+  const radarSummaryLabel = formatFeedRadarSummary(catalogCounts, isOnline);
+
+  const handleJumpToItem = useCallback(
+    (targetItem: TrendingPaper) => {
+      const el = cardRefs.current.get(targetItem.arxivId);
+      const vIdx = visibleItems.findIndex((v) => v.arxivId === targetItem.arxivId);
+      if (el && vIdx >= 0) {
+        keyboardScrollUntilRef.current = Date.now() + 500;
+        setRefreshAnchor(null);
+        setFocusedIndex(vIdx);
+        el.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+      } else {
+        openDeeperDrawer(targetItem.arxivId, 'builder');
+      }
+    },
+    [visibleItems, openDeeperDrawer],
+  );
+
+  const renderDailyPicksBlock = (keyPrefix: string) => {
+    if (
+      focusedArxivId ||
+      !dailyPicksEnabled ||
+      !dailyPicksResult ||
+      dailyPicksResult.isDismissed ||
+      dailyPicksResult.picks.length === 0
+    ) {
+      return null;
+    }
+
+    return (
+      <div className="ig-rail-block daily-picks-card">
+        <div className="ig-rail-head-split">
+          <h3 className="ig-rail-subhead">Daily 3</h3>
+          <button
+            type="button"
+            className="tune-link-btn"
+            aria-label="Dismiss Daily 3 for today"
+            onClick={handleDismissDailyPicks}
+          >
+            Dismiss
+          </button>
+        </div>
+        <div className="daily-picks-list">
+          {dailyPicksResult.picks.map((pick) => {
+            const pickTitle = stripLatex(pick.item.title);
+            return (
+              <div
+                key={`${keyPrefix}-${pick.item.arxivId}`}
+                className={`daily-pick-row ${pick.completed ? 'is-completed' : ''}`}
+              >
+                <button
+                  type="button"
+                  className={`daily-pick-check ${pick.completed ? 'active' : ''}`}
+                  aria-pressed={pick.completed}
+                  aria-label={
+                    pick.completed
+                      ? `Mark ${pickTitle} unread`
+                      : `Mark ${pickTitle} read`
+                  }
+                  onClick={() => handleToggleDailyPickComplete(pick.item.arxivId)}
+                >
+                  <Check size={12} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className="daily-pick-body"
+                  onClick={() => handleJumpToItem(pick.item)}
+                >
+                  <strong className="daily-pick-title">{pickTitle}</strong>
+                  <span className="daily-pick-meta">
+                    {formatShortDate(pick.item.publishedDate)} · {pick.readTime}
+                  </span>
+                  <span className="daily-pick-reason">{pick.reason}</span>
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
+
+  const focusedBriefing = focusedItem
+    ? briefingsById.get(focusedItem.arxivId) ?? extractPaperBriefing(focusedItem)
+    : null;
+  const focusedHeroTitle = focusedItem
+    ? focusedBriefing?.paperTitle || stripLatex(focusedItem.title)
+    : '';
+  const focusedHeroTakeaway = focusedItem
+    ? pickCompleteSentence(
+        focusedBriefing?.gist ||
+          focusedItem.aiSummary ||
+          focusedItem.abstract ||
+          focusedHeroTitle,
+        260,
+      )
+    : '';
+  const focusedHeroSavedPaper = focusedItem
+    ? savedPaperByArxiv.get(focusedItem.arxivId.toLowerCase()) ?? null
+    : null;
+  const focusedHeroIsSaved = Boolean(
+    focusedItem &&
+      (focusedHeroSavedPaper || savedArxivSet.has(focusedItem.arxivId.toLowerCase())),
+  );
+  const focusedHeroSlidesCount = focusedItem
+    ? slidesById.get(focusedItem.arxivId)?.length ?? 1
+    : 1;
+
   return (
     <div
       className={`feed-shell ${
@@ -1580,272 +2185,402 @@ export function FeedView({
     >
       <div className="feed-layout">
         {/* Scrollable Primary Poster Briefing Stream */}
-        <section className="feed-stream" aria-label="Paper briefings stream">
-          <div
-            className={`ig-feed-tabs-bar ${
-              mobileModesHidden ? 'feed-controls-bar--mobile-hidden' : ''
-            }`}
-          >
-            <div className="feed-mode-tabs" role="tablist" aria-label="Feed mode">
-              <button
-                id="feed-mode-trending"
-                type="button"
-                role="tab"
-                aria-selected={feedMode === 'trending' && sourceFilter === 'all'}
-                className={`feed-mode-tab ${
-                  feedMode === 'trending' && sourceFilter === 'all' ? 'active' : ''
-                }`}
-                onClick={() => {
-                  setFeedMode('trending');
-                  setSourceFilter('all');
-                }}
-              >
-                For you
-              </button>
-              <button
-                id="feed-mode-papers"
-                type="button"
-                role="tab"
-                aria-selected={sourceFilter === 'papers' && feedMode === 'trending'}
-                className={`feed-mode-tab ${
-                  sourceFilter === 'papers' && feedMode === 'trending' ? 'active' : ''
-                }`}
-                onClick={() => {
-                  setSourceFilter('papers');
-                  setFeedMode('trending');
-                }}
-              >
-                Papers
-              </button>
-              <button
-                id="feed-mode-tech"
-                type="button"
-                role="tab"
-                aria-selected={sourceFilter === 'tech' && feedMode === 'trending'}
-                className={`feed-mode-tab ${
-                  sourceFilter === 'tech' && feedMode === 'trending' ? 'active' : ''
-                }`}
-                onClick={() => {
-                  setSourceFilter('tech');
-                  setFeedMode('trending');
-                }}
-              >
-                Tech
-              </button>
-              <button
-                id="feed-mode-latest"
-                type="button"
-                role="tab"
-                aria-selected={feedMode === 'latest'}
-                className={`feed-mode-tab ${feedMode === 'latest' ? 'active' : ''}`}
-                onClick={() => {
-                  setFeedMode('latest');
-                  setSourceFilter('all');
-                }}
-              >
-                Latest
-              </button>
-            </div>
+        <section
+          className={`feed-stream ${focusedArxivId ? 'feed-stream--focused' : ''}`}
+          aria-label="Paper briefings stream"
+        >
+          {!focusedArxivId && (
+            <>
+              <SectionSearchBar
+                id="feed-search-input"
+                sectionLabel="Feed"
+                placeholder="Search Feed titles, topics, labs, or paste arXiv / HF link…"
+                ariaLabel="Search Feed briefings"
+                value={searchQuery}
+                resultCount={visibleItems.length}
+                totalCount={items.length}
+                inputRef={desktopSearchInputRef}
+                onChange={onSearchChange}
+                onClear={() => onSearchChange('')}
+              />
 
-            <div className="feed-modes-actions">
-              <div className="feed-tune-anchor" ref={tuneContainerRef}>
-                <button
-                  id="btn-feed-tune"
-                  type="button"
-                  className={`ig-filter-icon-btn ${tuneOpen || hasActiveFilters ? 'active' : ''}`}
-                  aria-expanded={tuneOpen}
-                  aria-haspopup="dialog"
-                  aria-label="Filter and tune feed"
-                  title="Filter & tune feed"
-                  onClick={() => setTuneOpen((v) => !v)}
-                >
-                  <SlidersHorizontal size={16} />
-                  {hasActiveFilters && <span className="feed-tune-dot" aria-hidden="true" />}
-                </button>
-
-                {tuneOpen && (
-                  <div
-                    className="tune-popover"
-                    role="dialog"
-                    aria-label="Filter and tune feed"
-                    onClick={(e) => e.stopPropagation()}
+              <div
+                className={`ig-feed-tabs-bar ${
+                  mobileModesHidden ? 'feed-controls-bar--mobile-hidden' : ''
+                }`}
+              >
+                <div className="feed-mode-tabs" role="tablist" aria-label="Feed mode">
+                  <button
+                    id="feed-mode-trending"
+                    type="button"
+                    role="tab"
+                    aria-selected={feedMode === 'trending' && sourceFilter === 'all'}
+                    className={`feed-mode-tab ${
+                      feedMode === 'trending' && sourceFilter === 'all' ? 'active' : ''
+                    }`}
+                    onClick={() => {
+                      setFeedMode('trending');
+                      setSourceFilter('all');
+                    }}
                   >
-                    <div className="tune-popover-head">
-                      <span className="tune-popover-title">Filter &amp; Tune</span>
-                      <span className="tune-popover-meta">On-device · Private</span>
-                    </div>
+                    For you
+                  </button>
+                  <button
+                    id="feed-mode-papers"
+                    type="button"
+                    role="tab"
+                    aria-selected={sourceFilter === 'papers' && feedMode === 'trending'}
+                    className={`feed-mode-tab ${
+                      sourceFilter === 'papers' && feedMode === 'trending' ? 'active' : ''
+                    }`}
+                    onClick={() => {
+                      setSourceFilter('papers');
+                      setFeedMode('trending');
+                    }}
+                  >
+                    Papers
+                  </button>
+                  <button
+                    id="feed-mode-tech"
+                    type="button"
+                    role="tab"
+                    aria-selected={sourceFilter === 'tech' && feedMode === 'trending'}
+                    className={`feed-mode-tab ${
+                      sourceFilter === 'tech' && feedMode === 'trending' ? 'active' : ''
+                    }`}
+                    onClick={() => {
+                      setSourceFilter('tech');
+                      setFeedMode('trending');
+                    }}
+                  >
+                    Tech
+                  </button>
+                  <button
+                    id="feed-mode-latest"
+                    type="button"
+                    role="tab"
+                    aria-selected={feedMode === 'latest'}
+                    className={`feed-mode-tab ${feedMode === 'latest' ? 'active' : ''}`}
+                    onClick={() => {
+                      setFeedMode('latest');
+                      setSourceFilter('all');
+                    }}
+                  >
+                    Latest
+                  </button>
+                </div>
 
-                    <div className="tune-section">
-                      <span className="tune-section-label">Topics</span>
-                      <div className="tune-topic-chips" role="tablist" aria-label="Topics">
-                        {visibleTracks.map((track) => {
-                          const isAll = track === 'All';
-                          const slug = isAll ? undefined : getTopicSlug(track);
-                          return (
-                            <button
-                              key={track}
-                              type="button"
-                              role="tab"
-                              aria-selected={activeTrack === track}
-                              data-topic={slug}
-                              className={`topic-filter-pill ${
-                                isAll ? 'topic-filter-pill--all' : ''
-                              } ${activeTrack === track ? 'active' : ''}`}
-                              onClick={() => setActiveTrack(track)}
-                            >
-                              {!isAll && <span className="topic-dot" aria-hidden="true" />}
-                              <span>{isAll ? 'All' : track}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
+                <div className="feed-modes-actions">
+                  <div className="feed-tune-anchor" ref={tuneContainerRef}>
+                    <button
+                      id="btn-feed-tune"
+                      type="button"
+                      className={`ig-filter-icon-btn ${tuneOpen || hasActiveFilters ? 'active' : ''}`}
+                      aria-expanded={tuneOpen}
+                      aria-haspopup="dialog"
+                      aria-label="Filter and tune feed"
+                      title="Filter & tune feed"
+                      onClick={() => setTuneOpen((v) => !v)}
+                    >
+                      <SlidersHorizontal size={16} />
+                      {hasActiveFilters && <span className="feed-tune-dot" aria-hidden="true" />}
+                    </button>
 
-                    <div className="tune-section">
-                      <span className="tune-section-label">Quick filters</span>
-                      <div className="tune-preset-row" role="group" aria-label="Quick filters">
-                        <button
-                          type="button"
-                          className={`tune-preset-btn ${feedMode === 'code' ? 'active' : ''}`}
-                          onClick={() => setFeedMode((m) => (m === 'code' ? 'trending' : 'code'))}
-                        >
-                          With code
-                        </button>
-                        <button
-                          type="button"
-                          className={`tune-preset-btn ${feedMode === 'demos' ? 'active' : ''}`}
-                          onClick={() => setFeedMode((m) => (m === 'demos' ? 'trending' : 'demos'))}
-                        >
-                          Visuals
-                        </button>
-                        <button
-                          type="button"
-                          className={`tune-preset-btn ${effectiveViewMode === 'swipe' ? 'active' : ''}`}
-                          onClick={() => {
-                            changeViewMode(effectiveViewMode === 'swipe' ? 'scroll' : 'swipe');
-                            setTuneOpen(false);
-                          }}
-                        >
-                          Triage
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="tune-section">
-                      <span className="tune-section-label">Ranking preset</span>
-                      <div className="tune-preset-row" role="group" aria-label="Ranking preset">
-                        {(
-                          [
-                            { id: 'balanced', label: 'Balanced' },
-                            { id: 'builder', label: 'Builder' },
-                            { id: 'radar', label: 'My Radar' },
-                          ] as const
-                        ).map((opt) => (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            className={`tune-preset-btn ${
-                              tasteProfile.preset === opt.id ? 'active' : ''
-                            }`}
-                            aria-pressed={tasteProfile.preset === opt.id}
-                            onClick={() => handlePresetChange(opt.id)}
-                          >
-                            {opt.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="tune-interests">
-                      <span className="tune-section-label">Learned interests</span>
-                      {learnedInterests.length > 0 ? (
-                        <div className="tune-interest-chips">
-                          {learnedInterests.map((tag) => (
-                            <span key={tag.label} className="tune-interest-chip">
-                              {tag.label}
-                            </span>
-                          ))}
+                    {tuneOpen && (
+                      <div
+                        className="tune-popover"
+                        role="dialog"
+                        aria-label="Filter and tune feed"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className="tune-popover-head">
+                          <span className="tune-popover-title">Filter &amp; Tune</span>
+                          <span className="tune-popover-meta">On-device · Private</span>
                         </div>
-                      ) : (
-                        <p className="tune-empty-hint">
-                          Swipe slides, save papers, or open code to shape your ranking.
-                        </p>
-                      )}
-                    </div>
 
-                    <div className="tune-popover-footer">
+                        <div className="tune-section">
+                          <span className="tune-section-label">Topics</span>
+                          <div className="tune-topic-chips" role="tablist" aria-label="Topics">
+                            {visibleTracks.map((track) => {
+                              const isAll = track === 'All';
+                              const slug = isAll ? undefined : getTopicSlug(track);
+                              return (
+                                <button
+                                  key={track}
+                                  type="button"
+                                  role="tab"
+                                  aria-selected={activeTrack === track}
+                                  data-topic={slug}
+                                  className={`topic-filter-pill ${
+                                    isAll ? 'topic-filter-pill--all' : ''
+                                  } ${activeTrack === track ? 'active' : ''}`}
+                                  onClick={() => setActiveTrack(track)}
+                                >
+                                  {!isAll && <span className="topic-dot" aria-hidden="true" />}
+                                  <span>{isAll ? 'All' : track}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div className="tune-section">
+                          <span className="tune-section-label">Quick filters</span>
+                          <div className="tune-preset-row" role="group" aria-label="Quick filters">
+                            <button
+                              type="button"
+                              className={`tune-preset-btn ${feedMode === 'code' ? 'active' : ''}`}
+                              onClick={() => setFeedMode((m) => (m === 'code' ? 'trending' : 'code'))}
+                            >
+                              With code
+                            </button>
+                            <button
+                              type="button"
+                              className={`tune-preset-btn ${feedMode === 'demos' ? 'active' : ''}`}
+                              onClick={() => setFeedMode((m) => (m === 'demos' ? 'trending' : 'demos'))}
+                            >
+                              Visuals
+                            </button>
+                            <button
+                              type="button"
+                              className={`tune-preset-btn ${effectiveViewMode === 'swipe' ? 'active' : ''}`}
+                              onClick={() => {
+                                changeViewMode(effectiveViewMode === 'swipe' ? 'scroll' : 'swipe');
+                                setTuneOpen(false);
+                              }}
+                            >
+                              Triage
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="tune-section">
+                          <span className="tune-section-label">Ranking preset</span>
+                          <div className="tune-preset-row" role="group" aria-label="Ranking preset">
+                            {(
+                              [
+                                { id: 'balanced', label: 'Balanced' },
+                                { id: 'builder', label: 'Builder' },
+                                { id: 'radar', label: 'My Radar' },
+                              ] as const
+                            ).map((opt) => (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                className={`tune-preset-btn ${
+                                  tasteProfile.preset === opt.id ? 'active' : ''
+                                }`}
+                                aria-pressed={tasteProfile.preset === opt.id}
+                                onClick={() => handlePresetChange(opt.id)}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="tune-section">
+                          <span className="tune-section-label">Ranking engine</span>
+                          <div className="tune-preset-row" role="group" aria-label="Ranking engine">
+                            {(
+                              [
+                                { id: 'balanced_v2', label: 'Balanced v2' },
+                                { id: 'legacy', label: 'Classic' },
+                              ] as const
+                            ).map((opt) => (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                className={`tune-preset-btn ${
+                                  rankingPolicy === opt.id ? 'active' : ''
+                                }`}
+                                aria-pressed={rankingPolicy === opt.id}
+                                onClick={() => {
+                                  setRankingPolicy(opt.id);
+                                  saveFeedRankingPolicy(opt.id);
+                                }}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="tune-section">
+                          <span className="tune-section-label">Daily 3 picks</span>
+                          <div className="tune-preset-row" role="group" aria-label="Daily 3 picks">
+                            <button
+                              type="button"
+                              className={`tune-preset-btn ${dailyPicksEnabled ? 'active' : ''}`}
+                              aria-pressed={dailyPicksEnabled}
+                              onClick={() => {
+                                const next = !dailyPicksEnabled;
+                                setDailyPicksEnabled(next);
+                                setDailyPicksEnabledState(next);
+                              }}
+                            >
+                              {dailyPicksEnabled ? 'Daily 3: On' : 'Daily 3: Off'}
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="tune-interests">
+                          <span className="tune-section-label">Learned interests</span>
+                          {learnedInterests.length > 0 ? (
+                            <div className="tune-interest-chips">
+                              {learnedInterests.map((tag) => (
+                                <span key={tag.label} className="tune-interest-chip">
+                                  {tag.label}
+                                </span>
+                              ))}
+                            </div>
+                          ) : (
+                            <p className="tune-empty-hint">
+                              Swipe slides, save papers, or open code to shape your ranking.
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="tune-popover-footer">
+                          <button
+                            type="button"
+                            className="tune-link-btn"
+                            disabled={loading}
+                            onClick={() => {
+                              handleRefreshClick();
+                              setTuneOpen(false);
+                            }}
+                          >
+                            <RefreshCw size={12} className={loading ? 'spin-icon' : undefined} />
+                            <span>{loading ? 'Refreshing…' : 'Refresh feed'}</span>
+                          </button>
+                          {tasteProfile.mutedArxivIds.length > 0 && (
+                            <button
+                              type="button"
+                              className="tune-link-btn"
+                              onClick={handleRestoreMuted}
+                            >
+                              Restore {tasteProfile.mutedArxivIds.length} hidden
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="tune-link-btn tune-link-btn--reset"
+                            disabled={
+                              tasteProfile.interactionCount === 0 &&
+                              tasteProfile.mutedArxivIds.length === 0 &&
+                              tasteProfile.preset === 'balanced' &&
+                              activeTrack === 'All' &&
+                              feedMode === 'trending'
+                            }
+                            onClick={() => {
+                              setActiveTrack('All');
+                              setFeedMode('trending');
+                              setSourceFilter('all');
+                              handleResetTasteClick();
+                            }}
+                          >
+                            Reset
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="ig-feed-subtitle-row">
+                <span className="ig-feed-subtitle">{feedSubtitle}</span>
+                {(activeTrack !== 'All' || feedMode === 'code' || feedMode === 'demos') && (
+                  <button
+                    type="button"
+                    className="ig-clear-filter-btn"
+                    onClick={() => {
+                      setActiveTrack('All');
+                      if (feedMode === 'code' || feedMode === 'demos') setFeedMode('trending');
+                    }}
+                  >
+                    Clear
+                    <X size={11} />
+                  </button>
+                )}
+              </div>
+
+              {effectiveViewMode === 'scroll' && (
+                <details className="feed-mobile-stats">
+                  <summary className="feed-mobile-stats-summary">
+                    <span>
+                      Today · {catalogCounts.fullDeckCount} decks · {catalogCounts.otherStoriesCount}{' '}
+                      stories
+                      {catalogCounts.visibleFeedCount !== catalogCounts.totalFeedItems
+                        ? ` · ${catalogCounts.visibleFeedCount} shown`
+                        : ''}
+                    </span>
+                  </summary>
+                  <div className="feed-mobile-stats-body">
+                    <div className="feed-mobile-stats-counts">
+                      <span>Full decks: {catalogCounts.fullDeckCount}</span>
+                      <span>Other stories: {catalogCounts.otherStoriesCount}</span>
                       <button
                         type="button"
                         className="tune-link-btn"
-                        disabled={loading}
-                        onClick={() => {
-                          handleRefreshClick();
-                          setTuneOpen(false);
-                        }}
+                        onClick={onOpenRadar}
                       >
-                        <RefreshCw size={12} className={loading ? 'spin-icon' : undefined} />
-                        <span>{loading ? 'Refreshing…' : 'Refresh feed'}</span>
+                        Radar: {radarSummaryLabel}
                       </button>
-                      {tasteProfile.mutedArxivIds.length > 0 && (
+                      {onOpenSaved && (
                         <button
                           type="button"
                           className="tune-link-btn"
-                          onClick={handleRestoreMuted}
+                          onClick={onOpenSaved}
                         >
-                          Restore {tasteProfile.mutedArxivIds.length} hidden
+                          Saved ({totalPapersCount})
                         </button>
                       )}
-                      <button
-                        type="button"
-                        className="tune-link-btn tune-link-btn--reset"
-                        disabled={
-                          tasteProfile.interactionCount === 0 &&
-                          tasteProfile.mutedArxivIds.length === 0 &&
-                          tasteProfile.preset === 'balanced' &&
-                          activeTrack === 'All' &&
-                          feedMode === 'trending'
-                        }
-                        onClick={() => {
-                          setActiveTrack('All');
-                          setFeedMode('trending');
-                          setSourceFilter('all');
-                          handleResetTasteClick();
-                        }}
-                      >
-                        Reset
-                      </button>
                     </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
 
-          <div className="ig-feed-subtitle-row">
-            <span className="ig-feed-subtitle">{feedSubtitle}</span>
-            {(activeTrack !== 'All' || feedMode === 'code' || feedMode === 'demos') && (
-              <button
-                type="button"
-                className="ig-clear-filter-btn"
-                onClick={() => {
-                  setActiveTrack('All');
-                  if (feedMode === 'code' || feedMode === 'demos') setFeedMode('trending');
-                }}
-              >
-                Clear
-                <X size={11} />
-              </button>
-            )}
-          </div>
+                    {renderDailyPicksBlock('mobile')}
+
+                    {smartMatchups.length > 0 && (
+                      <div className="feed-mobile-stats-compare">
+                        <span className="ig-rail-subhead">Head-to-head compare</span>
+                        <div className="ig-matchup-list">
+                          {smartMatchups.slice(0, 2).map((pair, idx) => (
+                            <button
+                              key={idx}
+                              type="button"
+                              className="ig-matchup-link"
+                              onClick={() => {
+                                setCompareIds([pair.a.arxivId, pair.b.arxivId]);
+                                setCompareModalOpen(true);
+                              }}
+                            >
+                              <ArrowLeftRight size={13} aria-hidden="true" />
+                              <span>
+                                {briefingsById.get(pair.a.arxivId)?.shortTitle ?? pair.a.title}
+                                {' vs '}
+                                {briefingsById.get(pair.b.arxivId)?.shortTitle ?? pair.b.title}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </details>
+              )}
+            </>
+          )}
+
           {focusedArxivId && (
-            <div className="feed-focus-banner">
+            <div className="feed-focus-banner feed-focus-banner--compact">
               <div className="feed-focus-banner-info">
                 <span className="feed-focus-badge">Shared briefing</span>
                 <span className="feed-focus-label">
                   {/^(hn:|blog-|doi:|custom:)/i.test(focusedArxivId) ? (
                     <>
-                      {visibleItems[0]?.sourceName || 'Quanta Feed'}
-                      {visibleItems[0]?.articleDomain ? ` · ${visibleItems[0].articleDomain}` : ''}
+                      {focusedItem?.sourceName || 'Quanta Feed'}
+                      {focusedItem?.articleDomain ? ` · ${focusedItem.articleDomain}` : ''}
                     </>
                   ) : (
                     <code>arXiv:{focusedArxivId.trim().replace(/^arxiv:/i, '')}</code>
@@ -1853,12 +2588,11 @@ export function FeedView({
                 </span>
               </div>
               <div className="feed-focus-actions">
-                {visibleItems[0] && (
+                {focusedItem && (
                   <button
                     type="button"
                     className="btn btn-secondary btn-sm"
                     onClick={() => {
-                      const focusedItem = visibleItems[0];
                       const slides = slidesById.get(focusedItem.arxivId);
                       void handleSharePaper(
                         focusedItem,
@@ -1880,6 +2614,109 @@ export function FeedView({
                 </button>
               </div>
             </div>
+          )}
+
+          {focusedArxivId && focusedItem && focusedBriefing && (
+            <header className="feed-focus-hero">
+              <div className="feed-focus-hero-top">
+                <div className="feed-focus-hero-title-wrap">
+                  <span className="feed-focus-hero-meta">
+                    {focusedItem.orgName || focusedItem.authors[0] || UNKNOWN_CREATOR} ·{' '}
+                    {focusedItem.topic} · {formatShortDate(focusedItem.publishedDate)} ·{' '}
+                    {computeReadTime(focusedHeroSlidesCount)}
+                  </span>
+                  <h1 className="feed-focus-hero-title">{focusedHeroTitle}</h1>
+                </div>
+                <div className="feed-focus-hero-actions">
+                  {isTechFeedItem(focusedItem) ? (
+                    <a
+                      href={focusedItem.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => {
+                        fireSignal(focusedItem, 'open_pdf');
+                        recordReadingMetric({ event: 'source_open', surface: 'shared_link' });
+                      }}
+                    >
+                      <ExternalLink size={13} />
+                      <span>Read Article</span>
+                    </a>
+                  ) : (
+                    <a
+                      href={focusedItem.pdfUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => {
+                        fireSignal(focusedItem, 'open_pdf');
+                        recordReadingMetric({ event: 'source_open', surface: 'shared_link' });
+                      }}
+                    >
+                      <FileText size={13} />
+                      <span>PDF</span>
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${focusedHeroIsSaved ? 'btn-secondary' : 'btn-primary'}`}
+                    onClick={() => {
+                      if (focusedHeroSavedPaper) {
+                        onOpenPaper(focusedHeroSavedPaper.id);
+                      } else if (focusedHeroIsSaved) {
+                        onOpenSaved?.();
+                      } else {
+                        fireSignal(focusedItem, 'save');
+                        saveItemAndTrack(focusedItem);
+                      }
+                    }}
+                  >
+                    {focusedHeroIsSaved ? (
+                      <BookmarkCheck size={13} />
+                    ) : (
+                      <BookmarkPlus size={13} />
+                    )}
+                    <span>{focusedHeroIsSaved ? 'In Library' : 'Save'}</span>
+                  </button>
+                </div>
+              </div>
+
+              {focusedHeroTakeaway && (
+                <p className="feed-focus-takeaway">{focusedHeroTakeaway}</p>
+              )}
+
+              {(focusedItem.abstract || focusedBriefing.allBullets.length > 0) && (
+                <div className="feed-focus-hero-expand">
+                  <button
+                    type="button"
+                    className="feed-focus-expand-btn"
+                    aria-expanded={focusedHeroExpanded}
+                    onClick={() => setFocusedHeroExpanded((v) => !v)}
+                  >
+                    {focusedHeroExpanded
+                      ? 'Hide full abstract'
+                      : 'Read full abstract & takeaways'}
+                  </button>
+                  {focusedHeroExpanded && (
+                    <div className="feed-focus-expanded-body">
+                      {focusedItem.abstract && <p>{focusedItem.abstract}</p>}
+                      {focusedBriefing.allBullets.length > 0 && (
+                        <ul className="glance-bullets">
+                          {focusedBriefing.allBullets.map((b, bIdx) => (
+                            <li key={bIdx} className="glance-bullet-row">
+                              <span className="glance-bullet-num">0{bIdx + 1}</span>
+                              <div className="glance-bullet-copy">
+                                <strong>{b.lead}</strong> <span>{b.text}</span>
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+            </header>
           )}
 
           {error && (
@@ -1950,12 +2787,23 @@ export function FeedView({
               onShare={(item, slideIdx, slideCount) =>
                 void handleSharePaper(item, slideIdx, slideCount)
               }
-              onSlideChange={checkSlideSignals}
-              onOpenLink={fireSignal}
+              onSlideChange={(slideItem, slideIdx, slides) => {
+                checkSlideSignals(slideItem, slideIdx, slides);
+                emitReadingProgress(slideItem, slideIdx, slides.length);
+              }}
+              onOpenLink={(linkItem, kind) => {
+                fireSignal(linkItem, kind);
+                recordReadingMetric({
+                  event: kind === 'open_code' ? 'code_open' : 'source_open',
+                  surface: feedSurface,
+                });
+              }}
               onBrokenImage={markImageBroken}
               onSwitchToScroll={() => {
                 changeViewMode('scroll');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
+                if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }
               }}
               onReviewPassed={handleReviewPassed}
               onContinue={handleContinueBatch}
@@ -2006,33 +2854,154 @@ export function FeedView({
                             target="_blank"
                             rel="noreferrer"
                             className="btn btn-secondary btn-sm"
+                            onClick={() =>
+                              recordReadingMetric({ event: 'source_open', surface: 'shared_link' })
+                            }
                           >
                             <ExternalLink size={13} />
                             <span>{externalFallback.label}</span>
                           </a>
                         )}
-                        <button
-                          type="button"
-                          className="btn btn-primary btn-sm"
-                          onClick={() => onClearFocusedArxiv?.()}
-                        >
-                          Browse full feed
-                        </button>
                       </div>
                     </>
                   );
                 })()
+              ) : parsedQuery.canonicalPaperId ? (
+                matchedUnfilteredItem ? (
+                  <>
+                    <Flame size={28} />
+                    <h3>Hidden by current filters</h3>
+                    <p>
+                      {isMatchedItemMuted
+                        ? `"${stripLatex(matchedUnfilteredItem.title)}" is currently muted in your Feed preferences.`
+                        : `"${stripLatex(matchedUnfilteredItem.title)}" is in ${matchedUnfilteredItem.topic}, outside your active filters.`}
+                    </p>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
+                      {isMatchedItemMuted && (
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          onClick={handleRestoreMuted}
+                        >
+                          Restore hidden
+                        </button>
+                      )}
+                      {hasFeedScopeFilters && (
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          onClick={() => {
+                            setActiveTrack('All');
+                            setSourceFilter('all');
+                            setFeedMode('trending');
+                          }}
+                        >
+                          Reset filters
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => onSearchChange('')}
+                      >
+                        Clear search
+                      </button>
+                      {hasSearchQuery && hasFeedScopeFilters && (
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => {
+                            onSearchChange('');
+                            setActiveTrack('All');
+                            setSourceFilter('all');
+                            setFeedMode('trending');
+                          }}
+                        >
+                          Clear search &amp; filters
+                        </button>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <Flame size={28} />
+                    <h3>Not in today&apos;s Feed</h3>
+                    <p>
+                      {parsedQuery.arxivId
+                        ? `arXiv:${parsedQuery.arxivId} isn't in the current Feed stream yet. Import it to your Library or view it on arXiv.`
+                        : `"${searchQuery.trim()}" isn't in the current Feed stream yet.`}
+                    </p>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={() => onOpenImportWithInput?.(searchQuery.trim())}
+                      >
+                        {`Import ${parsedQuery.arxivId ? `arXiv:${parsedQuery.arxivId}` : 'paper'}`}
+                      </button>
+                      {parsedQuery.arxivId && (
+                        <a
+                          href={`https://arxiv.org/abs/${encodeURIComponent(parsedQuery.arxivId)}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() =>
+                            recordReadingMetric({ event: 'source_open', surface: 'feed' })
+                          }
+                        >
+                          <ExternalLink size={13} />
+                          <span>Open on arXiv</span>
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => onSearchChange('')}
+                      >
+                        Clear search
+                      </button>
+                      {hasSearchQuery && hasFeedScopeFilters && (
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => {
+                            onSearchChange('');
+                            setActiveTrack('All');
+                            setSourceFilter('all');
+                            setFeedMode('trending');
+                          }}
+                        >
+                          Clear search &amp; filters
+                        </button>
+                      )}
+                    </div>
+                  </>
+                )
               ) : (
                 <>
                   <Flame size={28} />
                   <h3>No matching briefings</h3>
                   <p>
-                    {searchQuery.trim()
-                      ? `Nothing matched "${searchQuery.trim()}" in the current topic.`
+                    {hasSearchQuery
+                      ? `Nothing matched "${searchQuery.trim()}" in the current view.`
                       : 'Try switching back to All topics or For you mode.'}
                   </p>
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    {searchQuery.trim() && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
+                    {hasSearchQuery && hasFeedScopeFilters && (
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={() => {
+                          onSearchChange('');
+                          setActiveTrack('All');
+                          setSourceFilter('all');
+                          setFeedMode('trending');
+                        }}
+                      >
+                        Clear search &amp; filters
+                      </button>
+                    )}
+                    {hasSearchQuery && (
                       <button
                         type="button"
                         className="btn btn-secondary btn-sm"
@@ -2041,10 +3010,10 @@ export function FeedView({
                         Clear search
                       </button>
                     )}
-                    {(activeTrack !== 'All' || sourceFilter !== 'all' || feedMode !== 'trending') && (
+                    {hasFeedScopeFilters && (
                       <button
                         type="button"
-                        className="btn btn-primary btn-sm"
+                        className={`btn btn-sm ${hasSearchQuery ? 'btn-secondary' : 'btn-primary'}`}
                         onClick={() => {
                           setActiveTrack('All');
                           setSourceFilter('all');
@@ -2069,11 +3038,12 @@ export function FeedView({
             const isLiked = likedSet.has(item.arxivId);
             const canonicalId = normalizeCanonicalArxivId(item.arxivId);
             const counts = canonicalId ? communityCounts[canonicalId] : undefined;
-            const quantaFeedUpvotes = counts?.upvotes ?? 0;
-            const quantaFeedSaves = counts?.saves ?? 0;
-            const displayUpvotes = communityVotesEnabled
-              ? item.upvotes + quantaFeedUpvotes
-              : item.upvotes + (isLiked ? 1 : 0);
+            const voteInfo = formatVoteDisplay({
+              item,
+              isLiked,
+              communityCount: counts,
+              communityVotesEnabled,
+            });
             const isCompared = compareIds.includes(item.arxivId);
             const isFocused = idx === focusedIndex;
             const isDormant = Math.abs(idx - focusedIndex) > FEED_RENDER_WINDOW;
@@ -2116,7 +3086,10 @@ export function FeedView({
                   label: 'Article',
                   displayUrl: formatCleanDisplayUrl(item.url),
                   href: item.url,
-                  onClick: () => fireSignal(item, 'open_pdf'),
+                  onClick: () => {
+                    fireSignal(item, 'open_pdf');
+                    recordReadingMetric({ event: 'source_open', surface: feedSurface });
+                  },
                 });
               }
             } else if (item.url) {
@@ -2124,7 +3097,10 @@ export function FeedView({
                 label: 'Paper',
                 displayUrl: formatCleanDisplayUrl(item.url),
                 href: item.url,
-                onClick: () => fireSignal(item, 'open_pdf'),
+                onClick: () => {
+                  fireSignal(item, 'open_pdf');
+                  recordReadingMetric({ event: 'source_open', surface: feedSurface });
+                },
               });
             }
             if (item.githubRepo) {
@@ -2132,7 +3108,10 @@ export function FeedView({
                 label: 'Code',
                 displayUrl: formatCleanDisplayUrl(item.githubRepo),
                 href: item.githubRepo,
-                onClick: () => fireSignal(item, 'open_code'),
+                onClick: () => {
+                  fireSignal(item, 'open_code');
+                  recordReadingMetric({ event: 'code_open', surface: feedSurface });
+                },
               });
             }
             if (item.discussionUrl) {
@@ -2158,7 +3137,10 @@ export function FeedView({
                   else cardRefs.current.delete(item.arxivId);
                 }}
                 className={`feed-post ${isFocused ? 'focused' : ''}`}
-                onClick={() => setFocusedIndex(idx)}
+                onClick={() => {
+                  if (focusedIndex !== idx) setRefreshAnchor(null);
+                  setFocusedIndex(idx);
+                }}
               >
                 {/* Editorial Quanta Signal Header (No Instagram square profile avatar) */}
                 <header className="post-header">
@@ -2189,6 +3171,7 @@ export function FeedView({
                         onClick={(e) => {
                           e.stopPropagation();
                           fireSignal(item, 'open_code');
+                          recordReadingMetric({ event: 'code_open', surface: feedSurface });
                         }}
                         title="Open code repository"
                       >
@@ -2271,6 +3254,7 @@ export function FeedView({
                             onClick={() => {
                               setOpenCardMenuId(null);
                               fireSignal(item, 'open_pdf');
+                              recordReadingMetric({ event: 'source_open', surface: feedSurface });
                             }}
                           >
                             {isTechFeedItem(item) ? <ExternalLink size={14} /> : <FileText size={14} />}
@@ -2395,6 +3379,7 @@ export function FeedView({
                           [item.arxivId]: nextIdx,
                         }));
                         checkSlideSignals(item, nextIdx, slides);
+                        emitReadingProgress(item, nextIdx, slides.length);
                       }
                     }}
                   >
@@ -2436,7 +3421,10 @@ export function FeedView({
                                   target="_blank"
                                   rel="noreferrer"
                                   className="post-pill post-pill--primary"
-                                  onClick={() => fireSignal(item, 'open_pdf')}
+                                  onClick={() => {
+                                    fireSignal(item, 'open_pdf');
+                                    recordReadingMetric({ event: 'source_open', surface: feedSurface });
+                                  }}
                                 >
                                   <FileText size={13} />
                                   <span>Read PDF</span>
@@ -2487,23 +3475,29 @@ export function FeedView({
                     <div className="ig-action-left">
                       <button
                         type="button"
-                        className={`ig-action-btn ${isLiked ? 'active' : ''}`}
+                        className={`ig-action-btn vote-quanta-btn ${isLiked ? 'active' : ''}`}
                         onClick={(e) => {
                           e.stopPropagation();
                           if (!isLiked) fireSignal(item, 'upvote');
                           onToggleLike(item.arxivId);
                         }}
-                        aria-label={`Upvote ${displayTitle}`}
+                        aria-label={voteInfo.quantaAriaLabel}
                         aria-pressed={isLiked}
-                        title={
-                          communityVotesEnabled && quantaFeedUpvotes > 0
-                            ? `${item.upvotes} on Hugging Face · ${quantaFeedUpvotes} on Quanta Feed`
-                            : 'Upvote'
-                        }
+                        title={voteInfo.quantaTitle}
                       >
                         <ArrowUp size={18} strokeWidth={2.1} />
-                        <span>{displayUpvotes}</span>
+                        <span>{voteInfo.quantaButtonText}</span>
                       </button>
+
+                      {voteInfo.sourceBadgeText && (
+                        <span
+                          className="vote-source-pill"
+                          aria-label={voteInfo.sourceAriaLabel}
+                          title={voteInfo.sourceAriaLabel}
+                        >
+                          {voteInfo.sourceBadgeText}
+                        </span>
+                      )}
 
                       <button
                         type="button"
@@ -2529,6 +3523,7 @@ export function FeedView({
                           onClick={(e) => {
                             e.stopPropagation();
                             fireSignal(item, 'open_pdf');
+                            recordReadingMetric({ event: 'source_open', surface: feedSurface });
                           }}
                           aria-label={`Read article: ${displayTitle}`}
                           title="Read article"
@@ -2544,6 +3539,7 @@ export function FeedView({
                           onClick={(e) => {
                             e.stopPropagation();
                             fireSignal(item, 'open_pdf');
+                            recordReadingMetric({ event: 'source_open', surface: feedSurface });
                           }}
                           aria-label={`Open PDF for ${displayTitle}`}
                           title="Open PDF"
@@ -2607,15 +3603,15 @@ export function FeedView({
                           onOpenPaper(savedPaper.id);
                         } else {
                           fireSignal(item, 'save');
-                          onSaveItem(item);
+                          saveItemAndTrack(item);
                         }
                       }}
                       aria-label={isSaved ? 'Open saved paper' : 'Save paper to library'}
                       title={isSaved ? 'Open in Saved Library' : 'Save paper (s)'}
                     >
                       {isSaved ? <BookmarkCheck size={19} /> : <Bookmark size={19} />}
-                      {communityVotesEnabled && quantaFeedSaves > 0 && (
-                        <span className="post-bookmark-count">{quantaFeedSaves}</span>
+                      {!voteInfo.isLocalOnly && (voteInfo.quantaSaveCount ?? 0) > 0 && (
+                        <span className="post-bookmark-count">{voteInfo.quantaSaveCount}</span>
                       )}
                     </button>
                   </footer>
@@ -2733,6 +3729,40 @@ export function FeedView({
               </article>
             );
           })}
+
+          {effectiveViewMode === 'scroll' &&
+            focusedArxivId &&
+            focusedItem &&
+            relatedFocusedItems.length > 0 && (
+              <section className="feed-related-reading" aria-label="Related reading">
+                <div className="feed-related-head">
+                  <h2 className="ig-rail-subhead">Related reading</h2>
+                  <span className="ig-rail-count">More in {focusedItem.topic}</span>
+                </div>
+                <div className="feed-related-list">
+                  {relatedFocusedItems.map((rel) => {
+                    const relTitle =
+                      briefingsById.get(rel.arxivId)?.paperTitle || stripLatex(rel.title);
+                    const relSlidesCount =
+                      slidesById.get(rel.arxivId)?.length ?? rel.deck?.slides.length ?? 4;
+                    return (
+                      <button
+                        key={rel.arxivId}
+                        type="button"
+                        className="feed-related-item"
+                        onClick={() => openDeeperDrawer(rel.arxivId, 'builder')}
+                      >
+                        <strong className="feed-related-item-title">{relTitle}</strong>
+                        <span className="feed-related-item-meta">
+                          {rel.orgName || rel.authors[0] || UNKNOWN_CREATOR} ·{' '}
+                          {formatRelativeAge(rel.publishedDate)} · {relSlidesCount} slides
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
         </section>
 
         {/* Unboxed Editorial Right Index Rail (Desktop >= 1120px) */}
@@ -2809,46 +3839,96 @@ export function FeedView({
                 </p>
                 <div className="ig-stat-grid">
                   <div className="ig-stat-card">
-                    <span className="ig-stat-label">Briefings</span>
-                    <strong className="ig-stat-value">{curatedDecksCount}</strong>
+                    <span className="ig-stat-label">Full decks</span>
+                    <strong className="ig-stat-value">{catalogCounts.fullDeckCount}</strong>
                   </div>
                   <div className="ig-stat-card">
-                    <span className="ig-stat-label">Indexed</span>
-                    <strong className="ig-stat-value">
-                      {(items.length + radarEntriesCount).toLocaleString()}
-                    </strong>
+                    <span className="ig-stat-label">Other stories</span>
+                    <strong className="ig-stat-value">{catalogCounts.otherStoriesCount}</strong>
                   </div>
                 </div>
+                {(catalogCounts.visibleFeedCount !== catalogCounts.totalFeedItems ||
+                  hasFeedScopeFilters ||
+                  hasSearchQuery) && (
+                  <span className="ig-rail-count">
+                    Showing {catalogCounts.visibleFeedCount} of {catalogCounts.totalFeedItems} in Feed
+                  </span>
+                )}
+                <button type="button" className="feed-radar-row" onClick={onOpenRadar}>
+                  <span>arXiv Radar</span>
+                  <span>{radarSummaryLabel}</span>
+                </button>
               </div>
 
-              {topRailItems.length > 0 && (
+              {renderDailyPicksBlock('rail')}
+
+              {(items.length > 0 ||
+                pulseResult.freshItems.length > 0 ||
+                pulseResult.popularItems.length > 0) && (
                 <div className="ig-rail-block">
-                  <h3 className="ig-rail-subhead">Today&apos;s Pulse</h3>
+                  <div className="ig-rail-head-split">
+                    <h3 className="ig-rail-subhead">Today&apos;s Pulse</h3>
+                    <span className="ig-rail-count">Last 24h</span>
+                  </div>
+                  {pulseResult.freshItems.length > 0 ? (
+                    <div className="ig-top-list">
+                      {pulseResult.freshItems.map((entry, rankIdx) => {
+                        const topItem = entry.item;
+                        const pal = getDeckPalette(topItem.topic, topItem.arxivId);
+                        const count =
+                          slidesById.get(topItem.arxivId)?.length ??
+                          topItem.deck?.slides.length ??
+                          4;
+                        return (
+                          <button
+                            key={topItem.arxivId}
+                            type="button"
+                            className="ig-top-row"
+                            onClick={() => handleJumpToItem(topItem)}
+                          >
+                            <span
+                              className="qf-pulse-rank"
+                              style={{ '--sig-accent': pal.mark, '--sig-glow': pal.glow } as CSSProperties}
+                              aria-hidden="true"
+                            >
+                              {String(rankIdx + 1).padStart(2, '0')}
+                            </span>
+                            <span className="ig-top-meta">
+                              <strong className="ig-top-title">{stripLatex(topItem.title)}</strong>
+                              <span className="ig-top-sub">
+                                {topItem.topic} · {formatRelativeAge(topItem.publishedDate)} · {count} slides
+                              </span>
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="ig-rail-copy">No fresh drops in the last 24h</p>
+                  )}
+                </div>
+              )}
+
+              {pulseResult.popularItems.length > 0 && (
+                <div className="ig-rail-block feed-pulse-popular">
+                  <div className="ig-rail-head-split">
+                    <h3 className="ig-rail-subhead">Popular</h3>
+                    <span className="ig-rail-count">Earlier</span>
+                  </div>
                   <div className="ig-top-list">
-                    {topRailItems.map((topItem, rankIdx) => {
-                      const pal = getDeckPalette(topItem.topic, topItem.arxivId);
+                    {pulseResult.popularItems.map((entry, rankIdx) => {
+                      const popItem = entry.item;
+                      const pal = getDeckPalette(popItem.topic, popItem.arxivId);
                       const count =
-                        slidesById.get(topItem.arxivId)?.length ??
-                        topItem.deck?.slides.length ??
+                        slidesById.get(popItem.arxivId)?.length ??
+                        popItem.deck?.slides.length ??
                         4;
                       return (
                         <button
-                          key={topItem.arxivId}
+                          key={popItem.arxivId}
                           type="button"
                           className="ig-top-row"
-                          onClick={() => {
-                            const el = cardRefs.current.get(topItem.arxivId);
-                            const vIdx = visibleItems.findIndex(
-                              (v) => v.arxivId === topItem.arxivId,
-                            );
-                            if (el && vIdx >= 0) {
-                              keyboardScrollUntilRef.current = Date.now() + 500;
-                              setFocusedIndex(vIdx);
-                              el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                            } else {
-                              openDeeperDrawer(topItem.arxivId, 'builder');
-                            }
-                          }}
+                          onClick={() => handleJumpToItem(popItem)}
                         >
                           <span
                             className="qf-pulse-rank"
@@ -2858,9 +3938,9 @@ export function FeedView({
                             {String(rankIdx + 1).padStart(2, '0')}
                           </span>
                           <span className="ig-top-meta">
-                            <strong className="ig-top-title">{stripLatex(topItem.title)}</strong>
+                            <strong className="ig-top-title">{stripLatex(popItem.title)}</strong>
                             <span className="ig-top-sub">
-                              {topItem.topic} · {count} slides
+                              {popItem.topic} · {formatRelativeAge(popItem.publishedDate)} · {count} slides
                             </span>
                           </span>
                         </button>
@@ -3107,7 +4187,10 @@ export function FeedView({
                           target="_blank"
                           rel="noreferrer"
                           className="btn btn-secondary btn-sm"
-                          onClick={() => fireSignal(compareItemA, 'open_pdf')}
+                          onClick={() => {
+                            fireSignal(compareItemA, 'open_pdf');
+                            recordReadingMetric({ event: 'source_open', surface: feedSurface });
+                          }}
                         >
                           {isTechFeedItem(compareItemA) ? (
                             <ExternalLink size={13} />
@@ -3122,7 +4205,10 @@ export function FeedView({
                             target="_blank"
                             rel="noreferrer"
                             className="btn btn-secondary btn-sm"
-                            onClick={() => fireSignal(compareItemA, 'open_code')}
+                            onClick={() => {
+                              fireSignal(compareItemA, 'open_code');
+                              recordReadingMetric({ event: 'code_open', surface: feedSurface });
+                            }}
                           >
                             <Code2 size={13} />
                             <span>Repo</span>
@@ -3138,7 +4224,7 @@ export function FeedView({
                             if (existing) onOpenPaper(existing.id);
                             else {
                               fireSignal(compareItemA, 'save');
-                              onSaveItem(compareItemA);
+                              saveItemAndTrack(compareItemA);
                             }
                           }}
                         >
@@ -3155,7 +4241,10 @@ export function FeedView({
                           target="_blank"
                           rel="noreferrer"
                           className="btn btn-secondary btn-sm"
-                          onClick={() => fireSignal(compareItemB, 'open_pdf')}
+                          onClick={() => {
+                            fireSignal(compareItemB, 'open_pdf');
+                            recordReadingMetric({ event: 'source_open', surface: feedSurface });
+                          }}
                         >
                           {isTechFeedItem(compareItemB) ? (
                             <ExternalLink size={13} />
@@ -3170,7 +4259,10 @@ export function FeedView({
                             target="_blank"
                             rel="noreferrer"
                             className="btn btn-secondary btn-sm"
-                            onClick={() => fireSignal(compareItemB, 'open_code')}
+                            onClick={() => {
+                              fireSignal(compareItemB, 'open_code');
+                              recordReadingMetric({ event: 'code_open', surface: feedSurface });
+                            }}
                           >
                             <Code2 size={13} />
                             <span>Repo</span>
@@ -3186,7 +4278,7 @@ export function FeedView({
                             if (existing) onOpenPaper(existing.id);
                             else {
                               fireSignal(compareItemB, 'save');
-                              onSaveItem(compareItemB);
+                              saveItemAndTrack(compareItemB);
                             }
                           }}
                         >
@@ -3274,7 +4366,10 @@ export function FeedView({
                     target="_blank"
                     rel="noreferrer"
                     className="btn btn-secondary btn-sm"
-                    onClick={() => fireSignal(deeperItem, 'open_pdf')}
+                    onClick={() => {
+                      fireSignal(deeperItem, 'open_pdf');
+                      recordReadingMetric({ event: 'source_open', surface: feedSurface });
+                    }}
                   >
                     <ExternalLink size={13} />
                     <span>Read Article</span>
@@ -3285,7 +4380,10 @@ export function FeedView({
                     target="_blank"
                     rel="noreferrer"
                     className="btn btn-secondary btn-sm"
-                    onClick={() => fireSignal(deeperItem, 'open_pdf')}
+                    onClick={() => {
+                      fireSignal(deeperItem, 'open_pdf');
+                      recordReadingMetric({ event: 'source_open', surface: feedSurface });
+                    }}
                   >
                     <FileText size={13} />
                     <span>PDF</span>
@@ -3313,7 +4411,10 @@ export function FeedView({
                     target="_blank"
                     rel="noreferrer"
                     className="btn btn-secondary btn-sm"
-                    onClick={() => fireSignal(deeperItem, 'open_code')}
+                    onClick={() => {
+                      fireSignal(deeperItem, 'open_code');
+                      recordReadingMetric({ event: 'code_open', surface: feedSurface });
+                    }}
                   >
                     <Code2 size={13} />
                     <span>GitHub</span>
@@ -3353,7 +4454,7 @@ export function FeedView({
                       onOpenPaper(deeperSavedPaper.id);
                     } else {
                       fireSignal(deeperItem, 'save');
-                      onSaveItem(deeperItem);
+                      saveItemAndTrack(deeperItem);
                     }
                   }}
                 >
@@ -3423,8 +4524,86 @@ export function FeedView({
                         rows={deeperBriefing.results.rows}
                         footnote={deeperBriefing.results.footnote}
                         source={deeperBriefing.results.source}
+                        sourceUrl={
+                          deeperBriefing.results.sourceUrl ?? deeperEvidence?.primarySourceUrl
+                        }
+                        differentSetup={
+                          deeperBriefing.results.differentSetup ?? deeperEvidence?.differentSetup
+                        }
+                        reportedBy={
+                          deeperBriefing.results.reportedBy ?? deeperEvidence?.reportedBy
+                        }
                         variant="drawer"
                       />
+                    </section>
+                  )}
+
+                  {deeperEvidence && (
+                    <section className="deeper-block evidence-card" aria-label="Evidence and provenance">
+                      <div className="evidence-card-head">
+                        <h3>Evidence &amp; Provenance</h3>
+                        {deeperEvidence.reportedByLabel && (
+                          <span className="evidence-provenance-badge">
+                            {deeperEvidence.reportedByLabel}
+                          </span>
+                        )}
+                      </div>
+
+                      {deeperBriefing.metric && (
+                        <p className="evidence-headline-metric">
+                          <strong>{deeperBriefing.metric.value}</strong>
+                          {deeperBriefing.metric.label ? ` — ${deeperBriefing.metric.label}` : ''}
+                          {deeperEvidence.improvementDelta
+                            ? ` (${deeperEvidence.improvementDelta})`
+                            : ''}
+                        </p>
+                      )}
+
+                      {(deeperEvidence.baseline || deeperBriefing.builder.baseline) && (
+                        <p className="evidence-card-meta">
+                          <strong>Baseline:</strong>{' '}
+                          {deeperEvidence.baseline || deeperBriefing.builder.baseline}
+                        </p>
+                      )}
+
+                      {deeperEvidence.setup && (
+                        <p className="evidence-card-meta">
+                          <strong>Setup:</strong> {deeperEvidence.setup}
+                        </p>
+                      )}
+
+                      {deeperEvidence.differentSetup && (
+                        <p className="evidence-warning" role="note">
+                          {deeperEvidence.setupWarning ||
+                            'Different test setups — baselines cannot be compared directly.'}
+                        </p>
+                      )}
+
+                      <div className="evidence-card-actions">
+                        {(deeperEvidence.primarySourceUrl ?? deeperEvidence.fallbackUrl) && (
+                          <a
+                            href={deeperEvidence.primarySourceUrl ?? deeperEvidence.fallbackUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => {
+                              fireSignal(deeperItem, 'open_pdf');
+                              recordReadingMetric({ event: 'source_open', surface: feedSurface });
+                            }}
+                          >
+                            <ExternalLink size={12} aria-hidden="true" />
+                            <span>{deeperEvidence.primarySourceLabel}</span>
+                          </a>
+                        )}
+                        <a
+                          href={deeperCorrectionUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="evidence-correction-link"
+                        >
+                          Suggest a correction
+                        </a>
+                      </div>
                     </section>
                   )}
 
@@ -3559,6 +4738,10 @@ export function FeedView({
                         target="_blank"
                         rel="noreferrer"
                         className="btn btn-primary btn-sm"
+                        onClick={() => {
+                          fireSignal(deeperItem, 'open_pdf');
+                          recordReadingMetric({ event: 'source_open', surface: feedSurface });
+                        }}
                       >
                         {isTechFeedItem(deeperItem) ? 'Read Article' : 'Open PDF'}
                       </a>
@@ -3627,6 +4810,10 @@ export function FeedView({
                             target="_blank"
                             rel="noreferrer"
                             className="btn btn-secondary btn-sm"
+                            onClick={() => {
+                              fireSignal(deeperItem, 'open_pdf');
+                              recordReadingMetric({ event: 'source_open', surface: feedSurface });
+                            }}
                           >
                             <ExternalLink size={13} />
                             <span>
@@ -3658,6 +4845,10 @@ export function FeedView({
                             target="_blank"
                             rel="noreferrer"
                             className="btn btn-secondary btn-sm"
+                            onClick={() => {
+                              fireSignal(deeperItem, 'open_pdf');
+                              recordReadingMetric({ event: 'source_open', surface: feedSurface });
+                            }}
                           >
                             <ExternalLink size={13} />
                             <span>arXiv Page</span>
@@ -3667,6 +4858,9 @@ export function FeedView({
                             target="_blank"
                             rel="noreferrer"
                             className="btn btn-secondary btn-sm"
+                            onClick={() =>
+                              recordReadingMetric({ event: 'source_open', surface: feedSurface })
+                            }
                           >
                             <ExternalLink size={13} />
                             <span>HF Discussion</span>
@@ -3700,7 +4894,8 @@ export function FeedView({
                         className="deeper-save-form"
                         onSubmit={(e) => {
                           e.preventDefault();
-                          onSaveItem(deeperItem, {
+                          fireSignal(deeperItem, 'save');
+                          saveItemAndTrack(deeperItem, {
                             status: saveStatus,
                             collectionIds: saveCollectionId ? [saveCollectionId] : [],
                             notes: saveNote.trim(),

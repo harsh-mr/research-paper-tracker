@@ -19,7 +19,7 @@ import { AppView } from '../types/paper';
 
 export type ThemeMode = 'light' | 'dark';
 
-interface TopBarProps {
+export interface TopBarProps {
   activeView: AppView;
   onNavigateView: (view: AppView) => void;
   unreadRadarCount: number;
@@ -35,6 +35,12 @@ interface TopBarProps {
   canInstallDesktop?: boolean;
   canInstallMobile?: boolean;
   onInstallApp?: () => void;
+  showMobileSearch?: boolean;
+  searchPlaceholder?: string;
+  searchAriaLabel?: string;
+  mobileSearchOpen?: boolean;
+  onMobileSearchOpenChange?: (open: boolean) => void;
+  mobileSearchToggleRef?: React.RefObject<HTMLButtonElement | null>;
 }
 
 function BrandMark({ className }: { className?: string }) {
@@ -88,10 +94,26 @@ export function TopBar({
   canInstallDesktop = false,
   canInstallMobile = false,
   onInstallApp,
+  showMobileSearch = true,
+  searchPlaceholder = 'Search papers, topics, arXiv…',
+  searchAriaLabel = 'Search papers',
+  mobileSearchOpen: controlledMobileSearchOpen,
+  onMobileSearchOpenChange,
+  mobileSearchToggleRef,
 }: TopBarProps) {
-  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [internalMobileSearchOpen, setInternalMobileSearchOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const mobileMenuRef = useRef<HTMLDivElement | null>(null);
+  const btnMobileSearchRef = useRef<HTMLButtonElement | null>(null);
+
+  const mobileSearchOpen = controlledMobileSearchOpen ?? internalMobileSearchOpen;
+  const setMobileSearchOpen = (open: boolean) => {
+    onMobileSearchOpenChange?.(open);
+    if (controlledMobileSearchOpen === undefined) {
+      setInternalMobileSearchOpen(open);
+    }
+  };
+
   const isSearchOpenMobile = mobileSearchOpen || searchQuery.length > 0;
   const isSavedActive =
     activeView === 'library' || activeView === 'graph' || activeView === 'watches';
@@ -290,29 +312,45 @@ export function TopBar({
           </button>
 
           <div className="topbar-right">
-            <div className={`search-wrap topbar-search ${isSearchOpenMobile ? 'mobile-open' : ''}`}>
-              <Search size={14} className="search-icon" aria-hidden="true" />
-              <input
-                ref={searchInputRef}
-                id="global-search-input"
-                type="search"
-                className="search-input"
-                placeholder="Search papers, topics, arXiv…"
-                aria-label="Search papers"
-                value={searchQuery}
-                onChange={(e) => onSearchChange(e.target.value)}
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  className="search-clear"
-                  onClick={() => onSearchChange('')}
-                  aria-label="Clear search"
-                >
-                  <X size={13} />
-                </button>
-              )}
-            </div>
+            {showMobileSearch && (
+              <div className={`search-wrap topbar-search ${isSearchOpenMobile ? 'mobile-open' : ''}`}>
+                <Search size={14} className="search-icon" aria-hidden="true" />
+                <input
+                  ref={searchInputRef}
+                  id="global-search-input"
+                  type="search"
+                  className="search-input"
+                  placeholder={searchPlaceholder}
+                  aria-label={searchAriaLabel}
+                  value={searchQuery}
+                  onChange={(e) => onSearchChange(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key !== 'Escape') return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (searchQuery) {
+                      onSearchChange('');
+                    } else {
+                      setMobileSearchOpen(false);
+                      (mobileSearchToggleRef?.current ?? btnMobileSearchRef.current)?.focus();
+                    }
+                  }}
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    className="search-clear"
+                    onClick={() => {
+                      onSearchChange('');
+                      searchInputRef.current?.focus();
+                    }}
+                    aria-label="Clear search"
+                  >
+                    <X size={13} />
+                  </button>
+                )}
+              </div>
+            )}
 
             <div className="topbar-actions">
               <button
@@ -325,26 +363,34 @@ export function TopBar({
                 {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
               </button>
 
-              <button
-                id="btn-mobile-search"
-                type="button"
-                className={`btn-icon topbar-icon-btn topbar-mobile-search-toggle ${
-                  isSearchOpenMobile ? 'active' : ''
-                }`}
-                onClick={() => {
-                  if (isSearchOpenMobile) {
-                    setMobileSearchOpen(false);
-                    if (searchQuery) onSearchChange('');
-                  } else {
-                    setMobileSearchOpen(true);
-                    requestAnimationFrame(() => searchInputRef.current?.focus());
-                  }
-                }}
-                aria-label={isSearchOpenMobile ? 'Close search' : 'Search papers'}
-                aria-expanded={isSearchOpenMobile}
-              >
-                {isSearchOpenMobile ? <X size={17} /> : <Search size={17} />}
-              </button>
+              {showMobileSearch && (
+                <button
+                  ref={(node) => {
+                    btnMobileSearchRef.current = node;
+                    if (mobileSearchToggleRef) {
+                      mobileSearchToggleRef.current = node;
+                    }
+                  }}
+                  id="btn-mobile-search"
+                  type="button"
+                  className={`btn-icon topbar-icon-btn topbar-mobile-search-toggle ${
+                    isSearchOpenMobile ? 'active' : ''
+                  }`}
+                  onClick={() => {
+                    if (isSearchOpenMobile) {
+                      setMobileSearchOpen(false);
+                      if (searchQuery) onSearchChange('');
+                    } else {
+                      setMobileSearchOpen(true);
+                      requestAnimationFrame(() => searchInputRef.current?.focus());
+                    }
+                  }}
+                  aria-label={isSearchOpenMobile ? 'Close search' : searchAriaLabel}
+                  aria-expanded={isSearchOpenMobile}
+                >
+                  {isSearchOpenMobile ? <X size={17} /> : <Search size={17} />}
+                </button>
+              )}
 
               <div className="topbar-more-anchor" ref={mobileMenuRef}>
                 <button

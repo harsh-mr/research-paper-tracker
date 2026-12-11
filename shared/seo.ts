@@ -452,8 +452,9 @@ export function escapeHtml(value: string): string {
     .replaceAll("'", '&#39;');
 }
 
-function escapeXml(value: string): string {
+export function escapeXml(value: string): string {
   return value
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '')
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;')
@@ -461,7 +462,7 @@ function escapeXml(value: string): string {
     .replaceAll("'", '&apos;');
 }
 
-function plain(value: string | undefined): string {
+export function plain(value: string | undefined): string {
   return (value ?? '').replace(/\s+/g, ' ').trim();
 }
 
@@ -475,16 +476,41 @@ function t(value: string | undefined): string {
   return escapeHtml(plain(value));
 }
 
+const ABBREV_BEFORE_DOT_RE =
+  /\b(?:e\.g|i\.e|vs|etc|al|fig|eq|tab|sec|no|dr|prof|mr|ms|approx|ca|vol|pp|st|inc|corp|ltd|u\.s|u\.k)$/i;
+
 export function truncate(value: string, max = 160): string {
-  if (value.length <= max) return value;
-  const cut = value.slice(0, max - 1);
+  const clean = value.replace(/\s+/g, ' ').trim();
+  if (clean.length <= max) return clean;
+  if (max <= 1) return clean.slice(0, Math.max(0, max));
+
+  // Prefer ending cleanly on a complete sentence inside [~35%, 100%] of the budget
+  // so shared OG/Twitter previews never cut off mid-thought when a full sentence fits.
+  const minSentenceLen = Math.min(40, Math.floor(max * 0.35));
+  const window = clean.slice(0, max);
+  const endRe = /[.!?](?:["”’)]*)(?=\s|$)/g;
+  let bestSentenceEnd = 0;
+  let match: RegExpExecArray | null;
+  while ((match = endRe.exec(window)) !== null) {
+    const endIdx = match.index + match[0].length;
+    if (endIdx < minSentenceLen) continue;
+    const beforePunct = window.slice(0, match.index);
+    if (match[0].startsWith('.') && ABBREV_BEFORE_DOT_RE.test(beforePunct)) continue;
+    if (match[0].startsWith('.') && /(?:^|\s)[A-Z]$/.test(beforePunct)) continue;
+    bestSentenceEnd = endIdx;
+  }
+  if (bestSentenceEnd > 0) {
+    return window.slice(0, bestSentenceEnd).trim();
+  }
+
+  const cut = clean.slice(0, max - 1);
   const lastSpace = cut.lastIndexOf(' ');
   const base = lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut;
   return `${base.replace(/[\s,;:.–—-]+$/, '')}…`;
 }
 
 /** Same matching as the client's `normalizeArxivId` (src/services/trendingApi.ts). */
-function normalizeArxivId(id: string): string {
+export function normalizeArxivId(id: string): string {
   return id.trim().toLowerCase().replace(/^arxiv:/, '').replace(/v\d+$/, '');
 }
 
@@ -511,11 +537,11 @@ export function isTechPostId(id: string): boolean {
   return /^(?:hn:\d+|blog-[a-z0-9-]+[:\-])/i.test(id.trim());
 }
 
-function arxivAbsUrl(arxivId: string): string {
+export function arxivAbsUrl(arxivId: string): string {
   return `https://arxiv.org/abs/${encodeURIComponent(arxivId)}`;
 }
 
-function isHttpsUrl(value: string | undefined): value is string {
+export function isHttpsUrl(value: string | undefined): value is string {
   return typeof value === 'string' && /^https:\/\/[^\s"'<>]+$/.test(value);
 }
 
@@ -536,6 +562,18 @@ export function findDeck(decks: PaperDeck[], requestedId: string): PaperDeck | u
 export function deckTitle(deck: PaperDeck): string {
   const cover = deck.slides.find((slide) => slide.type === 'cover');
   return titleText(deck.paperTitle) || plain(cover?.heading) || `arXiv:${deck.arxivId}`;
+}
+
+export function deckDescription(deck: PaperDeck, max = 160): string {
+  const raw = plain(deck.gist);
+  if (raw) return truncate(raw, max);
+  const cover = deck.slides.find(
+    (slide): slide is Extract<DeckSlide, { type: 'cover' }> => slide.type === 'cover',
+  );
+  const fallback = cover?.metric
+    ? `${plain(cover.metric.value)} ${plain(cover.metric.label)} — ${plain(cover.heading)}.`
+    : plain(cover?.heading) || deckTitle(deck);
+  return truncate(fallback, max);
 }
 
 /** Curated Tech / HN items newest first, each with a usable id. */
@@ -609,7 +647,7 @@ export function bootstrapScript(data: SsrBootstrapPayload): string {
   return `<script id="__qf-bootstrap" type="application/json">${json}</script>`;
 }
 
-function buildBreadcrumbList(crumbs: ReadonlyArray<{ name: string; url: string }>) {
+export function buildBreadcrumbList(crumbs: ReadonlyArray<{ name: string; url: string }>) {
   return {
     '@type': 'BreadcrumbList',
     itemListElement: crumbs.map((crumb, idx) => ({
@@ -715,7 +753,7 @@ function renderFaqSectionHtml(faqs: ReadonlyArray<FaqItem>, heading = 'Quick Q&A
 export function renderPaperHead(deck: PaperDeck): string {
   const name = deckTitle(deck);
   const title = `${name} — explained | ${SITE_NAME}`;
-  const description = truncate(plain(deck.gist), 160);
+  const description = deckDescription(deck, 160);
   const url = paperUrl(deck.arxivId);
   const figure = deckImage(deck);
   const image = figure?.url ?? DEFAULT_OG_IMAGE;
@@ -795,7 +833,7 @@ export function renderPaperHead(deck: PaperDeck): string {
  * Shown until React boots. base.css zeroes heading/paragraph/list margins and list padding,
  * so spacing is restored here; colors come from the theme tokens so dark mode stays dark.
  */
-const STATIC_STYLE =
+export const STATIC_STYLE =
   '<style>.qf-static{max-width:720px;margin:0 auto;padding:32px 20px 64px;line-height:1.55;color:var(--ink,#141413)}' +
   '.qf-static h1,.qf-static h2,.qf-static h3{font-family:var(--font-serif,"Source Serif 4 Variable",Georgia,serif);line-height:1.2}' +
   '.qf-static h1{font-size:2em;margin:.4em 0 .5em}.qf-static h2{font-size:1.35em;margin:1.6em 0 .5em}.qf-static h3{font-size:1.1em;margin:1.2em 0 .3em}' +
@@ -1083,20 +1121,135 @@ interface CollectionEntry {
   path: string;
   title: string;
   description: string;
+  publishedDate?: string;
+  sourceAttribution: string;
+  externalSourceUrl?: string;
+  externalSourceLabel?: string;
   meta: string;
   metric?: string;
 }
 
-function deckHasBenchmark(deck: PaperDeck): boolean {
-  const cover = deck.slides.find((s) => s.type === 'cover');
-  if (cover && cover.type === 'cover' && cover.metric?.value) return true;
-  if (deck.kind === 'benchmark') return true;
-  return deck.slides.some((s) => s.type === 'results');
+export type DeckCodeStatus = 'Open code' | 'Resource list' | 'Weights' | 'Paper only';
+
+const RESOURCE_LIST_PATH_RE =
+  /(?:^|\/|\s)(?:awesome[-_]|reading[-_]?list|papers?[-_]?list|curated[-_]?list)/i;
+const SURVEY_RESOURCE_TERMS_RE = /\b(?:awesome|papers|reading|survey|list|resources)\b/i;
+const CODE_NEGATIVE_RE =
+  /\b(?:none|no code|no repo|not released|not yet released|closed|unavailable|announced|anonymized|paper only)\b/i;
+const WEIGHTS_HINT_RE =
+  /hugging\s*face|\bweights\b|\bcheckpoint|\bsafetensors\b|\bgguf\b|\bopen[- ]weights\b/i;
+const CODE_FORGE_HOST_RE = /^(?:github\.com|gitlab\.com|codeberg\.org|bitbucket\.org|sr\.ht)$/i;
+const GITHUB_SLUG_RE = /^[A-Za-z0-9-]+\/[A-Za-z0-9_.-]+$/;
+const HOST_PATH_TARGET_RE = /^([a-z0-9-]+(?:\.[a-z0-9-]+)+)(?:\/[^\s]*)?$/i;
+
+export function parseNumericCell(raw: string): number | null {
+  const cleaned = raw.replace(/,/g, '').trim();
+  const m = cleaned.match(/([+-]?\d+(?:\.\d+)?)\s*([kKmM])?/);
+  if (!m) return null;
+  let val = Number(m[1]);
+  if (!Number.isFinite(val)) return null;
+  const suffix = (m[2] ?? '').toLowerCase();
+  if (suffix === 'k') val *= 1000;
+  else if (suffix === 'm') val *= 1_000_000;
+  return val;
 }
 
-function deckHasCode(deck: PaperDeck): boolean {
-  const code = plain(deck.builder?.code).toLowerCase();
-  return Boolean(code && !/\b(none|no code|not released|closed|unavailable)\b/.test(code));
+const BENCHMARK_EVAL_UNIT_RE =
+  /%|pass@|accuracy|\bacc\b|\bf1\b|\bbleu\b|\bfid\b|\bfvd\b|\bpsnr\b|\bssim\b|\biou\b|\bmiou\b|\bmap\b|\bwer\b|\belo\b|\bsota\b|\bmmlu\b|\bgsm8k\b|\bswe\b|\bhumaneval\b|speedup|latency|throughput|tok\/s|\bfps\b|\berror\b|\bloss\b|\bscore\b|\brate\b|\bsuccess\b|×|\bx\s+faster\b|\bms\b/i;
+
+const STRUCTURAL_COUNT_RE =
+  /\b\d+[- ]?(?:part|stage|step|layer|pillar|module|component|axis|axes|track|category|categories|paper|model|smell|yr|yrs|year|years)s?\b/i;
+
+export function isMeasuredBenchmarkMetric(
+  metric:
+    | {
+        value?: string;
+        label?: string;
+        baseline?: string;
+      }
+    | undefined,
+): boolean {
+  if (!metric || !plain(metric.value)) return false;
+  const value = plain(metric.value);
+  const label = plain(metric.label);
+  if (parseNumericCell(value) === null) return false;
+  const hasBaseline = Boolean(plain(metric.baseline));
+  const combined = `${value} ${label}`;
+  const hasEvalUnit = BENCHMARK_EVAL_UNIT_RE.test(combined);
+  if (!hasBaseline && STRUCTURAL_COUNT_RE.test(combined) && !hasEvalUnit) {
+    return false;
+  }
+  return hasBaseline || hasEvalUnit;
+}
+
+export function deckHasBenchmark(deck: PaperDeck): boolean {
+  const hasResultsTable = deck.slides.some(
+    (s) =>
+      s.type === 'results' &&
+      Array.isArray(s.rows) &&
+      s.rows.length >= 2 &&
+      s.rows.some(
+        (r) => Array.isArray(r.values) && r.values.some((v) => parseNumericCell(v) !== null),
+      ),
+  );
+  if (hasResultsTable) return true;
+  if (deck.kind === 'benchmark') {
+    const cover = deck.slides.find(
+      (s): s is Extract<DeckSlide, { type: 'cover' }> => s.type === 'cover',
+    );
+    return isMeasuredBenchmarkMetric(cover?.metric);
+  }
+  return false;
+}
+
+function isResourceListCode(value: string, deck?: PaperDeck): boolean {
+  if (RESOURCE_LIST_PATH_RE.test(value)) return true;
+  if (deck?.kind === 'survey' && SURVEY_RESOURCE_TERMS_RE.test(value)) return true;
+  return false;
+}
+
+export function classifyDeckCodeStatus(deck: PaperDeck): DeckCodeStatus {
+  const raw = plain(deck.builder?.code);
+  if (!raw || CODE_NEGATIVE_RE.test(raw)) return 'Paper only';
+
+  const target = raw.match(/\(([^()\s]+\/[^()\s]*)\)/)?.[1]?.replace(/[.,;:]+$/, '');
+  if (isResourceListCode(raw, deck) || (target && isResourceListCode(target, deck))) {
+    return 'Resource list';
+  }
+
+  if (target) {
+    const hostMatch = target.match(HOST_PATH_TARGET_RE);
+    if (hostMatch?.[1]) {
+      const host = hostMatch[1];
+      if (CODE_FORGE_HOST_RE.test(host) && /^[^/]+\/[^/]+\/[^/]+/.test(target)) {
+        return 'Open code';
+      }
+      return WEIGHTS_HINT_RE.test(raw) ? 'Weights' : 'Paper only';
+    }
+    if (GITHUB_SLUG_RE.test(target)) {
+      if (/hugging\s*face/i.test(raw)) return 'Weights';
+      return 'Open code';
+    }
+  }
+
+  if (WEIGHTS_HINT_RE.test(raw)) {
+    return 'Weights';
+  }
+
+  if (/\bopen on (?:github|gitlab|codeberg|bitbucket)\b/i.test(raw)) {
+    return 'Open code';
+  }
+
+  return 'Paper only';
+}
+
+export function deckHasCode(deck: PaperDeck): boolean {
+  return classifyDeckCodeStatus(deck) === 'Open code';
+}
+
+function validDatePrefix(raw: string | undefined): string | undefined {
+  const clean = plain(raw);
+  return /^\d{4}-\d{2}-\d{2}/.test(clean) ? clean : undefined;
 }
 
 function filterEntriesForCollection(
@@ -1108,13 +1261,22 @@ function filterEntriesForCollection(
 
   const pushDeck = (deck: PaperDeck) => {
     const cover = deck.slides.find((s) => s.type === 'cover');
-    const metric = cover && cover.type === 'cover' && cover.metric?.value ? plain(cover.metric.value) : undefined;
+    const metric =
+      cover && cover.type === 'cover' && cover.metric?.value ? plain(cover.metric.value) : undefined;
+    const topicLabel = plain(deck.topic) || 'AI Research';
+    const orgLabel = plain(deck.orgName);
+    const arxivId = plain(deck.arxivId);
+    const sourceAttribution = [topicLabel, orgLabel, `arXiv:${arxivId}`].filter(Boolean).join(' · ');
     out.push({
       url: paperUrl(deck.arxivId),
       path: paperPath(deck.arxivId),
       title: deckTitle(deck),
       description: plain(deck.gist),
-      meta: `${plain(deck.topic) || 'AI Research'} · arXiv:${deck.arxivId}`,
+      publishedDate: validDatePrefix(deck.generatedAt),
+      sourceAttribution,
+      externalSourceUrl: arxivAbsUrl(deck.arxivId),
+      externalSourceLabel: `arXiv:${arxivId}`,
+      meta: sourceAttribution,
       metric,
     });
   };
@@ -1122,13 +1284,20 @@ function filterEntriesForCollection(
   const pushTech = (item: CuratedTechItem) => {
     const topic = plain(item.deck?.topic) || plain(item.articleDomain);
     const cover = item.deck?.slides?.find((s) => s.type === 'cover');
-    const metric = cover && cover.type === 'cover' && cover.metric?.value ? plain(cover.metric.value) : undefined;
+    const metric =
+      cover && cover.type === 'cover' && cover.metric?.value ? plain(cover.metric.value) : undefined;
+    const sourceName = plain(item.sourceName) || plain(item.articleDomain) || 'Tech News';
+    const sourceAttribution = [sourceName, topic].filter(Boolean).join(' · ');
     out.push({
       url: postUrl(item.id),
       path: postPath(item.id),
       title: techItemTitle(item),
       description: techItemDescription(item),
-      meta: [item.sourceName, topic].filter(Boolean).join(' · '),
+      publishedDate: validDatePrefix(item.deck?.generatedAt || item.publishedDate),
+      sourceAttribution,
+      externalSourceUrl: isHttpsUrl(item.url) ? item.url : undefined,
+      externalSourceLabel: plain(item.articleDomain) || sourceName,
+      meta: sourceAttribution,
       metric,
     });
   };
@@ -1148,7 +1317,13 @@ function filterEntriesForCollection(
   if (page.kind === 'lens') {
     if (page.filterValue === 'open-code') {
       for (const it of techItems) {
-        if (isHttpsUrl(it.githubRepo)) pushTech(it);
+        if (
+          isHttpsUrl(it.githubRepo) &&
+          !isResourceListCode(it.githubRepo, it.deck) &&
+          (!it.deck || classifyDeckCodeStatus(it.deck) !== 'Resource list')
+        ) {
+          pushTech(it);
+        }
       }
       for (const d of decks) {
         if (deckHasCode(d)) pushDeck(d);
@@ -1223,6 +1398,11 @@ export function renderCollectionHead(
     `<title>${escapeHtml(page.title)}</title>`,
     `<meta name="description" content="${escapeHtml(description)}" />`,
     `<link rel="canonical" href="${escapeHtml(url)}" />`,
+    ...(page.kind === 'topic'
+      ? [
+          `<link rel="alternate" type="application/rss+xml" title="${escapeHtml(page.label)} RSS — ${SITE_NAME}" href="${SITE_ORIGIN}/topics/${escapeHtml(page.slug)}/rss.xml" />`,
+        ]
+      : []),
     `<meta property="og:site_name" content="${SITE_NAME}" />`,
     `<meta property="og:type" content="website" />`,
     `<meta property="og:url" content="${escapeHtml(url)}" />`,
@@ -1245,18 +1425,32 @@ export function renderCollectionBody(
   techItems: CuratedTechItem[],
 ): string {
   const entries = filterEntriesForCollection(page, decks, techItems);
-  const navLinks = SEO_COLLECTION_PAGES.map(
-    (p) => `<a href="${escapeHtml(p.path)}">${escapeHtml(p.label)}</a>`,
-  ).join(' · ');
+  const navLinks = [
+    ...SEO_COLLECTION_PAGES.map((p) => `<a href="${escapeHtml(p.path)}">${escapeHtml(p.label)}</a>`),
+    '<a href="/weekly">Weekly Roundup</a>',
+  ].join(' · ');
+
+  const topicLinks =
+    page.kind === 'topic'
+      ? `<p><a href="/topics/${escapeHtml(page.slug)}/rss.xml">${escapeHtml(page.label)} RSS feed</a> · <a href="/weekly">Weekly Roundup</a></p>`
+      : '<p><a href="/weekly">Weekly Roundup</a></p>';
 
   const listHtml = entries
     .slice(0, 80)
-    .map(
-      (entry) =>
-        `<li><h3><a href="${escapeHtml(entry.path)}">${t(entry.title)}</a></h3><p>${t(entry.meta)}${
-          entry.metric ? ` · <strong>${t(entry.metric)}</strong>` : ''
-        }</p><p>${t(entry.description)}</p></li>`,
-    )
+    .map((entry) => {
+      const datePart = entry.publishedDate
+        ? ` · <time datetime="${escapeHtml(entry.publishedDate)}">${escapeHtml(entry.publishedDate.slice(0, 10))}</time>`
+        : '';
+      const sourceLink = entry.externalSourceUrl
+        ? ` · Source: <a href="${escapeHtml(entry.externalSourceUrl)}" rel="noopener noreferrer">${t(
+            entry.externalSourceLabel || 'Source',
+          )}</a>`
+        : '';
+      const metricPart = entry.metric ? ` · <strong>${t(entry.metric)}</strong>` : '';
+      return `<li><h3><a href="${escapeHtml(entry.path)}">${t(entry.title)}</a></h3><p>${t(
+        entry.sourceAttribution,
+      )}${datePart}${sourceLink}${metricPart}</p><p>${t(entry.description)}</p></li>`;
+    })
     .join('');
 
   return [
@@ -1265,6 +1459,7 @@ export function renderCollectionBody(
     `<nav aria-label="Quanta Feed sections"><p><a href="/">${SITE_NAME}</a> · ${navLinks}</p></nav>`,
     `<h1>${escapeHtml(page.h1)}</h1>`,
     `<p class="qf-gist">${escapeHtml(page.intro)}</p>`,
+    topicLinks,
     entries.length
       ? `<section><h2>Latest ${escapeHtml(page.label)} briefings (${entries.length})</h2><ul>${listHtml}</ul></section>`
       : '<p>No briefings matched this section yet.</p>',
@@ -1274,9 +1469,10 @@ export function renderCollectionBody(
 }
 
 export function renderHomeBody(decks: PaperDeck[], techItems: CuratedTechItem[] = []): string {
-  const pillarNav = SEO_COLLECTION_PAGES.map(
-    (p) => `<a href="${escapeHtml(p.path)}">${escapeHtml(p.label)}</a>`,
-  ).join(' · ');
+  const pillarNav = [
+    ...SEO_COLLECTION_PAGES.map((p) => `<a href="${escapeHtml(p.path)}">${escapeHtml(p.label)}</a>`),
+    '<a href="/weekly">Weekly Roundup</a>',
+  ].join(' · ');
   const paperList = decks
     .map(
       (deck) =>
@@ -1313,14 +1509,34 @@ export function renderHomeBody(decks: PaperDeck[], techItems: CuratedTechItem[] 
 
 /** Standalone minimal 404 page (does not boot the SPA bundle, preventing soft-404 indexing). */
 export function renderNotFoundHtml(requestedPath: string): string {
-  const safePath = escapeHtml(requestedPath || '/');
+  const rawPath = requestedPath || '/';
+  const safePath = escapeHtml(rawPath);
+  const isTopicRoute = rawPath.toLowerCase().startsWith('/topics');
+  const topicPages = SEO_COLLECTION_PAGES.filter((p) => p.kind === 'topic');
+  const topicDirectoryHtml = isTopicRoute
+    ? [
+        '    <h2>Supported topic hubs</h2>',
+        '    <ul>',
+        '      <li><a href="/topics">All Topics</a></li>',
+        ...topicPages.map(
+          (p) => `      <li><a href="${escapeHtml(p.path)}">${escapeHtml(p.label)}</a></li>`,
+        ),
+        '    </ul>',
+      ].join('\n')
+    : '';
+  const titleText = isTopicRoute ? `Topic not found — ${SITE_NAME}` : `Page not found — ${SITE_NAME}`;
+  const heading = isTopicRoute ? 'Topic not found' : 'Page not found';
+  const message = isTopicRoute
+    ? `No topic hub exists at <code>${safePath}</code>. Browse one of the supported topic hubs below or return to ${SITE_NAME}.`
+    : `No briefing or page exists at <code>${safePath}</code>.`;
+
   return [
     '<!doctype html>',
     '<html lang="en">',
     '<head>',
     '  <meta charset="UTF-8" />',
     '  <meta name="viewport" content="width=device-width, initial-scale=1.0" />',
-    `  <title>Page not found — ${SITE_NAME}</title>`,
+    `  <title>${titleText}</title>`,
     '  <meta name="robots" content="noindex, nofollow" />',
     '  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />',
     `  ${STATIC_STYLE}`,
@@ -1328,8 +1544,9 @@ export function renderNotFoundHtml(requestedPath: string): string {
     '<body>',
     '  <main class="qf-static">',
     `    <p><a href="/">${SITE_NAME}</a></p>`,
-    '    <h1>Page not found</h1>',
-    `    <p>No briefing or page exists at <code>${safePath}</code>.</p>`,
+    `    <h1>${heading}</h1>`,
+    `    <p>${message}</p>`,
+    ...(topicDirectoryHtml ? [topicDirectoryHtml] : []),
     `    <p><a href="/">Browse today&rsquo;s AI papers, lab blogs &amp; Hacker News on ${SITE_NAME}</a></p>`,
     '  </main>',
     '</body>',
@@ -1394,7 +1611,7 @@ export function renderSeoHtml(
 }
 
 /** Escape characters that would end or nest a Markdown link label. */
-function markdownLinkText(value: string): string {
+export function markdownLinkText(value: string): string {
   return plain(value).replace(/([\\[\]])/g, '\\$1');
 }
 
@@ -1424,6 +1641,7 @@ export function renderLlmsTxt(
     ...SEO_COLLECTION_PAGES.map(
       (p) => `- [${markdownLinkText(p.label)}](${SITE_ORIGIN}${p.path}): ${p.description}`,
     ),
+    `- [Weekly Roundup](${SITE_ORIGIN}/weekly): Curated weekly synthesis of top AI research papers with findings, limitations, and code status`,
     '',
     `Each briefing page below is server-rendered HTML (and also supports \`Accept: text/markdown\` for AI agents) with the one-line gist, method steps, results table with baselines, and limitations.${updated}`,
     '',
@@ -1449,6 +1667,7 @@ export function renderLlmsTxt(
     `- [${SITE_NAME}](${SITE_ORIGIN}/): daily AI research papers and tech news in short visual briefs, plus arXiv Radar and reading library`,
     `- [Full briefings (llms-full.txt)](${SITE_ORIGIN}/llms-full.txt): expanded Markdown summaries, benchmark results, and limitations for all current briefings`,
     `- [RSS 2.0 feed (rss.xml)](${SITE_ORIGIN}/rss.xml): real-time feed of newly published paper & tech briefings`,
+    `- [Weekly Roundup RSS (weekly/rss.xml)](${SITE_ORIGIN}/weekly/rss.xml): RSS 2.0 feed for the weekly AI research roundup`,
     `- [Sitemap (sitemap.xml)](${SITE_ORIGIN}/sitemap.xml): all canonical URLs for search & AI crawlers`,
     '- [Source code](https://github.com/harsh-mr/research-paper-tracker): React, TypeScript and Cloudflare Pages Functions',
     '',
@@ -1572,13 +1791,16 @@ export function renderCollectionMarkdown(
     `> ${page.intro}`,
     '',
     `Canonical URL: ${SITE_ORIGIN}${page.path}`,
+    ...(page.kind === 'topic' ? [`RSS feed: ${SITE_ORIGIN}/topics/${page.slug}/rss.xml`] : []),
+    `Weekly roundup: ${SITE_ORIGIN}/weekly`,
     '',
     `## Briefings (${entries.length})`,
     '',
-    ...entries.map(
-      (e) =>
-        `- [${markdownLinkText(e.title)}](${e.url}) (${e.meta}${e.metric ? ` · ${e.metric}` : ''}): ${e.description}`,
-    ),
+    ...entries.map((e) => {
+      const dateStr = e.publishedDate ? `${e.publishedDate.slice(0, 10)} · ` : '';
+      const srcStr = e.externalSourceUrl ? ` · ${e.externalSourceUrl}` : '';
+      return `- [${markdownLinkText(e.title)}](${e.url}) (${dateStr}${e.meta}${e.metric ? ` · ${e.metric}` : ''}${srcStr}): ${e.description}`;
+    }),
     '',
   ];
   return lines.join('\n');
@@ -1598,6 +1820,7 @@ export function renderLlmsFullTxt(
     '',
     `Canonical site: ${SITE_ORIGIN}/`,
     `Compact index: ${SITE_ORIGIN}/llms.txt`,
+    `Weekly roundup: ${SITE_ORIGIN}/weekly`,
     `RSS feed: ${SITE_ORIGIN}/rss.xml`,
     '',
   ];
@@ -1640,7 +1863,7 @@ export function renderLlmsFullTxt(
   return lines.join('\n');
 }
 
-function toRfc2822Date(iso: string | undefined, fallback: Date): string {
+export function toRfc2822Date(iso: string | undefined, fallback: Date): string {
   if (iso) {
     const parsed = new Date(iso.length === 10 ? `${iso}T00:00:00Z` : iso);
     if (!Number.isNaN(parsed.getTime())) return parsed.toUTCString();

@@ -1,6 +1,11 @@
 import { parseNumericCell } from '../services/deckBuilder';
+import {
+  formatReportedByLabel,
+  sanitizeEvidenceUrl,
+  type EvidenceReporter,
+} from '../services/evidence';
 
-interface DeckResultsTableProps {
+export interface DeckResultsTableProps {
   columns: Array<{ label: string; better?: 'higher' | 'lower' }>;
   rows: Array<{
     method: string;
@@ -10,6 +15,9 @@ interface DeckResultsTableProps {
   }>;
   footnote?: string;
   source?: string;
+  sourceUrl?: string;
+  differentSetup?: boolean;
+  reportedBy?: EvidenceReporter;
   variant?: 'slide' | 'drawer';
 }
 
@@ -18,8 +26,15 @@ export function DeckResultsTable({
   rows,
   footnote,
   source,
+  sourceUrl,
+  differentSetup = false,
+  reportedBy,
   variant = 'slide',
 }: DeckResultsTableProps) {
+  const safeSourceUrl = sanitizeEvidenceUrl(sourceUrl);
+  const reportedByLabel = formatReportedByLabel(reportedBy);
+  const hasFootnoteLine = Boolean(footnote || source || safeSourceUrl);
+  const hasEvidenceMeta = Boolean(reportedByLabel || differentSetup);
   // Compute min/max per column for spark-bar scaling
   const colRanges = columns.map((col, cIdx) => {
     const nums = rows
@@ -132,12 +147,71 @@ export function DeckResultsTable({
         </div>
       </div>
 
-      {(footnote || source) && (
+      {hasFootnoteLine && (
         <p className="deck-results-footnote">
           {footnote}
-          {footnote && source ? ' · ' : ''}
-          {source && <span className="deck-results-source">{source}</span>}
+          {footnote && (source || safeSourceUrl) ? ' · ' : ''}
+          {safeSourceUrl ? (
+            <a
+              href={safeSourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="deck-results-source deck-results-source-link"
+              style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: '2px' }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              {source || 'Source'}
+            </a>
+          ) : (
+            source && <span className="deck-results-source">{source}</span>
+          )}
         </p>
+      )}
+
+      {hasEvidenceMeta && (
+        <div
+          className="deck-results-evidence-meta"
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: '6px',
+            marginTop: '2px',
+          }}
+        >
+          {reportedByLabel && (
+            <span
+              className="deck-results-reporter"
+              style={{
+                fontFamily: 'var(--font-mono)',
+                fontSize: '10.5px',
+                color: 'var(--slide-ink-muted, var(--ink-muted))',
+              }}
+            >
+              {reportedByLabel}
+            </span>
+          )}
+          {differentSetup && (
+            <span
+              className="deck-results-setup-warning"
+              role="note"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                padding: '2px 7px',
+                borderRadius: '999px',
+                fontFamily: 'var(--font-mono)',
+                fontSize: '10.2px',
+                fontWeight: 600,
+                background: 'color-mix(in srgb, #d97706 16%, transparent)',
+                color: 'var(--slide-ink, var(--ink))',
+                border: '1px solid color-mix(in srgb, #d97706 42%, transparent)',
+              }}
+            >
+              Different test setups
+            </span>
+          )}
+        </div>
       )}
     </div>
   );

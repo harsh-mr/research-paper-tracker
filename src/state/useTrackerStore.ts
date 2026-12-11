@@ -10,6 +10,7 @@ import type {
   RadarEntry,
   RadarRefreshProgress,
   RadarWatch,
+  ReadingProgress,
   ReadingStatus,
   Takeaway,
   TakeawayCategory,
@@ -58,7 +59,105 @@ import {
   readCachedTechFeedItems,
 } from '../services/techFeedApi';
 import type { RawTechFeedItem } from '../../shared/techFeedParser';
-import { loadWorkspace, saveWorkspace } from '../services/storage';
+import { loadWorkspace, normalizeWorkspaceState, saveWorkspace } from '../services/storage';
+
+function mergeWeightMap(
+  primary: Record<string, number>,
+  secondary: Record<string, number>,
+): Record<string, number> {
+  const merged: Record<string, number> = { ...primary };
+  for (const [key, val] of Object.entries(secondary)) {
+    if (!(key in merged) || Math.abs(val) > Math.abs(merged[key])) {
+      merged[key] = val;
+    }
+  }
+  return merged;
+}
+
+function isDefaultTasteProfile(profile: TasteProfile | undefined): boolean {
+  if (!profile) return true;
+  return (
+    profile.preset === 'balanced' &&
+    profile.interactionCount === 0 &&
+    profile.codePreference === 0 &&
+    profile.demoPreference === 0 &&
+    profile.mutedArxivIds.length === 0 &&
+    Object.keys(profile.topicWeights).length === 0 &&
+    Object.keys(profile.keywordWeights).length === 0 &&
+    Object.keys(profile.creatorWeights).length === 0 &&
+    Object.keys(profile.seenArxivIds).length === 0
+  );
+}
+
+function mergeTasteProfiles(
+  prevProfile: TasteProfile | undefined,
+  backupProfile: TasteProfile | undefined,
+): TasteProfile {
+  if (!backupProfile || isDefaultTasteProfile(backupProfile)) {
+    return prevProfile ?? createDefaultTasteProfile();
+  }
+  if (!prevProfile || isDefaultTasteProfile(prevProfile)) {
+    return backupProfile;
+  }
+
+  const seenArxivIds: Record<string, { count: number; lastSeenAt: string }> = {
+    ...prevProfile.seenArxivIds,
+  };
+  for (const [id, rec] of Object.entries(backupProfile.seenArxivIds)) {
+    const existing = seenArxivIds[id];
+    if (!existing) {
+      seenArxivIds[id] = rec;
+    } else {
+      seenArxivIds[id] = {
+        count: Math.max(existing.count, rec.count),
+        lastSeenAt: existing.lastSeenAt >= rec.lastSeenAt ? existing.lastSeenAt : rec.lastSeenAt,
+      };
+    }
+  }
+
+  const updatedAt = [prevProfile.updatedAt, backupProfile.updatedAt]
+    .filter((v): v is string => typeof v === 'string' && v.length > 0)
+    .sort()
+    .pop();
+
+  return {
+    preset:
+      prevProfile.interactionCount > 0 || prevProfile.preset !== 'balanced'
+        ? prevProfile.preset
+        : backupProfile.preset,
+    topicWeights: mergeWeightMap(prevProfile.topicWeights, backupProfile.topicWeights),
+    keywordWeights: mergeWeightMap(prevProfile.keywordWeights, backupProfile.keywordWeights),
+    creatorWeights: mergeWeightMap(prevProfile.creatorWeights, backupProfile.creatorWeights),
+    codePreference:
+      Math.abs(backupProfile.codePreference) > Math.abs(prevProfile.codePreference)
+        ? backupProfile.codePreference
+        : prevProfile.codePreference,
+    demoPreference:
+      Math.abs(backupProfile.demoPreference) > Math.abs(prevProfile.demoPreference)
+        ? backupProfile.demoPreference
+        : prevProfile.demoPreference,
+    seenArxivIds,
+    mutedArxivIds: Array.from(
+      new Set([...prevProfile.mutedArxivIds, ...backupProfile.mutedArxivIds]),
+    ),
+    interactionCount: Math.max(prevProfile.interactionCount, backupProfile.interactionCount),
+    ...(updatedAt ? { updatedAt } : {}),
+  };
+}
+
+function mergeReadingProgress(
+  prevProgress: ReadingProgress | null | undefined,
+  backupProgress: ReadingProgress | null | undefined,
+): ReadingProgress | null {
+  if (!prevProgress) return backupProgress ?? null;
+  if (!backupProgress) return prevProgress;
+  const prevMs = Date.parse(prevProgress.updatedAt);
+  const backupMs = Date.parse(backupProgress.updatedAt);
+  if (Number.isFinite(prevMs) && Number.isFinite(backupMs)) {
+    return backupMs > prevMs ? backupProgress : prevProgress;
+  }
+  return backupProgress.updatedAt > prevProgress.updatedAt ? backupProgress : prevProgress;
+}
 
 interface SsrBootstrapData {
   items: TrendingPaper[];
@@ -230,11 +329,26 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
   workspaceRef.current = workspace;
   const communityVotesEnabledRef = useRef(communityVotesEnabled);
   communityVotesEnabledRef.current = communityVotesEnabled;
+  const communityCountsRef = useRef(communityCounts);
+  communityCountsRef.current = communityCounts;
 
   const autoRefreshRanRef = useRef(false);
   const refreshLockRef = useRef(false);
   const trendingLoadRanRef = useRef(false);
   const enrichingPaperIdsRef = useRef<Set<string>>(new Set());
+  const radarErrorsRef = useRef<RadarRefreshProgress['errors']>([]);
+  const lastStorageWarnAtRef = useRef<number>(-Infinity);
+  const isMountedRef = useRef(true);
+  const voteFlightRef = useRef<
+    Map<string, { inFlightCount: number; confirmedActive: boolean; seq: number }>
+  >(new Map());
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -262,6 +376,7 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
     let active = true;
     loadWorkspace().then((loaded) => {
       if (!active) return;
+      workspaceRef.current = loaded;
       setWorkspace(loaded);
       setHydrated(true);
     });
@@ -275,13 +390,32 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
   latestWorkspaceRef.current = workspace;
   const dirtyWorkspaceRef = useRef<boolean>(false);
 
+  const persistWorkspace = useCallback(
+    (state: WorkspaceState) => {
+      void saveWorkspace(state).then((res) => {
+        if (!res.ok && isMountedRef.current) {
+          const now = Date.now();
+          if (now - lastStorageWarnAtRef.current >= 60_000) {
+            lastStorageWarnAtRef.current = now;
+            pushToast({
+              tone: 'error',
+              message:
+                'Could not save changes to browser storage. Export a JSON backup from Settings.',
+            });
+          }
+        }
+      });
+    },
+    [pushToast],
+  );
+
   useEffect(() => {
     if (!hydrated) return;
     dirtyWorkspaceRef.current = true;
     const flush = () => {
       if (!dirtyWorkspaceRef.current) return;
       dirtyWorkspaceRef.current = false;
-      void saveWorkspace(latestWorkspaceRef.current);
+      persistWorkspace(latestWorkspaceRef.current);
     };
     const timer = window.setTimeout(() => {
       const ric = (
@@ -298,14 +432,14 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
     return () => {
       window.clearTimeout(timer);
     };
-  }, [workspace, hydrated]);
+  }, [workspace, hydrated, persistWorkspace]);
 
   useEffect(() => {
     if (!hydrated) return;
     const flushNow = () => {
       if (!dirtyWorkspaceRef.current) return;
       dirtyWorkspaceRef.current = false;
-      void saveWorkspace(latestWorkspaceRef.current);
+      persistWorkspace(latestWorkspaceRef.current);
     };
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') flushNow();
@@ -317,45 +451,177 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
       document.removeEventListener('visibilitychange', onVisibility);
       flushNow();
     };
-  }, [hydrated]);
+  }, [hydrated, persistWorkspace]);
 
   const syncCommunityAction = useCallback(
-    (arxivId: string, action: 'upvote' | 'save', active: boolean) => {
+    (
+      arxivId: string,
+      action: 'upvote' | 'save',
+      active: boolean,
+      rawLikedId: string = arxivId,
+    ) => {
       const canonicalId = normalizeCanonicalArxivId(arxivId);
       if (!canonicalId) return;
 
-      if (communityVotesEnabledRef.current) {
+      const wasEnabled = communityVotesEnabledRef.current;
+      const flightKey = `${canonicalId}:${action}`;
+      const prevFlight = voteFlightRef.current.get(flightKey);
+      const seq = (prevFlight?.seq ?? 0) + 1;
+      const initialConfirmedActive =
+        prevFlight && prevFlight.inFlightCount > 0 ? prevFlight.confirmedActive : !active;
+      voteFlightRef.current.set(flightKey, {
+        inFlightCount: (prevFlight?.inFlightCount ?? 0) + 1,
+        confirmedActive: initialConfirmedActive,
+        seq,
+      });
+
+      let appliedDelta = 0;
+      if (wasEnabled) {
+        const cur = communityCountsRef.current[canonicalId] ?? { upvotes: 0, saves: 0 };
+        const curVal = action === 'upvote' ? cur.upvotes : cur.saves;
+        const nextVal = Math.max(0, curVal + (active ? 1 : -1));
+        appliedDelta = nextVal - curVal;
+
+        communityCountsRef.current = {
+          ...communityCountsRef.current,
+          [canonicalId]: {
+            upvotes: action === 'upvote' ? nextVal : cur.upvotes,
+            saves: action === 'save' ? nextVal : cur.saves,
+          },
+        };
+
         setCommunityCounts((prev) => {
-          const cur = prev[canonicalId] ?? { upvotes: 0, saves: 0 };
+          const existing = prev[canonicalId] ?? { upvotes: 0, saves: 0 };
           return {
             ...prev,
             [canonicalId]: {
               upvotes:
                 action === 'upvote'
-                  ? Math.max(0, cur.upvotes + (active ? 1 : -1))
-                  : cur.upvotes,
+                  ? Math.max(0, existing.upvotes + appliedDelta)
+                  : existing.upvotes,
               saves:
                 action === 'save'
-                  ? Math.max(0, cur.saves + (active ? 1 : -1))
-                  : cur.saves,
+                  ? Math.max(0, existing.saves + appliedDelta)
+                  : existing.saves,
             },
           };
         });
       }
 
       void postCommunityAction(canonicalId, action, active).then((res) => {
-        if (!res || !res.enabled) return;
+        const curFlight = voteFlightRef.current.get(flightKey);
+        if (curFlight) {
+          curFlight.inFlightCount = Math.max(0, curFlight.inFlightCount - 1);
+        }
+
+        if (res === null) {
+          if (wasEnabled) {
+            if (appliedDelta !== 0) {
+              const curRef = communityCountsRef.current[canonicalId] ?? {
+                upvotes: 0,
+                saves: 0,
+              };
+              communityCountsRef.current = {
+                ...communityCountsRef.current,
+                [canonicalId]: {
+                  upvotes:
+                    action === 'upvote'
+                      ? Math.max(0, curRef.upvotes - appliedDelta)
+                      : curRef.upvotes,
+                  saves:
+                    action === 'save'
+                      ? Math.max(0, curRef.saves - appliedDelta)
+                      : curRef.saves,
+                },
+              };
+              setCommunityCounts((prev) => {
+                const existing = prev[canonicalId] ?? { upvotes: 0, saves: 0 };
+                return {
+                  ...prev,
+                  [canonicalId]: {
+                    upvotes:
+                      action === 'upvote'
+                        ? Math.max(0, existing.upvotes - appliedDelta)
+                        : existing.upvotes,
+                    saves:
+                      action === 'save'
+                        ? Math.max(0, existing.saves - appliedDelta)
+                        : existing.saves,
+                  },
+                };
+              });
+            }
+
+            const isLatestOrAllSettled =
+              !curFlight || curFlight.seq === seq || curFlight.inFlightCount === 0;
+
+            if (action === 'upvote' && isLatestOrAllSettled) {
+              const revertToLiked = curFlight ? curFlight.confirmedActive : !active;
+              const applyLikedRevert = (ids: string[]): string[] => {
+                const without = ids.filter(
+                  (id) =>
+                    id !== rawLikedId &&
+                    normalizeCanonicalArxivId(id) !== canonicalId,
+                );
+                return revertToLiked ? [...without, rawLikedId] : without;
+              };
+              workspaceRef.current = {
+                ...workspaceRef.current,
+                likedArxivIds: applyLikedRevert(workspaceRef.current.likedArxivIds ?? []),
+              };
+              setWorkspace((prev) => ({
+                ...prev,
+                likedArxivIds: applyLikedRevert(prev.likedArxivIds ?? []),
+              }));
+            }
+
+            if (isLatestOrAllSettled) {
+              pushToast({
+                tone: 'error',
+                message: "Couldn't sync vote — please try again.",
+              });
+            }
+          }
+          if (curFlight && curFlight.inFlightCount === 0) {
+            voteFlightRef.current.delete(flightKey);
+          }
+          return;
+        }
+
+        if (!res.enabled) {
+          if (curFlight && curFlight.inFlightCount === 0) {
+            voteFlightRef.current.delete(flightKey);
+          }
+          return;
+        }
+
+        if (curFlight) {
+          curFlight.confirmedActive = active;
+        }
+        communityVotesEnabledRef.current = true;
         setCommunityVotesEnabled(true);
-        setCommunityCounts((prev) => ({
-          ...prev,
-          [res.arxivId]: {
-            upvotes: res.upvotes,
-            saves: res.saves,
-          },
-        }));
+        if (!curFlight || curFlight.seq === seq || curFlight.inFlightCount === 0) {
+          communityCountsRef.current = {
+            ...communityCountsRef.current,
+            [res.arxivId]: {
+              upvotes: res.upvotes,
+              saves: res.saves,
+            },
+          };
+          setCommunityCounts((prev) => ({
+            ...prev,
+            [res.arxivId]: {
+              upvotes: res.upvotes,
+              saves: res.saves,
+            },
+          }));
+        }
+        if (curFlight && curFlight.inFlightCount === 0) {
+          voteFlightRef.current.delete(flightKey);
+        }
       });
     },
-    [],
+    [pushToast],
   );
 
   const refreshTrending = useCallback(async () => {
@@ -428,8 +694,10 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
     let active = true;
     void fetchCommunityCounts(trendingPapers.map((p) => p.arxivId)).then((res) => {
       if (!active) return;
+      communityVotesEnabledRef.current = res.enabled;
       setCommunityVotesEnabled(res.enabled);
       if (res.enabled) {
+        communityCountsRef.current = res.counts;
         setCommunityCounts(res.counts);
       }
     });
@@ -439,14 +707,28 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
   }, [trendingPapers]);
 
   const refreshRadar = useCallback(
-    async (singleWatchId?: string, silent = false) => {
+    async (watchIds?: string | string[], silent = false) => {
       if (refreshLockRef.current) return;
       const snapshot = workspaceRef.current;
-      const targets = singleWatchId
-        ? snapshot.watches.filter((w) => w.id === singleWatchId)
+      const requestedIds = Array.isArray(watchIds)
+        ? watchIds
+        : typeof watchIds === 'string' && watchIds.length > 0
+          ? [watchIds]
+          : null;
+      const requestedSet = requestedIds ? new Set(requestedIds) : null;
+      const targets = requestedSet
+        ? snapshot.watches.filter((w) => requestedSet.has(w.id))
         : snapshot.watches.filter((w) => w.enabled);
 
       if (targets.length === 0) {
+        if (requestedSet !== null) {
+          const currentWatchIds = new Set(snapshot.watches.map((w) => w.id));
+          const pruned = radarErrorsRef.current.filter((e) => currentWatchIds.has(e.watchId));
+          if (pruned.length !== radarErrorsRef.current.length) {
+            radarErrorsRef.current = pruned;
+            setRadarProgress((prev) => ({ ...prev, errors: pruned }));
+          }
+        }
         if (!silent) {
           pushToast({
             tone: 'info',
@@ -457,16 +739,26 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
       }
 
       refreshLockRef.current = true;
+      const currentWatchIds = new Set(snapshot.watches.map((w) => w.id));
+      const targetIdSet = new Set(targets.map((w) => w.id));
+      const preservedErrors =
+        requestedSet !== null
+          ? radarErrorsRef.current.filter(
+              (e) => currentWatchIds.has(e.watchId) && !targetIdSet.has(e.watchId),
+            )
+          : [];
+
+      const runErrors: RadarRefreshProgress['errors'] = [];
+      const fetchedByWatch = new Map<string, RadarEntry[]>();
+
+      radarErrorsRef.current = [...preservedErrors];
       setRadarProgress({
         running: true,
         currentWatchName: targets[0].name,
         completed: 0,
         total: targets.length,
-        errors: [],
+        errors: [...preservedErrors],
       });
-
-      const errors: RadarRefreshProgress['errors'] = [];
-      const fetchedByWatch = new Map<string, RadarEntry[]>();
 
       try {
         for (let i = 0; i < targets.length; i++) {
@@ -476,7 +768,7 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
             currentWatchName: watch.name,
             completed: i,
             total: targets.length,
-            errors: [...errors],
+            errors: [...preservedErrors, ...runErrors],
           });
 
           const startedAt = Date.now();
@@ -484,7 +776,7 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
             const entries = await fetchWatchEntries(watch);
             fetchedByWatch.set(watch.id, entries);
           } catch (err) {
-            errors.push({
+            runErrors.push({
               watchId: watch.id,
               watchName: watch.name,
               message: err instanceof Error ? err.message : 'Scan failed',
@@ -502,37 +794,80 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
         if (fetchedByWatch.size > 0) {
           setWorkspace((prev) => {
             const entryMap = new Map<string, RadarEntry>();
+            const previouslyPresentKeys = new Set<string>();
             const succeededWatchIds = new Set(fetchedByWatch.keys());
+            const prevWatchById = new Map(prev.watches.map((w) => [w.id, w]));
+            const establishingWatchIds = new Set<string>();
+            for (const watchId of succeededWatchIds) {
+              const prevWatch = prevWatchById.get(watchId);
+              const establishingBaseline = !prevWatch?.baselineEstablished;
+              if (establishingBaseline) {
+                establishingWatchIds.add(watchId);
+              }
+            }
 
-            // Seed map with existing entries, only clearing watch IDs that actually refreshed
-            // so failed watch scans never wipe previously fetched entries.
+            // Seed map with existing entries keyed by canonical arXiv ID, only clearing
+            // watch IDs that actually refreshed so failed watch scans never wipe existing entries.
             for (const existing of prev.radarEntries) {
+              const key =
+                normalizeArxivId(existing.arxivId) || existing.arxivId.trim().toLowerCase();
+              if (!key) continue;
+              previouslyPresentKeys.add(key);
               const remainingWatchIds = existing.matchedWatchIds.filter(
                 (id) => !succeededWatchIds.has(id),
               );
-              entryMap.set(existing.arxivId, {
-                ...existing,
-                matchedWatchIds: remainingWatchIds,
-              });
+              const prevSeeded = entryMap.get(key);
+              if (prevSeeded) {
+                const mergedBaseline =
+                  prevSeeded.isBaseline === false || existing.isBaseline === false
+                    ? false
+                    : prevSeeded.isBaseline === true && existing.isBaseline === true
+                      ? true
+                      : undefined;
+                entryMap.set(key, {
+                  ...prevSeeded,
+                  matchedWatchIds: Array.from(
+                    new Set([...prevSeeded.matchedWatchIds, ...remainingWatchIds]),
+                  ),
+                  firstSeenAt:
+                    prevSeeded.firstSeenAt <= existing.firstSeenAt
+                      ? prevSeeded.firstSeenAt
+                      : existing.firstSeenAt,
+                  ...(mergedBaseline !== undefined ? { isBaseline: mergedBaseline } : {}),
+                });
+              } else {
+                entryMap.set(key, {
+                  ...existing,
+                  matchedWatchIds: remainingWatchIds,
+                });
+              }
             }
 
-            // Merge fresh entries
+            // Merge fresh entries with canonical deduplication and baseline tracking
             for (const [watchId, entries] of fetchedByWatch.entries()) {
+              const watchEstablishingBaseline = establishingWatchIds.has(watchId);
               for (const entry of entries) {
-                const prevEntry = entryMap.get(entry.arxivId);
+                const key = normalizeArxivId(entry.arxivId) || entry.arxivId.trim().toLowerCase();
+                if (!key) continue;
+                const prevEntry = entryMap.get(key);
                 if (prevEntry) {
                   const unionWatches = Array.from(
                     new Set([...prevEntry.matchedWatchIds, watchId]),
                   );
-                  entryMap.set(entry.arxivId, {
+                  const nextIsBaseline = previouslyPresentKeys.has(key)
+                    ? prevEntry.isBaseline
+                    : Boolean(prevEntry.isBaseline) && watchEstablishingBaseline;
+                  entryMap.set(key, {
                     ...entry,
                     matchedWatchIds: unionWatches,
                     firstSeenAt: prevEntry.firstSeenAt,
+                    ...(nextIsBaseline !== undefined ? { isBaseline: nextIsBaseline } : {}),
                   });
                 } else {
-                  entryMap.set(entry.arxivId, {
+                  entryMap.set(key, {
                     ...entry,
                     matchedWatchIds: [watchId],
+                    isBaseline: watchEstablishingBaseline,
                   });
                 }
               }
@@ -549,6 +884,7 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
               if (!scanned) return w;
               return {
                 ...w,
+                baselineEstablished: true,
                 lastCheckedAt: nowIso,
                 lastCount: scanned.length,
               };
@@ -571,7 +907,7 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
           0,
         );
         if (!silent) {
-          if (errors.length === 0) {
+          if (runErrors.length === 0) {
             pushToast({
               tone: 'success',
               message: `Radar synced ${targets.length} watch${targets.length === 1 ? '' : 'es'} (${totalFound} matching entries).`,
@@ -579,18 +915,23 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
           } else {
             pushToast({
               tone: 'error',
-              message: `Radar finished with ${errors.length} watch error${errors.length === 1 ? '' : 's'}.`,
+              message: `Radar finished with ${runErrors.length} watch error${runErrors.length === 1 ? '' : 's'}.`,
             });
           }
         }
       } finally {
         refreshLockRef.current = false;
+        const latestWatchIds = new Set(workspaceRef.current.watches.map((w) => w.id));
+        const finalErrors = [...preservedErrors, ...runErrors].filter((e) =>
+          latestWatchIds.has(e.watchId),
+        );
+        radarErrorsRef.current = finalErrors;
         setRadarProgress({
           running: false,
           currentWatchName: '',
           completed: targets.length,
           total: targets.length,
-          errors,
+          errors: finalErrors,
         });
       }
     },
@@ -600,12 +941,15 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
   // Deferred auto-refresh invoked when Radar tab is opened
   const ensureRadarLoaded = useCallback(() => {
     if (!hydrated || autoRefreshRanRef.current) return;
+    const { settings, watches, radarEntries } = workspaceRef.current;
+    if (!settings.radarSetupCompleted || watches.length === 0) return;
+
     autoRefreshRanRef.current = true;
 
-    const { autoRefreshHours, lastRadarRefreshAt } = workspaceRef.current.settings;
+    const { autoRefreshHours, lastRadarRefreshAt } = settings;
     if (autoRefreshHours <= 0) return;
 
-    const needsInitialScan = workspaceRef.current.radarEntries.length === 0;
+    const needsInitialScan = radarEntries.length === 0;
     const isStale =
       !lastRadarRefreshAt ||
       Date.now() - new Date(lastRadarRefreshAt).getTime() > autoRefreshHours * 3600_000;
@@ -614,6 +958,78 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
       void refreshRadar(undefined, true);
     }
   }, [hydrated, refreshRadar]);
+
+  const completeRadarSetup = useCallback(
+    (
+      selectedWatches: Array<Omit<RadarWatch, 'id'> & { id?: string }>,
+      options?: { scanNow?: boolean },
+    ) => {
+      const createdWatches: RadarWatch[] = selectedWatches.map((watchInput) => ({
+        ...watchInput,
+        id: watchInput.id ?? makeId('watch'),
+        name: watchInput.name.trim() || 'Untitled Watch',
+        categories: Array.from(new Set(watchInput.categories)),
+        authors: Array.from(new Set(watchInput.authors.map((a) => a.trim()).filter(Boolean))),
+        baselineEstablished: false,
+      }));
+      const createdIds = createdWatches.map((w) => w.id);
+
+      const mergeSelectedWatches = (existing: RadarWatch[]): RadarWatch[] => {
+        const byId = new Map(existing.map((w) => [w.id, w]));
+        for (const watch of createdWatches) {
+          byId.set(watch.id, watch);
+        }
+        return Array.from(byId.values());
+      };
+
+      workspaceRef.current = {
+        ...workspaceRef.current,
+        watches: mergeSelectedWatches(workspaceRef.current.watches),
+        settings: {
+          ...workspaceRef.current.settings,
+          radarSetupCompleted: true,
+        },
+      };
+
+      setWorkspace((prev) => ({
+        ...prev,
+        watches: mergeSelectedWatches(prev.watches),
+        settings: {
+          ...prev.settings,
+          radarSetupCompleted: true,
+        },
+      }));
+
+      if (options?.scanNow && createdIds.length > 0) {
+        void refreshRadar(createdIds);
+      }
+      return createdWatches;
+    },
+    [refreshRadar],
+  );
+
+  const skipRadarSetup = useCallback(() => {
+    workspaceRef.current = {
+      ...workspaceRef.current,
+      settings: {
+        ...workspaceRef.current.settings,
+        radarSetupCompleted: true,
+      },
+    };
+    setWorkspace((prev) => ({
+      ...prev,
+      settings: {
+        ...prev.settings,
+        radarSetupCompleted: true,
+      },
+    }));
+  }, []);
+
+  const retryFailedWatches = useCallback(() => {
+    const failedIds = radarErrorsRef.current.map((e) => e.watchId);
+    if (failedIds.length === 0) return;
+    void refreshRadar(failedIds);
+  }, [refreshRadar]);
 
   const findDuplicatePaper = useCallback(
     (candidate: { arxivId?: string; doi?: string; title?: string }): Paper | undefined => {
@@ -1016,19 +1432,28 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
 
   const toggleLikeArxiv = useCallback(
     (arxivId: string) => {
-      const exists = (workspaceRef.current.likedArxivIds ?? []).includes(arxivId);
+      const current = workspaceRef.current.likedArxivIds ?? [];
+      const exists = current.includes(arxivId);
       const nextActive = !exists;
+      const nextLiked = exists
+        ? current.filter((id) => id !== arxivId)
+        : [...current, arxivId];
+      workspaceRef.current = {
+        ...workspaceRef.current,
+        likedArxivIds: nextLiked,
+      };
       setWorkspace((prev) => {
-        const current = prev.likedArxivIds ?? [];
-        const currentlyExists = current.includes(arxivId);
+        const prevLiked = prev.likedArxivIds ?? [];
+        const currentlyExists = prevLiked.includes(arxivId);
+        if (currentlyExists === nextActive) return prev;
         return {
           ...prev,
-          likedArxivIds: currentlyExists
-            ? current.filter((id) => id !== arxivId)
-            : [...current, arxivId],
+          likedArxivIds: nextActive
+            ? Array.from(new Set([...prevLiked, arxivId]))
+            : prevLiked.filter((id) => id !== arxivId),
         };
       });
-      syncCommunityAction(arxivId, 'upvote', nextActive);
+      syncCommunityAction(arxivId, 'upvote', nextActive, arxivId);
     },
     [syncCommunityAction],
   );
@@ -1098,37 +1523,80 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
 
   const toggleFollowTopic = useCallback(
     (topic: string) => {
-      let nowFollowing = false;
+      const cleanTopic = topic.trim();
+      if (!cleanTopic) return;
+      const prevFollowed = workspaceRef.current.followedTopics ?? [];
+      const wasFollowing = prevFollowed.includes(cleanTopic);
+      const nowFollowing = !wasFollowing;
+      const nextFollowed = nowFollowing
+        ? Array.from(new Set([...prevFollowed, cleanTopic]))
+        : prevFollowed.filter((t) => t !== cleanTopic);
+
+      workspaceRef.current = {
+        ...workspaceRef.current,
+        followedTopics: nextFollowed,
+      };
       setWorkspace((prev) => {
-        const current = prev.tasteProfile ?? createDefaultTasteProfile();
-        const prevWeight = current.topicWeights[topic] ?? 0;
-        const nextWeights = { ...current.topicWeights };
-        if (prevWeight >= 6) {
-          delete nextWeights[topic];
-          nowFollowing = false;
-        } else {
-          nextWeights[topic] = Math.max(10, prevWeight + 10);
-          nowFollowing = true;
-        }
+        const current = prev.followedTopics ?? [];
         return {
           ...prev,
-          tasteProfile: {
-            ...current,
-            topicWeights: nextWeights,
-            interactionCount: Math.max(current.interactionCount, 3) + 1,
-            updatedAt: new Date().toISOString(),
-          },
+          followedTopics: nowFollowing
+            ? Array.from(new Set([...current, cleanTopic]))
+            : current.filter((t) => t !== cleanTopic),
         };
       });
       pushToast({
         tone: 'info',
         message: nowFollowing
-          ? `Following ${topic} — boosted in For You Briefs.`
-          : `Removed ${topic} boost from For You.`,
+          ? `Following ${cleanTopic} — boosted in For You.`
+          : `Unfollowed ${cleanTopic}.`,
       });
     },
     [pushToast],
   );
+
+  const updateReadingProgress = useCallback((progress: ReadingProgress) => {
+    const postId = progress.postId.trim();
+    if (!postId) return;
+    const slideIndex = Number.isFinite(progress.slideIndex)
+      ? Math.max(0, Math.floor(progress.slideIndex))
+      : 0;
+    const slideCount =
+      typeof progress.slideCount === 'number' && Number.isFinite(progress.slideCount)
+        ? Math.max(0, Math.floor(progress.slideCount))
+        : undefined;
+    const topic =
+      typeof progress.topic === 'string' && progress.topic.trim().length > 0
+        ? progress.topic.trim()
+        : undefined;
+    const nextProgress: ReadingProgress = {
+      postId,
+      title: progress.title,
+      slideIndex,
+      source: progress.source,
+      updatedAt: progress.updatedAt || new Date().toISOString(),
+      ...(topic ? { topic } : {}),
+      ...(slideCount !== undefined ? { slideCount } : {}),
+    };
+    workspaceRef.current = {
+      ...workspaceRef.current,
+      readingProgress: nextProgress,
+    };
+    setWorkspace((prev) => ({
+      ...prev,
+      readingProgress: nextProgress,
+    }));
+  }, []);
+
+  const clearReadingProgress = useCallback(() => {
+    workspaceRef.current = {
+      ...workspaceRef.current,
+      readingProgress: null,
+    };
+    setWorkspace((prev) =>
+      prev.readingProgress === null ? prev : { ...prev, readingProgress: null },
+    );
+  }, []);
 
   const resetTasteProfile = useCallback(() => {
     setWorkspace((prev) => ({
@@ -1345,12 +1813,26 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
 
   const saveWatch = useCallback(
     (watchInput: Omit<RadarWatch, 'id'> & { id?: string }): RadarWatch => {
+      const existingWatch = watchInput.id
+        ? workspaceRef.current.watches.find((w) => w.id === watchInput.id)
+        : undefined;
       const watch: RadarWatch = {
+        ...(existingWatch ?? {}),
         ...watchInput,
         id: watchInput.id ?? makeId('watch'),
         name: watchInput.name.trim() || 'Untitled Watch',
         categories: Array.from(new Set(watchInput.categories)),
         authors: Array.from(new Set(watchInput.authors.map((a) => a.trim()).filter(Boolean))),
+        baselineEstablished:
+          watchInput.baselineEstablished ?? existingWatch?.baselineEstablished ?? false,
+      };
+
+      const existsInRef = workspaceRef.current.watches.some((w) => w.id === watch.id);
+      workspaceRef.current = {
+        ...workspaceRef.current,
+        watches: existsInRef
+          ? workspaceRef.current.watches.map((w) => (w.id === watch.id ? watch : w))
+          : [...workspaceRef.current.watches, watch],
       };
 
       setWorkspace((prev) => {
@@ -1370,6 +1852,16 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
   );
 
   const deleteWatch = useCallback((watchId: string) => {
+    workspaceRef.current = {
+      ...workspaceRef.current,
+      watches: workspaceRef.current.watches.filter((w) => w.id !== watchId),
+      radarEntries: workspaceRef.current.radarEntries
+        .map((e) => ({
+          ...e,
+          matchedWatchIds: e.matchedWatchIds.filter((id) => id !== watchId),
+        }))
+        .filter((e) => e.matchedWatchIds.length > 0),
+    };
     setWorkspace((prev) => ({
       ...prev,
       watches: prev.watches.filter((w) => w.id !== watchId),
@@ -1380,9 +1872,20 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
         }))
         .filter((e) => e.matchedWatchIds.length > 0),
     }));
+    if (radarErrorsRef.current.some((e) => e.watchId === watchId)) {
+      const nextErrors = radarErrorsRef.current.filter((e) => e.watchId !== watchId);
+      radarErrorsRef.current = nextErrors;
+      setRadarProgress((prev) => ({ ...prev, errors: nextErrors }));
+    }
   }, []);
 
   const toggleWatch = useCallback((watchId: string) => {
+    workspaceRef.current = {
+      ...workspaceRef.current,
+      watches: workspaceRef.current.watches.map((w) =>
+        w.id === watchId ? { ...w, enabled: !w.enabled } : w,
+      ),
+    };
     setWorkspace((prev) => ({
       ...prev,
       watches: prev.watches.map((w) => (w.id === watchId ? { ...w, enabled: !w.enabled } : w)),
@@ -1480,20 +1983,13 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
 
   const restoreBackup = useCallback(
     (backup: WorkspaceBackup, mode: 'merge' | 'replace') => {
+      const normalizedBackup = normalizeWorkspaceState(backup);
       if (mode === 'replace') {
-        setWorkspace({
-          papers: backup.papers,
-          watches: backup.watches,
-          radarEntries: backup.radarEntries,
-          dismissedArxivIds: backup.dismissedArxivIds,
-          likedArxivIds: backup.likedArxivIds ?? [],
-          collections: backup.collections,
-          links: backup.links,
-          settings: backup.settings,
-        });
+        workspaceRef.current = normalizedBackup;
+        setWorkspace(normalizedBackup);
         pushToast({
           tone: 'success',
-          message: `Restored backup (${backup.papers.length} papers, ${backup.watches.length} watches).`,
+          message: `Restored backup (${normalizedBackup.papers.length} papers, ${normalizedBackup.watches.length} watches).`,
         });
         return;
       }
@@ -1501,18 +1997,39 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
       setWorkspace((prev) => {
         const paperIds = new Set(prev.papers.map((p) => p.id));
         const arxivIds = new Set(prev.papers.map((p) => p.arxivId).filter(Boolean));
-        const newPapers = backup.papers.filter(
+        const newPapers = normalizedBackup.papers.filter(
           (p) => !paperIds.has(p.id) && !(p.arxivId && arxivIds.has(p.arxivId)),
         );
 
         const colIds = new Set(prev.collections.map((c) => c.id));
-        const newCols = backup.collections.filter((c) => !colIds.has(c.id));
+        const newCols = normalizedBackup.collections.filter((c) => !colIds.has(c.id));
 
         const watchIds = new Set(prev.watches.map((w) => w.id));
-        const newWatches = backup.watches.filter((w) => !watchIds.has(w.id));
+        const newWatches = normalizedBackup.watches.filter((w) => !watchIds.has(w.id));
 
         const linkIds = new Set(prev.links.map((l) => l.id));
-        const newLinks = backup.links.filter((l) => !linkIds.has(l.id));
+        const newLinks = normalizedBackup.links.filter((l) => !linkIds.has(l.id));
+
+        const mergedFollowedTopics = Array.from(
+          new Set([
+            ...(prev.followedTopics ?? []),
+            ...(normalizedBackup.followedTopics ?? []),
+          ]),
+        );
+        const mergedTasteProfile = mergeTasteProfiles(
+          prev.tasteProfile,
+          normalizedBackup.tasteProfile,
+        );
+        const mergedReadingProgress = mergeReadingProgress(
+          prev.readingProgress ?? null,
+          normalizedBackup.readingProgress ?? null,
+        );
+
+        const mergedSettings =
+          !prev.settings.radarSetupCompleted &&
+          (normalizedBackup.settings.radarSetupCompleted || newWatches.length > 0)
+            ? { ...prev.settings, radarSetupCompleted: true }
+            : prev.settings;
 
         return {
           ...prev,
@@ -1521,11 +2038,18 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
           watches: [...prev.watches, ...newWatches],
           links: [...prev.links, ...newLinks],
           dismissedArxivIds: Array.from(
-            new Set([...prev.dismissedArxivIds, ...backup.dismissedArxivIds]),
+            new Set([...prev.dismissedArxivIds, ...normalizedBackup.dismissedArxivIds]),
           ),
           likedArxivIds: Array.from(
-            new Set([...(prev.likedArxivIds ?? []), ...(backup.likedArxivIds ?? [])]),
+            new Set([
+              ...(prev.likedArxivIds ?? []),
+              ...(normalizedBackup.likedArxivIds ?? []),
+            ]),
           ),
+          followedTopics: mergedFollowedTopics,
+          tasteProfile: mergedTasteProfile,
+          readingProgress: mergedReadingProgress,
+          settings: mergedSettings,
         };
       });
 
@@ -1555,13 +2079,48 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
     [workspace.likedArxivIds],
   );
 
+  const followedTopics = useMemo(
+    () => workspace.followedTopics ?? [],
+    [workspace.followedTopics],
+  );
+
+  const followedTopicsSet = useMemo(
+    () => new Set(followedTopics),
+    [followedTopics],
+  );
+
   const unreadRadarCount = useMemo(() => {
-    return workspace.radarEntries.filter(
-      (e) =>
-        !dismissedSet.has(e.arxivId) &&
-        !savedArxivSet.has(e.arxivId.toLowerCase()),
-    ).length;
-  }, [workspace.radarEntries, dismissedSet, savedArxivSet]);
+    const dismissedCanon = new Set(
+      workspace.dismissedArxivIds.map((id) => normalizeArxivId(id)).filter(Boolean),
+    );
+    const savedCanon = new Set(
+      workspace.papers
+        .map((p) => (p.arxivId ? normalizeArxivId(p.arxivId) : ''))
+        .filter(Boolean),
+    );
+    const seenUnread = new Set<string>();
+    for (const e of workspace.radarEntries) {
+      const canon = normalizeArxivId(e.arxivId) || e.arxivId.trim().toLowerCase();
+      if (!canon) continue;
+      if (
+        dismissedSet.has(e.arxivId) ||
+        dismissedCanon.has(canon) ||
+        savedArxivSet.has(e.arxivId.toLowerCase()) ||
+        savedCanon.has(canon) ||
+        e.isBaseline
+      ) {
+        continue;
+      }
+      seenUnread.add(canon);
+    }
+    return seenUnread.size;
+  }, [
+    workspace.radarEntries,
+    workspace.dismissedArxivIds,
+    workspace.papers,
+    dismissedSet,
+    savedArxivSet,
+  ]);
 
   const allTags = useMemo(() => {
     const counts = new Map<string, number>();
@@ -1652,6 +2211,9 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
     trendingError,
     refreshTrending,
     ensureRadarLoaded,
+    completeRadarSetup,
+    skipRadarSetup,
+    retryFailedWatches,
     radarProgress,
     toasts,
     dismissToast,
@@ -1665,7 +2227,12 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
     restoreTasteProfile,
     markFeedPaperSeen,
     setTastePreset,
+    followedTopics,
+    followedTopicsSet,
     toggleFollowTopic,
+    readingProgress: workspace.readingProgress ?? null,
+    updateReadingProgress,
+    clearReadingProgress,
     resetTasteProfile,
     unmuteArxiv,
     dismissRadarEntry,

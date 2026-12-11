@@ -156,6 +156,35 @@ export function WatchesView({
         </button>
       </div>
 
+      <aside
+        className="watches-helper-note"
+        aria-label="How Radar Watches work"
+        style={{
+          marginBottom: 14,
+          padding: '12px 14px',
+          borderRadius: 'var(--radius-md)',
+          border: '1px solid var(--border)',
+          background: 'var(--surface-subtle)',
+          color: 'var(--ink-secondary)',
+          fontSize: '0.84rem',
+          lineHeight: 1.5,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 4,
+        }}
+      >
+        <p style={{ margin: 0 }}>
+          <strong>Watch arXiv</strong> polls the arXiv API for new preprints matching your
+          categories, keywords, and authors — separate from <strong>Follow</strong> in Topics
+          (which only tunes For You rankings).
+        </p>
+        <p style={{ margin: 0 }}>
+          The first scan of any newly added watch establishes a readable <strong>baseline</strong> so
+          existing backlog papers don&apos;t flood your unread Radar badge; subsequent scans surface
+          truly new releases as unread.
+        </p>
+      </aside>
+
       <div className="watches-layout">
         <section className="register-list" aria-label="Configured Radar Watches">
           {watches.length === 0 ? (

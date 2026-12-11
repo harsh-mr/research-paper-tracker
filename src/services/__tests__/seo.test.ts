@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { createServer, type ViteDevServer } from 'vite';
 import type { DailyDecksFile, PaperDeck } from '../../types/paper';
 import {
   DEFAULT_OG_IMAGE,
@@ -11,6 +12,9 @@ import {
   SEO_START,
   SITE_DESCRIPTION,
   SITE_TITLE,
+  deckDescription,
+  deckHasBenchmark,
+  deckHasCode,
   findDeck,
   findSeoCollectionPage,
   findTechItem,
@@ -385,6 +389,8 @@ describe('seo rendering', () => {
       'llms-full.txt.ts',
       'rss.xml.ts',
       'feed.xml.ts',
+      'topics/[slug]/rss.xml.ts',
+      'weekly/rss.xml.ts',
       '.well-known/llms.txt.ts',
     ]) {
       const src = fs.readFileSync(path.join(fnDir, file), 'utf8');
@@ -522,5 +528,424 @@ describe('seo rendering', () => {
     const paperHtml = renderSeoHtml(SHELL, '2612.00001', file);
     expect(paperHtml).toContain('<script id="__qf-bootstrap" type="application/json">');
     expect(paperHtml).toContain('"arxivId":"2612.00001"');
+  });
+
+  it('prefers sentence boundaries in truncate and deckDescription to prevent mid-thought preview cuts', () => {
+    const longGist =
+      'ObjectAnchor learns dense geometric anchors for zero-shot 6D pose tracking. ' +
+      'Across YCB-Video and T-LESS benchmarks it improves recall by 14.2% while running at 42 FPS on a single GPU.';
+    const desc = truncate(longGist, 160);
+    expect(desc).toBe('ObjectAnchor learns dense geometric anchors for zero-shot 6D pose tracking.');
+    expect(desc.length).toBeLessThanOrEqual(160);
+    expect(desc.endsWith('…')).toBe(false);
+
+    // Abbreviations like e.g. or vs. must not cause premature truncation
+    const abbrevGist =
+      'Compare e.g. sparse vs. dense routing across long-context coding evaluations. ' +
+      'This raises Pass@1 by 9.1% across 4 benchmark suites while keeping latency flat under 2x batch load.';
+    const abbrevDesc = truncate(abbrevGist, 160);
+    expect(abbrevDesc).toBe(
+      'Compare e.g. sparse vs. dense routing across long-context coding evaluations.',
+    );
+
+    const longDeck: PaperDeck = { ...deck, gist: longGist };
+    expect(deckDescription(longDeck, 160)).toBe(
+      'ObjectAnchor learns dense geometric anchors for zero-shot 6D pose tracking.',
+    );
+    const paperHtml = renderSeoHtml(SHELL, '2612.00001', {
+      ...file,
+      decks: { '2612.00001': longDeck },
+    });
+    expect(paperHtml).toContain(
+      '<meta property="og:description" content="ObjectAnchor learns dense geometric anchors for zero-shot 6D pose tracking." />',
+    );
+    expect(paperHtml).toContain(
+      '<meta name="twitter:description" content="ObjectAnchor learns dense geometric anchors for zero-shot 6D pose tracking." />',
+    );
+  });
+
+  it('aligns deckHasCode and deckHasBenchmark with #21 evidence rules (excluding Awesome-* lists and structural metrics)', () => {
+    const awesomeSurvey: PaperDeck = {
+      ...deck,
+      arxivId: '2612.17181',
+      topic: 'Video & 3D',
+      kind: 'survey',
+      paperTitle: '3D Coding: Foundations, Representations, Methods, Benchmarks, and Applications',
+      builder: { code: 'Open on GitHub (Halley-Lab/Awesome-3D-Coding)', catch: 'Purposive survey' },
+      slides: [{ type: 'cover', tag: 'Survey', heading: 'Survey overview' }],
+    };
+    const announcedCodeDeck: PaperDeck = {
+      ...deck,
+      arxivId: '2612.13005',
+      builder: { code: 'Code announced (not yet released)' },
+    };
+    const paperOnlyDeck: PaperDeck = {
+      ...deck,
+      arxivId: '2612.15016',
+      builder: { code: 'Paper only (no repo linked)' },
+    };
+    const projectPageDeck: PaperDeck = {
+      ...deck,
+      arxivId: '2612.11034',
+      builder: { code: 'Project page (vlar-group.github.io/VibeShaping.html)' },
+    };
+    const weightsDeck: PaperDeck = {
+      ...deck,
+      arxivId: '2612.05699',
+      builder: { code: 'Open on Hugging Face (VLM-VLA/VLM-VLA)' },
+    };
+    const realImplDeck: PaperDeck = {
+      ...deck,
+      arxivId: '2612.14777',
+      builder: { code: 'Open on GitHub (GenuX-Tech/ObjectAnchor)' },
+    };
+    const structuralMetricDeck: PaperDeck = {
+      ...deck,
+      arxivId: '2612.50818',
+      kind: 'system',
+      slides: [{ type: 'cover', tag: 'System', heading: 'TCB breakdown', metric: { value: '4-part TCB', label: 'Architecture' } }],
+    };
+    const resultsTableDeck: PaperDeck = {
+      ...deck,
+      arxivId: '2612.14778',
+      kind: 'empirical',
+      slides: [
+        { type: 'cover', tag: 'Empirical', heading: 'Empirical evaluation' },
+        {
+          type: 'results',
+          tag: 'Results',
+          heading: 'Comparison',
+          columns: [{ label: 'Acc %', better: 'higher' }],
+          rows: [
+            { method: 'Baseline', values: ['71.2%'] },
+            { method: 'Ours', values: ['84.6%'], highlight: true },
+          ],
+        },
+      ],
+    };
+
+    expect(deckHasCode(awesomeSurvey)).toBe(false);
+    expect(deckHasCode(announcedCodeDeck)).toBe(false);
+    expect(deckHasCode(paperOnlyDeck)).toBe(false);
+    expect(deckHasCode(projectPageDeck)).toBe(false);
+    expect(deckHasCode(weightsDeck)).toBe(false);
+    expect(deckHasCode(realImplDeck)).toBe(true);
+
+    expect(deckHasBenchmark(awesomeSurvey)).toBe(false);
+    expect(deckHasBenchmark(structuralMetricDeck)).toBe(false);
+    expect(deckHasBenchmark(resultsTableDeck)).toBe(true);
+
+    const mixedFile: DailyDecksFile = {
+      version: 2,
+      updatedAt: '2026-12-11T12:00:00Z',
+      decks: {
+        '2612.17181': awesomeSurvey,
+        '2612.13005': announcedCodeDeck,
+        '2612.15016': paperOnlyDeck,
+        '2612.11034': projectPageDeck,
+        '2612.05699': weightsDeck,
+        '2612.14777': realImplDeck,
+        '2612.50818': structuralMetricDeck,
+        '2612.14778': resultsTableDeck,
+      },
+    };
+
+    const openCodeHtml = renderSeoHtml(SHELL, null, mixedFile, null, '/open-code');
+    expect(openCodeHtml).toContain('href="/?paper=2612.14777"');
+    expect(openCodeHtml).not.toContain('href="/?paper=2612.17181"');
+    expect(openCodeHtml).not.toContain('href="/?paper=2612.13005"');
+    expect(openCodeHtml).not.toContain('href="/?paper=2612.15016"');
+    expect(openCodeHtml).not.toContain('href="/?paper=2612.11034"');
+    expect(openCodeHtml).not.toContain('href="/?paper=2612.05699"');
+
+    const benchmarksHtml = renderSeoHtml(SHELL, null, mixedFile, null, '/benchmarks');
+    expect(benchmarksHtml).toContain('href="/?paper=2612.14778"');
+    expect(benchmarksHtml).not.toContain('href="/?paper=2612.50818"');
+    expect(benchmarksHtml).not.toContain('href="/?paper=2612.17181"');
+  });
+
+  it('renders /topics/agents and /topics/video-3d with dates, source attribution, canonical, RSS alternate link, and /weekly links', () => {
+    const richFile: DailyDecksFile = {
+      version: 2,
+      updatedAt: '2026-12-11T18:00:00Z',
+      decks: {
+        '2612.00001': { ...deck, orgName: 'Agentic Lab' },
+        '2612.17181': {
+          ...deck,
+          arxivId: '2612.17181',
+          generatedAt: '2026-12-11T18:20:00Z',
+          topic: 'Video & 3D',
+          orgName: 'Halley-Lab',
+          paperTitle: '3D Coding Foundations',
+          gist: 'Executable 3D coding overview.',
+        },
+      },
+    };
+
+    const agentsHtml = renderSeoHtml(SHELL, null, richFile, null, '/topics/agents');
+    expect(agentsHtml).toContain('<link rel="canonical" href="https://quantafeed.com/topics/agents" />');
+    expect(agentsHtml).toContain(
+      '<link rel="alternate" type="application/rss+xml" title="Agents RSS — Quanta Feed" href="https://quantafeed.com/topics/agents/rss.xml" />',
+    );
+    expect(agentsHtml).toContain('<time datetime="2026-12-07T18:30:00Z">2026-12-07</time>');
+    expect(agentsHtml).toContain('Agentic Lab');
+    expect(agentsHtml).toContain('https://arxiv.org/abs/2612.00001');
+    expect(agentsHtml).toContain('href="/topics/agents/rss.xml"');
+    expect(agentsHtml).toContain('href="/weekly"');
+
+    const videoHtml = renderSeoHtml(SHELL, null, richFile, null, '/topics/video-3d');
+    expect(videoHtml).toContain('<link rel="canonical" href="https://quantafeed.com/topics/video-3d" />');
+    expect(videoHtml).toContain(
+      '<link rel="alternate" type="application/rss+xml" title="Video &amp; 3D RSS — Quanta Feed" href="https://quantafeed.com/topics/video-3d/rss.xml" />',
+    );
+    expect(videoHtml).toContain('<time datetime="2026-12-11T18:20:00Z">2026-12-11</time>');
+    expect(videoHtml).toContain('Halley-Lab');
+    expect(videoHtml).toContain('https://arxiv.org/abs/2612.17181');
+    expect(videoHtml).toContain('href="/topics/video-3d/rss.xml"');
+    expect(videoHtml).toContain('href="/weekly"');
+
+    const homeHtml = renderSeoHtml(SHELL, null, richFile);
+    expect(homeHtml).toContain('href="/weekly"');
+
+    const llms = renderLlmsTxt(richFile);
+    expect(llms).toContain('https://quantafeed.com/weekly');
+    expect(llms).toContain('https://quantafeed.com/weekly/rss.xml');
+  });
+
+  it('renders Topic not found 404 page with links to /topics and all supported topic hubs', () => {
+    const html = renderNotFoundHtml('/topics/unknown');
+    expect(html).toContain('<meta name="robots" content="noindex, nofollow" />');
+    expect(html).toContain('<h1>Topic not found</h1>');
+    expect(html).toContain('<code>/topics/unknown</code>');
+    expect(html).toContain('href="/topics"');
+    for (const slug of [
+      '/topics/agents',
+      '/topics/video-3d',
+      '/topics/llms',
+      '/topics/systems',
+      '/topics/robotics',
+      '/topics/vision',
+      '/topics/ai-research',
+      '/topics/tech-labs',
+    ]) {
+      expect(html).toContain(`href="${slug}"`);
+    }
+    expect(html).not.toContain('rel="canonical"');
+  });
+});
+
+describe('functions middleware, RSS endpoints, and sitemap', () => {
+  type FnHandler = (context: unknown) => Promise<Response>;
+  let viteServer: ViteDevServer;
+  let middlewareOnRequest: FnHandler;
+  let topicRssGet: FnHandler;
+  let topicRssHead: FnHandler;
+  let weeklyRssGet: FnHandler;
+  let weeklyRssHead: FnHandler;
+  let sitemapGet: FnHandler;
+
+  beforeAll(async () => {
+    viteServer = await createServer({
+      configFile: false,
+      server: { middlewareMode: true },
+      appType: 'custom',
+      optimizeDeps: { noDiscovery: true },
+    });
+    const mw = await viteServer.ssrLoadModule('/functions/_middleware.ts');
+    const topicRss = await viteServer.ssrLoadModule('/functions/topics/[slug]/rss.xml.ts');
+    const weeklyRss = await viteServer.ssrLoadModule('/functions/weekly/rss.xml.ts');
+    const sitemap = await viteServer.ssrLoadModule('/functions/sitemap.xml.ts');
+    middlewareOnRequest = mw.onRequest as FnHandler;
+    topicRssGet = topicRss.onRequestGet as FnHandler;
+    topicRssHead = topicRss.onRequestHead as FnHandler;
+    weeklyRssGet = weeklyRss.onRequestGet as FnHandler;
+    weeklyRssHead = weeklyRss.onRequestHead as FnHandler;
+    sitemapGet = sitemap.onRequestGet as FnHandler;
+  });
+
+  afterAll(async () => {
+    await viteServer?.close();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function mockDecksFetch() {
+    const techPayload: CuratedTechFile = {
+      version: 2,
+      updatedAt: '2026-12-11T10:00:00Z',
+      items: [],
+    };
+    const versionedFile: DailyDecksFile = {
+      version: 2,
+      updatedAt: '2026-12-11T18:00:00Z',
+      decks: {
+        '2612.00001v1': { ...deck, arxivId: '2612.00001v1', generatedAt: '2026-12-06T12:00:00Z' },
+        '2612.00001v2': { ...deck, arxivId: '2612.00001v2', generatedAt: '2026-12-07T18:30:00Z' },
+      },
+    };
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('daily-decks.json')) {
+        return new Response(JSON.stringify(versionedFile), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (url.includes('tech-decks.json')) {
+        return new Response(JSON.stringify(techPayload), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      return new Response('Not found', { status: 404 });
+    });
+  }
+
+  function makeMiddlewareContext(
+    url: string,
+    opts: { accept?: string; method?: string } = {},
+  ) {
+    const req = new Request(url, {
+      method: opts.method ?? 'GET',
+      headers: opts.accept ? { Accept: opts.accept } : undefined,
+    });
+    const htmlShellResponse = () =>
+      new Response(SHELL, {
+        status: 200,
+        headers: { 'content-type': 'text/html; charset=utf-8' },
+      });
+    return {
+      request: req,
+      env: {
+        ASSETS: {
+          fetch: async () => htmlShellResponse(),
+        },
+      },
+      params: {},
+      next: async () => htmlShellResponse(),
+      waitUntil: () => {},
+      passThroughOnException: () => {},
+      data: {},
+      functionPath: '',
+    };
+  }
+
+  it('sets x-robots-tag: noindex, follow on collection query variants and leaves clean URLs indexable', async () => {
+    mockDecksFetch();
+
+    const cleanRes = await middlewareOnRequest(
+      makeMiddlewareContext('https://quantafeed.com/topics/agents'),
+    );
+    expect(cleanRes.status).toBe(200);
+    expect(cleanRes.headers.get('x-robots-tag')).toBeNull();
+
+    const queryRes = await middlewareOnRequest(
+      makeMiddlewareContext('https://quantafeed.com/topics/agents?sort=latest'),
+    );
+    expect(queryRes.status).toBe(200);
+    expect(queryRes.headers.get('x-robots-tag')).toBe('noindex, follow');
+
+    const mdQueryRes = await middlewareOnRequest(
+      makeMiddlewareContext('https://quantafeed.com/topics/agents?view=compact', {
+        accept: 'text/markdown',
+      }),
+    );
+    expect(mdQueryRes.status).toBe(200);
+    expect(mdQueryRes.headers.get('content-type')).toContain('text/markdown');
+    expect(mdQueryRes.headers.get('x-robots-tag')).toBe('noindex, follow');
+  });
+
+  it('returns 404 Topic not found for unknown /topics/<unknown> and handles /weekly & /weekly/<YYYY-MM-DD>', async () => {
+    mockDecksFetch();
+
+    const unknownTopicRes = await middlewareOnRequest(
+      makeMiddlewareContext('https://quantafeed.com/topics/unknown'),
+    );
+    expect(unknownTopicRes.status).toBe(404);
+    expect(unknownTopicRes.headers.get('x-robots-tag')).toBe('noindex, nofollow');
+    const unknownHtml = await unknownTopicRes.text();
+    expect(unknownHtml).toContain('Topic not found');
+    expect(unknownHtml).toContain('href="/topics/agents"');
+
+    const weeklyRes = await middlewareOnRequest(
+      makeMiddlewareContext('https://quantafeed.com/weekly'),
+    );
+    expect(weeklyRes.status).toBe(200);
+    const weeklyHtml = await weeklyRes.text();
+    expect(weeklyHtml).toContain('<link rel="canonical" href="https://quantafeed.com/weekly/2026-12-07" />');
+    expect(weeklyHtml).toContain('href="https://quantafeed.com/weekly/rss.xml"');
+
+    const weeklyDateMd = await middlewareOnRequest(
+      makeMiddlewareContext('https://quantafeed.com/weekly/2026-12-07', {
+        accept: 'text/markdown',
+      }),
+    );
+    expect(weeklyDateMd.status).toBe(200);
+    expect(weeklyDateMd.headers.get('content-type')).toContain('text/markdown');
+    expect(await weeklyDateMd.text()).toContain('https://quantafeed.com/weekly/2026-12-07');
+
+    const invalidWeekly = await middlewareOnRequest(
+      makeMiddlewareContext('https://quantafeed.com/weekly/foo'),
+    );
+    expect(invalidWeekly.status).toBe(404);
+
+    const impossibleWeeklyDate = await middlewareOnRequest(
+      makeMiddlewareContext('https://quantafeed.com/weekly/2026-02-30'),
+    );
+    expect(impossibleWeeklyDate.status).toBe(404);
+  });
+
+  it('serves topic RSS, weekly RSS, and sitemap with /weekly and deduplicated canonical URLs', async () => {
+    mockDecksFetch();
+
+    const okTopicRss = await topicRssGet({
+      request: new Request('https://quantafeed.com/topics/agents/rss.xml'),
+      params: { slug: 'agents' },
+    });
+    expect(okTopicRss.status).toBe(200);
+    expect(okTopicRss.headers.get('content-type')).toBe('application/rss+xml; charset=utf-8');
+    const okTopicXml = await okTopicRss.text();
+    expect(okTopicXml).toContain('<guid isPermaLink="true">https://quantafeed.com/?paper=2612.00001</guid>');
+    expect(okTopicXml.match(/<item>/g)).toHaveLength(1);
+
+    const headTopicRss = await topicRssHead({
+      request: new Request('https://quantafeed.com/topics/agents/rss.xml', { method: 'HEAD' }),
+      params: { slug: 'agents' },
+    });
+    expect(headTopicRss.status).toBe(200);
+    expect(await headTopicRss.text()).toBe('');
+
+    const missingTopicRss = await topicRssGet({
+      request: new Request('https://quantafeed.com/topics/nonexistent/rss.xml'),
+      params: { slug: 'nonexistent' },
+    });
+    expect(missingTopicRss.status).toBe(404);
+
+    const weeklyRss = await weeklyRssGet({
+      request: new Request('https://quantafeed.com/weekly/rss.xml'),
+    });
+    expect(weeklyRss.status).toBe(200);
+    expect(weeklyRss.headers.get('content-type')).toBe('application/rss+xml; charset=utf-8');
+    expect(await weeklyRss.text()).toContain('<rss version="2.0"');
+
+    const headWeeklyRss = await weeklyRssHead({
+      request: new Request('https://quantafeed.com/weekly/rss.xml', { method: 'HEAD' }),
+    });
+    expect(headWeeklyRss.status).toBe(200);
+    expect(await headWeeklyRss.text()).toBe('');
+
+    const sitemapRes = await sitemapGet({
+      request: new Request('https://quantafeed.com/sitemap.xml'),
+    });
+    expect(sitemapRes.status).toBe(200);
+    const sitemapXml = await sitemapRes.text();
+    expect(sitemapXml).toContain('<loc>https://quantafeed.com/weekly</loc>');
+    expect(sitemapXml).toContain('<loc>https://quantafeed.com/weekly/2026-12-07</loc>');
+    expect(sitemapXml).toContain('<loc>https://quantafeed.com/?paper=2612.00001</loc>');
+    expect(sitemapXml).not.toContain('2612.00001v1');
+    expect(sitemapXml).not.toContain('2612.00001v2');
+    expect(sitemapXml).not.toContain('?sort=');
   });
 });

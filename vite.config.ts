@@ -5,7 +5,27 @@ import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { extractMetadataFromHtml, validateExternalHttpsUrl } from './shared/metaParser.ts';
 import { extractArxivFiguresFromHtml, isValidArxivId } from './shared/arxivFigures.ts';
-import { renderSeoHtml } from './shared/seo.ts';
+import {
+  buildWeeklyRoundup,
+  isValidWeeklyDate,
+  listWeeklyEditionDates,
+  renderTopicRssXml,
+  renderWeeklyBody,
+  renderWeeklyHead,
+  renderWeeklyMarkdown,
+  renderWeeklyRssXml,
+} from './shared/roundup.ts';
+import {
+  findSeoCollectionPage,
+  injectSeo,
+  renderCollectionMarkdown,
+  renderNotFoundHtml,
+  renderSeoHtml,
+  sortedDecks,
+  sortedTechItems,
+  type CuratedTechFile,
+} from './shared/seo.ts';
+import type { DailyDecksFile } from './src/types/paper.ts';
 import { resolveTechPostById } from './functions/api/post.ts';
 import {
   computeBuildCacheVersion,
@@ -130,27 +150,168 @@ function devDecksPlugin(): Plugin {
   };
 }
 
-/** Dev mirror of functions/_middleware.ts: server-render `/`, pillar/topic routes, and `/?paper=<id>` from local decks. */
+function readLocalDecks(): DailyDecksFile | null {
+  try {
+    return JSON.parse(
+      fs.readFileSync(path.resolve(process.cwd(), 'data/daily-decks.json'), 'utf8'),
+    ) as DailyDecksFile;
+  } catch {
+    return null;
+  }
+}
+
+function readLocalTechDecks(): CuratedTechFile | null {
+  try {
+    return JSON.parse(
+      fs.readFileSync(path.resolve(process.cwd(), 'data/tech-decks.json'), 'utf8'),
+    ) as CuratedTechFile;
+  } catch {
+    return null;
+  }
+}
+
+function devPrefersMarkdown(acceptHeader: string | string[] | undefined): boolean {
+  const accept = (Array.isArray(acceptHeader) ? acceptHeader.join(',') : acceptHeader ?? '').toLowerCase();
+  return accept.includes('text/markdown') && !accept.includes('text/html');
+}
+
+/** Dev mirror of functions/_middleware.ts and RSS Functions: server-render `/`, pillar/topic routes, `/weekly`, RSS feeds, real 404s, and `/?paper=<id>`. */
 function devSeoPlugin(): Plugin {
   return {
     name: 'quanta-dev-seo',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        if (req.method !== 'GET' && req.method !== 'HEAD') {
+          next();
+          return;
+        }
+        const reqUrl = new URL(req.url ?? '/', 'http://localhost');
+        const pathname = reqUrl.pathname;
+        const lower = pathname.toLowerCase();
+
+        if (lower === '/weekly/rss.xml') {
+          const xml = renderWeeklyRssXml(readLocalDecks());
+          res.statusCode = 200;
+          res.setHeader('Content-Type', 'application/rss+xml; charset=utf-8');
+          res.end(req.method === 'HEAD' ? undefined : xml);
+          return;
+        }
+
+        const topicRssMatch = lower.match(/^\/topics\/([^/]+)\/rss\.xml$/);
+        if (topicRssMatch?.[1]) {
+          let slug = '';
+          try {
+            slug = decodeURIComponent(topicRssMatch[1]).trim().toLowerCase();
+          } catch {
+            slug = '';
+          }
+          const page = slug ? findSeoCollectionPage(`/topics/${slug}`) : undefined;
+          if (!page || page.kind !== 'topic') {
+            res.statusCode = 404;
+            res.setHeader('Content-Type', 'text/html; charset=utf-8');
+            res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+            res.end(req.method === 'HEAD' ? undefined : renderNotFoundHtml(pathname));
+            return;
+          }
+          const xml = renderTopicRssXml(page, readLocalDecks(), readLocalTechDecks(), 40);
+          res.statusCode = 200;
+          res.setHeader('Content-Type', 'application/rss+xml; charset=utf-8');
+          res.end(req.method === 'HEAD' ? undefined : xml);
+          return;
+        }
+
+        if (lower.startsWith('/topics/') && !findSeoCollectionPage(pathname)) {
+          res.statusCode = 404;
+          res.setHeader('Content-Type', 'text/html; charset=utf-8');
+          res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+          res.end(req.method === 'HEAD' ? undefined : renderNotFoundHtml(pathname));
+          return;
+        }
+
+        if (lower === '/weekly' || lower === '/weekly/' || lower.startsWith('/weekly/')) {
+          let weekEnding: string | undefined;
+          if (lower.startsWith('/weekly/') && lower !== '/weekly/') {
+            const segment = pathname.slice('/weekly/'.length).replace(/\/+$/, '');
+            if (!isValidWeeklyDate(segment)) {
+              res.statusCode = 404;
+              res.setHeader('Content-Type', 'text/html; charset=utf-8');
+              res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+              res.end(req.method === 'HEAD' ? undefined : renderNotFoundHtml(pathname));
+              return;
+            }
+            weekEnding = segment;
+          }
+
+          if (devPrefersMarkdown(req.headers.accept)) {
+            const roundup = buildWeeklyRoundup(
+              readLocalDecks(),
+              weekEnding ? { weekEnding } : undefined,
+            );
+            res.statusCode = 200;
+            res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+            if (reqUrl.searchParams.size > 0) {
+              res.setHeader('X-Robots-Tag', 'noindex, follow');
+            }
+            res.end(req.method === 'HEAD' ? undefined : renderWeeklyMarkdown(roundup));
+            return;
+          }
+
+          if (reqUrl.searchParams.size > 0) {
+            res.setHeader('X-Robots-Tag', 'noindex, follow');
+          }
+          next();
+          return;
+        }
+
+        const collectionPage = pathname !== '/' ? findSeoCollectionPage(pathname) : undefined;
+        if (collectionPage) {
+          if (devPrefersMarkdown(req.headers.accept)) {
+            const decks = sortedDecks(readLocalDecks());
+            const techItems = sortedTechItems(readLocalTechDecks());
+            res.statusCode = 200;
+            res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+            if (reqUrl.searchParams.size > 0) {
+              res.setHeader('X-Robots-Tag', 'noindex, follow');
+            }
+            res.end(
+              req.method === 'HEAD'
+                ? undefined
+                : renderCollectionMarkdown(collectionPage, decks, techItems),
+            );
+            return;
+          }
+          if (reqUrl.searchParams.size > 0) {
+            res.setHeader('X-Robots-Tag', 'noindex, follow');
+          }
+        }
+
+        next();
+      });
+    },
     transformIndexHtml(html, ctx) {
       // Production builds keep the plain shell; Cloudflare rewrites it per request.
       if (!ctx.server) return html;
       const reqUrl = new URL(ctx.originalUrl ?? '/', 'http://localhost');
-      let decks = null;
-      let techDecks = null;
-      try {
-        decks = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'data/daily-decks.json'), 'utf8'));
-      } catch {
-        // fall back to the plain shell
+      const pathname = reqUrl.pathname;
+      const lower = pathname.toLowerCase();
+      const decks = readLocalDecks();
+      const techDecks = readLocalTechDecks();
+
+      if (lower === '/weekly' || lower === '/weekly/' || lower.startsWith('/weekly/')) {
+        const segment =
+          lower.startsWith('/weekly/') && lower !== '/weekly/'
+            ? pathname.slice('/weekly/'.length).replace(/\/+$/, '')
+            : undefined;
+        if (!segment || isValidWeeklyDate(segment)) {
+          const roundup = buildWeeklyRoundup(decks, segment ? { weekEnding: segment } : undefined);
+          return injectSeo(html, {
+            head: renderWeeklyHead(roundup),
+            body: renderWeeklyBody(roundup, listWeeklyEditionDates(decks)),
+          });
+        }
       }
-      try {
-        techDecks = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'data/tech-decks.json'), 'utf8'));
-      } catch {
-        // optional tech decks
-      }
-      return renderSeoHtml(html, reqUrl.searchParams.get('paper'), decks, techDecks, reqUrl.pathname);
+
+      return renderSeoHtml(html, reqUrl.searchParams.get('paper'), decks, techDecks, pathname);
     },
   };
 }

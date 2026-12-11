@@ -6,6 +6,7 @@ import {
   ExternalLink,
   FileText,
   GitFork,
+  Layers,
   Pencil,
   Plus,
   Share2,
@@ -30,16 +31,18 @@ import {
 import { formatCitation, paperToBibtex } from '../services/bibtex';
 import { READING_NOTE_TEMPLATE, renderSafeMarkdown } from '../services/markdown';
 import { fetchDoiMetadata, type FetchedPaperDraft } from '../services/paperApis';
+import { recordReadingMetric } from '../services/readingMetrics';
 import { paperToShareablePost, type ShareablePost } from '../services/sharePost';
 import { StarRating } from './StarRating';
 
-interface PaperDetailPaneProps {
+export interface PaperDetailPaneProps {
   paper: Paper;
   allPapers: Paper[];
   collections: Collection[];
   links: CitationLink[];
   allTags: Array<{ tag: string; count: number }>;
   activeTab: PaperDetailTab;
+  hasBriefing?: boolean;
   onChangeTab: (tab: PaperDetailTab) => void;
   onClose: () => void;
   onSelectPaper: (paperId: string) => void;
@@ -56,6 +59,7 @@ interface PaperDetailPaneProps {
   onRemoveCitationLink: (linkId: string) => void;
   onImportReferencedPaper: (draft: FetchedPaperDraft) => Paper;
   onSharePost?: (target: ShareablePost) => void;
+  onOpenBriefing?: (postId: string) => void;
   onNotify: (message: string) => void;
 }
 
@@ -66,6 +70,7 @@ export function PaperDetailPane({
   links,
   allTags,
   activeTab,
+  hasBriefing = false,
   onChangeTab,
   onClose,
   onSelectPaper,
@@ -77,6 +82,7 @@ export function PaperDetailPane({
   onRemoveCitationLink,
   onImportReferencedPaper,
   onSharePost,
+  onOpenBriefing,
   onNotify,
 }: PaperDetailPaneProps) {
   const [editingTitle, setEditingTitle] = useState(false);
@@ -285,8 +291,16 @@ export function PaperDetailPane({
             <input
               type="text"
               className="detail-title-input"
+              aria-label="Paper title"
               value={titleDraft}
               onChange={(e) => setTitleDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  e.stopPropagation();
+                  setTitleDraft(paper.title);
+                  setEditingTitle(false);
+                }
+              }}
               autoFocus
             />
             <button type="submit" className="btn btn-sm btn-primary" aria-label="Save title">
@@ -303,7 +317,7 @@ export function PaperDetailPane({
                 setTitleDraft(paper.title);
                 setEditingTitle(true);
               }}
-              aria-label="Edit paper title"
+              aria-label="Edit title"
               title="Edit title"
             >
               <Pencil size={13} strokeWidth={1.75} />
@@ -327,12 +341,28 @@ export function PaperDetailPane({
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>
+          {hasBriefing &&
+            paper.arxivId &&
+            !/^custom:/i.test(paper.arxivId.trim()) &&
+            onOpenBriefing && (
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                onClick={() => onOpenBriefing(paper.arxivId!)}
+              >
+                <Layers size={13} strokeWidth={1.75} />
+                <span>Open visual briefing</span>
+              </button>
+            )}
           {paper.pdfUrl && (
             <a
               href={paper.pdfUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="btn btn-sm"
+              onClick={() =>
+                recordReadingMetric({ event: 'source_open', surface: 'library' })
+              }
             >
               <FileText size={13} strokeWidth={1.75} />
               <span>Open PDF</span>
@@ -344,6 +374,9 @@ export function PaperDetailPane({
               target="_blank"
               rel="noopener noreferrer"
               className="btn btn-sm"
+              onClick={() =>
+                recordReadingMetric({ event: 'source_open', surface: 'library' })
+              }
             >
               <ExternalLink size={13} strokeWidth={1.75} />
               <span>Source</span>
@@ -353,7 +386,9 @@ export function PaperDetailPane({
             <button
               type="button"
               className="btn btn-sm"
-              onClick={() => onSharePost(paperToShareablePost(paper))}
+              onClick={() =>
+                onSharePost({ ...paperToShareablePost(paper), surface: 'library' })
+              }
             >
               <Share2 size={13} strokeWidth={1.75} />
               <span>Share</span>

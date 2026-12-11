@@ -75,6 +75,8 @@ export const DEFAULT_WATCHES: RadarWatch[] = [
   },
 ];
 
+export const SUGGESTED_RADAR_WATCHES = DEFAULT_WATCHES;
+
 export const STARTER_PAPERS: Paper[] = [
   {
     id: 'paper-vaswani-2017',
@@ -372,17 +374,15 @@ export function createDefaultTasteProfile(): TasteProfile {
 export function createInitialWorkspaceState(): WorkspaceState {
   return {
     papers: [],
-    watches: DEFAULT_WATCHES.map((w) => ({
-      ...w,
-      categories: [...w.categories],
-      authors: [...w.authors],
-    })),
+    watches: [],
     radarEntries: [],
     dismissedArxivIds: [],
     likedArxivIds: [],
+    followedTopics: [],
+    readingProgress: null,
     tasteProfile: createDefaultTasteProfile(),
     collections: DEFAULT_COLLECTIONS.map((c) => ({ ...c })),
     links: [],
-    settings: { ...DEFAULT_SETTINGS },
+    settings: { ...DEFAULT_SETTINGS, radarSetupCompleted: false },
   };
 }

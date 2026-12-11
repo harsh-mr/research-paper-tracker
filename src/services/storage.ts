@@ -1,4 +1,12 @@
-import type { Paper, TastePreset, TasteProfile, WorkspaceBackup, WorkspaceState } from '../types/paper';
+import type {
+  Paper,
+  RadarWatch,
+  ReadingProgress,
+  TastePreset,
+  TasteProfile,
+  WorkspaceBackup,
+  WorkspaceState,
+} from '../types/paper';
 import { createDefaultTasteProfile, createInitialWorkspaceState } from '../data/seedData';
 
 const DB_NAME = 'offprint-tracker-v1';
@@ -103,28 +111,118 @@ function stripBrokenTakeaways(paper: Paper): Paper {
   return kept.length === paper.takeaways.length ? paper : { ...paper, takeaways: kept };
 }
 
-function normalizeWorkspaceState(candidate: Partial<WorkspaceState> | null | undefined): WorkspaceState {
+function normalizeFollowedTopics(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const trimmed = item.trim();
+    if (!trimmed || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    out.push(trimmed);
+  }
+  return out;
+}
+
+function normalizeReadingProgress(raw: unknown): ReadingProgress | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const rec = raw as Record<string, unknown>;
+  if (typeof rec.postId !== 'string' || rec.postId.trim().length === 0) return null;
+  if (typeof rec.title !== 'string') return null;
+  if (
+    typeof rec.slideIndex !== 'number' ||
+    !Number.isFinite(rec.slideIndex) ||
+    !Number.isInteger(rec.slideIndex) ||
+    rec.slideIndex < 0
+  ) {
+    return null;
+  }
+  if (rec.source !== 'feed' && rec.source !== 'shared_link') return null;
+  if (typeof rec.updatedAt !== 'string') return null;
+
+  const progress: ReadingProgress = {
+    postId: rec.postId.trim(),
+    title: rec.title,
+    slideIndex: rec.slideIndex,
+    source: rec.source,
+    updatedAt: rec.updatedAt,
+  };
+
+  if (typeof rec.topic === 'string' && rec.topic.trim().length > 0) {
+    progress.topic = rec.topic.trim();
+  }
+  if (
+    typeof rec.slideCount === 'number' &&
+    Number.isFinite(rec.slideCount) &&
+    Number.isInteger(rec.slideCount) &&
+    rec.slideCount >= 0
+  ) {
+    progress.slideCount = rec.slideCount;
+  }
+
+  return progress;
+}
+
+export function normalizeWorkspaceState(
+  candidate: Partial<WorkspaceState> | null | undefined,
+): WorkspaceState {
   const defaults = createInitialWorkspaceState();
-  if (!candidate || typeof candidate !== 'object') {
+  if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) {
     return defaults;
   }
+
+  const rawSettings =
+    candidate.settings && typeof candidate.settings === 'object' && !Array.isArray(candidate.settings)
+      ? candidate.settings
+      : undefined;
+  const rawWatches = Array.isArray(candidate.watches)
+    ? candidate.watches.filter(
+        (w): w is RadarWatch => Boolean(w && typeof w === 'object' && !Array.isArray(w)),
+      )
+    : [];
+  const rawRadarEntries = Array.isArray(candidate.radarEntries) ? candidate.radarEntries : [];
+  const hasLegacyRadarRefresh = Boolean(rawSettings?.lastRadarRefreshAt);
+  const isLegacyRadarWorkspace =
+    rawWatches.length > 0 || rawRadarEntries.length > 0 || hasLegacyRadarRefresh;
+
+  const watchesSource = isLegacyRadarWorkspace
+    ? Array.isArray(candidate.watches)
+      ? rawWatches
+      : defaults.watches
+    : [];
+
+  const watches = watchesSource.map((w) =>
+    w.lastCheckedAt || hasLegacyRadarRefresh
+      ? { ...w, baselineEstablished: w.baselineEstablished ?? true }
+      : w,
+  );
+
+  const radarSetupCompleted =
+    typeof rawSettings?.radarSetupCompleted === 'boolean'
+      ? rawSettings.radarSetupCompleted
+      : isLegacyRadarWorkspace;
+
   return {
     papers: Array.isArray(candidate.papers)
       ? candidate.papers.map(stripBrokenTakeaways)
       : defaults.papers,
-    watches: Array.isArray(candidate.watches) ? candidate.watches : defaults.watches,
-    radarEntries: Array.isArray(candidate.radarEntries) ? candidate.radarEntries : [],
+    watches,
+    radarEntries: rawRadarEntries,
     dismissedArxivIds: Array.isArray(candidate.dismissedArxivIds)
       ? candidate.dismissedArxivIds
       : [],
     likedArxivIds: Array.isArray(candidate.likedArxivIds) ? candidate.likedArxivIds : [],
+    followedTopics: normalizeFollowedTopics(candidate.followedTopics),
+    readingProgress: normalizeReadingProgress(candidate.readingProgress),
     tasteProfile: normalizeTasteProfile(candidate.tasteProfile),
     collections: Array.isArray(candidate.collections) ? candidate.collections : defaults.collections,
     links: Array.isArray(candidate.links) ? candidate.links : defaults.links,
-    settings:
-      candidate.settings && typeof candidate.settings === 'object'
-        ? { ...defaults.settings, ...candidate.settings }
-        : defaults.settings,
+    settings: {
+      ...defaults.settings,
+      ...(rawSettings ?? {}),
+      radarSetupCompleted,
+    },
   };
 }
 
@@ -158,26 +256,57 @@ export async function loadWorkspace(): Promise<WorkspaceState> {
   return createInitialWorkspaceState();
 }
 
-export async function saveWorkspace(state: WorkspaceState): Promise<void> {
+export interface SaveWorkspaceResult {
+  ok: boolean;
+  error?: string;
+}
+
+export async function saveWorkspace(state: WorkspaceState): Promise<SaveWorkspaceResult> {
+  let localStorageSaved = false;
+  let localStorageError: string | undefined;
   try {
     localStorage.setItem(LS_FALLBACK_KEY, JSON.stringify(state));
-  } catch {
-    // ignore quota errors in fallback mirror
+    localStorageSaved = true;
+  } catch (err) {
+    localStorageError = err instanceof Error ? err.message : String(err);
   }
 
+  let idbSaved = false;
+  let idbError: string | undefined;
   try {
     const db = await openDatabase();
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      const store = tx.objectStore(STORE_NAME);
-      store.put(state, RECORD_KEY);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-    db.close();
-  } catch {
-    // localStorage fallback already persisted
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        const store = tx.objectStore(STORE_NAME);
+        store.put(state, RECORD_KEY);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error ?? new Error('Failed to write IndexedDB'));
+        tx.onabort = () => reject(tx.error ?? new Error('IndexedDB transaction aborted'));
+      });
+      idbSaved = true;
+    } finally {
+      db.close();
+    }
+  } catch (err) {
+    idbError = err instanceof Error ? err.message : String(err);
   }
+
+  if (localStorageSaved || idbSaved) {
+    return { ok: true };
+  }
+
+  const details = [
+    localStorageError ? `localStorage: ${localStorageError}` : null,
+    idbError ? `IndexedDB: ${idbError}` : null,
+  ]
+    .filter(Boolean)
+    .join('; ');
+
+  return {
+    ok: false,
+    error: details || 'Failed to persist workspace to localStorage or IndexedDB.',
+  };
 }
 
 export function createBackupPayload(state: WorkspaceState): WorkspaceBackup {
@@ -189,7 +318,7 @@ export function createBackupPayload(state: WorkspaceState): WorkspaceBackup {
 }
 
 export function validateBackupJson(raw: unknown): WorkspaceBackup {
-  if (!raw || typeof raw !== 'object') {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     throw new Error('Backup file must be a JSON object.');
   }
   const obj = raw as Record<string, unknown>;
