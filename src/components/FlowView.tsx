@@ -6,8 +6,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
-  type PointerEvent as ReactPointerEvent,
-  type TransitionEvent as ReactTransitionEvent,
+  type UIEvent,
 } from 'react';
 import {
   ArrowUp,
@@ -22,9 +21,16 @@ import {
   FileText,
   Share2,
 } from 'lucide-react';
-import type { Paper, TrendingPaper } from '../types/paper';
+import type {
+  Paper,
+  RadarWatch,
+  TasteProfile,
+  TasteSignalKind,
+  TrendingPaper,
+} from '../types/paper';
 import type { AddPaperOptions } from '../state/useTrackerStore';
 import { isTechFeedItem } from '../services/techFeedApi';
+import { rankForYouFeed } from '../services/feedRanker';
 import {
   buildCarouselSlides,
   computeReadTime,
@@ -37,11 +43,15 @@ import {
 } from '../services/deckBuilder';
 import { stripLatex } from '../services/paperSummary';
 import { PaperSlide, type SlideSourceLink } from './PaperSlide';
-import { formatRelativeAge, getMonogram, UNKNOWN_CREATOR } from './feedFormat';
+import { UNKNOWN_CREATOR } from './feedFormat';
+
+export type BriefsChannel = 'for-you' | 'papers' | 'tech';
 
 export interface FlowViewProps {
   items: TrendingPaper[];
   papers: Paper[];
+  watches: RadarWatch[];
+  tasteProfile: TasteProfile;
   savedArxivSet: Set<string>;
   likedSet: Set<string>;
   onSaveItem: (
@@ -50,72 +60,66 @@ export interface FlowViewProps {
     behavior?: { silent?: boolean },
   ) => { paper: Paper; duplicate: boolean };
   onToggleLike: (arxivId: string) => void;
+  onTasteSignal?: (
+    item: TrendingPaper,
+    kind: TasteSignalKind,
+    briefing?: PaperBriefing,
+  ) => void;
+  onMarkFeedSeen?: (arxivId: string) => void;
   onOpenPaper: (paperId: string) => void;
   onSharePost?: (item: TrendingPaper, slideIndex: number, slideCount: number) => void;
-  onBackToFeed: () => void;
+  onBackToFeed?: () => void;
 }
 
-type VerticalMotion =
-  | { kind: 'idle' }
-  | { kind: 'dragging'; pct: number }
-  | { kind: 'settling'; targetDelta: -1 | 0 | 1; durationMs: number };
-
-interface PointerSample {
-  x: number;
-  y: number;
-  t: number;
-}
-
-interface FlowPaperCardProps {
+interface BriefCardProps {
   item: TrendingPaper;
-  slot: 'prev' | 'curr' | 'next';
+  briefing: PaperBriefing;
   paperIndex: number;
   totalCount: number;
   activeSlide: number;
   isCurrent: boolean;
-  dragXPct: number;
-  isDraggingX: boolean;
   isSaved: boolean;
   savedPaperId?: string;
   isLiked: boolean;
   brokenImages: Set<string>;
   onMarkImageBroken: (url: string) => void;
-  onSetActiveSlide: (arxivId: string, slideCount: number, nextIdx: number) => void;
-  onToggleLike: (arxivId: string) => void;
-  onSaveItem: (item: TrendingPaper) => void;
-  onOpenPaper: (paperId: string) => void;
+  onSlideIndexChange: (arxivId: string, slideIdx: number) => void;
+  onRegisterSlideScroller: (arxivId: string, fn: ((idx: number) => void) | null) => void;
+  onToggleLike: (item: TrendingPaper, briefing: PaperBriefing) => void;
+  onSaveOrOpen: (item: TrendingPaper, briefing: PaperBriefing, savedPaperId?: string) => void;
+  onOpenExternal: (item: TrendingPaper, briefing: PaperBriefing, kind: 'open_pdf' | 'open_code') => void;
   onSharePost?: (item: TrendingPaper, slideIndex: number, slideCount: number) => void;
   onStepPaper: (delta: -1 | 1) => void;
-  onBackToFeed: () => void;
 }
 
 /**
- * Single full-bleed briefing card mounted inside Flow's 3-slot vertical pager.
- * Keyed by `item.arxivId` so advancing papers promotes the incoming card with zero DOM flash.
+ * Single full-bleed briefing card inside Briefs' native CSS scroll-snap viewport.
+ * Both vertical paper scrolling and horizontal slide swiping run 100% on the browser compositor
+ * thread (scroll-snap-type mandatory + scroll-snap-stop always), with zero React renders mid-drag.
  */
-const FlowPaperCard = memo(function FlowPaperCard({
+const BriefCard = memo(function BriefCard({
   item,
-  slot,
+  briefing,
   paperIndex,
   totalCount,
   activeSlide,
   isCurrent,
-  dragXPct,
-  isDraggingX,
   isSaved,
   savedPaperId,
   isLiked,
   brokenImages,
   onMarkImageBroken,
-  onSetActiveSlide,
+  onSlideIndexChange,
+  onRegisterSlideScroller,
   onToggleLike,
-  onSaveItem,
-  onOpenPaper,
+  onSaveOrOpen,
+  onOpenExternal,
   onSharePost,
   onStepPaper,
-  onBackToFeed,
-}: FlowPaperCardProps) {
-  const briefing: PaperBriefing = useMemo(() => extractPaperBriefing(item), [item]);
+}: BriefCardProps) {
+  const hTrackRef = useRef<HTMLDivElement | null>(null);
+  const hScrollRafRef = useRef<number | null>(null);
+  const lastReportedSlideRef = useRef<number>(activeSlide);
 
   const slides: CarouselSlide[] = useMemo(() => {
     const safeVisuals = briefing.visuals.filter(
@@ -125,6 +129,8 @@ const FlowPaperCard = memo(function FlowPaperCard({
   }, [briefing, brokenImages]);
 
   const clampedSlide = Math.max(0, Math.min(activeSlide, Math.max(0, slides.length - 1)));
+  lastReportedSlideRef.current = clampedSlide;
+
   const palette = useMemo(() => getDeckPalette(item.topic, item.arxivId), [item.topic, item.arxivId]);
   const deckStyle = useMemo(() => getDeckStyleVars(palette) as CSSProperties, [palette]);
   const creator = item.orgName || item.authors[0] || UNKNOWN_CREATOR;
@@ -162,11 +168,81 @@ const FlowPaperCard = memo(function FlowPaperCard({
     activeSlideObj.kind === 'outro' ||
     (activeSlideObj.kind === 'visual' && activeSlideObj.mediaKind === 'video');
 
+  const scrollToSlide = useCallback(
+    (nextIdx: number, behavior: ScrollBehavior = 'smooth') => {
+      const clamped = Math.max(0, Math.min(Math.max(0, slides.length - 1), nextIdx));
+      const track = hTrackRef.current;
+      if (track && track.clientWidth > 0) {
+        track.scrollTo({ left: clamped * track.clientWidth, behavior });
+      }
+      if (clamped !== lastReportedSlideRef.current) {
+        lastReportedSlideRef.current = clamped;
+        onSlideIndexChange(item.arxivId, clamped);
+      }
+    },
+    [item.arxivId, onSlideIndexChange, slides.length],
+  );
+
+  // Restore saved horizontal slide position if card re-hydrates after scrolling away
+  useEffect(() => {
+    const track = hTrackRef.current;
+    if (track && clampedSlide > 0 && track.clientWidth > 0) {
+      track.scrollLeft = clampedSlide * track.clientWidth;
+    }
+    // Only on initial mount of this hydrated card
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    onRegisterSlideScroller(item.arxivId, (idx: number) => scrollToSlide(idx, 'smooth'));
+    return () => {
+      onRegisterSlideScroller(item.arxivId, null);
+      if (hScrollRafRef.current !== null) cancelAnimationFrame(hScrollRafRef.current);
+    };
+  }, [item.arxivId, onRegisterSlideScroller, scrollToSlide]);
+
+  const handleHScroll = useCallback(
+    (e: UIEvent<HTMLDivElement>) => {
+      const el = e.currentTarget;
+      if (hScrollRafRef.current !== null) return;
+      hScrollRafRef.current = requestAnimationFrame(() => {
+        hScrollRafRef.current = null;
+        const width = el.clientWidth;
+        if (width <= 0) return;
+        const idx = Math.max(0, Math.min(slides.length - 1, Math.round(el.scrollLeft / width)));
+        if (idx !== lastReportedSlideRef.current) {
+          lastReportedSlideRef.current = idx;
+          onSlideIndexChange(item.arxivId, idx);
+        }
+      });
+    },
+    [item.arxivId, onSlideIndexChange, slides.length],
+  );
+
+  const handleViewportTap = useCallback(
+    (e: React.MouseEvent<HTMLDivElement>) => {
+      if ((e.target as HTMLElement | null)?.closest('button, a')) return;
+      if (slides.length <= 1) return;
+      const rect = e.currentTarget.getBoundingClientRect();
+      if (rect.width <= 0) return;
+      const relX = (e.clientX - rect.left) / rect.width;
+      if (relX < 0.26 && clampedSlide > 0) {
+        scrollToSlide(clampedSlide - 1);
+      } else if (relX >= 0.26 && clampedSlide < slides.length - 1) {
+        scrollToSlide(clampedSlide + 1);
+      }
+    },
+    [clampedSlide, scrollToSlide, slides.length],
+  );
+
   return (
-    <article
-      className={`flow-v-card flow-v-card--${slot} ${isDeepSlide ? 'flow-card--deep' : 'flow-card--paper'}`}
+    <section
+      className={`briefs-v-item ${isCurrent ? 'briefs-v-item--current' : ''} ${
+        isDeepSlide ? 'flow-card--deep' : 'flow-card--paper'
+      }`}
       style={deckStyle}
-      aria-hidden={!isCurrent}
+      data-brief-id={item.arxivId}
+      aria-label={displayTitle}
     >
       {slides.length > 1 && (
         <div className="post-progress-bar" aria-hidden="true">
@@ -180,48 +256,13 @@ const FlowPaperCard = memo(function FlowPaperCard({
               }`}
               onClick={(e) => {
                 e.stopPropagation();
-                onSetActiveSlide(item.arxivId, slides.length, sIdx);
+                scrollToSlide(sIdx);
               }}
               aria-label={`Slide ${sIdx + 1}`}
             />
           ))}
         </div>
       )}
-
-      {/* Slim overlaid creator strip inside top of full-bleed card (0px dead margin) */}
-      <header className="flow-overlay-top">
-        <div className="flow-overlay-left">
-          <button
-            type="button"
-            tabIndex={isCurrent ? 0 : -1}
-            className="flow-overlay-back"
-            onClick={(e) => {
-              e.stopPropagation();
-              onBackToFeed();
-            }}
-            aria-label="Browse Feed"
-            title="Browse Feed"
-          >
-            <ChevronLeft size={16} />
-          </button>
-          <span
-            className="flow-overlay-avatar"
-            style={{ background: palette.deepSoft, color: palette.glow }}
-            aria-hidden="true"
-          >
-            {getMonogram(creator)}
-          </span>
-          <span className="flow-overlay-meta">
-            <strong>{creator}</strong>
-            <span>
-              · {item.topic} · {formatRelativeAge(item.publishedDate)}
-            </span>
-          </span>
-        </div>
-        <span className="flow-overlay-count">
-          {paperIndex + 1}/{totalCount}
-        </span>
-      </header>
 
       {isCurrent && clampedSlide > 0 && (
         <button
@@ -230,7 +271,7 @@ const FlowPaperCard = memo(function FlowPaperCard({
           aria-label="Previous slide"
           onClick={(e) => {
             e.stopPropagation();
-            onSetActiveSlide(item.arxivId, slides.length, clampedSlide - 1);
+            scrollToSlide(clampedSlide - 1);
           }}
         >
           <ChevronLeft size={16} />
@@ -244,25 +285,22 @@ const FlowPaperCard = memo(function FlowPaperCard({
           aria-label="Next slide"
           onClick={(e) => {
             e.stopPropagation();
-            onSetActiveSlide(item.arxivId, slides.length, clampedSlide + 1);
+            scrollToSlide(clampedSlide + 1);
           }}
         >
           <ChevronRight size={16} />
         </button>
       )}
 
-      {/* GPU Horizontal Slide Track — Fills 100% of available height */}
-      <div className="flow-slides-viewport">
+      {/* Native CSS Horizontal Scroll-Snap Track (120fps Compositor Thread) */}
+      <div className="flow-slides-viewport" onClick={handleViewportTap}>
         <div
-          className="flow-h-track"
-          style={{
-            transform: `translate3d(${-clampedSlide * 100 + (isCurrent ? dragXPct : 0)}%, 0, 0)`,
-            transition:
-              isCurrent && isDraggingX ? 'none' : 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)',
-          }}
+          ref={hTrackRef}
+          className="briefs-h-track"
+          onScroll={handleHScroll}
         >
           {slides.map((sl, sIdx) => (
-            <div key={sIdx} className="flow-h-slide">
+            <div key={sIdx} className="briefs-h-slide">
               <PaperSlide
                 slide={sl}
                 briefing={briefing}
@@ -286,6 +324,7 @@ const FlowPaperCard = memo(function FlowPaperCard({
                       rel="noreferrer"
                       tabIndex={isCurrent ? 0 : -1}
                       className="post-pill post-pill--primary"
+                      onClick={() => onOpenExternal(item, briefing, 'open_pdf')}
                     >
                       {isTechFeedItem(item) ? (
                         <ExternalLink size={13} />
@@ -313,7 +352,7 @@ const FlowPaperCard = memo(function FlowPaperCard({
         </div>
       </div>
 
-      {/* Mobile Flush Action Dock — Integrated into card bottom edge (0px void) */}
+      {/* Mobile Flush Action Dock — Integrated into card bottom edge */}
       <footer
         className="flow-mobile-dock"
         aria-label="Briefing actions"
@@ -324,7 +363,7 @@ const FlowPaperCard = memo(function FlowPaperCard({
             type="button"
             tabIndex={isCurrent ? 0 : -1}
             className={`flow-dock-btn flow-dock-btn--vote ${isLiked ? 'active' : ''}`}
-            onClick={() => onToggleLike(item.arxivId)}
+            onClick={() => onToggleLike(item, briefing)}
             aria-label="Upvote"
           >
             <ArrowUp size={16} strokeWidth={2.2} />
@@ -335,10 +374,7 @@ const FlowPaperCard = memo(function FlowPaperCard({
             type="button"
             tabIndex={isCurrent ? 0 : -1}
             className={`flow-dock-btn ${isSaved ? 'active' : ''}`}
-            onClick={() => {
-              if (savedPaperId) onOpenPaper(savedPaperId);
-              else onSaveItem(item);
-            }}
+            onClick={() => onSaveOrOpen(item, briefing, savedPaperId)}
             aria-label={isSaved ? 'Open saved paper' : 'Save paper'}
           >
             {isSaved ? <BookmarkCheck size={17} /> : <Bookmark size={17} />}
@@ -351,6 +387,7 @@ const FlowPaperCard = memo(function FlowPaperCard({
             tabIndex={isCurrent ? 0 : -1}
             className="flow-dock-btn"
             aria-label={isTechFeedItem(item) ? 'Read article' : 'Open PDF'}
+            onClick={() => onOpenExternal(item, briefing, 'open_pdf')}
           >
             {isTechFeedItem(item) ? <ExternalLink size={16} /> : <FileText size={16} />}
           </a>
@@ -363,6 +400,7 @@ const FlowPaperCard = memo(function FlowPaperCard({
               tabIndex={isCurrent ? 0 : -1}
               className="flow-dock-btn"
               aria-label="Open Code"
+              onClick={() => onOpenExternal(item, briefing, 'open_code')}
             >
               <Code2 size={16} />
             </a>
@@ -387,7 +425,7 @@ const FlowPaperCard = memo(function FlowPaperCard({
             tabIndex={isCurrent ? 0 : -1}
             className="flow-dock-step"
             disabled={clampedSlide === 0}
-            onClick={() => onSetActiveSlide(item.arxivId, slides.length, clampedSlide - 1)}
+            onClick={() => scrollToSlide(clampedSlide - 1)}
             aria-label="Previous slide"
           >
             <ChevronLeft size={16} />
@@ -400,7 +438,7 @@ const FlowPaperCard = memo(function FlowPaperCard({
               type="button"
               tabIndex={isCurrent ? 0 : -1}
               className="flow-dock-step"
-              onClick={() => onSetActiveSlide(item.arxivId, slides.length, clampedSlide + 1)}
+              onClick={() => scrollToSlide(clampedSlide + 1)}
               aria-label="Next slide"
             >
               <ChevronRight size={16} />
@@ -419,71 +457,53 @@ const FlowPaperCard = memo(function FlowPaperCard({
           )}
         </div>
       </footer>
-    </article>
+    </section>
   );
 });
 
 /**
- * Full-screen Inshorts / Reels-style Flow view:
- * Mounts 3 cards (prev / current / next) in a GPU-composited vertical pager so swiping up or down
- * drags the current post off-screen 1:1 while scrolling the next/previous post smoothly into view,
- * with velocity flick physics and matching transitions for keyboard, mousewheel, and button taps.
+ * Quanta Briefs — full-screen native CSS Scroll-Snap briefing reader.
+ * Combines 120fps native vertical/horizontal scroll physics with an inline
+ * For You · Papers · Tech switcher powered by the on-device taste ranker.
  */
 export function FlowView({
   items,
   papers,
+  watches,
+  tasteProfile,
   savedArxivSet,
   likedSet,
   onSaveItem,
   onToggleLike,
+  onTasteSignal,
+  onMarkFeedSeen,
   onOpenPaper,
   onSharePost,
-  onBackToFeed,
 }: FlowViewProps) {
-  const [paperIdx, setPaperIdx] = useState(0);
+  const [channel, setChannel] = useState<BriefsChannel>('for-you');
+  const [activeIdx, setActiveIdx] = useState(0);
   const [slideById, setSlideById] = useState<Record<string, number>>({});
   const [brokenImages, setBrokenImages] = useState<Set<string>>(() => new Set());
-  const [dragX, setDragX] = useState<{ active: boolean; px: number }>({ active: false, px: 0 });
-  const [verticalMotion, setVerticalMotion] = useState<VerticalMotion>({ kind: 'idle' });
 
-  const dragRef = useRef<{
-    pointerId: number;
-    startX: number;
-    startY: number;
-    axis: 'x' | 'y' | null;
-    samples: PointerSample[];
-  } | null>(null);
-  const stageRef = useRef<HTMLDivElement | null>(null);
+  const vScrollerRef = useRef<HTMLDivElement | null>(null);
+  const vScrollRafRef = useRef<number | null>(null);
+  const activeIdxRef = useRef<number>(0);
   const wheelLockUntilRef = useRef<number>(0);
-  const verticalMotionRef = useRef<VerticalMotion>({ kind: 'idle' });
-  const settleTimerRef = useRef<number | null>(null);
-  const settleGenRef = useRef<number>(0);
-  const queuedStepRafRef = useRef<number | null>(null);
+  const slideScrollersRef = useRef<Map<string, (idx: number) => void>>(new Map());
+  const sessionSeenSnapshotRef = useRef(tasteProfile.seenArxivIds);
+  const seenSentRef = useRef<Set<string>>(new Set());
 
   const markImageBroken = useCallback((url: string) => {
     setBrokenImages((prev) => (prev.has(url) ? prev : new Set(prev).add(url)));
   }, []);
 
-  const orderedItems = useMemo(
-    () =>
-      [...items].sort(
-        (a, b) =>
-          (b.deck ? 1 : 0) - (a.deck ? 1 : 0) ||
-          b.upvotes - a.upvotes ||
-          b.publishedDate.localeCompare(a.publishedDate),
-      ),
-    [items],
-  );
-
-  const orderedItemsLenRef = useRef(orderedItems.length);
-  orderedItemsLenRef.current = orderedItems.length;
-
-  const safePaperIdx =
-    orderedItems.length === 0 ? 0 : Math.max(0, Math.min(paperIdx, orderedItems.length - 1));
-  const safePaperIdxRef = useRef(safePaperIdx);
-  safePaperIdxRef.current = safePaperIdx;
-
-  const currentItem = orderedItems[safePaperIdx] ?? null;
+  const briefingsById = useMemo(() => {
+    const map = new Map<string, PaperBriefing>();
+    for (const item of items) {
+      map.set(item.arxivId, extractPaperBriefing(item));
+    }
+    return map;
+  }, [items]);
 
   const savedPaperByArxiv = useMemo(() => {
     const map = new Map<string, Paper>();
@@ -493,135 +513,152 @@ export function FlowView({
     return map;
   }, [papers]);
 
-  const currentSlideCount = useMemo(() => {
-    if (!currentItem) return 0;
-    const briefing = extractPaperBriefing(currentItem);
-    const safeVisuals = briefing.visuals.filter(
+  // Channel-aware briefing stack: personalized For You, pure Research Papers, or Tech/HN/AI Labs
+  const activeEntries = useMemo(() => {
+    if (channel === 'for-you') {
+      return rankForYouFeed({
+        items,
+        briefingsById,
+        tasteProfile,
+        savedPapers: papers,
+        watches,
+        sessionSeenSnapshot: sessionSeenSnapshotRef.current,
+      });
+    }
+    const filtered = items.filter((item) =>
+      channel === 'tech' ? isTechFeedItem(item) : !isTechFeedItem(item),
+    );
+    return filtered
+      .sort(
+        (a, b) =>
+          (b.deck ? 1 : 0) - (a.deck ? 1 : 0) ||
+          b.upvotes - a.upvotes ||
+          b.publishedDate.localeCompare(a.publishedDate),
+      )
+      .map((item) => ({ item, score: item.upvotes }));
+  }, [channel, items, briefingsById, tasteProfile, papers, watches]);
+
+  const safeIdx =
+    activeEntries.length === 0 ? 0 : Math.max(0, Math.min(activeIdx, activeEntries.length - 1));
+  activeIdxRef.current = safeIdx;
+  const currentEntry = activeEntries[safeIdx] ?? null;
+  const currentItem = currentEntry?.item ?? null;
+  const currentBriefing = currentItem
+    ? briefingsById.get(currentItem.arxivId) ?? extractPaperBriefing(currentItem)
+    : null;
+
+  const currentSlides = useMemo(() => {
+    if (!currentBriefing) return [];
+    const safeVisuals = currentBriefing.visuals.filter(
       (v) => v.mediaKind === 'video' || !brokenImages.has(v.mediaUrl),
     );
-    return buildCarouselSlides({ ...briefing, visuals: safeVisuals }).length;
-  }, [currentItem, brokenImages]);
+    return buildCarouselSlides({ ...currentBriefing, visuals: safeVisuals });
+  }, [currentBriefing, brokenImages]);
 
   const activeSlide = currentItem
-    ? Math.max(
-        0,
-        Math.min(slideById[currentItem.arxivId] ?? 0, Math.max(0, currentSlideCount - 1)),
-      )
+    ? Math.max(0, Math.min(slideById[currentItem.arxivId] ?? 0, Math.max(0, currentSlides.length - 1)))
     : 0;
 
-  const setActiveSlideForItem = useCallback((arxivId: string, slideCount: number, nextIdx: number) => {
-    const clamped = Math.max(0, Math.min(Math.max(0, slideCount - 1), nextIdx));
-    setSlideById((prev) => (prev[arxivId] === clamped ? prev : { ...prev, [arxivId]: clamped }));
+  // Record seen briefing gently for For You anti-fatigue ranking
+  useEffect(() => {
+    if (!currentItem || !onMarkFeedSeen) return;
+    if (seenSentRef.current.has(currentItem.arxivId)) return;
+    const timer = window.setTimeout(() => {
+      seenSentRef.current.add(currentItem.arxivId);
+      onMarkFeedSeen(currentItem.arxivId);
+    }, 1400);
+    return () => window.clearTimeout(timer);
+  }, [currentItem, onMarkFeedSeen]);
+
+  const handleSwitchChannel = useCallback((nextChannel: BriefsChannel) => {
+    setChannel(nextChannel);
+    activeIdxRef.current = 0;
+    setActiveIdx(0);
+    const scroller = vScrollerRef.current;
+    if (scroller) {
+      scroller.scrollTo({ top: 0, behavior: 'auto' });
+    }
   }, []);
 
-  const setCurrentActiveSlide = useCallback(
+  const scrollToPaper = useCallback(
     (nextIdx: number) => {
-      if (!currentItem) return;
-      setActiveSlideForItem(currentItem.arxivId, currentSlideCount, nextIdx);
-    },
-    [currentItem, currentSlideCount, setActiveSlideForItem],
-  );
-
-  const finalizeSettle = useCallback((expectedGen?: number) => {
-    if (expectedGen !== undefined && expectedGen !== settleGenRef.current) return;
-    if (settleTimerRef.current !== null) {
-      window.clearTimeout(settleTimerRef.current);
-      settleTimerRef.current = null;
-    }
-    const cur = verticalMotionRef.current;
-    if (cur.kind !== 'settling') return;
-    settleGenRef.current += 1;
-    const delta = cur.targetDelta;
-    verticalMotionRef.current = { kind: 'idle' };
-    setVerticalMotion({ kind: 'idle' });
-    if (delta !== 0) {
-      setPaperIdx((prev) =>
-        Math.max(0, Math.min(orderedItemsLenRef.current - 1, prev + delta)),
-      );
-    }
-  }, []);
-
-  const startSettle = useCallback(
-    (targetDelta: -1 | 0 | 1, durationMs: number) => {
-      if (settleTimerRef.current !== null) {
-        window.clearTimeout(settleTimerRef.current);
-        settleTimerRef.current = null;
-      }
-
-      const cur = verticalMotionRef.current;
-      if (targetDelta === 0 && (cur.kind !== 'dragging' || Math.abs(cur.pct) < 0.1)) {
-        verticalMotionRef.current = { kind: 'idle' };
-        setVerticalMotion({ kind: 'idle' });
-        return;
-      }
-
-      const prefersReduced =
-        typeof window !== 'undefined' &&
-        typeof window.matchMedia === 'function' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-      if (prefersReduced || durationMs <= 0) {
-        verticalMotionRef.current = { kind: 'idle' };
-        setVerticalMotion({ kind: 'idle' });
-        if (targetDelta !== 0) {
-          setPaperIdx((prev) =>
-            Math.max(0, Math.min(orderedItemsLenRef.current - 1, prev + targetDelta)),
-          );
-        }
-        return;
-      }
-
-      const gen = ++settleGenRef.current;
-      const nextMotion: VerticalMotion = { kind: 'settling', targetDelta, durationMs };
-      verticalMotionRef.current = nextMotion;
-      setVerticalMotion(nextMotion);
-      settleTimerRef.current = window.setTimeout(() => {
-        finalizeSettle(gen);
-      }, durationMs + 70);
-    },
-    [finalizeSettle],
-  );
-
-  const animateStepPaper = useCallback(
-    (delta: -1 | 1) => {
-      if (queuedStepRafRef.current !== null) {
-        cancelAnimationFrame(queuedStepRafRef.current);
-        queuedStepRafRef.current = null;
-      }
-
-      if (verticalMotionRef.current.kind === 'settling') {
-        const pendingDelta = verticalMotionRef.current.targetDelta;
-        const idxAfterCommit = Math.max(
-          0,
-          Math.min(orderedItemsLenRef.current - 1, safePaperIdxRef.current + pendingDelta),
-        );
-        finalizeSettle();
-        const nextTarget = idxAfterCommit + delta;
-        if (nextTarget < 0 || nextTarget >= orderedItemsLenRef.current) return;
-        queuedStepRafRef.current = requestAnimationFrame(() => {
-          queuedStepRafRef.current = requestAnimationFrame(() => {
-            queuedStepRafRef.current = null;
-            startSettle(delta, 300);
-          });
+      const clamped = Math.max(0, Math.min(Math.max(0, activeEntries.length - 1), nextIdx));
+      const scroller = vScrollerRef.current;
+      if (scroller && scroller.clientHeight > 0) {
+        const prefersReduced =
+          typeof window !== 'undefined' &&
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        scroller.scrollTo({
+          top: clamped * scroller.clientHeight,
+          behavior: prefersReduced ? 'auto' : 'smooth',
         });
-        return;
       }
-
-      const target = safePaperIdxRef.current + delta;
-      if (target < 0 || target >= orderedItemsLenRef.current) return;
-      startSettle(delta, 320);
+      if (clamped !== activeIdxRef.current) {
+        activeIdxRef.current = clamped;
+        setActiveIdx(clamped);
+      }
     },
-    [finalizeSettle, startSettle],
+    [activeEntries.length],
+  );
+
+  const stepPaper = useCallback(
+    (delta: -1 | 1) => {
+      scrollToPaper(activeIdxRef.current + delta);
+    },
+    [scrollToPaper],
+  );
+
+  // Passive rAF-throttled scroll listener: only triggers a React update when active card index changes
+  const handleVScroll = useCallback(
+    (e: UIEvent<HTMLDivElement>) => {
+      const el = e.currentTarget;
+      if (vScrollRafRef.current !== null) return;
+      vScrollRafRef.current = requestAnimationFrame(() => {
+        vScrollRafRef.current = null;
+        const height = el.clientHeight;
+        if (height <= 0) return;
+        const idx = Math.max(
+          0,
+          Math.min(Math.max(0, activeEntries.length - 1), Math.round(el.scrollTop / height)),
+        );
+        if (idx !== activeIdxRef.current) {
+          activeIdxRef.current = idx;
+          setActiveIdx(idx);
+        }
+      });
+    },
+    [activeEntries.length],
   );
 
   useEffect(() => {
     return () => {
-      if (settleTimerRef.current !== null) window.clearTimeout(settleTimerRef.current);
-      if (queuedStepRafRef.current !== null) cancelAnimationFrame(queuedStepRafRef.current);
+      if (vScrollRafRef.current !== null) cancelAnimationFrame(vScrollRafRef.current);
     };
   }, []);
 
-  // Keyboard navigation: ↑/↓ or j/k for papers, ←/→ for slides
+  const handleRegisterSlideScroller = useCallback(
+    (arxivId: string, fn: ((idx: number) => void) | null) => {
+      if (fn) slideScrollersRef.current.set(arxivId, fn);
+      else slideScrollersRef.current.delete(arxivId);
+    },
+    [],
+  );
+
+  const handleSlideIndexChange = useCallback(
+    (arxivId: string, slideIdx: number) => {
+      setSlideById((prev) => (prev[arxivId] === slideIdx ? prev : { ...prev, [arxivId]: slideIdx }));
+      if (slideIdx >= 2 && onTasteSignal) {
+        const target = items.find((it) => it.arxivId === arxivId);
+        if (target) {
+          onTasteSignal(target, 'deep_swipe', briefingsById.get(arxivId));
+        }
+      }
+    },
+    [items, briefingsById, onTasteSignal],
+  );
+
+  // Keyboard navigation: ↑/↓ or j/k for briefs, ←/→ for horizontal slides
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -637,232 +674,95 @@ export function FlowView({
       }
       if (e.key === 'ArrowDown' || e.key === 'j') {
         e.preventDefault();
-        animateStepPaper(1);
+        stepPaper(1);
       } else if (e.key === 'ArrowUp' || e.key === 'k') {
         e.preventDefault();
-        animateStepPaper(-1);
-      } else if (e.key === 'ArrowRight') {
+        stepPaper(-1);
+      } else if (e.key === 'ArrowRight' && currentItem) {
         e.preventDefault();
-        setCurrentActiveSlide(activeSlide + 1);
-      } else if (e.key === 'ArrowLeft') {
+        slideScrollersRef.current.get(currentItem.arxivId)?.(activeSlide + 1);
+      } else if (e.key === 'ArrowLeft' && currentItem) {
         e.preventDefault();
-        setCurrentActiveSlide(activeSlide - 1);
+        slideScrollersRef.current.get(currentItem.arxivId)?.(activeSlide - 1);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [animateStepPaper, setCurrentActiveSlide, activeSlide]);
+  }, [stepPaper, currentItem, activeSlide]);
 
-  // Smooth debounced mousewheel vertical paper switching
-  const handleWheel = useCallback(
+  // Allow desktop mousewheel on the outer ambient margin (outside the native scroller) to step cleanly
+  const handleOuterWheel = useCallback(
     (e: React.WheelEvent<HTMLDivElement>) => {
+      if ((e.target as HTMLElement | null)?.closest('.briefs-v-scroller')) return;
       const now = Date.now();
       if (now < wheelLockUntilRef.current) return;
       if (Math.abs(e.deltaY) > 36 && Math.abs(e.deltaY) > Math.abs(e.deltaX) * 1.4) {
         wheelLockUntilRef.current = now + 420;
-        animateStepPaper(e.deltaY > 0 ? 1 : -1);
+        stepPaper(e.deltaY > 0 ? 1 : -1);
       }
     },
-    [animateStepPaper],
+    [stepPaper],
   );
 
-  const handleVTrackTransitionEnd = useCallback(
-    (e: ReactTransitionEvent<HTMLDivElement>) => {
-      if (e.target !== e.currentTarget || e.propertyName !== 'transform') return;
-      finalizeSettle();
+  const handleCardToggleLike = useCallback(
+    (item: TrendingPaper, briefing: PaperBriefing) => {
+      onToggleLike(item.arxivId);
+      if (!likedSet.has(item.arxivId)) {
+        onTasteSignal?.(item, 'upvote', briefing);
+      }
     },
-    [finalizeSettle],
+    [likedSet, onToggleLike, onTasteSignal],
   );
 
-  // Axis-locked 2D pointer gesture with 1:1 vertical card tracking & flick velocity physics
-  const handlePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
-    if ((e.target as HTMLElement | null)?.closest('button, a')) return;
-
-    // Allow instant rapid consecutive swipes even mid-animation
-    if (verticalMotionRef.current.kind === 'settling') {
-      finalizeSettle();
-    }
-
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {
-      // ignore if capture is unavailable
-    }
-
-    const now = performance.now();
-    dragRef.current = {
-      pointerId: e.pointerId,
-      startX: e.clientX,
-      startY: e.clientY,
-      axis: null,
-      samples: [{ x: e.clientX, y: e.clientY, t: now }],
-    };
-  };
-
-  const handlePointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const d = dragRef.current;
-    if (!d || d.pointerId !== e.pointerId) return;
-
-    const dx = e.clientX - d.startX;
-    const dy = e.clientY - d.startY;
-    const now = performance.now();
-    d.samples.push({ x: e.clientX, y: e.clientY, t: now });
-    if (d.samples.length > 6) d.samples.shift();
-
-    if (!d.axis && Math.hypot(dx, dy) > 8) {
-      d.axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
-    }
-
-    if (d.axis === 'x') {
-      const atEdge = (dx > 0 && activeSlide === 0) || (dx < 0 && activeSlide >= currentSlideCount - 1);
-      setDragX({ active: true, px: atEdge ? dx * 0.28 : dx });
-    } else if (d.axis === 'y') {
-      const atEdge =
-        (dy > 0 && safePaperIdxRef.current === 0) ||
-        (dy < 0 && safePaperIdxRef.current >= orderedItemsLenRef.current - 1);
-      const effectiveDy = atEdge ? dy * 0.26 : dy;
-      const stageH = Math.max(240, stageRef.current?.clientHeight ?? 760);
-      const pct = Math.max(-100, Math.min(100, (effectiveDy / stageH) * 100));
-      const nextMotion: VerticalMotion = { kind: 'dragging', pct };
-      verticalMotionRef.current = nextMotion;
-      setVerticalMotion(nextMotion);
-    }
-  };
-
-  const handlePointerEnd = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const d = dragRef.current;
-    if (!d || d.pointerId !== e.pointerId) return;
-
-    const dx = e.clientX - d.startX;
-    const dy = e.clientY - d.startY;
-    const axis = d.axis;
-    const now = performance.now();
-
-    // Compute instantaneous release velocity from the last ~90ms of motion
-    let vx = 0;
-    let vy = 0;
-    const lastSample = d.samples[d.samples.length - 1];
-    if (lastSample && now - lastSample.t <= 90) {
-      let refSample = d.samples[0];
-      for (let i = d.samples.length - 1; i >= 0; i--) {
-        refSample = d.samples[i];
-        if (now - refSample.t >= 60) break;
+  const handleCardSaveOrOpen = useCallback(
+    (item: TrendingPaper, briefing: PaperBriefing, savedPaperId?: string) => {
+      if (savedPaperId) {
+        onOpenPaper(savedPaperId);
+      } else {
+        onSaveItem(item);
+        onTasteSignal?.(item, 'save', briefing);
       }
-      const dt = Math.max(12, now - refSample.t);
-      vx = (e.clientX - refSample.x) / dt;
-      vy = (e.clientY - refSample.y) / dt;
-    }
-
-    dragRef.current = null;
-    setDragX({ active: false, px: 0 });
-
-    if (!axis) {
-      // Quick tap left/right edges flips slides
-      const rect = stageRef.current?.getBoundingClientRect();
-      if (rect && currentSlideCount > 1) {
-        const relX = (e.clientX - rect.left) / Math.max(1, rect.width);
-        if (relX < 0.26 && activeSlide > 0) setCurrentActiveSlide(activeSlide - 1);
-        else if (relX >= 0.26 && activeSlide < currentSlideCount - 1) {
-          setCurrentActiveSlide(activeSlide + 1);
-        }
-      }
-      return;
-    }
-
-    if (axis === 'x') {
-      const stageW = Math.max(200, stageRef.current?.clientWidth ?? 390);
-      const thresholdX = Math.min(80, stageW * 0.18);
-      if ((dx < -thresholdX || (vx < -0.32 && dx < -18)) && activeSlide < currentSlideCount - 1) {
-        setCurrentActiveSlide(activeSlide + 1);
-      } else if ((dx > thresholdX || (vx > 0.32 && dx > 18)) && activeSlide > 0) {
-        setCurrentActiveSlide(activeSlide - 1);
-      }
-      return;
-    }
-
-    // Vertical release: commit next/prev with momentum-scaled settle or bounce cleanly back
-    const stageH = Math.max(240, stageRef.current?.clientHeight ?? 760);
-    const thresholdY = Math.min(110, stageH * 0.16);
-    const canGoNext = safePaperIdxRef.current < orderedItemsLenRef.current - 1;
-    const canGoPrev = safePaperIdxRef.current > 0;
-
-    if (canGoNext && (dy < -thresholdY || (vy < -0.32 && dy < -20))) {
-      const traveled = Math.min(1, Math.abs(dy) / stageH);
-      const rem = Math.max(0.18, 1 - traveled);
-      const velBoost = Math.min(85, Math.abs(vy) * 55);
-      const durationMs = Math.round(Math.max(165, Math.min(320, rem * 330 - velBoost)));
-      startSettle(1, durationMs);
-    } else if (canGoPrev && (dy > thresholdY || (vy > 0.32 && dy > 20))) {
-      const traveled = Math.min(1, Math.abs(dy) / stageH);
-      const rem = Math.max(0.18, 1 - traveled);
-      const velBoost = Math.min(85, Math.abs(vy) * 55);
-      const durationMs = Math.round(Math.max(165, Math.min(320, rem * 330 - velBoost)));
-      startSettle(-1, durationMs);
-    } else {
-      startSettle(0, 230);
-    }
-  };
-
-  const handleSaveCard = useCallback(
-    (item: TrendingPaper) => {
-      onSaveItem(item);
     },
-    [onSaveItem],
+    [onOpenPaper, onSaveItem, onTasteSignal],
   );
 
-  if (!currentItem) {
+  const handleCardOpenExternal = useCallback(
+    (item: TrendingPaper, briefing: PaperBriefing, kind: 'open_pdf' | 'open_code') => {
+      onTasteSignal?.(item, kind, briefing);
+    },
+    [onTasteSignal],
+  );
+
+  if (items.length === 0) {
     return (
       <div className="flow-shell">
         <div className="empty-state" style={{ margin: '48px auto' }}>
-          <h3>Loading Flow…</h3>
-          <p>Fetching your daily briefings.</p>
+          <h3>Loading Briefs…</h3>
+          <p>Fetching today&apos;s research papers and engineering briefings.</p>
         </div>
       </div>
     );
   }
 
-  // Anticipate incoming paper immediately during settle so desktop ambient tint & rail feel instant
-  const displayIdx =
-    verticalMotion.kind === 'settling'
-      ? Math.max(0, Math.min(orderedItems.length - 1, safePaperIdx + verticalMotion.targetDelta))
-      : safePaperIdx;
-  const displayItem = orderedItems[displayIdx] ?? currentItem;
-  const displayPalette = getDeckPalette(displayItem.topic, displayItem.arxivId);
+  const displayPalette = currentItem
+    ? getDeckPalette(currentItem.topic, currentItem.arxivId)
+    : getDeckPalette('AI Research', 'default');
   const displayDeckStyle = getDeckStyleVars(displayPalette) as CSSProperties;
-  const displaySavedPaper = savedPaperByArxiv.get(displayItem.arxivId.toLowerCase());
-  const displayIsSaved =
-    Boolean(displaySavedPaper) || savedArxivSet.has(displayItem.arxivId.toLowerCase());
-  const displayIsLiked = likedSet.has(displayItem.arxivId);
-  const displaySlideIdx = slideById[displayItem.arxivId] ?? 0;
-  const displaySlideCount =
-    displayItem.arxivId === currentItem.arxivId
-      ? currentSlideCount
-      : buildCarouselSlides(extractPaperBriefing(displayItem)).length;
+  const displaySavedPaper = currentItem
+    ? savedPaperByArxiv.get(currentItem.arxivId.toLowerCase())
+    : undefined;
+  const displayIsSaved = currentItem
+    ? Boolean(displaySavedPaper) || savedArxivSet.has(currentItem.arxivId.toLowerCase())
+    : false;
+  const displayIsLiked = currentItem ? likedSet.has(currentItem.arxivId) : false;
 
-  const cardWidth = stageRef.current?.clientWidth ?? 420;
-  const dragXPct = dragX.active ? (dragX.px / Math.max(1, cardWidth)) * 100 : 0;
-
-  const trackYPct =
-    verticalMotion.kind === 'dragging'
-      ? verticalMotion.pct
-      : verticalMotion.kind === 'settling'
-        ? -verticalMotion.targetDelta * 100
-        : 0;
-  const trackTransition =
-    verticalMotion.kind === 'settling'
-      ? `transform ${verticalMotion.durationMs}ms cubic-bezier(0.22, 1, 0.36, 1)`
-      : 'none';
-  const isVerticalMoving = verticalMotion.kind !== 'idle';
-
-  const slots: Array<{ item: TrendingPaper; slot: 'prev' | 'curr' | 'next'; idx: number }> = [];
-  if (safePaperIdx > 0) {
-    slots.push({ item: orderedItems[safePaperIdx - 1], slot: 'prev', idx: safePaperIdx - 1 });
-  }
-  slots.push({ item: currentItem, slot: 'curr', idx: safePaperIdx });
-  if (safePaperIdx < orderedItems.length - 1) {
-    slots.push({ item: orderedItems[safePaperIdx + 1], slot: 'next', idx: safePaperIdx + 1 });
-  }
+  const activeSlideObj = currentSlides[activeSlide];
+  const isActiveDeepSlide =
+    !activeSlideObj ||
+    activeSlideObj.kind === 'cover' ||
+    activeSlideObj.kind === 'equation' ||
+    activeSlideObj.kind === 'outro' ||
+    (activeSlideObj.kind === 'visual' && activeSlideObj.mediaKind === 'video');
 
   return (
     <div
@@ -873,138 +773,189 @@ export function FlowView({
           '--flow-ambient': displayPalette.deep,
         } as CSSProperties
       }
-      onWheel={handleWheel}
+      onWheel={handleOuterWheel}
     >
       <div className="flow-stage-row">
         <div
-          ref={stageRef}
-          className={`flow-card-shell ${isVerticalMoving ? 'is-vertical-moving' : ''}`}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerEnd}
-          onPointerCancel={handlePointerEnd}
+          className={`flow-card-shell ${isActiveDeepSlide ? 'flow-card--deep' : 'flow-card--paper'}`}
         >
-          <div
-            className="flow-v-track"
-            style={{
-              transform: `translate3d(0, ${trackYPct}%, 0)`,
-              transition: trackTransition,
-            }}
-            onTransitionEnd={handleVTrackTransitionEnd}
-          >
-            {slots.map(({ item, slot, idx }) => {
-              const savedPaper = savedPaperByArxiv.get(item.arxivId.toLowerCase());
-              const isSaved =
-                Boolean(savedPaper) || savedArxivSet.has(item.arxivId.toLowerCase());
-              const isCurrent = slot === 'curr';
-              return (
-                <FlowPaperCard
-                  key={item.arxivId}
-                  item={item}
-                  slot={slot}
-                  paperIndex={idx}
-                  totalCount={orderedItems.length}
-                  activeSlide={slideById[item.arxivId] ?? 0}
-                  isCurrent={isCurrent}
-                  dragXPct={isCurrent ? dragXPct : 0}
-                  isDraggingX={isCurrent && dragX.active}
-                  isSaved={isSaved}
-                  savedPaperId={savedPaper?.id}
-                  isLiked={likedSet.has(item.arxivId)}
-                  brokenImages={brokenImages}
-                  onMarkImageBroken={markImageBroken}
-                  onSetActiveSlide={setActiveSlideForItem}
-                  onToggleLike={onToggleLike}
-                  onSaveItem={handleSaveCard}
-                  onOpenPaper={onOpenPaper}
-                  onSharePost={onSharePost}
-                  onStepPaper={animateStepPaper}
-                  onBackToFeed={onBackToFeed}
-                />
-              );
-            })}
-          </div>
+          {/* Pinned Editorial Channel Switcher (0px extra chrome — replaces Instagram avatar header) */}
+          <header className="briefs-top-bar">
+            <div className="briefs-channel-switch" role="tablist" aria-label="Briefs channel">
+              {(
+                [
+                  { id: 'for-you', label: 'For You' },
+                  { id: 'papers', label: 'Papers' },
+                  { id: 'tech', label: 'Tech' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={channel === tab.id}
+                  className={`briefs-channel-pill ${channel === tab.id ? 'active' : ''}`}
+                  onClick={() => handleSwitchChannel(tab.id)}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+            {activeEntries.length > 0 && (
+              <span className="briefs-counter">
+                {safeIdx + 1}/{activeEntries.length}
+              </span>
+            )}
+          </header>
+
+          {activeEntries.length === 0 ? (
+            <div className="briefs-empty">
+              <p>No briefings in this channel yet.</p>
+              <button
+                type="button"
+                className="post-pill post-pill--primary"
+                onClick={() => handleSwitchChannel('for-you')}
+              >
+                Back to For You
+              </button>
+            </div>
+          ) : (
+            <div
+              ref={vScrollerRef}
+              className="briefs-v-scroller"
+              aria-label="Daily briefs"
+              onScroll={handleVScroll}
+            >
+              {activeEntries.map((entry, idx) => {
+                const { item } = entry;
+                const isHydrated = Math.abs(idx - safeIdx) <= 2;
+                if (!isHydrated) {
+                  const pal = getDeckPalette(item.topic, item.arxivId);
+                  return (
+                    <section
+                      key={item.arxivId}
+                      className="briefs-v-item briefs-v-item--placeholder"
+                      style={{ background: pal.deep }}
+                      aria-hidden="true"
+                    />
+                  );
+                }
+
+                const briefing = briefingsById.get(item.arxivId) ?? extractPaperBriefing(item);
+                const savedPaper = savedPaperByArxiv.get(item.arxivId.toLowerCase());
+                const isSaved =
+                  Boolean(savedPaper) || savedArxivSet.has(item.arxivId.toLowerCase());
+
+                return (
+                  <BriefCard
+                    key={item.arxivId}
+                    item={item}
+                    briefing={briefing}
+                    paperIndex={idx}
+                    totalCount={activeEntries.length}
+                    activeSlide={slideById[item.arxivId] ?? 0}
+                    isCurrent={idx === safeIdx}
+                    isSaved={isSaved}
+                    savedPaperId={savedPaper?.id}
+                    isLiked={likedSet.has(item.arxivId)}
+                    brokenImages={brokenImages}
+                    onMarkImageBroken={markImageBroken}
+                    onSlideIndexChange={handleSlideIndexChange}
+                    onRegisterSlideScroller={handleRegisterSlideScroller}
+                    onToggleLike={handleCardToggleLike}
+                    onSaveOrOpen={handleCardSaveOrOpen}
+                    onOpenExternal={handleCardOpenExternal}
+                    onSharePost={onSharePost}
+                    onStepPaper={stepPaper}
+                  />
+                );
+              })}
+            </div>
+          )}
         </div>
 
-        {/* Desktop External Action Rail (hidden on mobile where flush dock is used) */}
-        <aside className="flow-actions-rail" aria-label="Briefing actions">
-          <button
-            type="button"
-            className="flow-rail-btn"
-            disabled={displayIdx === 0}
-            onClick={() => animateStepPaper(-1)}
-            aria-label="Previous briefing"
-            title="Previous briefing (↑)"
-          >
-            <ChevronUp size={18} />
-          </button>
-
-          <button
-            type="button"
-            className={`flow-rail-btn flow-rail-btn--count ${displayIsLiked ? 'active' : ''}`}
-            onClick={() => onToggleLike(displayItem.arxivId)}
-            aria-label="Upvote"
-          >
-            <ArrowUp size={17} strokeWidth={2.2} />
-            <span>{displayItem.upvotes + (displayIsLiked ? 1 : 0)}</span>
-          </button>
-
-          <button
-            type="button"
-            className={`flow-rail-btn ${displayIsSaved ? 'active' : ''}`}
-            onClick={() => {
-              if (displaySavedPaper) onOpenPaper(displaySavedPaper.id);
-              else onSaveItem(displayItem);
-            }}
-            aria-label={displayIsSaved ? 'Open saved paper' : 'Save paper'}
-          >
-            {displayIsSaved ? <BookmarkCheck size={17} /> : <Bookmark size={17} />}
-          </button>
-
-          <a
-            href={isTechFeedItem(displayItem) ? displayItem.url : displayItem.pdfUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="flow-rail-btn"
-            aria-label={isTechFeedItem(displayItem) ? 'Read article' : 'Open PDF'}
-          >
-            {isTechFeedItem(displayItem) ? <ExternalLink size={16} /> : <FileText size={16} />}
-          </a>
-
-          {displayItem.githubRepo && (
-            <a
-              href={displayItem.githubRepo}
-              target="_blank"
-              rel="noreferrer"
-              className="flow-rail-btn"
-              aria-label="Open Code"
-            >
-              <Code2 size={16} />
-            </a>
-          )}
-
-          {onSharePost && (
+        {/* Desktop External Action Rail */}
+        {currentItem && currentBriefing && (
+          <aside className="flow-actions-rail" aria-label="Briefing actions">
             <button
               type="button"
               className="flow-rail-btn"
-              onClick={() => onSharePost(displayItem, displaySlideIdx, displaySlideCount)}
-              aria-label="Share briefing"
+              disabled={safeIdx === 0}
+              onClick={() => stepPaper(-1)}
+              aria-label="Previous briefing"
+              title="Previous briefing (↑)"
             >
-              <Share2 size={16} />
+              <ChevronUp size={18} />
             </button>
-          )}
 
-          <button
-            type="button"
-            className="flow-rail-btn"
-            disabled={displayIdx >= orderedItems.length - 1}
-            onClick={() => animateStepPaper(1)}
-            aria-label="Next briefing"
-            title="Next briefing (↓)"
-          >
-            <ChevronDown size={18} />
-          </button>
-        </aside>
+            <button
+              type="button"
+              className={`flow-rail-btn flow-rail-btn--count ${displayIsLiked ? 'active' : ''}`}
+              onClick={() => handleCardToggleLike(currentItem, currentBriefing)}
+              aria-label="Upvote"
+            >
+              <ArrowUp size={17} strokeWidth={2.2} />
+              <span>{currentItem.upvotes + (displayIsLiked ? 1 : 0)}</span>
+            </button>
+
+            <button
+              type="button"
+              className={`flow-rail-btn ${displayIsSaved ? 'active' : ''}`}
+              onClick={() =>
+                handleCardSaveOrOpen(currentItem, currentBriefing, displaySavedPaper?.id)
+              }
+              aria-label={displayIsSaved ? 'Open saved paper' : 'Save paper'}
+            >
+              {displayIsSaved ? <BookmarkCheck size={17} /> : <Bookmark size={17} />}
+            </button>
+
+            <a
+              href={isTechFeedItem(currentItem) ? currentItem.url : currentItem.pdfUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="flow-rail-btn"
+              aria-label={isTechFeedItem(currentItem) ? 'Read article' : 'Open PDF'}
+              onClick={() => handleCardOpenExternal(currentItem, currentBriefing, 'open_pdf')}
+            >
+              {isTechFeedItem(currentItem) ? <ExternalLink size={16} /> : <FileText size={16} />}
+            </a>
+
+            {currentItem.githubRepo && (
+              <a
+                href={currentItem.githubRepo}
+                target="_blank"
+                rel="noreferrer"
+                className="flow-rail-btn"
+                aria-label="Open Code"
+                onClick={() => handleCardOpenExternal(currentItem, currentBriefing, 'open_code')}
+              >
+                <Code2 size={16} />
+              </a>
+            )}
+
+            {onSharePost && (
+              <button
+                type="button"
+                className="flow-rail-btn"
+                onClick={() => onSharePost(currentItem, activeSlide, currentSlides.length)}
+                aria-label="Share briefing"
+              >
+                <Share2 size={16} />
+              </button>
+            )}
+
+            <button
+              type="button"
+              className="flow-rail-btn"
+              disabled={safeIdx >= activeEntries.length - 1}
+              onClick={() => stepPaper(1)}
+              aria-label="Next briefing"
+              title="Next briefing (↓)"
+            >
+              <ChevronDown size={18} />
+            </button>
+          </aside>
+        )}
       </div>
     </div>
   );

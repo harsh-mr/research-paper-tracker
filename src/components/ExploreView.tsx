@@ -27,7 +27,7 @@ import {
 } from '../services/deckBuilder';
 import { stripLatex } from '../services/paperSummary';
 import { PaperSlide, type SlideSourceLink } from './PaperSlide';
-import { getMonogram, UNKNOWN_CREATOR } from './feedFormat';
+import { formatRelativeAge, UNKNOWN_CREATOR } from './feedFormat';
 
 const EXPLORE_TOPICS = [
   'Everything',
@@ -249,50 +249,59 @@ export function ExploreView({
                 onSearchChange('');
               }}
             >
-              Reset Explore
+              Reset Topics
             </button>
           </div>
         ) : (
-          <div className="explore-mosaic" role="list" aria-label="Briefing covers">
+          <div className="topics-grid" role="list" aria-label="Briefing index">
             {filteredItems.slice(0, 60).map((item) => {
               const briefing = briefingsById.get(item.arxivId) ?? extractPaperBriefing(item);
               const palette = getDeckPalette(item.topic, item.arxivId);
               const deckStyle = getDeckStyleVars(palette) as CSSProperties;
-              const coverSlides = buildCarouselSlides({ ...briefing, visuals: [] });
-              const coverSlide = coverSlides[0];
-              const slideCount = item.deck?.slides.length ?? Math.max(1, coverSlides.length);
+              const isTech = isTechFeedItem(item);
+              const slideCount =
+                item.deck?.slides.length ?? Math.max(1, buildCarouselSlides({ ...briefing, visuals: [] }).length);
+              const readTime = computeReadTime(slideCount);
               const creator = item.orgName || item.authors[0] || UNKNOWN_CREATOR;
-              const authorLine =
-                item.authors.length > 0
-                  ? `${item.authors[0]}${item.authors.length > 1 ? ' et al.' : ''}`
-                  : creator;
+              const headline = briefing.hookHeadline || stripLatex(item.title);
+              const gist = briefing.gist || item.aiSummary || item.abstract;
 
               return (
                 <button
                   key={item.arxivId}
                   type="button"
                   role="listitem"
-                  className="explore-tile"
+                  className="topic-index-card"
                   style={deckStyle}
                   onClick={() => openModalFor(item.arxivId)}
                   aria-label={`Open briefing: ${stripLatex(item.title)}`}
                 >
-                  <div className="explore-tile-stage">
-                    <PaperSlide
-                      slide={coverSlide}
-                      briefing={briefing}
-                      isActive={false}
-                      hasNext={slideCount > 1}
-                      arxivId={item.arxivId}
-                      displayTitle={stripLatex(item.title)}
-                      authorLine={authorLine}
-                      slideIndex={0}
-                      slideCount={slideCount}
-                      readTime={computeReadTime(slideCount)}
-                      coverMotif={palette.motif}
-                      onBrokenImage={markImageBroken}
-                      mini
-                    />
+                  <div className="topic-card-top">
+                    <span className="topic-card-kind">
+                      <span className="topic-card-dot" aria-hidden="true" />
+                      {isTech ? 'TECH' : 'PAPER'} · {item.topic}
+                    </span>
+                    <span className="topic-card-slides">
+                      {slideCount} slides · {readTime}
+                    </span>
+                  </div>
+
+                  <h3 className="topic-card-headline">{headline}</h3>
+
+                  {briefing.metric && (
+                    <div className="topic-card-metric">
+                      <strong>{briefing.metric.value}</strong>
+                      {briefing.metric.label && <span>{briefing.metric.label}</span>}
+                    </div>
+                  )}
+
+                  {gist && <p className="topic-card-gist">{gist}</p>}
+
+                  <div className="topic-card-foot">
+                    <span className="topic-card-creator">{creator}</span>
+                    <span className="topic-card-meta">
+                      ↑ {item.upvotes} · {formatRelativeAge(item.publishedDate)}
+                    </span>
                   </div>
                 </button>
               );
@@ -323,9 +332,9 @@ export function ExploreView({
         </div>
 
         <div className="ig-rail-block">
-          <h3 className="ig-rail-subhead">Top briefings</h3>
+          <h3 className="ig-rail-subhead">Today&apos;s Pulse</h3>
           <div className="ig-top-list">
-            {topItems.map((item) => {
+            {topItems.map((item, rankIdx) => {
               const pal = getDeckPalette(item.topic, item.arxivId);
               const count = item.deck?.slides.length ?? 4;
               return (
@@ -336,12 +345,12 @@ export function ExploreView({
                   onClick={() => openModalFor(item.arxivId)}
                 >
                   <span
-                    className="ig-top-swatch"
-                    style={{
-                      background: `linear-gradient(135deg, ${pal.glow}, ${pal.deep} 72%)`,
-                    }}
+                    className="qf-pulse-rank"
+                    style={{ '--sig-accent': pal.mark, '--sig-glow': pal.glow } as CSSProperties}
                     aria-hidden="true"
-                  />
+                  >
+                    {String(rankIdx + 1).padStart(2, '0')}
+                  </span>
                   <span className="ig-top-meta">
                     <strong className="ig-top-title">{stripLatex(item.title)}</strong>
                     <span className="ig-top-sub">
@@ -417,13 +426,13 @@ export function ExploreView({
               onClick={(e) => e.stopPropagation()}
             >
               <header className="explore-modal-head">
-                <div className="explore-modal-creator">
+                <div className="qf-signal-head">
                   <span
-                    className="ig-avatar-sq"
-                    style={{ background: pal.deep, color: pal.glow }}
-                    aria-hidden="true"
+                    className="qf-signal-badge"
+                    style={{ '--sig-accent': pal.mark, '--sig-glow': pal.glow } as CSSProperties}
                   >
-                    {getMonogram(creator)}
+                    <span className="qf-signal-dot" aria-hidden="true" />
+                    {isTechFeedItem(modalItem) ? 'TECH' : 'PAPER'}
                   </span>
                   <div className="explore-modal-creator-meta">
                     <strong>{creator}</strong>

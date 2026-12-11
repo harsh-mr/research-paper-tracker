@@ -90,8 +90,14 @@ describe('parseShareLocation', () => {
     expect(parseShareLocation({ pathname: '/', search: '', hash: '#radar' })).toEqual({
       view: 'radar',
     });
+    expect(parseShareLocation({ pathname: '/', search: '', hash: '#topics' })).toEqual({
+      view: 'explore',
+    });
     expect(parseShareLocation({ pathname: '/', search: '', hash: '#explore' })).toEqual({
       view: 'explore',
+    });
+    expect(parseShareLocation({ pathname: '/', search: '', hash: '#briefs' })).toEqual({
+      view: 'flow',
     });
     expect(parseShareLocation({ pathname: '/', search: '', hash: '#flow' })).toEqual({
       view: 'flow',

@@ -116,9 +116,9 @@ export function parseShareLocation(loc: {
     }
   }
 
-  // 3. Hash routes (including legacy #feed/<id>)
+  // 3. Hash routes (including legacy #feed/<id>, #flow, #explore)
   const raw = (loc.hash || '').replace(/^#/, '').trim();
-  if (!raw || raw === 'flow') return { view: 'flow' };
+  if (!raw || raw === 'briefs' || raw === 'flow') return { view: 'flow' };
   if (raw === 'feed') return { view: 'feed' };
   if (raw.startsWith('feed/')) {
     try {
@@ -132,7 +132,7 @@ export function parseShareLocation(loc: {
       return { view: 'feed' };
     }
   }
-  if (raw === 'explore') return { view: 'explore' };
+  if (raw === 'topics' || raw === 'explore') return { view: 'explore' };
   if (raw === 'radar') return { view: 'radar' };
   if (raw === 'library' || raw === 'saved') return { view: 'library' };
   if (raw === 'graph') return { view: 'graph' };

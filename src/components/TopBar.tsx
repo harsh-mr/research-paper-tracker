@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Bookmark,
+  Compass,
   Database,
   Download,
-  GalleryVerticalEnd,
   Keyboard,
-  LayoutGrid,
+  Layers,
   Moon,
   MoreHorizontal,
   Newspaper,
@@ -145,10 +145,10 @@ export function TopBar({
               className={`nav-rail-item ${activeView === 'flow' ? 'active' : ''}`}
               aria-current={activeView === 'flow' ? 'page' : undefined}
               onClick={handleGoHome}
-              title="Flow"
+              title="Briefs"
             >
-              <GalleryVerticalEnd size={19} strokeWidth={activeView === 'flow' ? 2.2 : 1.75} />
-              <span className="nav-rail-label">Flow</span>
+              <Layers size={19} strokeWidth={activeView === 'flow' ? 2.2 : 1.75} />
+              <span className="nav-rail-label">Briefs</span>
             </button>
 
             <button
@@ -169,10 +169,10 @@ export function TopBar({
               className={`nav-rail-item ${activeView === 'explore' ? 'active' : ''}`}
               aria-current={activeView === 'explore' ? 'page' : undefined}
               onClick={() => onNavigateView('explore')}
-              title="Explore"
+              title="Topics"
             >
-              <LayoutGrid size={19} strokeWidth={activeView === 'explore' ? 2.2 : 1.75} />
-              <span className="nav-rail-label">Explore</span>
+              <Compass size={19} strokeWidth={activeView === 'explore' ? 2.2 : 1.75} />
+              <span className="nav-rail-label">Topics</span>
             </button>
 
             <button

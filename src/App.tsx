@@ -2,11 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bookmark,
   Check,
+  Compass,
   Download,
-  GalleryVerticalEnd,
   GitFork,
   Kanban,
-  LayoutGrid,
+  Layers,
   List,
   Newspaper,
   Pencil,
@@ -320,6 +320,8 @@ export function App() {
       nextUrl = `${parsed.pathname}${parsed.search}`;
     } else if (selectedPaperId && activeView === 'library') {
       nextUrl = `/#paper/${encodeURIComponent(selectedPaperId)}`;
+    } else if (activeView === 'explore') {
+      nextUrl = '/#topics';
     } else if (activeView !== 'flow') {
       nextUrl = `/#${activeView}`;
     }
@@ -963,12 +965,16 @@ export function App() {
               <FlowView
                 items={feedItems}
                 papers={workspace.papers}
+                watches={workspace.watches}
+                tasteProfile={store.tasteProfile}
                 savedArxivSet={store.savedArxivSet}
                 likedSet={store.likedSet}
                 onSaveItem={(item, options?: AddPaperOptions, behavior?: { silent?: boolean }) =>
                   store.saveTrendingPaperToLibrary(item, options, handleOpenPaper, behavior)
                 }
                 onToggleLike={(arxivId) => store.toggleLikeArxiv(arxivId)}
+                onTasteSignal={store.recordTasteSignal}
+                onMarkFeedSeen={store.markFeedPaperSeen}
                 onOpenPaper={handleOpenPaper}
                 onSharePost={(item, slideIdx, slideCount) =>
                   setShareTarget(trendingItemToShareablePost(item, undefined, slideIdx, slideCount))
@@ -1104,8 +1110,8 @@ export function App() {
           className={`mobile-bottom-btn ${activeView === 'flow' ? 'active' : ''}`}
           onClick={() => setActiveView('flow')}
         >
-          <GalleryVerticalEnd size={19} strokeWidth={activeView === 'flow' ? 2.2 : 1.75} />
-          <span>Flow</span>
+          <Layers size={19} strokeWidth={activeView === 'flow' ? 2.2 : 1.75} />
+          <span>Briefs</span>
         </button>
 
         <button
@@ -1129,8 +1135,8 @@ export function App() {
           className={`mobile-bottom-btn ${activeView === 'explore' ? 'active' : ''}`}
           onClick={() => setActiveView('explore')}
         >
-          <LayoutGrid size={19} strokeWidth={activeView === 'explore' ? 2.2 : 1.75} />
-          <span>Explore</span>
+          <Compass size={19} strokeWidth={activeView === 'explore' ? 2.2 : 1.75} />
+          <span>Topics</span>
         </button>
 
         <button

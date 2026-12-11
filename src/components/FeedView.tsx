@@ -98,7 +98,6 @@ import {
   formatCompactStars,
   formatRelativeAge,
   formatShortDate,
-  getMonogram,
   UNKNOWN_CREATOR,
 } from './feedFormat';
 
@@ -2083,12 +2082,7 @@ export function FeedView({
               feedMode === 'trending' ? reasonById.get(item.arxivId) : undefined;
             const displayTitle = briefing.paperTitle || stripLatex(item.title);
             const creator = item.orgName || item.authors[0] || UNKNOWN_CREATOR;
-
-            const showAvatarImage = Boolean(
-              item.orgAvatar &&
-                !item.orgAvatar.includes('gravatar.com') &&
-                !brokenImages.has(item.orgAvatar),
-            );
+            const isTech = isTechFeedItem(item);
             const safeVisuals = briefing.visuals.filter(
               (v) => v.mediaKind === 'video' || !brokenImages.has(v.mediaUrl),
             );
@@ -2166,29 +2160,16 @@ export function FeedView({
                 className={`feed-post ${isFocused ? 'focused' : ''}`}
                 onClick={() => setFocusedIndex(idx)}
               >
-                {/* Header: Rounded-Square Deck Avatar + Creator + Topic/Age + Quiet Code & Overflow */}
+                {/* Editorial Quanta Signal Header (No Instagram square profile avatar) */}
                 <header className="post-header">
-                  <div className="post-creator">
-                    {showAvatarImage && item.orgAvatar ? (
-                      <img
-                        src={item.orgAvatar}
-                        alt={creator}
-                        className="ig-avatar-sq ig-avatar-sq--img"
-                        loading="lazy"
-                        decoding="async"
-                        onError={() =>
-                          setBrokenImages((prev) => new Set(prev).add(item.orgAvatar!))
-                        }
-                      />
-                    ) : (
-                      <span
-                        className="ig-avatar-sq"
-                        style={{ background: palette.deep, color: palette.glow }}
-                        aria-hidden="true"
-                      >
-                        {getMonogram(creator)}
-                      </span>
-                    )}
+                  <div className="qf-signal-head">
+                    <span
+                      className="qf-signal-badge"
+                      style={{ '--sig-accent': palette.mark, '--sig-glow': palette.glow } as CSSProperties}
+                    >
+                      <span className="qf-signal-dot" aria-hidden="true" />
+                      {isTech ? 'TECH' : 'PAPER'}
+                    </span>
                     <div className="post-creator-meta">
                       <span className="post-creator-name">{creator}</span>
                       <span className="post-creator-sub">
@@ -2841,9 +2822,9 @@ export function FeedView({
 
               {topRailItems.length > 0 && (
                 <div className="ig-rail-block">
-                  <h3 className="ig-rail-subhead">Top briefings</h3>
+                  <h3 className="ig-rail-subhead">Today&apos;s Pulse</h3>
                   <div className="ig-top-list">
-                    {topRailItems.map((topItem) => {
+                    {topRailItems.map((topItem, rankIdx) => {
                       const pal = getDeckPalette(topItem.topic, topItem.arxivId);
                       const count =
                         slidesById.get(topItem.arxivId)?.length ??
@@ -2869,12 +2850,12 @@ export function FeedView({
                           }}
                         >
                           <span
-                            className="ig-top-swatch"
-                            style={{
-                              background: `linear-gradient(135deg, ${pal.glow}, ${pal.deep} 72%)`,
-                            }}
+                            className="qf-pulse-rank"
+                            style={{ '--sig-accent': pal.mark, '--sig-glow': pal.glow } as CSSProperties}
                             aria-hidden="true"
-                          />
+                          >
+                            {String(rankIdx + 1).padStart(2, '0')}
+                          </span>
                           <span className="ig-top-meta">
                             <strong className="ig-top-title">{stripLatex(topItem.title)}</strong>
                             <span className="ig-top-sub">
