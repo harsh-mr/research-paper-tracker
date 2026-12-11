@@ -48,7 +48,7 @@ import type { BriefsFilter } from './services/topicCatalog';
 import { TopBar, type ThemeMode } from './components/TopBar';
 import { FeedView } from './components/FeedView';
 import { ExploreView } from './components/ExploreView';
-import { FlowView } from './components/FlowView';
+import { FlowView, type BriefsChannel } from './components/FlowView';
 import { RadarView } from './components/RadarView';
 import { LibraryView } from './components/LibraryView';
 import { CitationGraphView } from './components/CitationGraphView';
@@ -60,7 +60,7 @@ import { DataSettingsModal } from './components/DataSettingsModal';
 import { KeyboardHelpModal } from './components/KeyboardHelpModal';
 import { SharePostSheet } from './components/SharePostSheet';
 import { ToastStack } from './components/Toast';
-import { SITE_TITLE } from '../shared/seo';
+import { findSeoCollectionPage, SEO_COLLECTION_PAGES, SITE_TITLE } from '../shared/seo';
 
 const COLLECTION_COLORS = [
   '#d64218',
@@ -103,7 +103,13 @@ export function App() {
   const { workspace } = store;
 
   const [activeView, setActiveView] = useState<AppView>(initialRoute.view);
+  const [briefsChannel, setBriefsChannel] = useState<BriefsChannel>(
+    initialRoute.initialBriefsChannel ?? 'for-you',
+  );
   const [briefsFilter, setBriefsFilter] = useState<BriefsFilter | null>(null);
+  const [topicRoom, setTopicRoom] = useState<BriefsFilter | null>(
+    initialRoute.initialTopicRoom ?? null,
+  );
   const [focusedFeedArxivId, setFocusedFeedArxivId] = useState<string | null>(
     initialRoute.focusedArxivId ?? null,
   );
@@ -228,12 +234,21 @@ export function App() {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [activeView, store.ensureRadarLoaded]);
 
-  // Listen to browser hashchange & popstate (back/forward navigation on ?paper=... links)
+  // Listen to browser hashchange & popstate (back/forward navigation on ?paper=... and pillar routes)
   useEffect(() => {
     const applyParsed = (parsed: ReturnType<typeof parseShareLocation>) => {
       setActiveView(parsed.view);
       setFocusedFeedArxivId(parsed.focusedArxivId ?? null);
       setFocusedFeedSlideIndex(parsed.focusedSlideIndex ?? null);
+      if (parsed.initialBriefsChannel) {
+        setBriefsChannel(parsed.initialBriefsChannel);
+        setBriefsFilter(null);
+      } else if (parsed.view === 'flow') {
+        setBriefsChannel('for-you');
+      }
+      if (parsed.view === 'explore') {
+        setTopicRoom(parsed.initialTopicRoom ?? null);
+      }
       if (parsed.selectedPaperId) {
         setSelectedPaperId(parsed.selectedPaperId);
       }
@@ -307,7 +322,7 @@ export function App() {
     };
   }, [focusedFeedArxivId, hasFocusedInFeed, store.trendingLoading, store.curatedDecks]);
 
-  // Keep browser URL cleanly in sync without trapping stale ?paper= query params
+  // Keep browser URL cleanly synced with canonical SEO pillar/topic paths and ?paper= deep links
   useEffect(() => {
     let nextUrl = '/';
     if (activeView === 'feed' && focusedFeedArxivId) {
@@ -322,9 +337,25 @@ export function App() {
       nextUrl = `${parsed.pathname}${parsed.search}`;
     } else if (selectedPaperId && activeView === 'library') {
       nextUrl = `/#paper/${encodeURIComponent(selectedPaperId)}`;
+    } else if (activeView === 'flow') {
+      if (!briefsFilter && briefsChannel === 'papers') {
+        nextUrl = '/papers';
+      } else if (!briefsFilter && briefsChannel === 'tech') {
+        nextUrl = '/tech-news';
+      } else {
+        nextUrl = '/';
+      }
     } else if (activeView === 'explore') {
-      nextUrl = '/#topics';
-    } else if (activeView !== 'flow') {
+      const matchedSeo = topicRoom
+        ? SEO_COLLECTION_PAGES.find(
+            (p) =>
+              ((topicRoom.kind === 'topic' && p.kind === 'topic') ||
+                (topicRoom.kind === 'lens' && p.kind === 'lens')) &&
+              p.filterValue.toLowerCase() === topicRoom.value.toLowerCase(),
+          )
+        : undefined;
+      nextUrl = matchedSeo ? matchedSeo.path : '/topics';
+    } else {
       nextUrl = `/#${activeView}`;
     }
 
@@ -332,9 +363,17 @@ export function App() {
     if (currentUrl !== nextUrl) {
       window.history.replaceState(null, '', nextUrl);
     }
-  }, [activeView, focusedFeedArxivId, focusedFeedSlideIndex, selectedPaperId]);
+  }, [
+    activeView,
+    briefsChannel,
+    briefsFilter,
+    topicRoom,
+    focusedFeedArxivId,
+    focusedFeedSlideIndex,
+    selectedPaperId,
+  ]);
 
-  // Keep document.title aligned with the focused shared post
+  // Keep document.title aligned with the focused shared post or active SEO pillar page
   useEffect(() => {
     if (activeView === 'feed' && focusedFeedArxivId) {
       const key = focusedFeedArxivId.toLowerCase().trim();
@@ -346,8 +385,21 @@ export function App() {
         return;
       }
     }
+    const seoPage = findSeoCollectionPage(window.location.pathname);
+    if (seoPage) {
+      document.title = seoPage.title;
+      return;
+    }
     document.title = SITE_TITLE;
-  }, [activeView, focusedFeedArxivId, store.trendingPapers, resolvedSharedPost]);
+  }, [
+    activeView,
+    briefsChannel,
+    briefsFilter,
+    topicRoom,
+    focusedFeedArxivId,
+    store.trendingPapers,
+    resolvedSharedPost,
+  ]);
 
   const clearLibraryFilters = useCallback(() => {
     setStatusFilter('all');
@@ -582,6 +634,10 @@ export function App() {
           setActiveView(view);
           if (view === 'flow') {
             setBriefsFilter(null);
+            setBriefsChannel('for-you');
+          }
+          if (view === 'explore') {
+            setTopicRoom(null);
           }
           if (view === 'feed') {
             setSelectedPaperId(null);
@@ -955,6 +1011,8 @@ export function App() {
                 savedArxivSet={store.savedArxivSet}
                 likedSet={store.likedSet}
                 searchQuery={searchQuery}
+                activeRoom={topicRoom}
+                onRoomChange={setTopicRoom}
                 onSearchChange={setSearchQuery}
                 onSaveItem={(item, options?: AddPaperOptions, behavior?: { silent?: boolean }) =>
                   store.saveTrendingPaperToLibrary(item, options, handleOpenPaper, behavior)
@@ -985,6 +1043,8 @@ export function App() {
                 likedSet={store.likedSet}
                 filter={briefsFilter}
                 onClearFilter={() => setBriefsFilter(null)}
+                channel={briefsChannel}
+                onChannelChange={setBriefsChannel}
                 onSaveItem={(item, options?: AddPaperOptions, behavior?: { silent?: boolean }) =>
                   store.saveTrendingPaperToLibrary(item, options, handleOpenPaper, behavior)
                 }
@@ -1126,6 +1186,7 @@ export function App() {
           className={`mobile-bottom-btn ${activeView === 'flow' ? 'active' : ''}`}
           onClick={() => {
             setBriefsFilter(null);
+            setBriefsChannel('for-you');
             setActiveView('flow');
           }}
         >
@@ -1152,7 +1213,10 @@ export function App() {
           id="nav-mobile-explore"
           type="button"
           className={`mobile-bottom-btn ${activeView === 'explore' ? 'active' : ''}`}
-          onClick={() => setActiveView('explore')}
+          onClick={() => {
+            setTopicRoom(null);
+            setActiveView('explore');
+          }}
         >
           <Compass size={19} strokeWidth={activeView === 'explore' ? 2.2 : 1.75} />
           <span>Topics</span>

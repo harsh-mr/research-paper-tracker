@@ -107,6 +107,36 @@ describe('parseShareLocation', () => {
       selectedPaperId: 'p-123',
     });
   });
+
+  it('hydrates SEO pillar and topic paths directly into the matching app view, channel, or room', () => {
+    expect(parseShareLocation({ pathname: '/papers', search: '', hash: '' })).toEqual({
+      view: 'flow',
+      initialBriefsChannel: 'papers',
+    });
+    expect(parseShareLocation({ pathname: '/tech-news/', search: '', hash: '' })).toEqual({
+      view: 'flow',
+      initialBriefsChannel: 'tech',
+    });
+    expect(parseShareLocation({ pathname: '/topics', search: '', hash: '' })).toEqual({
+      view: 'explore',
+    });
+    expect(parseShareLocation({ pathname: '/topics/robotics', search: '', hash: '' })).toEqual({
+      view: 'explore',
+      initialTopicRoom: { kind: 'topic', value: 'Robotics', label: 'Robotics' },
+    });
+    expect(parseShareLocation({ pathname: '/topics/video-3d', search: '', hash: '' })).toEqual({
+      view: 'explore',
+      initialTopicRoom: { kind: 'topic', value: 'Video & 3D', label: 'Video & 3D' },
+    });
+    expect(parseShareLocation({ pathname: '/open-code', search: '', hash: '' })).toEqual({
+      view: 'explore',
+      initialTopicRoom: { kind: 'lens', value: 'open-code', label: 'Open Code' },
+    });
+    expect(parseShareLocation({ pathname: '/benchmarks', search: '', hash: '' })).toEqual({
+      view: 'explore',
+      initialTopicRoom: { kind: 'lens', value: 'benchmarks', label: 'Benchmarks' },
+    });
+  });
 });
 
 describe('buildShareChannels & trendingItemToShareablePost', () => {

@@ -57,6 +57,8 @@ export interface FlowViewProps {
   likedSet: Set<string>;
   filter?: BriefsFilter | null;
   onClearFilter?: () => void;
+  channel?: BriefsChannel;
+  onChannelChange?: (channel: BriefsChannel) => void;
   onSaveItem: (
     item: TrendingPaper,
     options?: AddPaperOptions,
@@ -478,6 +480,8 @@ export function FlowView({
   likedSet,
   filter,
   onClearFilter,
+  channel: controlledChannel,
+  onChannelChange,
   onSaveItem,
   onToggleLike,
   onTasteSignal,
@@ -485,7 +489,10 @@ export function FlowView({
   onOpenPaper,
   onSharePost,
 }: FlowViewProps) {
-  const [channel, setChannel] = useState<BriefsChannel>('for-you');
+  const [internalChannel, setInternalChannel] = useState<BriefsChannel>(
+    controlledChannel ?? 'for-you',
+  );
+  const channel = controlledChannel ?? internalChannel;
   const [activeIdx, setActiveIdx] = useState(0);
   const [slideById, setSlideById] = useState<Record<string, number>>({});
   const [brokenImages, setBrokenImages] = useState<Set<string>>(() => new Set());
@@ -518,14 +525,14 @@ export function FlowView({
     return map;
   }, [papers]);
 
-  // Reset vertical scroll position whenever a Topics filter is launched or cleared
+  // Reset vertical scroll position whenever a Topics filter or controlled channel changes
   useEffect(() => {
     activeIdxRef.current = 0;
     setActiveIdx(0);
     if (vScrollerRef.current) {
       vScrollerRef.current.scrollTo({ top: 0, behavior: 'auto' });
     }
-  }, [filter?.kind, filter?.value]);
+  }, [filter?.kind, filter?.value, channel]);
 
   // Channel-aware briefing stack (or focused Topic/Lens/Lab stack launched from Topics)
   const activeEntries = useMemo(() => {
@@ -604,15 +611,19 @@ export function FlowView({
     return () => window.clearTimeout(timer);
   }, [currentItem, onMarkFeedSeen]);
 
-  const handleSwitchChannel = useCallback((nextChannel: BriefsChannel) => {
-    setChannel(nextChannel);
-    activeIdxRef.current = 0;
-    setActiveIdx(0);
-    const scroller = vScrollerRef.current;
-    if (scroller) {
-      scroller.scrollTo({ top: 0, behavior: 'auto' });
-    }
-  }, []);
+  const handleSwitchChannel = useCallback(
+    (nextChannel: BriefsChannel) => {
+      setInternalChannel(nextChannel);
+      onChannelChange?.(nextChannel);
+      activeIdxRef.current = 0;
+      setActiveIdx(0);
+      const scroller = vScrollerRef.current;
+      if (scroller) {
+        scroller.scrollTo({ top: 0, behavior: 'auto' });
+      }
+    },
+    [onChannelChange],
+  );
 
   const scrollToPaper = useCallback(
     (nextIdx: number) => {

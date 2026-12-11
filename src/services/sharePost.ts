@@ -1,6 +1,8 @@
+import { findSeoCollectionPage } from '../../shared/seo';
 import type { RawTechFeedItem } from '../../shared/techFeedParser';
 import type { AppView, Paper, PaperDeck, RadarEntry, TrendingPaper } from '../types/paper';
 import type { PaperBriefing } from './deckBuilder';
+import type { BriefsFilter } from './topicCatalog';
 import {
   fetchArxivById,
   fetchDoiMetadata,
@@ -31,6 +33,8 @@ export interface ParsedShareLocation {
   /** 0-based slide index parsed from &slide=<1-based>. */
   focusedSlideIndex?: number;
   selectedPaperId?: string;
+  initialBriefsChannel?: 'for-you' | 'papers' | 'tech';
+  initialTopicRoom?: BriefsFilter;
 }
 
 export interface ShareChannelLinks {
@@ -116,13 +120,41 @@ export function parseShareLocation(loc: {
     }
   }
 
-  // 3. Hash routes (including legacy #feed/<id>, #flow, #explore)
-  const raw = (loc.hash || '').replace(/^#/, '').trim();
-  if (!raw || raw === 'briefs' || raw === 'flow') return { view: 'flow' };
-  if (raw === 'feed') return { view: 'feed' };
-  if (raw.startsWith('feed/')) {
+  // 3. Clean programmatic SEO pillar & topic paths (/papers, /tech-news, /topics, /topics/<slug>, /open-code, /benchmarks)
+  const rawHash = (loc.hash || '').replace(/^#/, '').trim();
+  if (!rawHash && loc.pathname && loc.pathname !== '/') {
+    const seoPage = findSeoCollectionPage(loc.pathname);
+    if (seoPage) {
+      if (seoPage.path === '/papers') {
+        return { view: 'flow', initialBriefsChannel: 'papers' };
+      }
+      if (seoPage.path === '/tech-news') {
+        return { view: 'flow', initialBriefsChannel: 'tech' };
+      }
+      if (seoPage.path === '/topics') {
+        return { view: 'explore' };
+      }
+      if (seoPage.kind === 'lens') {
+        return {
+          view: 'explore',
+          initialTopicRoom: { kind: 'lens', value: seoPage.filterValue, label: seoPage.label },
+        };
+      }
+      if (seoPage.kind === 'topic') {
+        return {
+          view: 'explore',
+          initialTopicRoom: { kind: 'topic', value: seoPage.filterValue, label: seoPage.label },
+        };
+      }
+    }
+  }
+
+  // 4. Hash routes (including legacy #feed/<id>, #flow, #explore)
+  if (!rawHash || rawHash === 'briefs' || rawHash === 'flow') return { view: 'flow' };
+  if (rawHash === 'feed') return { view: 'feed' };
+  if (rawHash.startsWith('feed/')) {
     try {
-      const id = decodeURIComponent(raw.slice('feed/'.length)).trim();
+      const id = decodeURIComponent(rawHash.slice('feed/'.length)).trim();
       return {
         view: 'feed',
         focusedArxivId: id || undefined,
@@ -132,14 +164,14 @@ export function parseShareLocation(loc: {
       return { view: 'feed' };
     }
   }
-  if (raw === 'topics' || raw === 'explore') return { view: 'explore' };
-  if (raw === 'radar') return { view: 'radar' };
-  if (raw === 'library' || raw === 'saved') return { view: 'library' };
-  if (raw === 'graph') return { view: 'graph' };
-  if (raw === 'watches') return { view: 'watches' };
-  if (raw.startsWith('paper/')) {
+  if (rawHash === 'topics' || rawHash === 'explore') return { view: 'explore' };
+  if (rawHash === 'radar') return { view: 'radar' };
+  if (rawHash === 'library' || rawHash === 'saved') return { view: 'library' };
+  if (rawHash === 'graph') return { view: 'graph' };
+  if (rawHash === 'watches') return { view: 'watches' };
+  if (rawHash.startsWith('paper/')) {
     try {
-      const id = decodeURIComponent(raw.slice('paper/'.length)).trim();
+      const id = decodeURIComponent(rawHash.slice('paper/'.length)).trim();
       return { view: 'library', selectedPaperId: id || undefined };
     } catch {
       return { view: 'library' };

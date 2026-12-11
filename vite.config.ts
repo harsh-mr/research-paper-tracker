@@ -130,7 +130,7 @@ function devDecksPlugin(): Plugin {
   };
 }
 
-/** Dev mirror of functions/_middleware.ts: server-render `/` and `/?paper=<id>` from local decks. */
+/** Dev mirror of functions/_middleware.ts: server-render `/`, pillar/topic routes, and `/?paper=<id>` from local decks. */
 function devSeoPlugin(): Plugin {
   return {
     name: 'quanta-dev-seo',
@@ -138,7 +138,6 @@ function devSeoPlugin(): Plugin {
       // Production builds keep the plain shell; Cloudflare rewrites it per request.
       if (!ctx.server) return html;
       const reqUrl = new URL(ctx.originalUrl ?? '/', 'http://localhost');
-      if (reqUrl.pathname !== '/') return html;
       let decks = null;
       let techDecks = null;
       try {
@@ -151,7 +150,7 @@ function devSeoPlugin(): Plugin {
       } catch {
         // optional tech decks
       }
-      return renderSeoHtml(html, reqUrl.searchParams.get('paper'), decks, techDecks);
+      return renderSeoHtml(html, reqUrl.searchParams.get('paper'), decks, techDecks, reqUrl.pathname);
     },
   };
 }

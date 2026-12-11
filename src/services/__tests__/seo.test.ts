@@ -6,21 +6,27 @@ import {
   DEFAULT_OG_IMAGE,
   DEFAULT_OG_IMAGE_ALT,
   FEED_SOURCES,
+  SEO_COLLECTION_PAGES,
   SEO_END,
   SEO_START,
   SITE_DESCRIPTION,
   SITE_TITLE,
   findDeck,
+  findSeoCollectionPage,
   findTechItem,
   injectSeo,
   isLegacySecurityPath,
   isTechPostId,
   jsonLdScript,
   postUrl,
+  renderCollectionMarkdown,
   renderLlmsFullTxt,
   renderLlmsTxt,
   renderNotFoundHtml,
+  renderPaperMarkdown,
+  renderRssXml,
   renderSeoHtml,
+  renderTechMarkdown,
   sortedDecks,
   sortedTechItems,
   truncate,
@@ -126,8 +132,11 @@ describe('seo rendering', () => {
   it('lists current briefings newest first on the home page and keeps the home head', () => {
     const html = renderSeoHtml(SHELL, null, file);
     expect(html).toContain('<title>Home title</title>');
-    expect(html).toContain('<h1>Quanta Feed: AI papers, lab blogs and Hacker News, explained visually</h1>');
+    expect(html).toContain('<h1>Quanta Feed: AI research papers &amp; tech news in short</h1>');
     expect(html).toContain('<h2>What the feed covers</h2>');
+    expect(html).toContain('href="/papers"');
+    expect(html).toContain('href="/tech-news"');
+    expect(html).toContain('Frequently asked questions');
     expect(html).toContain('<strong>Hacker News:</strong>');
     const newer = html.indexOf('href="/?paper=2612.00001"');
     const older = html.indexOf('href="/?paper=2611.99999"');
@@ -374,10 +383,13 @@ describe('seo rendering', () => {
       'robots.txt.ts',
       'llms.txt.ts',
       'llms-full.txt.ts',
+      'rss.xml.ts',
+      'feed.xml.ts',
+      '.well-known/llms.txt.ts',
     ]) {
       const src = fs.readFileSync(path.join(fnDir, file), 'utf8');
-      expect(src, `${file} should export onRequestGet`).toContain('export const onRequestGet');
-      expect(src, `${file} should export onRequestHead`).toContain('export const onRequestHead');
+      expect(src, `${file} should export onRequestGet`).toMatch(/export\s+(?:const\s+onRequestGet|\{[^}]*\bonRequestGet\b)/);
+      expect(src, `${file} should export onRequestHead`).toMatch(/export\s+(?:const\s+onRequestHead|\{[^}]*\bonRequestHead\b)/);
     }
   });
 
@@ -386,5 +398,113 @@ describe('seo rendering', () => {
     expect(indexHtml).toContain('html.qf-js .qf-static{display:none}');
     expect(indexHtml).toContain("document.documentElement.classList.add('qf-js')");
     expect(renderNotFoundHtml('/missing')).not.toContain('qf-js');
+  });
+
+  it('renders all 13 SEO pillar and topic pages with canonical URLs, CollectionPage + FAQPage JSON-LD, and filtered links', () => {
+    expect(SEO_COLLECTION_PAGES.length).toBeGreaterThanOrEqual(13);
+    expect(findSeoCollectionPage('/topics/agents/')?.path).toBe('/topics/agents');
+    expect(findSeoCollectionPage('/PAPERS')?.path).toBe('/papers');
+
+    const techItem: CuratedTechItem = {
+      id: 'hn:50999999',
+      sourceKind: 'hackernews',
+      sourceName: 'Hacker News',
+      title: 'Fast Local Inference Engine',
+      summary: 'Runs 70B models at 40 tok/s.',
+      url: 'https://example.com/inference',
+      articleDomain: 'example.com',
+      githubRepo: 'https://github.com/example/inference',
+      authors: ['alice'],
+      publishedDate: '2026-12-09',
+      points: 450,
+      numComments: 120,
+      tags: ['Systems'],
+      deck: {
+        ...deck,
+        arxivId: 'hn:50999999',
+        paperTitle: 'Fast Local Inference Engine',
+        topic: 'Systems',
+        gist: 'Runs 70B models at 40 tok/s on consumer hardware.',
+      },
+    };
+    const techFile: CuratedTechFile = {
+      version: 2,
+      updatedAt: '2026-12-09T10:00:00Z',
+      items: [techItem],
+    };
+
+    for (const page of SEO_COLLECTION_PAGES) {
+      const html = renderSeoHtml(SHELL, null, file, techFile, page.path);
+      expect(html).toContain(`<link rel="canonical" href="https://quantafeed.com${page.path}" />`);
+      expect(html).toContain('"@type":"CollectionPage"');
+      expect(html).toContain('"@type":"ItemList"');
+      expect(html).toContain('"@type":"BreadcrumbList"');
+      expect(html).toContain('"@type":"FAQPage"');
+    }
+
+    const agentsHtml = renderSeoHtml(SHELL, null, file, techFile, '/topics/agents');
+    expect(agentsHtml).toContain('href="/?paper=2612.00001"');
+    expect(agentsHtml).not.toContain('href="/?paper=hn:50999999"');
+
+    const techNewsHtml = renderSeoHtml(SHELL, null, file, techFile, '/tech-news');
+    expect(techNewsHtml).toContain('href="/?paper=hn:50999999"');
+    expect(techNewsHtml).not.toContain('href="/?paper=2612.00001"');
+
+    const openCodeHtml = renderSeoHtml(SHELL, null, file, techFile, '/open-code');
+    expect(openCodeHtml).toContain('href="/?paper=2612.00001"');
+    expect(openCodeHtml).toContain('href="/?paper=hn:50999999"');
+  });
+
+  it('emits BreadcrumbList, FAQPage, SpeakableSpecification, and Person paper authors on paper briefings', () => {
+    const authoredDeck: PaperDeck = { ...deck, authors: ['Ada Lovelace', 'Alan Turing'] };
+    const html = renderSeoHtml(SHELL, '2612.00001', { ...file, decks: { '2612.00001': authoredDeck } });
+    expect(html).toContain('"@type":"BreadcrumbList"');
+    expect(html).toContain('"@type":"FAQPage"');
+    expect(html).toContain('"@type":"SpeakableSpecification"');
+    expect(html).toContain('{"@type":"Person","name":"Ada Lovelace"}');
+    expect(html).toContain('Key Questions Answered');
+    expect(html).toContain('href="/topics/agents"');
+  });
+
+  it('generates valid RSS 2.0 XML and Markdown-for-Agents output for papers, tech items, and collections', () => {
+    const rss = renderRssXml(file);
+    expect(rss).toContain('<?xml version="1.0" encoding="UTF-8"?>');
+    expect(rss).toContain('<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">');
+    expect(rss).toContain('<link>https://quantafeed.com/?paper=2612.00001</link>');
+    expect(rss).toContain('<category>Agents</category>');
+    expect(rss).toContain('<pubDate>');
+
+    const paperMd = renderPaperMarkdown(deck);
+    expect(paperMd).toContain('# Agents <b>at</b> Work: A k-Step Benchmark');
+    expect(paperMd).toContain('https://quantafeed.com/?paper=2612.00001');
+    expect(paperMd).toContain('| Method | Workday % |');
+
+    const techItem: CuratedTechItem = {
+      id: 'hn:50999999',
+      sourceKind: 'hackernews',
+      sourceName: 'Hacker News',
+      title: 'Fast Local Inference Engine',
+      summary: 'Runs 70B models at 40 tok/s.',
+      url: 'https://example.com/inference',
+      articleDomain: 'example.com',
+      authors: ['alice'],
+      publishedDate: '2026-12-09',
+      points: 450,
+      numComments: 120,
+      tags: ['Systems'],
+    };
+    const techMd = renderTechMarkdown(techItem);
+    expect(techMd).toContain('# Fast Local Inference Engine');
+    expect(techMd).toContain('https://quantafeed.com/?paper=hn:50999999');
+
+    const papersPage = findSeoCollectionPage('/papers')!;
+    const colMd = renderCollectionMarkdown(papersPage, sortedDecks(file), [techItem]);
+    expect(colMd).toContain(`# ${papersPage.h1}`);
+    expect(colMd).toContain('https://quantafeed.com/?paper=2612.00001');
+
+    const llms = renderLlmsTxt(file);
+    expect(llms).toContain('## Pillar pages & topic hubs');
+    expect(llms).toContain('https://quantafeed.com/papers');
+    expect(llms).toContain('https://quantafeed.com/rss.xml');
   });
 });

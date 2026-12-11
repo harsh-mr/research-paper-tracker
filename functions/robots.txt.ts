@@ -1,6 +1,35 @@
+const AI_AND_SEARCH_BOTS = [
+  'Googlebot',
+  'Google-Extended',
+  'Bingbot',
+  'DuckDuckBot',
+  'OAI-SearchBot',
+  'GPTBot',
+  'ChatGPT-User',
+  'PerplexityBot',
+  'Perplexity-User',
+  'ClaudeBot',
+  'Claude-Web',
+  'Claude-SearchBot',
+  'anthropic-ai',
+  'Applebot',
+  'Applebot-Extended',
+  'meta-externalagent',
+];
+
 function buildRobotsTxt(method: string): Response {
   const lines = [
-    '# Quanta Feed — Frontier AI Research Feed, Radar & Library',
+    '# Quanta Feed — AI Research Papers & Tech News in Short',
+    '# LLM index: https://quantafeed.com/llms.txt',
+    '# Full LLM corpus: https://quantafeed.com/llms-full.txt',
+    '# RSS feed: https://quantafeed.com/rss.xml',
+    '',
+    ...AI_AND_SEARCH_BOTS.flatMap((bot) => [
+      `User-agent: ${bot}`,
+      'Allow: /',
+      'Disallow: /api/',
+      '',
+    ]),
     'User-agent: *',
     'Allow: /',
     'Disallow: /api/',

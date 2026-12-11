@@ -21,8 +21,25 @@ function postUrl(id) {
   return `${ORIGIN}/?paper=${encodedId}`;
 }
 
+const PILLAR_PATHS = [
+  '/',
+  '/papers',
+  '/tech-news',
+  '/topics',
+  '/open-code',
+  '/benchmarks',
+  '/topics/llms',
+  '/topics/agents',
+  '/topics/systems',
+  '/topics/robotics',
+  '/topics/vision',
+  '/topics/video-3d',
+  '/topics/ai-research',
+  '/topics/tech-labs',
+];
+
 function collectUrls(rootDir) {
-  const urls = new Set([`${ORIGIN}/`]);
+  const urls = new Set(PILLAR_PATHS.map((p) => `${ORIGIN}${p}`));
 
   const dailyPath = path.join(rootDir, 'data', 'daily-decks.json');
   if (fs.existsSync(dailyPath)) {

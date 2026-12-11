@@ -3,6 +3,7 @@ import {
   loadTechDecksFile,
   paperUrl,
   postUrl,
+  SEO_COLLECTION_PAGES,
   SITE_ORIGIN,
   sortedDecks,
   sortedTechItems,
@@ -38,6 +39,13 @@ async function handleSitemap(method: string): Promise<Response> {
   const urls: string[] = [
     `  <url><loc>${escapeXml(`${SITE_ORIGIN}/`)}</loc><lastmod>${escapeXml(updatedDate)}</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>`,
   ];
+
+  // High-priority programmatic SEO pillar & topic landing pages
+  for (const page of SEO_COLLECTION_PAGES) {
+    urls.push(
+      `  <url><loc>${escapeXml(`${SITE_ORIGIN}${page.path}`)}</loc><lastmod>${escapeXml(updatedDate)}</lastmod><changefreq>daily</changefreq><priority>0.9</priority></url>`,
+    );
+  }
 
   for (const deck of decks) {
     const loc = paperUrl(deck.arxivId);

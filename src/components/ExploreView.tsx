@@ -57,6 +57,8 @@ export interface ExploreViewProps {
   savedArxivSet: Set<string>;
   likedSet: Set<string>;
   searchQuery: string;
+  activeRoom?: BriefsFilter | null;
+  onRoomChange?: (room: BriefsFilter | null) => void;
   onSearchChange: (value: string) => void;
   onSaveItem: (
     item: TrendingPaper,
@@ -99,6 +101,8 @@ export function ExploreView({
   savedArxivSet,
   likedSet,
   searchQuery,
+  activeRoom: controlledRoom,
+  onRoomChange,
   onSearchChange,
   onSaveItem,
   onToggleLike,
@@ -108,7 +112,8 @@ export function ExploreView({
   onOpenPaper,
   onSharePost,
 }: ExploreViewProps) {
-  const [activeRoom, setActiveRoom] = useState<BriefsFilter | null>(null);
+  const [internalRoom, setInternalRoom] = useState<BriefsFilter | null>(controlledRoom ?? null);
+  const activeRoom = controlledRoom !== undefined ? controlledRoom : internalRoom;
   const [roomSubFilter, setRoomSubFilter] = useState<RoomSubFilter>('all');
   const [brokenImages, setBrokenImages] = useState<Set<string>>(() => new Set());
   const [modalItemId, setModalItemId] = useState<string | null>(null);
@@ -261,13 +266,15 @@ export function ExploreView({
   };
 
   const openRoom = (room: BriefsFilter) => {
-    setActiveRoom(room);
+    setInternalRoom(room);
+    onRoomChange?.(room);
     setRoomSubFilter('all');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const closeRoom = () => {
-    setActiveRoom(null);
+    setInternalRoom(null);
+    onRoomChange?.(null);
     setRoomSubFilter('all');
     if (searchQuery) onSearchChange('');
   };
