@@ -46,6 +46,8 @@ import { matchesBriefsFilter, type BriefsFilter } from '../services/topicCatalog
 import { PaperSlide, type SlideSourceLink } from './PaperSlide';
 import { UNKNOWN_CREATOR } from './feedFormat';
 
+const illustratedCovers = import.meta.env.VITE_BRIEF_COVERS !== 'classic';
+
 export type BriefsChannel = 'for-you' | 'papers' | 'tech';
 
 export interface FlowViewProps {
@@ -247,6 +249,7 @@ const BriefCard = memo(function BriefCard({
       }`}
       style={deckStyle}
       data-brief-id={item.arxivId}
+      data-cover-topic={illustratedCovers && clampedSlide === 0 ? item.topic : undefined}
       aria-label={displayTitle}
     >
       {slides.length > 1 && (
@@ -319,6 +322,7 @@ const BriefCard = memo(function BriefCard({
                 slideCount={slides.length}
                 readTime={readTime}
                 coverMotif={palette.motif}
+                briefCoverTopic={illustratedCovers ? item.topic : undefined}
                 sourceLinks={sl.kind === 'outro' ? sourceLinks : undefined}
                 onBrokenImage={onMarkImageBroken}
                 outroActions={
@@ -825,7 +829,7 @@ export function FlowView({
           className={`flow-card-shell ${isActiveDeepSlide ? 'flow-card--deep' : 'flow-card--paper'}`}
         >
           {/* Pinned Editorial Channel Switcher or Active Topic Filter Pill (0px extra chrome) */}
-          <header className="briefs-top-bar">
+          <header className="briefs-top-bar" data-illustrated={illustratedCovers || undefined}>
             {filter ? (
               <div className="briefs-filter-bar">
                 <button
@@ -863,7 +867,8 @@ export function FlowView({
             )}
             {activeEntries.length > 0 && (
               <span className="briefs-counter">
-                {safeIdx + 1}/{activeEntries.length}
+                <span className="briefs-counter-label">{illustratedCovers && 'Brief '}</span>
+                {safeIdx + 1}{illustratedCovers ? ' of ' : '/'}{activeEntries.length}
               </span>
             )}
           </header>

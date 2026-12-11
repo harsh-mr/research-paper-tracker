@@ -1,6 +1,7 @@
 import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pause, Play, Volume2, VolumeX, ZoomIn } from 'lucide-react';
 import type { CarouselSlide, CoverMotif, PaperBriefing } from '../services/deckBuilder';
+import { BriefCoverArt } from './BriefCoverArt';
 import { DeckCoverArt } from './DeckCoverArt';
 import { DeckResultsTable } from './DeckResultsTable';
 import { EquationMath } from './EquationMath';
@@ -200,6 +201,7 @@ export interface PaperSlideProps {
   slideCount?: number;
   readTime?: string;
   coverMotif?: CoverMotif;
+  briefCoverTopic?: string;
   /** Render only an empty, same-size placeholder for distant offscreen slides. */
   dormant?: boolean;
   /** Kept for compatibility; clean CSS container scaling replaces forced JS reflow loops. */
@@ -306,6 +308,7 @@ export const PaperSlide = memo(function PaperSlide({
   slideCount,
   readTime,
   coverMotif = 'orbit',
+  briefCoverTopic,
   dormant = false,
   mini = false,
 }: PaperSlideProps) {
@@ -358,11 +361,13 @@ export const PaperSlide = memo(function PaperSlide({
       : '';
 
     return (
-      <div className={`post-slide post-slide--cover post-slide--deep${activeClass}${miniClass}`}>
-        <DeckCoverArt
-          motif={coverMotif}
-          seedKey={`${arxivId ?? briefing.shortTitle}-cover`}
-        />
+      <div
+        className={`post-slide post-slide--cover post-slide--deep${activeClass}${miniClass}`}
+        data-brief-cover={briefCoverTopic}
+      >
+        {!briefCoverTopic && (
+          <DeckCoverArt motif={coverMotif} seedKey={`${arxivId ?? briefing.shortTitle}-cover`} />
+        )}
 
         {renderMetaBar(
           slide.tag,
@@ -370,6 +375,10 @@ export const PaperSlide = memo(function PaperSlide({
             <span className="post-cover-kind-pill">Vision</span>
           ) : null,
           true,
+        )}
+
+        {briefCoverTopic && (
+          <BriefCoverArt topic={briefCoverTopic} id={arxivId ?? briefing.shortTitle} />
         )}
 
         <div className="post-cover-main">

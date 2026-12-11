@@ -3126,3 +3126,145 @@
     transition: none;
   }
 }
+
+/* Illustrated Briefs covers. Text takes priority over the flexible art band. */
+.flow-card-shell .post-slide[data-brief-cover] {
+  gap: clamp(9px, 1.8dvh, 18px);
+  background:
+    radial-gradient(ellipse 85% 50% at 70% 25%, var(--deck-deep-soft), transparent),
+    color-mix(in srgb, var(--deck-deep) 65%, #02060a);
+  overflow-wrap: anywhere;
+}
+
+.post-slide[data-brief-cover='Video & 3D'],
+[data-cover-topic='Video & 3D'] > :is(.post-progress-bar, .flow-mobile-dock) {
+  --deck-deep: #00141d;
+  --deck-deep-soft: #063f43;
+  --deck-glow: #87fbd1;
+  --deck-paper: #fff9f0;
+}
+
+.brief-art {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  margin-inline: -4%;
+  color: var(--deck-glow);
+  pointer-events: none;
+}
+
+.brief-art svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+[data-brief-cover] .post-cover-topic-pill {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  padding: 0;
+  font-size: clamp(10px, 2.8cqw, 12px);
+  letter-spacing: .12em;
+}
+
+[data-brief-cover] .post-cover-topic-dot {
+  display: none;
+}
+
+[data-brief-cover] .post-cover-main {
+  margin: 0;
+  padding: 0 0 1.5dvh;
+  gap: clamp(8px, 1.6dvh, 16px);
+}
+
+[data-brief-cover] .post-cover-headline {
+  font-size: clamp(25px, min(8.5cqw, 4.5dvh), 40px);
+  line-height: 1.09;
+}
+
+[data-brief-cover] .post-cover-metric-val {
+  font-size: clamp(30px, min(10cqw, 5.4dvh), 48px);
+  max-width: 100%;
+}
+
+[data-brief-cover] .post-cover-gist,
+[data-brief-cover] .post-cover-metric-note {
+  font-size: clamp(15px, 4.1cqw, 18px);
+  line-height: 1.36;
+  color: var(--deck-paper);
+  max-width: none;
+  -webkit-line-clamp: 6;
+}
+
+[data-brief-cover] .post-cover-paper-meta {
+  gap: 7px;
+}
+
+[data-brief-cover] .post-cover-paper-byline,
+[data-brief-cover] .post-cover-paper-read,
+[data-brief-cover] .post-slide-foot {
+  font-size: clamp(12px, 3.1cqw, 14px);
+  color: color-mix(in srgb, var(--deck-paper) 84%, transparent);
+}
+
+@media (max-height: 720px) {
+  .flow-card-shell .post-slide[data-brief-cover] {
+    gap: 8px;
+  }
+
+  [data-brief-cover] .post-cover-main {
+    padding-bottom: 0;
+  }
+
+  [data-brief-cover] .post-cover-gist,
+  [data-brief-cover] .post-cover-metric-note {
+    font-size: 14px;
+  }
+}
+
+@media (max-height: 680px) and (max-width: 767px) {
+  [data-brief-cover] .post-cover-headline {
+    font-size: clamp(21px, 6.9cqw, 26px);
+  }
+
+  [data-brief-cover] .post-cover-metric-val {
+    font-size: 28px;
+  }
+
+  [data-brief-cover] .post-cover-bottom {
+    gap: 3px;
+    padding-top: 6px;
+  }
+
+  [data-brief-cover] .post-cover-paper-meta {
+    gap: 3px;
+  }
+}
+
+.briefs-top-bar[data-illustrated] .briefs-counter {
+  font: 600 12px var(--font-sans);
+  white-space: nowrap;
+}
+
+.briefs-top-bar[data-illustrated] .briefs-channel-pill {
+  font-size: 13px;
+  height: 24px;
+}
+
+[data-cover-topic] .flow-dock-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+@media (max-width: 359px) {
+  .briefs-counter-label {
+    display: none;
+  }
+
+  [data-cover-topic] .flow-dock-btn {
+    padding-inline: 4px;
+    min-width: 31px;
+  }
+}
