@@ -1,11 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Bookmark,
   Database,
   Download,
-  HelpCircle,
+  GalleryVerticalEnd,
+  Keyboard,
+  LayoutGrid,
   Moon,
   MoreHorizontal,
+  Newspaper,
   Plus,
+  Radar,
   Search,
   Sun,
   X,
@@ -32,6 +37,41 @@ interface TopBarProps {
   onInstallApp?: () => void;
 }
 
+function BrandMark({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 64 64" fill="none" aria-hidden="true">
+      <rect width="64" height="64" rx="14" fill="#16171A" />
+      <path
+        d="M35.53 13.36 Q35.53 11.69 37.01 12.49 L46.78 17.78 Q48.25 18.58 48.25 20.25 L48.25 50.64 Q48.25 52.31 46.78 51.51 L37.01 46.22 Q35.53 45.42 35.53 43.75 Z"
+        fill="#F6F5F0"
+      />
+      <path
+        d="M35.53 17.87 Q35.53 17.16 36.15 17.50 L42.51 20.94 Q43.13 21.28 43.13 21.98 L43.13 48.83 Q43.13 49.54 42.51 49.20 L36.15 45.76 Q35.53 45.42 35.53 44.72 Z"
+        fill="#8D8A82"
+      />
+      <path
+        d="M25.64 13.36 Q25.64 11.69 27.12 12.49 L36.88 17.78 Q38.36 18.58 38.36 20.25 L38.36 50.64 Q38.36 52.31 36.88 51.51 L27.12 46.22 Q25.64 45.42 25.64 43.75 Z"
+        fill="#F6F5F0"
+      />
+      <path
+        d="M25.64 17.87 Q25.64 17.16 26.26 17.50 L32.62 20.94 Q33.24 21.28 33.24 21.98 L33.24 48.83 Q33.24 49.54 32.62 49.20 L26.26 45.76 Q25.64 45.42 25.64 44.72 Z"
+        fill="#8D8A82"
+      />
+      <path
+        d="M15.75 13.36 Q15.75 11.69 17.22 12.49 L26.99 17.78 Q28.47 18.58 28.47 20.25 L28.47 50.64 Q28.47 52.31 26.99 51.51 L17.22 46.22 Q15.75 45.42 15.75 43.75 Z"
+        fill="#F6F5F0"
+      />
+      <rect x="36.50" y="9.39" width="2.21" height="45.22" rx="0.4" fill="#D64218" />
+      <circle cx="37.61" cy="32.00" r="2.78" fill="#D64218" />
+    </svg>
+  );
+}
+
+/**
+ * Responsive navigation chrome:
+ * - Desktop (>=768px): clean Instagram-style fixed Left Rail (Feed, Explore, Flow, Radar, Saved + bottom utilities)
+ * - Mobile (<768px): slim 46px sticky header (Brand + Theme, Search, More menu)
+ */
 export function TopBar({
   activeView,
   onNavigateView,
@@ -74,71 +114,73 @@ export function TopBar({
     };
   }, [mobileMenuOpen]);
 
+  const handleGoHome = () => {
+    onNavigateView('feed');
+    window.dispatchEvent(new CustomEvent('quanta:reveal-modes'));
+  };
+
   return (
-    <header className="topbar">
-      <div className="topbar-inner">
-        <div className="topbar-left">
+    <>
+      {/* Desktop Left Navigation Rail (>=768px) */}
+      <aside className="nav-rail" aria-label="Primary navigation">
+        <div className="nav-rail-top">
           <button
             type="button"
-            className="topbar-brand"
-            onClick={() => {
-              onNavigateView('feed');
-              window.dispatchEvent(new CustomEvent('quanta:reveal-modes'));
-            }}
+            className="nav-rail-brand"
+            onClick={handleGoHome}
             aria-label="Quanta Feed home"
           >
-            <svg
-              className="topbar-brand-mark"
-              viewBox="0 0 64 64"
-              fill="none"
-              aria-hidden="true"
-            >
-              <rect width="64" height="64" rx="14" fill="#16171A" />
-              <path
-                d="M35.53 13.36 Q35.53 11.69 37.01 12.49 L46.78 17.78 Q48.25 18.58 48.25 20.25 L48.25 50.64 Q48.25 52.31 46.78 51.51 L37.01 46.22 Q35.53 45.42 35.53 43.75 Z"
-                fill="#F6F5F0"
-              />
-              <path
-                d="M35.53 17.87 Q35.53 17.16 36.15 17.50 L42.51 20.94 Q43.13 21.28 43.13 21.98 L43.13 48.83 Q43.13 49.54 42.51 49.20 L36.15 45.76 Q35.53 45.42 35.53 44.72 Z"
-                fill="#8D8A82"
-              />
-              <path
-                d="M25.64 13.36 Q25.64 11.69 27.12 12.49 L36.88 17.78 Q38.36 18.58 38.36 20.25 L38.36 50.64 Q38.36 52.31 36.88 51.51 L27.12 46.22 Q25.64 45.42 25.64 43.75 Z"
-                fill="#F6F5F0"
-              />
-              <path
-                d="M25.64 17.87 Q25.64 17.16 26.26 17.50 L32.62 20.94 Q33.24 21.28 33.24 21.98 L33.24 48.83 Q33.24 49.54 32.62 49.20 L26.26 45.76 Q25.64 45.42 25.64 44.72 Z"
-                fill="#8D8A82"
-              />
-              <path
-                d="M15.75 13.36 Q15.75 11.69 17.22 12.49 L26.99 17.78 Q28.47 18.58 28.47 20.25 L28.47 50.64 Q28.47 52.31 26.99 51.51 L17.22 46.22 Q15.75 45.42 15.75 43.75 Z"
-                fill="#F6F5F0"
-              />
-              <rect x="36.50" y="9.39" width="2.21" height="45.22" rx="0.4" fill="#D64218" />
-              <circle cx="37.61" cy="32.00" r="2.78" fill="#D64218" />
-            </svg>
+            <BrandMark className="topbar-brand-mark" />
             <span className="topbar-brand-wordmark">Quanta Feed</span>
           </button>
 
-          <nav className="topbar-nav" aria-label="Primary navigation">
+          <nav className="nav-rail-links" aria-label="Main sections">
             <button
               id="nav-feed"
               type="button"
-              className={`topbar-nav-tab ${activeView === 'feed' ? 'active' : ''}`}
+              className={`nav-rail-item ${activeView === 'feed' ? 'active' : ''}`}
               aria-current={activeView === 'feed' ? 'page' : undefined}
-              onClick={() => onNavigateView('feed')}
+              onClick={handleGoHome}
+              title="Feed"
             >
-              <span>Feed</span>
+              <Newspaper size={19} strokeWidth={activeView === 'feed' ? 2.2 : 1.75} />
+              <span className="nav-rail-label">Feed</span>
+            </button>
+
+            <button
+              id="nav-explore"
+              type="button"
+              className={`nav-rail-item ${activeView === 'explore' ? 'active' : ''}`}
+              aria-current={activeView === 'explore' ? 'page' : undefined}
+              onClick={() => onNavigateView('explore')}
+              title="Explore"
+            >
+              <LayoutGrid size={19} strokeWidth={activeView === 'explore' ? 2.2 : 1.75} />
+              <span className="nav-rail-label">Explore</span>
+            </button>
+
+            <button
+              id="nav-flow"
+              type="button"
+              className={`nav-rail-item ${activeView === 'flow' ? 'active' : ''}`}
+              aria-current={activeView === 'flow' ? 'page' : undefined}
+              onClick={() => onNavigateView('flow')}
+              title="Flow"
+            >
+              <GalleryVerticalEnd size={19} strokeWidth={activeView === 'flow' ? 2.2 : 1.75} />
+              <span className="nav-rail-label">Flow</span>
             </button>
 
             <button
               id="nav-radar"
               type="button"
-              className={`topbar-nav-tab ${activeView === 'radar' ? 'active' : ''}`}
+              className={`nav-rail-item ${activeView === 'radar' ? 'active' : ''}`}
               aria-current={activeView === 'radar' ? 'page' : undefined}
               onClick={() => onNavigateView('radar')}
+              title="arXiv Radar"
             >
-              <span>Radar</span>
+              <Radar size={19} strokeWidth={activeView === 'radar' ? 2.2 : 1.75} />
+              <span className="nav-rail-label">Radar</span>
               {unreadRadarCount > 0 && (
                 <span className="topbar-tab-badge" aria-label={`${unreadRadarCount} unread`}>
                   {unreadRadarCount}
@@ -149,192 +191,220 @@ export function TopBar({
             <button
               id="nav-saved"
               type="button"
-              className={`topbar-nav-tab ${isSavedActive ? 'active' : ''}`}
+              className={`nav-rail-item ${isSavedActive ? 'active' : ''}`}
               aria-current={isSavedActive ? 'page' : undefined}
               onClick={() => onNavigateView('library')}
+              title="Saved Library"
             >
-              <span>Saved</span>
+              <Bookmark size={19} strokeWidth={isSavedActive ? 2.2 : 1.75} />
+              <span className="nav-rail-label">Library</span>
               {totalPapersCount > 0 && (
-                <span className="topbar-tab-count">{totalPapersCount}</span>
+                <span className="nav-rail-count">{totalPapersCount}</span>
               )}
             </button>
           </nav>
+
+          <button
+            id="open-import-btn"
+            type="button"
+            className="nav-rail-import"
+            onClick={onOpenImport}
+            title="Import paper (i)"
+          >
+            <Plus size={16} strokeWidth={2.2} />
+            <span className="nav-rail-label">Import paper</span>
+          </button>
         </div>
 
-        <div className="topbar-right">
-          <div className={`search-wrap topbar-search ${isSearchOpenMobile ? 'mobile-open' : ''}`}>
-            <Search size={14} className="search-icon" aria-hidden="true" />
-            <input
-              ref={searchInputRef}
-              id="global-search-input"
-              type="search"
-              className="search-input"
-              placeholder="Search papers, topics, arXiv…"
-              aria-label="Search papers"
-              value={searchQuery}
-              onChange={(e) => onSearchChange(e.target.value)}
-            />
-            {searchQuery ? (
-              <button
-                type="button"
-                className="search-clear"
-                onClick={() => onSearchChange('')}
-                aria-label="Clear search"
-              >
-                <X size={13} />
-              </button>
+        <div className="nav-rail-bottom">
+          {canInstallDesktop && onInstallApp && (
+            <button
+              id="btn-install-pwa"
+              type="button"
+              className="nav-rail-util"
+              onClick={onInstallApp}
+              title="Install Quanta Feed app"
+            >
+              <Download size={17} strokeWidth={1.75} />
+              <span className="nav-rail-label">Install app</span>
+            </button>
+          )}
+
+          <button
+            id="btn-data-settings"
+            type="button"
+            className="nav-rail-util"
+            onClick={onOpenDataSettings}
+            title="Data & Backup"
+          >
+            <Database size={17} strokeWidth={1.75} />
+            <span className="nav-rail-label">Settings</span>
+          </button>
+
+          <button
+            id="btn-shortcuts"
+            type="button"
+            className="nav-rail-util"
+            onClick={onOpenShortcuts}
+            title="Keyboard shortcuts (?)"
+          >
+            <Keyboard size={17} strokeWidth={1.75} />
+            <span className="nav-rail-label">Shortcuts</span>
+          </button>
+
+          <button
+            id="btn-theme-toggle"
+            type="button"
+            className="nav-rail-util"
+            onClick={onToggleTheme}
+            aria-label={theme === 'dark' ? 'Switch to Light mode' : 'Switch to Dark mode'}
+            title={theme === 'dark' ? 'Switch to Light mode' : 'Switch to Dark mode'}
+          >
+            {theme === 'dark' ? (
+              <Sun size={17} strokeWidth={1.75} />
             ) : (
-              <kbd className="search-kbd" aria-hidden="true">
-                /
-              </kbd>
+              <Moon size={17} strokeWidth={1.75} />
             )}
-          </div>
+            <span className="nav-rail-label">
+              {theme === 'dark' ? 'Light mode' : 'Dark mode'}
+            </span>
+          </button>
+        </div>
+      </aside>
 
-          <div className="topbar-actions">
-            <button
-              id="btn-mobile-search"
-              type="button"
-              className={`btn-icon topbar-icon-btn topbar-mobile-search-toggle ${
-                isSearchOpenMobile ? 'active' : ''
-              }`}
-              onClick={() => {
-                if (isSearchOpenMobile) {
-                  setMobileSearchOpen(false);
-                  if (searchQuery) onSearchChange('');
-                } else {
-                  setMobileSearchOpen(true);
-                  requestAnimationFrame(() => searchInputRef.current?.focus());
-                }
-              }}
-              aria-label={isSearchOpenMobile ? 'Close search' : 'Search papers'}
-              aria-expanded={isSearchOpenMobile}
-              title="Search"
-            >
-              {isSearchOpenMobile ? <X size={16} /> : <Search size={16} />}
-            </button>
+      {/* Mobile Slim Top Header (<768px) */}
+      <header className="topbar topbar--mobile">
+        <div className="topbar-inner">
+          <button
+            type="button"
+            className="topbar-brand"
+            onClick={handleGoHome}
+            aria-label="Quanta Feed home"
+          >
+            <BrandMark className="topbar-brand-mark" />
+            <span className="topbar-brand-wordmark">Quanta Feed</span>
+          </button>
 
-            <button
-              id="btn-theme-toggle"
-              type="button"
-              className="btn-icon topbar-icon-btn"
-              onClick={onToggleTheme}
-              aria-label={
-                theme === 'dark' ? 'Switch to Light (Desk) mode' : 'Switch to Dark (Night) mode'
-              }
-              title={
-                theme === 'dark' ? 'Switch to Light (Desk) mode' : 'Switch to Dark (Night) mode'
-              }
-            >
-              {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
-            </button>
+          <div className="topbar-right">
+            <div className={`search-wrap topbar-search ${isSearchOpenMobile ? 'mobile-open' : ''}`}>
+              <Search size={14} className="search-icon" aria-hidden="true" />
+              <input
+                ref={searchInputRef}
+                id="global-search-input"
+                type="search"
+                className="search-input"
+                placeholder="Search papers, topics, arXiv…"
+                aria-label="Search papers"
+                value={searchQuery}
+                onChange={(e) => onSearchChange(e.target.value)}
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  className="search-clear"
+                  onClick={() => onSearchChange('')}
+                  aria-label="Clear search"
+                >
+                  <X size={13} />
+                </button>
+              )}
+            </div>
 
-            {canInstallDesktop && onInstallApp && (
+            <div className="topbar-actions">
               <button
-                id="btn-install-pwa"
+                id="btn-theme-toggle-mobile"
                 type="button"
-                className="btn-icon topbar-icon-btn topbar-hide-mobile"
-                onClick={onInstallApp}
-                aria-label="Install Quanta Feed app"
-                title="Install Quanta Feed app"
+                className="btn-icon topbar-icon-btn"
+                onClick={onToggleTheme}
+                aria-label={theme === 'dark' ? 'Switch to Light mode' : 'Switch to Dark mode'}
               >
-                <Download size={16} />
+                {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
               </button>
-            )}
 
-            <button
-              id="btn-data-settings"
-              type="button"
-              className="btn-icon topbar-icon-btn topbar-hide-mobile"
-              onClick={onOpenDataSettings}
-              aria-label="Data and Backup"
-              title="Data & Backup"
-            >
-              <Database size={16} />
-            </button>
-
-            <button
-              id="btn-shortcuts"
-              type="button"
-              className="btn-icon topbar-icon-btn topbar-hide-mobile"
-              onClick={onOpenShortcuts}
-              aria-label="Keyboard shortcuts"
-              title="Keyboard shortcuts (?)"
-            >
-              <HelpCircle size={16} />
-            </button>
-
-            <button
-              id="open-import-btn"
-              type="button"
-              className="btn btn-primary btn-sm topbar-import-btn topbar-hide-mobile"
-              onClick={onOpenImport}
-            >
-              <Plus size={15} strokeWidth={2.2} />
-              <span className="topbar-import-label">Import</span>
-            </button>
-
-            <div className="topbar-more-anchor" ref={mobileMenuRef}>
               <button
-                id="btn-mobile-more"
+                id="btn-mobile-search"
                 type="button"
-                className={`btn-icon topbar-icon-btn topbar-mobile-more-btn ${
-                  mobileMenuOpen ? 'active' : ''
+                className={`btn-icon topbar-icon-btn topbar-mobile-search-toggle ${
+                  isSearchOpenMobile ? 'active' : ''
                 }`}
-                onClick={() => setMobileMenuOpen((v) => !v)}
-                aria-label="More options"
-                aria-expanded={mobileMenuOpen}
-                aria-haspopup="menu"
+                onClick={() => {
+                  if (isSearchOpenMobile) {
+                    setMobileSearchOpen(false);
+                    if (searchQuery) onSearchChange('');
+                  } else {
+                    setMobileSearchOpen(true);
+                    requestAnimationFrame(() => searchInputRef.current?.focus());
+                  }
+                }}
+                aria-label={isSearchOpenMobile ? 'Close search' : 'Search papers'}
+                aria-expanded={isSearchOpenMobile}
               >
-                <MoreHorizontal size={18} />
+                {isSearchOpenMobile ? <X size={17} /> : <Search size={17} />}
               </button>
 
-              {mobileMenuOpen && (
-                <div className="topbar-more-menu" role="menu" aria-label="Workspace actions">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="topbar-more-item"
-                    onClick={() => {
-                      setMobileMenuOpen(false);
-                      onOpenImport();
-                    }}
-                  >
-                    <Plus size={16} strokeWidth={2} />
-                    <span>Import paper</span>
-                  </button>
-                  {canInstallMobile && onInstallApp && (
+              <div className="topbar-more-anchor" ref={mobileMenuRef}>
+                <button
+                  id="btn-mobile-more"
+                  type="button"
+                  className={`btn-icon topbar-icon-btn topbar-mobile-more-btn ${
+                    mobileMenuOpen ? 'active' : ''
+                  }`}
+                  onClick={() => setMobileMenuOpen((v) => !v)}
+                  aria-label="More options"
+                  aria-expanded={mobileMenuOpen}
+                  aria-haspopup="menu"
+                >
+                  <MoreHorizontal size={18} />
+                </button>
+
+                {mobileMenuOpen && (
+                  <div className="topbar-more-menu" role="menu" aria-label="Workspace actions">
                     <button
                       type="button"
                       role="menuitem"
                       className="topbar-more-item"
                       onClick={() => {
                         setMobileMenuOpen(false);
-                        onInstallApp();
+                        onOpenImport();
                       }}
                     >
-                      <Download size={15} strokeWidth={1.85} />
-                      <span>Install app</span>
+                      <Plus size={16} strokeWidth={2} />
+                      <span>Import paper</span>
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="topbar-more-item"
-                    onClick={() => {
-                      setMobileMenuOpen(false);
-                      onOpenDataSettings();
-                    }}
-                  >
-                    <Database size={15} strokeWidth={1.8} />
-                    <span>Data &amp; Backup</span>
-                  </button>
-                </div>
-              )}
+                    {canInstallMobile && onInstallApp && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="topbar-more-item"
+                        onClick={() => {
+                          setMobileMenuOpen(false);
+                          onInstallApp();
+                        }}
+                      >
+                        <Download size={15} strokeWidth={1.85} />
+                        <span>Install app</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="topbar-more-item"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        onOpenDataSettings();
+                      }}
+                    >
+                      <Database size={15} strokeWidth={1.8} />
+                      <span>Settings &amp; Backup</span>
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </div>
-      </div>
-    </header>
+      </header>
+    </>
   );
 }
 

@@ -3,10 +3,12 @@ import {
   Bookmark,
   Check,
   Download,
-  Flame,
+  GalleryVerticalEnd,
   GitFork,
   Kanban,
+  LayoutGrid,
   List,
+  Newspaper,
   Pencil,
   Plus,
   Radar,
@@ -38,11 +40,14 @@ import {
   buildPostShareUrl,
   parseShareLocation,
   resolveSharedPostById,
+  trendingItemToShareablePost,
   type ShareablePost,
 } from './services/sharePost';
 import { stripLatex } from './services/paperSummary';
 import { TopBar, type ThemeMode } from './components/TopBar';
 import { FeedView } from './components/FeedView';
+import { ExploreView } from './components/ExploreView';
+import { FlowView } from './components/FlowView';
 import { RadarView } from './components/RadarView';
 import { LibraryView } from './components/LibraryView';
 import { CitationGraphView } from './components/CitationGraphView';
@@ -213,11 +218,12 @@ export function App() {
     }
   }, [theme]);
 
-  // Lazy-load Radar when opened
+  // Lazy-load Radar when opened & reset scroll position on top-level view switches
   useEffect(() => {
     if (activeView === 'radar') {
       void store.ensureRadarLoaded();
     }
+    window.scrollTo({ top: 0, behavior: 'auto' });
   }, [activeView, store.ensureRadarLoaded]);
 
   // Listen to browser hashchange & popstate (back/forward navigation on ?paper=... links)
@@ -511,7 +517,14 @@ export function App() {
 
       if (e.key === '/') {
         e.preventDefault();
-        searchInputRef.current?.focus();
+        if (searchInputRef.current && searchInputRef.current.offsetParent !== null) {
+          searchInputRef.current.focus();
+        } else {
+          setActiveView('explore');
+          requestAnimationFrame(() => {
+            document.querySelector<HTMLInputElement>('.explore-search-input')?.focus();
+          });
+        }
       } else if (e.key === 'i') {
         e.preventDefault();
         setImportOpen(true);
@@ -558,7 +571,7 @@ export function App() {
   };
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${activeView === 'flow' ? 'app-shell--flow' : ''}`}>
       <TopBar
         activeView={activeView}
         onNavigateView={(view) => {
@@ -893,6 +906,7 @@ export function App() {
                 communityCounts={store.communityCounts}
                 communityVotesEnabled={store.communityVotesEnabled}
                 unreadRadarCount={store.unreadRadarCount}
+                radarEntriesCount={workspace.radarEntries.length}
                 totalPapersCount={workspace.papers.length}
                 statusCounts={store.statusCounts}
                 searchQuery={searchQuery}
@@ -922,6 +936,44 @@ export function App() {
                 }}
                 onSharePost={setShareTarget}
                 onNotify={(message) => store.pushToast({ tone: 'info', message })}
+              />
+            )}
+
+            {activeView === 'explore' && (
+              <ExploreView
+                items={feedItems}
+                papers={workspace.papers}
+                radarCount={workspace.radarEntries.length}
+                savedArxivSet={store.savedArxivSet}
+                likedSet={store.likedSet}
+                searchQuery={searchQuery}
+                onSearchChange={setSearchQuery}
+                onSaveItem={(item, options?: AddPaperOptions, behavior?: { silent?: boolean }) =>
+                  store.saveTrendingPaperToLibrary(item, options, handleOpenPaper, behavior)
+                }
+                onToggleLike={(arxivId) => store.toggleLikeArxiv(arxivId)}
+                onOpenPaper={handleOpenPaper}
+                onSharePost={(item, slideIdx, slideCount) =>
+                  setShareTarget(trendingItemToShareablePost(item, undefined, slideIdx, slideCount))
+                }
+              />
+            )}
+
+            {activeView === 'flow' && (
+              <FlowView
+                items={feedItems}
+                papers={workspace.papers}
+                savedArxivSet={store.savedArxivSet}
+                likedSet={store.likedSet}
+                onSaveItem={(item, options?: AddPaperOptions, behavior?: { silent?: boolean }) =>
+                  store.saveTrendingPaperToLibrary(item, options, handleOpenPaper, behavior)
+                }
+                onToggleLike={(arxivId) => store.toggleLikeArxiv(arxivId)}
+                onOpenPaper={handleOpenPaper}
+                onSharePost={(item, slideIdx, slideCount) =>
+                  setShareTarget(trendingItemToShareablePost(item, undefined, slideIdx, slideCount))
+                }
+                onBackToFeed={() => setActiveView('feed')}
               />
             )}
 
@@ -1057,8 +1109,28 @@ export function App() {
             setFocusedFeedSlideIndex(null);
           }}
         >
-          <Flame size={18} strokeWidth={1.85} />
+          <Newspaper size={19} strokeWidth={activeView === 'feed' ? 2.2 : 1.75} />
           <span>Feed</span>
+        </button>
+
+        <button
+          id="nav-mobile-explore"
+          type="button"
+          className={`mobile-bottom-btn ${activeView === 'explore' ? 'active' : ''}`}
+          onClick={() => setActiveView('explore')}
+        >
+          <LayoutGrid size={19} strokeWidth={activeView === 'explore' ? 2.2 : 1.75} />
+          <span>Explore</span>
+        </button>
+
+        <button
+          id="nav-mobile-flow"
+          type="button"
+          className={`mobile-bottom-btn ${activeView === 'flow' ? 'active' : ''}`}
+          onClick={() => setActiveView('flow')}
+        >
+          <GalleryVerticalEnd size={19} strokeWidth={activeView === 'flow' ? 2.2 : 1.75} />
+          <span>Flow</span>
         </button>
 
         <button
@@ -1067,7 +1139,7 @@ export function App() {
           className={`mobile-bottom-btn ${activeView === 'radar' ? 'active' : ''}`}
           onClick={() => setActiveView('radar')}
         >
-          <Radar size={18} strokeWidth={1.85} />
+          <Radar size={19} strokeWidth={activeView === 'radar' ? 2.2 : 1.75} />
           <span>Radar</span>
           {store.unreadRadarCount > 0 && (
             <span className="mobile-bottom-badge">{store.unreadRadarCount}</span>
@@ -1080,8 +1152,8 @@ export function App() {
           className={`mobile-bottom-btn ${isSavedSection ? 'active' : ''}`}
           onClick={() => setActiveView('library')}
         >
-          <Bookmark size={18} strokeWidth={1.85} />
-          <span>Saved</span>
+          <Bookmark size={19} strokeWidth={isSavedSection ? 2.2 : 1.75} />
+          <span>Library</span>
         </button>
       </nav>
 

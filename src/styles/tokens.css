@@ -1,12 +1,12 @@
 :root,
 [data-theme='light'] {
-  /* Archival Stone & Signal Vermilion — Daylight Palette */
-  --canvas: #f6f5f0;
+  /* Gallery Daylight Palette — Clean white ground so colorful 4:5 decks pop */
+  --canvas: #ffffff;
   --surface: #ffffff;
-  --surface-subtle: #eeece4;
-  --surface-hover: #e5e2d7;
-  --border: #ddd9ce;
-  --border-strong: #bdb8a9;
+  --surface-subtle: #f5f5f3;
+  --surface-hover: #ecece8;
+  --border: #e8e7e2;
+  --border-strong: #d3d1c8;
 
   /* Ink & Primary Signal Vermilion Accent */
   --ink: #141413;
@@ -56,14 +56,15 @@
   --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* Scale & Radii */
-  --radius-sm: 2px;
-  --radius-md: 4px;
-  --radius-lg: 4px;
-  --shadow-float: 0 12px 30px rgba(20, 20, 19, 0.12), 0 2px 6px rgba(20, 20, 19, 0.06);
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --shadow-float: 0 12px 32px rgba(20, 20, 19, 0.12), 0 2px 6px rgba(20, 20, 19, 0.06);
   --shadow-drawer: -8px 0 26px rgba(20, 20, 19, 0.1);
 
   /* Layout Dimensions */
-  --topbar-height: 56px;
+  --topbar-height: 46px;
+  --nav-rail-width: 224px;
   --detail-width: 560px;
 
   /* Editorial Topic Poster Covers (WCAG >= 4.5:1 with #FFFFFF, identical in Light & Dark) */
@@ -104,16 +105,16 @@
   --pill-ai-research-ink: #2c333b;
   --pill-ai-research-dot: #2c333b;
 
-  /* Unified Editorial Slide Canvas — Daylight */
-  --slide-bg: #faf9f5;
-  --slide-card: #f1efe8;
+  /* Unified Editorial Slide Canvas — Daylight Fallback */
+  --slide-bg: #f8f7f3;
+  --slide-card: #efede7;
   --slide-card-elevated: #ffffff;
   --slide-ink: #141518;
   --slide-ink-soft: #3d424c;
   --slide-ink-muted: #696e79;
   --slide-hairline: rgba(20, 21, 24, 0.1);
-  --slide-progress-track: rgba(20, 21, 24, 0.12);
-  --slide-progress-done: rgba(20, 21, 24, 0.34);
+  --slide-progress-track: rgba(20, 21, 24, 0.14);
+  --slide-progress-done: rgba(20, 21, 24, 0.36);
   --slide-figure-bg: #ffffff;
   --slide-rail-bg: rgba(255, 255, 255, 0.9);
   --slide-rail-border: rgba(20, 21, 24, 0.11);
@@ -126,13 +127,13 @@
 }
 
 [data-theme='dark'] {
-  /* Matte Carbon Night Reading Palette */
-  --canvas: #0e0f11;
-  --surface: #15171a;
-  --surface-subtle: #1d2025;
-  --surface-hover: #252930;
-  --border: #282b31;
-  --border-strong: #3c414b;
+  /* Matte Obsidian Night Reading Palette — Uniform Dark Color Grading */
+  --canvas: #090a0d;
+  --surface: #111318;
+  --surface-subtle: #181b22;
+  --surface-hover: #222630;
+  --border: #232731;
+  --border-strong: #353b49;
 
   --ink: #f3f2ec;
   --ink-secondary: #c8c6bc;
@@ -141,11 +142,11 @@
   --accent-hover: #ff825c;
   --accent-soft: rgba(255, 106, 61, 0.14);
   --accent-border: rgba(255, 106, 61, 0.36);
-  --accent-ink: #0e0f11;
+  --accent-ink: #090a0d;
 
-  --rail-bg: #0b0c0e;
-  --rail-surface: #17191d;
-  --rail-hover: #21242a;
+  --rail-bg: #07080a;
+  --rail-surface: #14171d;
+  --rail-hover: #1e222b;
   --rail-border: rgba(243, 242, 236, 0.12);
   --rail-ink: #f3f2ec;
   --rail-muted: #939188;
@@ -166,7 +167,7 @@
   --priority-medium-ink: #f2bd5e;
   --priority-medium-bg: rgba(214, 155, 45, 0.18);
   --priority-low-ink: #c8c6bc;
-  --priority-low-bg: #1d2025;
+  --priority-low-bg: #181b22;
 
   --star-gold: #e5a435;
   --danger-ink: #ff8a75;
@@ -202,21 +203,21 @@
   --pill-ai-research-ink: #d7d5cc;
   --pill-ai-research-dot: #a8a59c;
 
-  /* Unified Editorial Slide Canvas — Obsidian Night */
-  --slide-bg: #101217;
-  --slide-card: #171a22;
-  --slide-card-elevated: #1c202a;
+  /* Unified Editorial Slide Canvas — Obsidian Night Fallback */
+  --slide-bg: #0f1116;
+  --slide-card: #161a23;
+  --slide-card-elevated: #1c212d;
   --slide-ink: #f3f4f7;
   --slide-ink-soft: #c4cbd6;
-  --slide-ink-muted: #7f8796;
-  --slide-hairline: rgba(255, 255, 255, 0.09);
-  --slide-progress-track: rgba(255, 255, 255, 0.14);
-  --slide-progress-done: rgba(255, 255, 255, 0.38);
-  --slide-figure-bg: #f4f4f1;
-  --slide-rail-bg: rgba(23, 26, 34, 0.86);
-  --slide-rail-border: rgba(255, 255, 255, 0.11);
+  --slide-ink-muted: #8a93a4;
+  --slide-hairline: rgba(255, 255, 255, 0.1);
+  --slide-progress-track: rgba(255, 255, 255, 0.16);
+  --slide-progress-done: rgba(255, 255, 255, 0.42);
+  --slide-figure-bg: #eae9e4;
+  --slide-rail-bg: rgba(18, 21, 28, 0.86);
+  --slide-rail-border: rgba(255, 255, 255, 0.12);
   --slide-rail-ink: #cbd2de;
 
-  --shadow-float: 0 14px 36px rgba(0, 0, 0, 0.45), 0 2px 10px rgba(0, 0, 0, 0.3);
-  --shadow-drawer: -8px 0 32px rgba(0, 0, 0, 0.42);
+  --shadow-float: 0 14px 36px rgba(0, 0, 0, 0.5), 0 2px 10px rgba(0, 0, 0, 0.34);
+  --shadow-drawer: -8px 0 32px rgba(0, 0, 0, 0.46);
 }

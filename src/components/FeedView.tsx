@@ -6,8 +6,6 @@ import {
   Bookmark,
   BookmarkCheck,
   BookmarkPlus,
-  Check,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Code2,
@@ -15,16 +13,12 @@ import {
   ExternalLink,
   FileText,
   Flame,
-  GalleryVerticalEnd,
   Info,
-  Layers,
-  Layers2,
   MessageSquare,
-  Radar,
+  MoreHorizontal,
   RefreshCw,
   Share2,
   SlidersHorizontal,
-  Rows3,
   Sparkles,
   Star,
   X,
@@ -79,7 +73,6 @@ import {
   SWIPE_RERANK_EVERY,
   SWIPE_RERANK_NOTICE_MIN_LEFT,
   buildSwipeDeck,
-  hasSavedFeedViewMode,
   loadFeedViewMode,
   loadPassedIds,
   loadSlideNavHintSeen,
@@ -96,8 +89,7 @@ import {
 import { DeckResultsTable } from './DeckResultsTable';
 import { EquationMath } from './EquationMath';
 import { CarouselVideo, PaperSlide, type SlideSourceLink } from './PaperSlide';
-import { CoachMark } from './CoachMark';
-import { useHint, useLearnHint } from '../state/hints';
+import { useLearnHint } from '../state/hints';
 import type { SwipeSessionStats } from './SwipeDeck';
 
 // Only people who open Swipe mode download the card stack.
@@ -136,6 +128,7 @@ export interface FeedViewProps {
   communityCounts?: Record<string, PaperCommunityCounts>;
   communityVotesEnabled?: boolean;
   unreadRadarCount?: number;
+  radarEntriesCount?: number;
   totalPapersCount?: number;
   statusCounts?: Record<ReadingStatus, number>;
   searchQuery: string;
@@ -179,11 +172,6 @@ type DeeperTab = 'builder' | 'visuals' | 'source';
  * exhausted iOS WebKit memory ("Can't open this page" in mobile Chrome).
  */
 const FEED_RENDER_WINDOW = 2;
-/**
- * Full-screen Cards view shows one 100%-height card at a time, so only the
- * previous, current, and next cards mount inner DOM and horizontal scrollers.
- */
-const SNAP_RENDER_WINDOW = 1;
 
 const TRACK_ORDER = [
   'All',
@@ -210,8 +198,8 @@ export function FeedView({
   communityCounts = {},
   communityVotesEnabled = false,
   unreadRadarCount = 0,
+  radarEntriesCount = 0,
   totalPapersCount = papers.length,
-  statusCounts,
   searchQuery,
   focusedArxivId,
   focusedSlideIndex,
@@ -245,6 +233,7 @@ export function FeedView({
     [propTasteProfile],
   );
   const [tuneOpen, setTuneOpen] = useState<boolean>(false);
+  const [openCardMenuId, setOpenCardMenuId] = useState<string | null>(null);
   const [pendingSignalCount, setPendingSignalCount] = useState<number>(0);
   const [rankingSnapshot, setRankingSnapshot] = useState<{
     tasteProfile: TasteProfile;
@@ -279,7 +268,7 @@ export function FeedView({
     setBrokenImages((prev) => (prev.has(url) ? prev : new Set(prev).add(url)));
   }, []);
 
-  // Mobile viewport detection: default mobile to Inshorts ('snap'), desktop to 'scroll'
+  // Viewport detection for responsive feed behaviors
   const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
       ? window.matchMedia('(max-width: 767px)').matches
@@ -294,18 +283,11 @@ export function FeedView({
     return () => mq.removeEventListener('change', onChange);
   }, []);
 
-  // Inshorts (tall snap) vs Scroll vs Swipe (triage stack) layout over the same ranked list
+  // Feed defaults to smooth native Scroll on both desktop and mobile (vertical Flow lives in its own tab).
   const [viewMode, setViewMode] = useState<FeedViewMode>(() => {
-    const mobile =
-      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-        ? window.matchMedia('(max-width: 767px)').matches
-        : false;
-    return loadFeedViewMode(mobile ? 'snap' : 'scroll');
+    const saved = loadFeedViewMode('scroll');
+    return saved === 'swipe' ? 'swipe' : 'scroll';
   });
-  const [viewMenuOpen, setViewMenuOpen] = useState<boolean>(false);
-  const [showViewOnboarding, setShowViewOnboarding] = useState<boolean>(
-    () => !hasSavedFeedViewMode(),
-  );
   const [mobileModesHidden, setMobileModesHidden] = useState<boolean>(false);
   const [passedIds, setPassedIds] = useState<Record<string, number>>(() => loadPassedIds());
   const [swipeDecisions, setSwipeDecisions] = useState<SwipeDecision[]>([]);
@@ -333,8 +315,6 @@ export function FeedView({
   const cardRefs = useRef<Map<string, HTMLElement>>(new Map());
   const carouselRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const tuneContainerRef = useRef<HTMLDivElement | null>(null);
-  const viewMenuRef = useRef<HTMLDivElement | null>(null);
-  const inshortsScrollerRef = useRef<HTMLDivElement | null>(null);
   const lastMobileScrollTopRef = useRef<number>(0);
   const activeSlideRef = useRef<Record<string, number>>({});
   activeSlideRef.current = activeSlideById;
@@ -402,17 +382,15 @@ export function FeedView({
   }, [tuneOpen]);
 
   useEffect(() => {
-    if (!viewMenuOpen) return;
+    if (!openCardMenuId) return;
     const onPointerDown = (e: MouseEvent) => {
-      if (
-        viewMenuRef.current &&
-        !viewMenuRef.current.contains(e.target as Node)
-      ) {
-        setViewMenuOpen(false);
+      const target = e.target as HTMLElement | null;
+      if (!target?.closest('.post-overflow-anchor')) {
+        setOpenCardMenuId(null);
       }
     };
     const onEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setViewMenuOpen(false);
+      if (e.key === 'Escape') setOpenCardMenuId(null);
     };
     document.addEventListener('mousedown', onPointerDown);
     window.addEventListener('keydown', onEsc);
@@ -420,13 +398,27 @@ export function FeedView({
       document.removeEventListener('mousedown', onPointerDown);
       window.removeEventListener('keydown', onEsc);
     };
-  }, [viewMenuOpen]);
+  }, [openCardMenuId]);
 
   useEffect(() => {
     const reveal = () => setMobileModesHidden(false);
     window.addEventListener('quanta:reveal-modes', reveal);
     return () => window.removeEventListener('quanta:reveal-modes', reveal);
   }, []);
+
+  const curatedDecksCount = useMemo(
+    () => items.filter((item) => Boolean(item.deck)).length,
+    [items],
+  );
+
+  const topRailItems = useMemo(
+    () =>
+      [...items]
+        .filter((it) => Boolean(it.deck))
+        .sort((a, b) => b.upvotes - a.upvotes || b.publishedDate.localeCompare(a.publishedDate))
+        .slice(0, 5),
+    [items],
+  );
 
   const savedPaperByArxiv = useMemo(() => {
     const map = new Map<string, Paper>();
@@ -807,113 +799,35 @@ export function FeedView({
     );
   }, [visibleItems.length]);
 
-  // A shared paper link (?paper=<id> or #feed/<id>) always opens as a normal post; desktop stays Scroll | Swipe.
-  const effectiveViewMode: FeedViewMode = focusedArxivId
-    ? 'scroll'
-    : !isMobileViewport && viewMode === 'snap'
-      ? 'scroll'
-      : viewMode;
+  // A shared paper link (?paper=<id> or #feed/<id>) always opens as a normal post; vertical Flow lives in its own tab.
+  const effectiveViewMode: FeedViewMode =
+    focusedArxivId || viewMode === 'snap' ? 'scroll' : viewMode;
 
-  // First-run gesture hints for Cards view: one at a time, only over the card in view,
-  // and never while a sheet, menu or modal has the person's attention.
-  const focusedSnapItem = effectiveViewMode === 'snap' ? visibleItems[focusedIndex] : undefined;
-  const focusedSnapSlideCount = focusedSnapItem
-    ? (slidesById.get(focusedSnapItem.arxivId)?.length ?? 0)
-    : 0;
-  const focusedSnapSlide = focusedSnapItem ? (activeSlideById[focusedSnapItem.arxivId] ?? 0) : 0;
-  const snapHintsAllowed =
-    Boolean(focusedSnapItem) &&
-    !isModalOpen &&
-    !compareModalOpen &&
-    !deeperArxivId &&
-    !lightboxState &&
-    !tuneOpen &&
-    !viewMenuOpen &&
-    !showViewOnboarding;
-  const slideSwipeHint = useHint(
-    'cards-slide-swipe',
-    snapHintsAllowed && focusedSnapSlideCount > 1 && focusedSnapSlide === 0,
-    1100,
-  );
-  // Teach "next paper" once they are into a deck, so it does not compete with the slides.
-  const nextPaperHint = useHint(
-    'cards-next-paper',
-    snapHintsAllowed && focusedSnapSlide >= 1 && focusedIndex < visibleItems.length - 1,
-    2600,
-  );
-  const slideSwipeHintVisibleRef = useRef(false);
-  slideSwipeHintVisibleRef.current = slideSwipeHint.visible;
-
-  // The focused card also moves without the person doing anything (a re-rank can carry the
-  // snapped card far down the list), so only count moves that closely follow their input.
-  const snapInputAtRef = useRef<number>(0);
-  useEffect(() => {
-    if (effectiveViewMode !== 'snap' || visibleItems.length === 0) return;
-    const scroller = inshortsScrollerRef.current;
-    if (!scroller) return;
-    const noteInput = () => {
-      snapInputAtRef.current = Date.now();
-    };
-    const inputEvents = ['touchstart', 'touchmove', 'pointerdown', 'wheel'] as const;
-    for (const type of inputEvents) {
-      scroller.addEventListener(type, noteInput, { passive: true });
-    }
-    window.addEventListener('keydown', noteInput);
-    return () => {
-      for (const type of inputEvents) scroller.removeEventListener(type, noteInput);
-      window.removeEventListener('keydown', noteInput);
-    };
-  }, [effectiveViewMode, visibleItems.length]);
-
-  // Moving to a later card in Cards view is the "next paper" gesture.
-  const lastSnapIndexRef = useRef<number | null>(null);
-  useEffect(() => {
-    if (effectiveViewMode !== 'snap') {
-      lastSnapIndexRef.current = null;
-      return;
-    }
-    const prev = lastSnapIndexRef.current;
-    lastSnapIndexRef.current = focusedIndex;
-    if (prev === null || focusedIndex <= prev) return;
-    if (Date.now() - snapInputAtRef.current > 1500) return;
-    learnHint('cards-next-paper');
-    // They saw the slide hint and moved on anyway: it has done its job.
-    if (slideSwipeHintVisibleRef.current) learnHint('cards-slide-swipe');
-  }, [effectiveViewMode, focusedIndex, learnHint]);
-
-  // Auto-hide the mobile mode switcher on downward scroll (Scroll view only — collapsing it
-  // in full-screen Cards view resizes the scroll-snap container and shifts every snap offset).
+  // Auto-hide the mobile mode tabs on downward scroll
   useEffect(() => {
     setMobileModesHidden(false);
     lastMobileScrollTopRef.current = 0;
   }, [effectiveViewMode, feedMode, activeTrack, sourceFilter, isMobileViewport]);
 
-  // Reset Cards view to the top card when entering snap mode or switching feeds/filters
-  // so card 0 is always mounted immediately on frame 1.
   useEffect(() => {
-    if (effectiveViewMode === 'snap' || effectiveViewMode === 'swipe') {
+    if (effectiveViewMode === 'swipe') {
       if (typeof window !== 'undefined' && window.scrollY > 0) {
         window.scrollTo(0, 0);
       }
     }
-    if (effectiveViewMode !== 'snap') return;
-    setFocusedIndex(0);
-    if (inshortsScrollerRef.current) {
-      inshortsScrollerRef.current.scrollTop = 0;
-    }
   }, [effectiveViewMode, feedMode, activeTrack, sourceFilter]);
 
   useEffect(() => {
-    if (tuneOpen || viewMenuOpen) {
+    if (tuneOpen) {
       setMobileModesHidden(false);
     }
-  }, [tuneOpen, viewMenuOpen]);
+  }, [tuneOpen]);
 
   useEffect(() => {
     if (!isMobileViewport || effectiveViewMode !== 'scroll') return;
 
     const handleScrollPosition = (top: number) => {
-      if (tuneOpen || viewMenuOpen) return;
+      if (tuneOpen) return;
       const delta = top - lastMobileScrollTopRef.current;
       if (top <= 18) {
         setMobileModesHidden(false);
@@ -928,40 +842,7 @@ export function FeedView({
     const onWindowScroll = () => handleScrollPosition(window.scrollY || 0);
     window.addEventListener('scroll', onWindowScroll, { passive: true });
     return () => window.removeEventListener('scroll', onWindowScroll);
-  }, [isMobileViewport, effectiveViewMode, tuneOpen, viewMenuOpen]);
-
-  // Keep focusedIndex synced during fast vertical flings in Cards (snap) view so the
-  // ±1 render window always tracks the visible card immediately.
-  useEffect(() => {
-    if (effectiveViewMode !== 'snap' || visibleItems.length === 0) return;
-    const scroller = inshortsScrollerRef.current;
-    if (!scroller) return;
-
-    let rafId: number | null = null;
-    const syncIndex = () => {
-      rafId = null;
-      if (Date.now() < keyboardScrollUntilRef.current) return;
-      const cardHeight = scroller.clientHeight;
-      if (cardHeight <= 0) return;
-      const nextIdx = Math.max(
-        0,
-        Math.min(visibleItems.length - 1, Math.round(scroller.scrollTop / cardHeight)),
-      );
-      setFocusedIndex((prev) => (prev === nextIdx ? prev : nextIdx));
-    };
-
-    const onScroll = () => {
-      if (rafId === null) {
-        rafId = window.requestAnimationFrame(syncIndex);
-      }
-    };
-
-    scroller.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      scroller.removeEventListener('scroll', onScroll);
-      if (rafId !== null) window.cancelAnimationFrame(rafId);
-    };
-  }, [effectiveViewMode, visibleItems.length]);
+  }, [isMobileViewport, effectiveViewMode, tuneOpen]);
 
   const itemByIdRef = useRef(itemById);
   itemByIdRef.current = itemById;
@@ -979,7 +860,6 @@ export function FeedView({
       indexById.set(item.arxivId, idx);
     });
 
-    const isSnap = effectiveViewMode === 'snap';
     const observer = new IntersectionObserver(
       (entries) => {
         const now = Date.now();
@@ -1050,16 +930,10 @@ export function FeedView({
           setFocusedIndex((prev) => (prev === bestIdx ? prev : bestIdx));
         }
       },
-      isSnap
-        ? {
-            root: inshortsScrollerRef.current,
-            rootMargin: '0px',
-            threshold: 0.5,
-          }
-        : {
-            rootMargin: '-28% 0px -48% 0px',
-            threshold: 0.1,
-          },
+      {
+        rootMargin: '-28% 0px -48% 0px',
+        threshold: 0.1,
+      },
     );
 
     for (const item of visibleItems) {
@@ -1225,8 +1099,6 @@ export function FeedView({
       setKeepTriagedInPlace(false);
       // The topic row is hidden while swiping, so never leave a filter applied out of sight.
       if (mode === 'swipe') setActiveTrack('All');
-      setViewMenuOpen(false);
-      setShowViewOnboarding(false);
       setMobileModesHidden(false);
       if (mode !== 'swipe' && swipeDecisions.length > 0) {
         // Land on a feed that already reflects this session's swipes.
@@ -1235,20 +1107,6 @@ export function FeedView({
     },
     [swipeDecisions.length, refreshForYouSnapshot],
   );
-
-  const dismissViewOnboarding = useCallback(() => {
-    saveFeedViewMode(effectiveViewMode);
-    setShowViewOnboarding(false);
-  }, [effectiveViewMode]);
-
-  useEffect(() => {
-    if (!showViewOnboarding) return;
-    const onEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') dismissViewOnboarding();
-    };
-    window.addEventListener('keydown', onEsc);
-    return () => window.removeEventListener('keydown', onEsc);
-  }, [showViewOnboarding, dismissViewOnboarding]);
 
   // Curated SOTA Head-to-Head matchups sorted by combined signal score (papers only)
   const smartMatchups = useMemo(() => {
@@ -1693,55 +1551,64 @@ export function FeedView({
       ? lightboxVisuals[lightboxState.visualIndex]
       : null;
 
-  const currentViewLabel =
-    effectiveViewMode === 'snap'
-      ? 'Cards'
-      : effectiveViewMode === 'swipe'
-        ? 'Triage'
-        : 'Scroll';
+  const hasActiveFilters =
+    activeTrack !== 'All' ||
+    tasteProfile.preset !== 'balanced' ||
+    feedMode === 'demos' ||
+    feedMode === 'code' ||
+    effectiveViewMode === 'swipe';
+
+  const feedSubtitle =
+    activeTrack !== 'All'
+      ? `Showing ${activeTrack} briefings`
+      : feedMode === 'latest'
+        ? 'Newest papers, lab blogs, and Hacker News stories'
+        : sourceFilter === 'papers'
+          ? 'Curated visual breakdowns of trending arXiv papers'
+          : sourceFilter === 'tech'
+            ? 'Official AI lab engineering blogs and top Hacker News posts'
+            : feedMode === 'code'
+              ? 'Papers and engineering drops with public code'
+              : feedMode === 'demos'
+                ? 'Visual demos, architecture diagrams, and benchmark plots'
+                : 'A blend of trending AI papers, lab blogs, and Hacker News';
 
   return (
     <div
       className={`feed-shell ${
-        effectiveViewMode === 'snap'
-          ? 'feed-shell--snap'
-          : effectiveViewMode === 'swipe'
-            ? 'feed-shell--swipe'
-            : ''
+        effectiveViewMode === 'swipe' ? 'feed-shell--swipe' : ''
       }`}
     >
-      {/* Mode Underline Tabs & Colored-Dot Topic Pills (auto-hides on mobile downward scroll) */}
-      <div
-        className={`feed-controls-bar ${
-          mobileModesHidden ? 'feed-controls-bar--mobile-hidden' : ''
-        }`}
-      >
-        <div className="feed-controls-inner">
-          <div className="feed-modes-row">
+      <div className="feed-layout">
+        {/* Scrollable Primary Poster Briefing Stream */}
+        <section className="feed-stream" aria-label="Paper briefings stream">
+          <div
+            className={`ig-feed-tabs-bar ${
+              mobileModesHidden ? 'feed-controls-bar--mobile-hidden' : ''
+            }`}
+          >
             <div className="feed-mode-tabs" role="tablist" aria-label="Feed mode">
               <button
                 id="feed-mode-trending"
                 type="button"
                 role="tab"
-                aria-selected={feedMode === 'trending' && (!isMobileViewport || sourceFilter === 'all')}
+                aria-selected={feedMode === 'trending' && sourceFilter === 'all'}
                 className={`feed-mode-tab ${
-                  feedMode === 'trending' && (!isMobileViewport || sourceFilter === 'all')
-                    ? 'active'
-                    : ''
+                  feedMode === 'trending' && sourceFilter === 'all' ? 'active' : ''
                 }`}
                 onClick={() => {
                   setFeedMode('trending');
-                  if (isMobileViewport) setSourceFilter('all');
+                  setSourceFilter('all');
                 }}
               >
                 For you
               </button>
               <button
-                id="feed-mode-papers-mobile"
+                id="feed-mode-papers"
                 type="button"
                 role="tab"
-                aria-selected={isMobileViewport && sourceFilter === 'papers' && feedMode === 'trending'}
-                className={`feed-mode-tab feed-tab-mobile-only ${
+                aria-selected={sourceFilter === 'papers' && feedMode === 'trending'}
+                className={`feed-mode-tab ${
                   sourceFilter === 'papers' && feedMode === 'trending' ? 'active' : ''
                 }`}
                 onClick={() => {
@@ -1752,11 +1619,11 @@ export function FeedView({
                 Papers
               </button>
               <button
-                id="feed-mode-tech-mobile"
+                id="feed-mode-tech"
                 type="button"
                 role="tab"
-                aria-selected={isMobileViewport && sourceFilter === 'tech' && feedMode === 'trending'}
-                className={`feed-mode-tab feed-tab-mobile-only ${
+                aria-selected={sourceFilter === 'tech' && feedMode === 'trending'}
+                className={`feed-mode-tab ${
                   sourceFilter === 'tech' && feedMode === 'trending' ? 'active' : ''
                 }`}
                 onClick={() => {
@@ -1774,158 +1641,27 @@ export function FeedView({
                 className={`feed-mode-tab ${feedMode === 'latest' ? 'active' : ''}`}
                 onClick={() => {
                   setFeedMode('latest');
-                  if (isMobileViewport) setSourceFilter('all');
+                  setSourceFilter('all');
                 }}
               >
                 Latest
               </button>
-              <button
-                id="feed-mode-demos"
-                type="button"
-                role="tab"
-                aria-selected={feedMode === 'demos'}
-                className={`feed-mode-tab feed-tab-desktop-only ${feedMode === 'demos' ? 'active' : ''}`}
-                onClick={() => setFeedMode('demos')}
-              >
-                Demos
-              </button>
-              <button
-                id="feed-mode-code"
-                type="button"
-                role="tab"
-                aria-selected={feedMode === 'code'}
-                className={`feed-mode-tab feed-tab-desktop-only ${feedMode === 'code' ? 'active' : ''}`}
-                onClick={() => setFeedMode('code')}
-              >
-                <span className="feed-mode-code-full">With code</span>
-                <span className="feed-mode-code-short">Code</span>
-              </button>
             </div>
 
             <div className="feed-modes-actions">
-              {!focusedArxivId && (
-                <div className="feed-view-toggle" role="group" aria-label="Feed layout">
-                  <button
-                    id="feed-view-scroll"
-                    type="button"
-                    className={`feed-view-toggle-btn ${effectiveViewMode === 'scroll' ? 'active' : ''}`}
-                    aria-pressed={effectiveViewMode === 'scroll'}
-                    onClick={() => changeViewMode('scroll')}
-                    title="Scroll the feed"
-                  >
-                    <Rows3 size={14} />
-                    <span>Scroll</span>
-                  </button>
-                  <button
-                    id="feed-view-swipe"
-                    type="button"
-                    className={`feed-view-toggle-btn ${effectiveViewMode === 'swipe' ? 'active' : ''}`}
-                    aria-pressed={effectiveViewMode === 'swipe'}
-                    onClick={() => changeViewMode('swipe')}
-                    title="Swipe to triage: right saves, left passes"
-                  >
-                    <Layers2 size={14} />
-                    <span>Swipe</span>
-                  </button>
-                </div>
-              )}
-              {!focusedArxivId && (
-                <div className="feed-view-menu-anchor" ref={viewMenuRef}>
-                  <button
-                    id="feed-view-switch"
-                    type="button"
-                    className={`feed-view-switch ${viewMenuOpen ? 'active' : ''}`}
-                    onClick={() => setViewMenuOpen((v) => !v)}
-                    aria-haspopup="menu"
-                    aria-expanded={viewMenuOpen}
-                    aria-label={`Feed view: ${currentViewLabel}. Change layout`}
-                  >
-                    {effectiveViewMode === 'snap' ? (
-                      <GalleryVerticalEnd size={14} />
-                    ) : effectiveViewMode === 'swipe' ? (
-                      <Layers2 size={14} />
-                    ) : (
-                      <Rows3 size={14} />
-                    )}
-                    <span>{currentViewLabel}</span>
-                    <ChevronDown size={12} />
-                  </button>
-
-                  {viewMenuOpen && (
-                    <div className="feed-view-menu" role="menu" aria-label="Choose mobile feed layout">
-                      <button
-                        type="button"
-                        role="menuitemradio"
-                        aria-checked={effectiveViewMode === 'snap'}
-                        className={`feed-view-menu-item ${effectiveViewMode === 'snap' ? 'active' : ''}`}
-                        onClick={() => changeViewMode('snap')}
-                      >
-                        <GalleryVerticalEnd size={15} />
-                        <span className="feed-view-menu-text">
-                          <strong>Cards</strong>
-                          <small>Full-screen snap cards</small>
-                        </span>
-                        {effectiveViewMode === 'snap' && <Check size={14} className="feed-view-menu-check" />}
-                      </button>
-
-                      <button
-                        type="button"
-                        role="menuitemradio"
-                        aria-checked={effectiveViewMode === 'scroll'}
-                        className={`feed-view-menu-item ${effectiveViewMode === 'scroll' ? 'active' : ''}`}
-                        onClick={() => changeViewMode('scroll')}
-                      >
-                        <Rows3 size={15} />
-                        <span className="feed-view-menu-text">
-                          <strong>Scroll</strong>
-                          <small>Continuous paper feed</small>
-                        </span>
-                        {effectiveViewMode === 'scroll' && <Check size={14} className="feed-view-menu-check" />}
-                      </button>
-
-                      <button
-                        type="button"
-                        role="menuitemradio"
-                        aria-checked={effectiveViewMode === 'swipe'}
-                        className={`feed-view-menu-item ${effectiveViewMode === 'swipe' ? 'active' : ''}`}
-                        onClick={() => changeViewMode('swipe')}
-                      >
-                        <Layers2 size={15} />
-                        <span className="feed-view-menu-text">
-                          <strong>Triage</strong>
-                          <small>Drag right to save, left to pass</small>
-                        </span>
-                        {effectiveViewMode === 'swipe' && <Check size={14} className="feed-view-menu-check" />}
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
-
               <div className="feed-tune-anchor" ref={tuneContainerRef}>
                 <button
                   id="btn-feed-tune"
                   type="button"
-                  className={`feed-tune-btn ${
-                    tuneOpen || tasteProfile.preset !== 'balanced' || activeTrack !== 'All'
-                      ? 'active'
-                      : ''
-                  }`}
+                  className={`ig-filter-icon-btn ${tuneOpen || hasActiveFilters ? 'active' : ''}`}
                   aria-expanded={tuneOpen}
                   aria-haspopup="dialog"
-                  onClick={() => setTuneOpen((v) => !v)}
+                  aria-label="Filter and tune feed"
                   title="Filter & tune feed"
+                  onClick={() => setTuneOpen((v) => !v)}
                 >
-                  <SlidersHorizontal size={13} />
-                  <span>Tune</span>
-                  {tasteProfile.preset !== 'balanced' && (
-                    <span className="feed-tune-badge">
-                      {tasteProfile.preset === 'builder' ? 'Builder' : 'Radar'}
-                    </span>
-                  )}
-                  {(activeTrack !== 'All' || tasteProfile.preset !== 'balanced') && (
-                    <span className="feed-tune-dot" aria-hidden="true" />
-                  )}
+                  <SlidersHorizontal size={16} />
+                  {hasActiveFilters && <span className="feed-tune-dot" aria-hidden="true" />}
                 </button>
 
                 {tuneOpen && (
@@ -1935,66 +1671,90 @@ export function FeedView({
                     aria-label="Filter and tune feed"
                     onClick={(e) => e.stopPropagation()}
                   >
-                    {effectiveViewMode !== 'swipe' && (
-                      <div className="tune-topics-mobile">
-                        <span className="tune-section-label">Topics</span>
-                        <div className="tune-topic-chips" role="tablist" aria-label="Topics">
-                          {visibleTracks.map((track) => {
-                            const isAll = track === 'All';
-                            const slug = isAll ? undefined : getTopicSlug(track);
-                            return (
-                              <button
-                                key={track}
-                                type="button"
-                                role="tab"
-                                aria-selected={activeTrack === track}
-                                data-topic={slug}
-                                className={`topic-filter-pill ${
-                                  isAll ? 'topic-filter-pill--all' : ''
-                                } ${activeTrack === track ? 'active' : ''}`}
-                                onClick={() => {
-                                  setActiveTrack(track);
-                                  setTuneOpen(false);
-                                }}
-                              >
-                                {!isAll && <span className="topic-dot" aria-hidden="true" />}
-                                <span>{isAll ? 'All' : track}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-
                     <div className="tune-popover-head">
-                      <span className="tune-popover-title">Tune For You</span>
+                      <span className="tune-popover-title">Filter &amp; Tune</span>
                       <span className="tune-popover-meta">On-device · Private</span>
                     </div>
 
-                    <div
-                      className="tune-preset-row"
-                      role="group"
-                      aria-label="Ranking preset"
-                    >
-                      {(
-                        [
-                          { id: 'balanced', label: 'Balanced' },
-                          { id: 'builder', label: 'Builder' },
-                          { id: 'radar', label: 'My Radar' },
-                        ] as const
-                      ).map((opt) => (
+                    <div className="tune-section">
+                      <span className="tune-section-label">Topics</span>
+                      <div className="tune-topic-chips" role="tablist" aria-label="Topics">
+                        {visibleTracks.map((track) => {
+                          const isAll = track === 'All';
+                          const slug = isAll ? undefined : getTopicSlug(track);
+                          return (
+                            <button
+                              key={track}
+                              type="button"
+                              role="tab"
+                              aria-selected={activeTrack === track}
+                              data-topic={slug}
+                              className={`topic-filter-pill ${
+                                isAll ? 'topic-filter-pill--all' : ''
+                              } ${activeTrack === track ? 'active' : ''}`}
+                              onClick={() => setActiveTrack(track)}
+                            >
+                              {!isAll && <span className="topic-dot" aria-hidden="true" />}
+                              <span>{isAll ? 'All' : track}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="tune-section">
+                      <span className="tune-section-label">Quick filters</span>
+                      <div className="tune-preset-row" role="group" aria-label="Quick filters">
                         <button
-                          key={opt.id}
                           type="button"
-                          className={`tune-preset-btn ${
-                            tasteProfile.preset === opt.id ? 'active' : ''
-                          }`}
-                          aria-pressed={tasteProfile.preset === opt.id}
-                          onClick={() => handlePresetChange(opt.id)}
+                          className={`tune-preset-btn ${feedMode === 'code' ? 'active' : ''}`}
+                          onClick={() => setFeedMode((m) => (m === 'code' ? 'trending' : 'code'))}
                         >
-                          {opt.label}
+                          With code
                         </button>
-                      ))}
+                        <button
+                          type="button"
+                          className={`tune-preset-btn ${feedMode === 'demos' ? 'active' : ''}`}
+                          onClick={() => setFeedMode((m) => (m === 'demos' ? 'trending' : 'demos'))}
+                        >
+                          Visuals
+                        </button>
+                        <button
+                          type="button"
+                          className={`tune-preset-btn ${effectiveViewMode === 'swipe' ? 'active' : ''}`}
+                          onClick={() => {
+                            changeViewMode(effectiveViewMode === 'swipe' ? 'scroll' : 'swipe');
+                            setTuneOpen(false);
+                          }}
+                        >
+                          Triage
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="tune-section">
+                      <span className="tune-section-label">Ranking preset</span>
+                      <div className="tune-preset-row" role="group" aria-label="Ranking preset">
+                        {(
+                          [
+                            { id: 'balanced', label: 'Balanced' },
+                            { id: 'builder', label: 'Builder' },
+                            { id: 'radar', label: 'My Radar' },
+                          ] as const
+                        ).map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            className={`tune-preset-btn ${
+                              tasteProfile.preset === opt.id ? 'active' : ''
+                            }`}
+                            aria-pressed={tasteProfile.preset === opt.id}
+                            onClick={() => handlePresetChange(opt.id)}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
                     </div>
 
                     <div className="tune-interests">
@@ -2017,7 +1777,7 @@ export function FeedView({
                     <div className="tune-popover-footer">
                       <button
                         type="button"
-                        className="tune-link-btn tune-refresh-mobile"
+                        className="tune-link-btn"
                         disabled={loading}
                         onClick={() => {
                           handleRefreshClick();
@@ -2042,98 +1802,42 @@ export function FeedView({
                         disabled={
                           tasteProfile.interactionCount === 0 &&
                           tasteProfile.mutedArxivIds.length === 0 &&
-                          tasteProfile.preset === 'balanced'
+                          tasteProfile.preset === 'balanced' &&
+                          activeTrack === 'All' &&
+                          feedMode === 'trending'
                         }
-                        onClick={handleResetTasteClick}
+                        onClick={() => {
+                          setActiveTrack('All');
+                          setFeedMode('trending');
+                          setSourceFilter('all');
+                          handleResetTasteClick();
+                        }}
                       >
-                        Reset taste
+                        Reset
                       </button>
                     </div>
                   </div>
                 )}
               </div>
-
-              <button
-                type="button"
-                className="feed-refresh-icon-btn"
-                onClick={handleRefreshClick}
-                disabled={loading}
-                aria-label="Refresh trending papers"
-                title="Refresh trending papers"
-              >
-                <RefreshCw size={14} className={loading ? 'spin-icon' : undefined} />
-              </button>
             </div>
           </div>
 
-          {effectiveViewMode !== 'swipe' && activeTrack !== 'All' && (
-            <div className="mobile-active-topic-row">
+          <div className="ig-feed-subtitle-row">
+            <span className="ig-feed-subtitle">{feedSubtitle}</span>
+            {(activeTrack !== 'All' || feedMode === 'code' || feedMode === 'demos') && (
               <button
                 type="button"
-                className="topic-filter-pill active"
-                data-topic={getTopicSlug(activeTrack)}
-                onClick={() => setActiveTrack('All')}
-                aria-label={`Clear ${activeTrack} topic filter`}
+                className="ig-clear-filter-btn"
+                onClick={() => {
+                  setActiveTrack('All');
+                  if (feedMode === 'code' || feedMode === 'demos') setFeedMode('trending');
+                }}
               >
-                <span className="topic-dot" aria-hidden="true" />
-                <span>{activeTrack}</span>
-                <X size={12} />
+                Clear
+                <X size={11} />
               </button>
-            </div>
-          )}
-
-          {/* Swipe mode is one card at a time: no topic filter row. */}
-          {effectiveViewMode !== 'swipe' && (
-          <div className="topic-pill-strip" role="tablist" aria-label="Topics and sources">
-            <div className="feed-source-switch" role="group" aria-label="Content source">
-              {(
-                [
-                  { id: 'all', label: 'All' },
-                  { id: 'papers', label: 'Papers' },
-                  { id: 'tech', label: 'Tech & HN' },
-                ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.id}
-                  id={`feed-source-${opt.id}`}
-                  type="button"
-                  aria-pressed={sourceFilter === opt.id}
-                  className={`feed-source-btn ${sourceFilter === opt.id ? 'active' : ''}`}
-                  onClick={() => setSourceFilter(opt.id)}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-            <span className="topic-strip-divider" aria-hidden="true" />
-            {visibleTracks.map((track) => {
-              const isAll = track === 'All';
-              const slug = isAll ? undefined : getTopicSlug(track);
-              return (
-                <button
-                  key={track}
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTrack === track}
-                  data-topic={slug}
-                  className={`topic-filter-pill ${
-                    isAll ? 'topic-filter-pill--all' : ''
-                  } ${activeTrack === track ? 'active' : ''}`}
-                  onClick={() => setActiveTrack(track)}
-                >
-                  {!isAll && <span className="topic-dot" aria-hidden="true" />}
-                  <span>{isAll ? 'All topics' : track}</span>
-                </button>
-              );
-            })}
+            )}
           </div>
-          )}
-        </div>
-      </div>
-
-      <div className="feed-layout">
-        {/* Scrollable Primary Poster Briefing Stream */}
-        <section className="feed-stream" aria-label="Paper briefings stream">
           {focusedArxivId && (
             <div className="feed-focus-banner">
               <div className="feed-focus-banner-info">
@@ -2251,7 +1955,7 @@ export function FeedView({
               onOpenLink={fireSignal}
               onBrokenImage={markImageBroken}
               onSwitchToScroll={() => {
-                changeViewMode(isMobileViewport ? 'snap' : 'scroll');
+                changeViewMode('scroll');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
               onReviewPassed={handleReviewPassed}
@@ -2262,616 +1966,6 @@ export function FeedView({
             </Suspense>
           )}
 
-          {effectiveViewMode === 'snap' && loading && items.length === 0 && (
-            <div className="inshorts-scroller" aria-busy="true">
-              <div className="inshorts-card inshorts-card--skeleton">
-                <div className="skel skel-meta" />
-                <div className="skel skel-plate" style={{ flex: 1 }} />
-              </div>
-            </div>
-          )}
-
-          {effectiveViewMode === 'snap' && !loading && visibleItems.length === 0 && (
-            <div className="empty-state" style={{ margin: '24px 14px' }}>
-              <Flame size={28} />
-              <h3>No matching briefings</h3>
-              <p>
-                {searchQuery.trim()
-                  ? `Nothing matched "${searchQuery.trim()}" in the current topic.`
-                  : 'Try switching back to All topics or For you mode.'}
-              </p>
-              <div style={{ display: 'flex', gap: 8 }}>
-                {searchQuery.trim() && (
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={() => onSearchChange('')}
-                  >
-                    Clear search
-                  </button>
-                )}
-                {(activeTrack !== 'All' || sourceFilter !== 'all' || feedMode !== 'trending') && (
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    onClick={() => {
-                      setActiveTrack('All');
-                      setSourceFilter('all');
-                      setFeedMode('trending');
-                    }}
-                  >
-                    Reset filters
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-
-          {effectiveViewMode === 'snap' && visibleItems.length > 0 && (
-              <div
-                ref={inshortsScrollerRef}
-                className="inshorts-scroller"
-                aria-label="Cards vertical paper feed"
-              >
-                {visibleItems.map((item, idx) => {
-                  const palette = getDeckPalette(item.topic, item.arxivId);
-                  const isDormant = Math.abs(idx - focusedIndex) > SNAP_RENDER_WINDOW;
-
-                  if (isDormant) {
-                    return (
-                      <article
-                        key={item.arxivId}
-                        data-arxiv-id={item.arxivId}
-                        ref={(el) => {
-                          if (el) cardRefs.current.set(item.arxivId, el);
-                          else cardRefs.current.delete(item.arxivId);
-                        }}
-                        className="inshorts-card inshorts-card--dormant"
-                        aria-hidden="true"
-                      />
-                    );
-                  }
-
-                  const briefing = briefingsById.get(item.arxivId) ?? extractPaperBriefing(item);
-                  const savedPaper = savedPaperByArxiv.get(item.arxivId.toLowerCase()) ?? null;
-                  const isSaved = Boolean(savedPaper) || savedArxivSet.has(item.arxivId.toLowerCase());
-                  const isLiked = likedSet.has(item.arxivId.toLowerCase());
-                  const canonicalId = normalizeCanonicalArxivId(item.arxivId);
-                  const community = canonicalId ? communityCounts[canonicalId] : undefined;
-                  const quantaFeedUpvotes = community?.upvotes ?? 0;
-                  const displayUpvotes = item.upvotes + (quantaFeedUpvotes > 0 ? quantaFeedUpvotes : isLiked ? 1 : 0);
-                  const creator = item.orgName || item.authors[0] || UNKNOWN_CREATOR;
-                  const topicSlug = getTopicSlug(item.topic);
-                  const reason = reasonById.get(item.arxivId);
-                  const displayTitle = stripLatex(item.title);
-                  const showAvatarImage = Boolean(
-                    item.orgAvatar &&
-                      !item.orgAvatar.includes('gravatar.com') &&
-                      !brokenImages.has(item.orgAvatar),
-                  );
-                  const safeVisuals = briefing.visuals.filter(
-                    (v) => v.mediaKind === 'video' || !brokenImages.has(v.mediaUrl),
-                  );
-                  const slides =
-                    slidesById.get(item.arxivId) ??
-                    buildCarouselSlides({ ...briefing, visuals: safeVisuals });
-                  const activeSlide = Math.max(
-                    0,
-                    Math.min(
-                      activeSlideById[item.arxivId] ?? 0,
-                      Math.max(0, slides.length - 1),
-                    ),
-                  );
-                  const computedReadTime = computeReadTime(slides.length);
-                  const deckStyle = getDeckStyleVars(palette) as CSSProperties;
-                  const activeSlideObj = slides[activeSlide];
-                  const isVideoActiveSlide =
-                    activeSlideObj?.kind === 'visual' && activeSlideObj.mediaKind === 'video';
-                  const authorLine =
-                    item.authors.length > 0
-                      ? `${item.authors[0]}${item.authors.length > 1 ? ' et al.' : ''}`
-                      : creator;
-                  const isCompared = compareIds.includes(item.arxivId);
-                  const isFocused = idx === focusedIndex;
-                  const slideWindow = isFocused ? 1 : 0;
-                  const sourceLinks: SlideSourceLink[] = [];
-                  if (isTechFeedItem(item)) {
-                    if (item.url) {
-                      sourceLinks.push({
-                        label: 'Article',
-                        displayUrl: formatCleanDisplayUrl(item.url),
-                        href: item.url,
-                        onClick: () => fireSignal(item, 'open_pdf'),
-                      });
-                    }
-                  } else if (item.url) {
-                    sourceLinks.push({
-                      label: 'Paper',
-                      displayUrl: formatCleanDisplayUrl(item.url),
-                      href: item.url,
-                      onClick: () => fireSignal(item, 'open_pdf'),
-                    });
-                  }
-                  if (item.githubRepo) {
-                    sourceLinks.push({
-                      label: 'Code',
-                      displayUrl: formatCleanDisplayUrl(item.githubRepo),
-                      href: item.githubRepo,
-                      onClick: () => fireSignal(item, 'open_code'),
-                    });
-                  }
-                  if (item.discussionUrl) {
-                    sourceLinks.push({
-                      label: 'HN',
-                      displayUrl:
-                        item.numComments > 0
-                          ? `${formatCleanDisplayUrl(item.discussionUrl)} (${item.numComments})`
-                          : formatCleanDisplayUrl(item.discussionUrl),
-                      href: item.discussionUrl,
-                      onClick: () => fireSignal(item, 'brief'),
-                    });
-                  }
-
-                  return (
-                    <article
-                      key={item.arxivId}
-                      data-arxiv-id={item.arxivId}
-                      data-topic={topicSlug}
-                      style={deckStyle}
-                      ref={(el) => {
-                        if (el) cardRefs.current.set(item.arxivId, el);
-                        else cardRefs.current.delete(item.arxivId);
-                      }}
-                      className="inshorts-card"
-                      onClick={() => setFocusedIndex(idx)}
-                    >
-                      <div
-                        className={`post-stage inshorts-stage ${
-                          isVideoActiveSlide ? 'post-stage--video-active' : ''
-                        }`}
-                        onClick={(e) => {
-                          if (slides.length <= 1) return;
-                          const target = e.target as HTMLElement | null;
-                          if (
-                            target?.closest(
-                              'button, a, video[controls], .inshorts-rail, .post-video-mute, .post-video-play-btn, [data-no-drag]',
-                            )
-                          ) {
-                            return;
-                          }
-                          const rect = e.currentTarget.getBoundingClientRect();
-                          const relX = (e.clientX - rect.left) / Math.max(1, rect.width);
-                          const zoomUrl = target?.closest<HTMLElement>('[data-zoom-figure]')?.dataset
-                            .zoomFigure;
-                          if (zoomUrl && !(relX < 0.28 && activeSlide > 0)) {
-                            openFigureLightbox(item.arxivId, safeVisuals, zoomUrl);
-                            return;
-                          }
-                          if (relX < 0.28 && activeSlide > 0) {
-                            scrollToCardSlide(item.arxivId, activeSlide - 1);
-                          } else if (relX >= 0.28 && relX < 0.86 && activeSlide < slides.length - 1) {
-                            scrollToCardSlide(item.arxivId, activeSlide + 1);
-                          }
-                        }}
-                      >
-                        {slides.length > 1 && (
-                          <div className="post-progress-bar" aria-hidden="true">
-                            {slides.map((_, sIdx) => (
-                              <span
-                                key={sIdx}
-                                className={`post-progress-seg ${
-                                  sIdx < activeSlide
-                                    ? 'is-done'
-                                    : sIdx === activeSlide
-                                      ? 'is-active'
-                                      : ''
-                                }`}
-                              />
-                            ))}
-                          </div>
-                        )}
-
-                        <div
-                          ref={(el) => attachCarouselTrack(item.arxivId, el)}
-                          className="post-carousel-track"
-                          onScroll={(e) => {
-                            if (Date.now() < (programmaticScrollUntilRef.current[item.arxivId] ?? 0)) {
-                              return;
-                            }
-                            const track = e.currentTarget;
-                            const width = track.clientWidth;
-                            if (!width) return;
-                            const rawIdx = Math.round(track.scrollLeft / width);
-                            const nextIdx = Math.max(
-                              0,
-                              Math.min(Math.max(0, slides.length - 1), rawIdx),
-                            );
-                            if (activeSlideRef.current[item.arxivId] !== nextIdx) {
-                              setActiveSlideById((prev) => ({
-                                ...prev,
-                                [item.arxivId]: nextIdx,
-                              }));
-                              checkSlideSignals(item, nextIdx, slides);
-                            }
-                          }}
-                        >
-                          {slides.map((slide, sIdx) => {
-                            const isSlideDormant = Math.abs(sIdx - activeSlide) > slideWindow;
-                            const cardChapters =
-                              sIdx === 0 && slides.length > 1
-                                ? slides.slice(1).map((sl, cIdx) => ({
-                                    index: cIdx + 1,
-                                    label: getCarouselSlideLabel(sl),
-                                  }))
-                                : undefined;
-                            return (
-                              <PaperSlide
-                                key={sIdx}
-                                slide={slide}
-                                briefing={briefing}
-                                dormant={isSlideDormant}
-                                fitToCard
-                                isActive={isFocused && activeSlide === sIdx}
-                                hasNext={slides.length > 1}
-                                coverCtaLabel={
-                                  slides.length > 1
-                                    ? `Next: ${getCarouselSlideLabel(slides[1])}`
-                                    : undefined
-                                }
-                                coverChapters={cardChapters}
-                                onSelectSlide={(targetIdx) =>
-                                  scrollToCardSlide(item.arxivId, targetIdx)
-                                }
-                                arxivId={item.arxivId}
-                                displayTitle={displayTitle}
-                                authorLine={authorLine}
-                                slideIndex={sIdx}
-                                slideCount={slides.length}
-                                readTime={computedReadTime}
-                                coverMotif={palette.motif}
-                                sourceLinks={slide.kind === 'outro' ? sourceLinks : undefined}
-                                onAdvance={() => scrollToCardSlide(item.arxivId, 1)}
-                                onZoomFigure={(mediaUrl) => openFigureLightbox(item.arxivId, safeVisuals, mediaUrl)}
-                                onBrokenImage={markImageBroken}
-                                outroActions={
-                                  <>
-                                    {!isTechFeedItem(item) && (
-                                      <a
-                                        href={item.pdfUrl}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="post-pill post-pill--primary"
-                                        onClick={() => fireSignal(item, 'open_pdf')}
-                                      >
-                                        <FileText size={13} />
-                                        <span>Read PDF</span>
-                                      </a>
-                                    )}
-                                    {!isTechFeedItem(item) && (
-                                      <button
-                                        type="button"
-                                        className="post-pill"
-                                        onClick={() => toggleCompare(item.arxivId)}
-                                      >
-                                        <ArrowLeftRight size={13} />
-                                        <span>{isCompared ? 'Comparing' : 'Compare'}</span>
-                                      </button>
-                                    )}
-                                    <button
-                                      type="button"
-                                      className="post-pill"
-                                      onClick={() =>
-                                        void handleSharePaper(item, activeSlide, slides.length)
-                                      }
-                                    >
-                                      <Share2 size={13} />
-                                      <span>Share</span>
-                                    </button>
-                                  </>
-                                }
-                              />
-                            );
-                          })}
-                        </div>
-
-                        {/* Compact Creator Strip overlaid cleanly on Cover Slide */}
-                        {activeSlide === 0 && (
-                          <div className="inshorts-cover-byline">
-                            {showAvatarImage && item.orgAvatar ? (
-                              <img
-                                src={item.orgAvatar}
-                                alt={creator}
-                                className="inshorts-byline-avatar"
-                                loading="lazy"
-                                decoding="async"
-                                onError={() =>
-                                  setBrokenImages((prev) => new Set(prev).add(item.orgAvatar!))
-                                }
-                              />
-                            ) : (
-                              <span className="inshorts-byline-avatar" aria-hidden="true">
-                                {getMonogram(creator)}
-                              </span>
-                            )}
-                            <span className="inshorts-byline-text">
-                              {creator} · {formatRelativeAge(item.publishedDate)}
-                              {reason ? ` · ${reason}` : ''}
-                            </span>
-                          </div>
-                        )}
-
-                        {/* Concept B: Floating Right-Edge Reels/TikTok Action Rail */}
-                        <aside
-                          className={`inshorts-rail ${
-                            isVideoActiveSlide ? 'inshorts-rail--video' : ''
-                          }`}
-                          aria-label="Paper actions"
-                        >
-                          <button
-                            type="button"
-                            className={`inshorts-rail-btn inshorts-rail-btn--vote ${isLiked ? 'active' : ''}`}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (!isLiked) fireSignal(item, 'upvote');
-                              onToggleLike(item.arxivId);
-                            }}
-                            aria-label={`Upvote ${displayTitle}`}
-                            aria-pressed={isLiked}
-                          >
-                            <ArrowUp size={16} strokeWidth={2.3} />
-                            <span>{displayUpvotes}</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            className={`inshorts-rail-btn ${isSaved ? 'active' : ''}`}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (savedPaper) {
-                                onOpenPaper(savedPaper.id);
-                              } else {
-                                fireSignal(item, 'save');
-                                onSaveItem(item);
-                              }
-                            }}
-                            aria-label={isSaved ? 'Open saved paper' : 'Save paper to library'}
-                          >
-                            {isSaved ? <BookmarkCheck size={17} /> : <Bookmark size={17} />}
-                          </button>
-
-                          <button
-                            type="button"
-                            className="inshorts-rail-btn"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              fireSignal(item, 'brief');
-                              openDeeperDrawer(item.arxivId, 'builder');
-                            }}
-                            aria-label={`Brief and details for ${displayTitle}`}
-                          >
-                            <Info size={17} />
-                          </button>
-
-                          {isTechFeedItem(item) ? (
-                            <a
-                              href={item.url}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inshorts-rail-btn"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                fireSignal(item, 'open_pdf');
-                              }}
-                              aria-label={`Read article: ${displayTitle}`}
-                              title="Read article"
-                            >
-                              <ExternalLink size={16} />
-                            </a>
-                          ) : (
-                            <a
-                              href={item.pdfUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inshorts-rail-btn"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                fireSignal(item, 'open_pdf');
-                              }}
-                              aria-label={`Open PDF for ${displayTitle}`}
-                            >
-                              <FileText size={16} />
-                            </a>
-                          )}
-
-                          {item.discussionUrl && (
-                            <a
-                              href={item.discussionUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inshorts-rail-btn"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                fireSignal(item, 'brief');
-                              }}
-                              aria-label={`Open Hacker News discussion (${item.numComments} comments)`}
-                              title="Hacker News discussion"
-                            >
-                              <MessageSquare size={15} />
-                            </a>
-                          )}
-
-                          {item.githubRepo && (
-                            <a
-                              href={item.githubRepo}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inshorts-rail-btn"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                fireSignal(item, 'open_code');
-                              }}
-                              aria-label={item.githubRepo.startsWith('https://github.com/') ? 'Open GitHub repository' : 'Open code or project page'}
-                            >
-                              <Code2 size={16} />
-                            </a>
-                          )}
-
-                          <button
-                            type="button"
-                            className="inshorts-rail-btn"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              void handleSharePaper(item, activeSlide, slides.length);
-                            }}
-                            aria-label={`Share ${displayTitle}`}
-                            title="Share post"
-                          >
-                            <Share2 size={15} />
-                          </button>
-                        </aside>
-
-                        {isFocused &&
-                          slideSwipeHint.visible &&
-                          activeSlide === 0 &&
-                          slides.length > 1 && (
-                            <CoachMark
-                              gesture="swipe-left"
-                              label="Swipe for the breakdown"
-                              peekKey={item.arxivId}
-                              getPeekTargets={() => {
-                                const track = carouselRefs.current.get(item.arxivId);
-                                return track
-                                  ? (Array.from(track.children).slice(0, 2) as HTMLElement[])
-                                  : [];
-                              }}
-                            />
-                          )}
-
-                        {isFocused &&
-                          nextPaperHint.visible &&
-                          idx < visibleItems.length - 1 && (
-                            <CoachMark
-                              gesture="swipe-up"
-                              label="Swipe up for next paper"
-                              peekKey={item.arxivId}
-                              getPeekTargets={() =>
-                                [
-                                  cardRefs.current.get(item.arxivId),
-                                  cardRefs.current.get(visibleItems[idx + 1]?.arxivId ?? ''),
-                                ].filter((el): el is HTMLElement => Boolean(el))
-                              }
-                            />
-                          )}
-                      </div>
-
-                      {slides.length > 1 && (
-                        <nav className="inshorts-slide-nav" aria-label="Slide navigation">
-                          <button
-                            type="button"
-                            className="inshorts-nav-btn inshorts-nav-btn--prev"
-                            disabled={activeSlide === 0}
-                            aria-label="Previous slide"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (activeSlide > 0) scrollToCardSlide(item.arxivId, activeSlide - 1);
-                            }}
-                          >
-                            <ChevronLeft size={16} />
-                          </button>
-
-                          <div
-                            className="inshorts-nav-center"
-                            aria-live={isFocused ? 'polite' : undefined}
-                            aria-atomic="true"
-                          >
-                            {!slideNavHintSeen && isFocused && activeSlide === 0 ? (
-                              <span className="inshorts-nav-hint">
-                                Swipe or tap · {slides.length} slides
-                              </span>
-                            ) : (
-                              <span className="inshorts-nav-status">
-                                <strong className="inshorts-nav-counter">
-                                  {String(activeSlide + 1).padStart(2, '0')}/
-                                  {String(slides.length).padStart(2, '0')}
-                                </strong>
-                                <span className="inshorts-nav-chapter">
-                                  {getCarouselSlideLabel(activeSlideObj ?? slides[0])}
-                                </span>
-                              </span>
-                            )}
-                          </div>
-
-                          {activeSlide < slides.length - 1 ? (
-                            <button
-                              type="button"
-                              className={`inshorts-nav-btn inshorts-nav-btn--next ${
-                                activeSlide === 0 ? 'inshorts-nav-btn--primary' : ''
-                              }`}
-                              aria-label={`Next slide: ${getCarouselSlideLabel(slides[activeSlide + 1])}`}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                scrollToCardSlide(item.arxivId, activeSlide + 1);
-                              }}
-                            >
-                              <span>
-                                {activeSlide === 0
-                                  ? `Next: ${getCarouselSlideLabel(slides[1])}`
-                                  : 'Next'}
-                              </span>
-                              <ChevronRight size={15} />
-                            </button>
-                          ) : idx < visibleItems.length - 1 ? (
-                            <button
-                              type="button"
-                              className="inshorts-nav-btn inshorts-nav-btn--next inshorts-nav-btn--paper"
-                              aria-label="Next paper"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                const nextItem = visibleItems[idx + 1];
-                                const nextEl = nextItem ? cardRefs.current.get(nextItem.arxivId) : null;
-                                const scroller = inshortsScrollerRef.current;
-                                const reducedMotion =
-                                  typeof window !== 'undefined' &&
-                                  typeof window.matchMedia === 'function' &&
-                                  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-                                keyboardScrollUntilRef.current = Date.now() + 450;
-                                setFocusedIndex(idx + 1);
-                                if (scroller) {
-                                  scroller.scrollTo({
-                                    top: nextEl ? nextEl.offsetTop : (idx + 1) * scroller.clientHeight,
-                                    behavior: reducedMotion ? 'auto' : 'smooth',
-                                  });
-                                } else {
-                                  nextEl?.scrollIntoView({
-                                    behavior: reducedMotion ? 'auto' : 'smooth',
-                                    block: 'start',
-                                  });
-                                }
-                              }}
-                            >
-                              <span>Next paper</span>
-                              <ChevronDown size={15} />
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              className="inshorts-nav-btn inshorts-nav-btn--next"
-                              aria-label="Back to cover slide"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                scrollToCardSlide(item.arxivId, 0);
-                              }}
-                            >
-                              <span>Cover</span>
-                            </button>
-                          )}
-                        </nav>
-                      )}
-                    </article>
-                  );
-                })}
-              </div>
-          )}
 
           {effectiveViewMode === 'scroll' &&
             ((loading && items.length === 0) ||
@@ -3072,14 +2166,14 @@ export function FeedView({
                 className={`feed-post ${isFocused ? 'focused' : ''}`}
                 onClick={() => setFocusedIndex(idx)}
               >
-                {/* Header: Org Avatar + Creator + Age/Slides/Read-time/arXiv ID + Topic Pill */}
+                {/* Header: Rounded-Square Deck Avatar + Creator + Topic/Age + Quiet Code & Overflow */}
                 <header className="post-header">
                   <div className="post-creator">
                     {showAvatarImage && item.orgAvatar ? (
                       <img
                         src={item.orgAvatar}
                         alt={creator}
-                        className="post-avatar"
+                        className="ig-avatar-sq ig-avatar-sq--img"
                         loading="lazy"
                         decoding="async"
                         onError={() =>
@@ -3088,7 +2182,8 @@ export function FeedView({
                       />
                     ) : (
                       <span
-                        className="post-avatar post-avatar-monogram post-avatar-monogram--deck"
+                        className="ig-avatar-sq"
+                        style={{ background: palette.deep, color: palette.glow }}
                         aria-hidden="true"
                       >
                         {getMonogram(creator)}
@@ -3097,69 +2192,127 @@ export function FeedView({
                     <div className="post-creator-meta">
                       <span className="post-creator-name">{creator}</span>
                       <span className="post-creator-sub">
-                        {formatRelativeAge(item.publishedDate)}
-                        <span className="post-meta-verbose">
-                          {' '}· {slides.length} slides, {computedReadTime} ·{' '}
-                          <span className="post-arxiv-tag">
-                            {isTechFeedItem(item)
-                              ? item.articleDomain || item.sourceName || 'Tech'
-                              : `arXiv:${item.arxivId}`}
-                          </span>
-                        </span>
+                        {item.topic} · {formatRelativeAge(item.publishedDate)}
                         {reason && <span className="post-reason-tag"> · {reason}</span>}
                       </span>
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    className="post-topic-pill"
-                    data-topic={topicSlug}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setActiveTrack((prev) => (prev === item.topic ? 'All' : item.topic));
-                    }}
-                    title={`Filter by ${item.topic}`}
-                  >
-                    <span className="topic-dot" aria-hidden="true" />
-                    <span>{item.topic}</span>
-                  </button>
-                </header>
+                  <div className="post-header-right">
+                    {item.githubRepo && (
+                      <a
+                        href={item.githubRepo}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="post-code-chip"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          fireSignal(item, 'open_code');
+                        }}
+                        title="Open code repository"
+                      >
+                        <Code2 size={12} />
+                        <span>
+                          {item.githubStars && item.githubStars > 0
+                            ? formatCompactStars(item.githubStars)
+                            : 'Code'}
+                        </span>
+                      </a>
+                    )}
 
-                {idx === 0 && !slideNavHintSeen && slides.length > 1 && (
-                  <div
-                    className="slide-nav-onboarding-bar"
-                    role="note"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <span className="slide-nav-onboarding-text">
-                      {isMobileViewport
-                        ? `${slides.length} slides — swipe left or tap sides`
-                        : `${slides.length}-slide summary — use arrows, tap the card, or press ← →`}
-                    </span>
-                    <div className="slide-nav-onboarding-actions">
+                    <div className="post-overflow-anchor">
                       <button
                         type="button"
-                        className="slide-nav-onboarding-next"
-                        onClick={() => {
-                          setFocusedIndex(idx);
-                          scrollToCardSlide(item.arxivId, 1);
+                        className={`post-overflow-btn ${openCardMenuId === item.arxivId ? 'active' : ''}`}
+                        aria-label={`More actions for ${displayTitle}`}
+                        aria-expanded={openCardMenuId === item.arxivId}
+                        aria-haspopup="menu"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setOpenCardMenuId((cur) => (cur === item.arxivId ? null : item.arxivId));
                         }}
                       >
-                        <span>Next slide</span>
-                        <ChevronRight size={13} />
+                        <MoreHorizontal size={17} />
                       </button>
-                      <button
-                        type="button"
-                        className="slide-nav-onboarding-close"
-                        aria-label="Dismiss slide navigation tip"
-                        onClick={dismissSlideNavHint}
-                      >
-                        <X size={13} />
-                      </button>
+
+                      {openCardMenuId === item.arxivId && (
+                        <div
+                          className="post-overflow-menu"
+                          role="menu"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <button
+                            type="button"
+                            role="menuitem"
+                            className="post-overflow-item"
+                            onClick={() => {
+                              setOpenCardMenuId(null);
+                              openDeeperDrawer(item.arxivId, 'builder');
+                            }}
+                          >
+                            <ArrowUpRight size={14} />
+                            <span>Go Deeper</span>
+                          </button>
+                          {!isTechFeedItem(item) && (
+                            <>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                className="post-overflow-item"
+                                onClick={() => {
+                                  setOpenCardMenuId(null);
+                                  toggleCompare(item.arxivId);
+                                }}
+                              >
+                                <ArrowLeftRight size={14} />
+                                <span>{isCompared ? 'Remove from Compare' : 'Compare paper'}</span>
+                              </button>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                className="post-overflow-item"
+                                onClick={() => {
+                                  setOpenCardMenuId(null);
+                                  void handleCopyBibtex(item, displayTitle);
+                                }}
+                              >
+                                <Copy size={14} />
+                                <span>Copy BibTeX</span>
+                              </button>
+                            </>
+                          )}
+                          <a
+                            href={isTechFeedItem(item) ? item.url : item.pdfUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            role="menuitem"
+                            className="post-overflow-item"
+                            onClick={() => {
+                              setOpenCardMenuId(null);
+                              fireSignal(item, 'open_pdf');
+                            }}
+                          >
+                            {isTechFeedItem(item) ? <ExternalLink size={14} /> : <FileText size={14} />}
+                            <span>{isTechFeedItem(item) ? 'Open article' : 'Open arXiv PDF'}</span>
+                          </a>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            className="post-overflow-item post-overflow-item--muted"
+                            onClick={() => {
+                              setOpenCardMenuId(null);
+                              fireSignal(item, 'mute');
+                              onNotify(`Showing fewer briefings like ${briefing.shortTitle}`);
+                            }}
+                          >
+                            <X size={14} />
+                            <span>Less like this</span>
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
-                )}
+                </header>
 
                 {/* 4:5 Portrait Editorial Carousel Stage */}
                 {isDormant ? (
@@ -3346,84 +2499,13 @@ export function FeedView({
                 </div>
                 )}
 
-                {/* Pagination Stepper + Title + Action Bar */}
+                {/* Clean Instagram-native Action Bar + 2-line Caption */}
                 <div className="post-footer">
-                  {slides.length > 1 && (
-                    <nav className="post-stepper" aria-label="Slide navigation">
+                  <footer className="ig-action-bar">
+                    <div className="ig-action-left">
                       <button
                         type="button"
-                        className="post-stepper-btn"
-                        disabled={activeSlide === 0}
-                        aria-label="Previous slide"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setFocusedIndex(idx);
-                          if (activeSlide > 0) scrollToCardSlide(item.arxivId, activeSlide - 1);
-                        }}
-                      >
-                        <ChevronLeft size={14} />
-                      </button>
-
-                      <div className="post-dots" role="group" aria-label="Slide selector">
-                        {slides.map((_, dIdx) => (
-                          <button
-                            key={dIdx}
-                            type="button"
-                            aria-current={activeSlide === dIdx ? 'step' : undefined}
-                            aria-label={`Go to slide ${dIdx + 1} of ${slides.length}`}
-                            className={`post-dot ${activeSlide === dIdx ? 'active' : ''}`}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setFocusedIndex(idx);
-                              scrollToCardSlide(item.arxivId, dIdx);
-                            }}
-                          />
-                        ))}
-                      </div>
-
-                      <span
-                        className="post-stepper-count"
-                        aria-live={isFocused ? 'polite' : undefined}
-                        aria-atomic="true"
-                        aria-label={`Slide ${activeSlide + 1} of ${slides.length}`}
-                      >
-                        {activeSlide + 1}/{slides.length}
-                      </span>
-
-                      <button
-                        type="button"
-                        className="post-stepper-btn"
-                        disabled={activeSlide >= slides.length - 1}
-                        aria-label="Next slide"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setFocusedIndex(idx);
-                          if (activeSlide < slides.length - 1) {
-                            scrollToCardSlide(item.arxivId, activeSlide + 1);
-                          }
-                        }}
-                      >
-                        <ChevronRight size={14} />
-                      </button>
-                    </nav>
-                  )}
-
-                  <button
-                    type="button"
-                    className={`post-paper-title ${activeSlide === 0 ? 'post-paper-title--cover' : ''}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      openDeeperDrawer(item.arxivId, 'builder');
-                    }}
-                  >
-                    {displayTitle}
-                  </button>
-
-                  <footer className="post-actions">
-                    <div className="post-actions-left">
-                      <button
-                        type="button"
-                        className={`post-action-btn ${isLiked ? 'liked' : ''}`}
+                        className={`ig-action-btn ${isLiked ? 'active' : ''}`}
                         onClick={(e) => {
                           e.stopPropagation();
                           if (!isLiked) fireSignal(item, 'upvote');
@@ -3434,28 +2516,26 @@ export function FeedView({
                         title={
                           communityVotesEnabled && quantaFeedUpvotes > 0
                             ? `${item.upvotes} on Hugging Face · ${quantaFeedUpvotes} on Quanta Feed`
-                            : undefined
+                            : 'Upvote'
                         }
                       >
-                        <ArrowUp size={15} strokeWidth={2.2} />
+                        <ArrowUp size={18} strokeWidth={2.1} />
                         <span>{displayUpvotes}</span>
                       </button>
 
                       <button
                         type="button"
-                        className={`post-brief-btn ${isBriefOpen ? 'active' : ''}`}
+                        className={`ig-action-btn ${isBriefOpen ? 'active' : ''}`}
                         aria-expanded={isBriefOpen}
+                        aria-label={`Toggle brief for ${displayTitle}`}
+                        title="Quick brief (b)"
                         onClick={(e) => {
                           e.stopPropagation();
                           if (!isBriefOpen) fireSignal(item, 'brief');
                           toggleBrief(item.arxivId);
                         }}
                       >
-                        <span>Brief</span>
-                        <ChevronDown
-                          size={14}
-                          className={`post-brief-chevron ${isBriefOpen ? 'open' : ''}`}
-                        />
+                        <Info size={18} strokeWidth={1.85} />
                       </button>
 
                       {isTechFeedItem(item) ? (
@@ -3463,28 +2543,30 @@ export function FeedView({
                           href={item.url}
                           target="_blank"
                           rel="noreferrer"
-                          className="post-action-link"
+                          className="ig-action-btn"
                           onClick={(e) => {
                             e.stopPropagation();
                             fireSignal(item, 'open_pdf');
                           }}
+                          aria-label={`Read article: ${displayTitle}`}
+                          title="Read article"
                         >
-                          <ExternalLink size={14} />
-                          <span>Read</span>
+                          <ExternalLink size={17} strokeWidth={1.85} />
                         </a>
                       ) : (
                         <a
                           href={item.pdfUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="post-action-link"
+                          className="ig-action-btn"
                           onClick={(e) => {
                             e.stopPropagation();
                             fireSignal(item, 'open_pdf');
                           }}
+                          aria-label={`Open PDF for ${displayTitle}`}
+                          title="Open PDF"
                         >
-                          <FileText size={14} />
-                          <span>PDF</span>
+                          <FileText size={17} strokeWidth={1.85} />
                         </a>
                       )}
 
@@ -3493,57 +2575,50 @@ export function FeedView({
                           href={item.discussionUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="post-action-link"
+                          className="ig-action-btn"
                           onClick={(e) => {
                             e.stopPropagation();
                             fireSignal(item, 'brief');
                           }}
-                          title="Open Hacker News discussion"
+                          aria-label="Open Hacker News discussion"
+                          title={
+                            item.numComments > 0
+                              ? `Hacker News (${item.numComments} comments)`
+                              : 'Hacker News discussion'
+                          }
                         >
-                          <MessageSquare size={14} />
-                          <span>{item.numComments > 0 ? `HN (${item.numComments})` : 'HN'}</span>
-                        </a>
-                      )}
-
-                      {item.githubRepo && (
-                        <a
-                          href={item.githubRepo}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="post-action-link"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            fireSignal(item, 'open_code');
-                          }}
-                          title="Open GitHub repository"
-                        >
-                          <Code2 size={14} />
-                          <span>
-                            {item.githubStars && item.githubStars > 0
-                              ? `${formatCompactStars(item.githubStars)}★`
-                              : 'Code'}
-                          </span>
+                          <MessageSquare size={17} strokeWidth={1.85} />
                         </a>
                       )}
 
                       <button
                         type="button"
-                        className="post-action-btn post-action-btn--share"
+                        className="ig-action-btn"
                         onClick={(e) => {
                           e.stopPropagation();
                           void handleSharePaper(item, activeSlide, slides.length);
                         }}
                         aria-label={`Share ${displayTitle}`}
-                        title="Share post (Shift+S)"
+                        title="Share briefing (Shift+S)"
                       >
-                        <Share2 size={14} />
-                        <span>Share</span>
+                        <Share2 size={17} strokeWidth={1.85} />
                       </button>
+
+                      {slides.length > 1 && (
+                        <span
+                          className="ig-slide-counter"
+                          aria-live={isFocused ? 'polite' : undefined}
+                          aria-atomic="true"
+                          aria-label={`Slide ${activeSlide + 1} of ${slides.length}`}
+                        >
+                          {activeSlide + 1} / {slides.length}
+                        </span>
+                      )}
                     </div>
 
                     <button
                       type="button"
-                      className={`post-bookmark-btn ${isSaved ? 'saved' : ''}`}
+                      className={`ig-action-btn ig-action-btn--save ${isSaved ? 'active' : ''}`}
                       onClick={(e) => {
                         e.stopPropagation();
                         if (savedPaper) {
@@ -3554,20 +2629,66 @@ export function FeedView({
                         }
                       }}
                       aria-label={isSaved ? 'Open saved paper' : 'Save paper to library'}
-                      title={isSaved ? 'Open in Saved Library' : 'Save paper'}
+                      title={isSaved ? 'Open in Saved Library' : 'Save paper (s)'}
                     >
-                      {isSaved ? <BookmarkCheck size={17} /> : <Bookmark size={17} />}
+                      {isSaved ? <BookmarkCheck size={19} /> : <Bookmark size={19} />}
                       {communityVotesEnabled && quantaFeedSaves > 0 && (
                         <span className="post-bookmark-count">{quantaFeedSaves}</span>
                       )}
                     </button>
                   </footer>
+
+                  <div className="ig-post-meta-line">
+                    <span>{slides.length} slides</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{computedReadTime}</span>
+                    {!isTechFeedItem(item) ? (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="ig-post-ref">arXiv:{item.arxivId}</span>
+                      </>
+                    ) : (
+                      item.articleDomain && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="ig-post-ref">{item.articleDomain}</span>
+                        </>
+                      )
+                    )}
+                  </div>
+
+                  <div className="ig-caption">
+                    <p className={`ig-caption-body ${isBriefOpen ? 'is-expanded' : ''}`}>
+                      <strong className="ig-caption-author">{creator}</strong>{' '}
+                      <span>{briefing.gist || displayTitle}</span>
+                    </p>
+                    <button
+                      type="button"
+                      className="ig-caption-more"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (!isBriefOpen) fireSignal(item, 'brief');
+                        toggleBrief(item.arxivId);
+                      }}
+                    >
+                      {isBriefOpen ? 'less' : 'more'}
+                    </button>
+                  </div>
                 </div>
 
                 {/* Expandable Inline Brief & Builder Reality Panel */}
                 {isBriefOpen && (
                   <div className="post-brief-panel">
-                    <p className="post-brief-gist">{briefing.gist}</p>
+                    <button
+                      type="button"
+                      className="post-brief-title-link"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openDeeperDrawer(item.arxivId, 'builder');
+                      }}
+                    >
+                      {displayTitle}
+                    </button>
 
                     <div className="post-brief-specs">
                       <div className="post-brief-spec">
@@ -3600,24 +2721,26 @@ export function FeedView({
                         <span>Go Deeper</span>
                         <ArrowUpRight size={13} />
                       </button>
-                      <button
-                        type="button"
-                        className={`btn btn-sm ${isCompared ? 'btn-primary' : 'btn-secondary'}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toggleCompare(item.arxivId);
-                        }}
-                      >
-                        <ArrowLeftRight size={13} />
-                        <span>{isCompared ? 'Comparing' : 'Compare'}</span>
-                      </button>
+                      {!isTechFeedItem(item) && (
+                        <button
+                          type="button"
+                          className={`btn btn-sm ${isCompared ? 'btn-primary' : 'btn-secondary'}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleCompare(item.arxivId);
+                          }}
+                        >
+                          <ArrowLeftRight size={13} />
+                          <span>{isCompared ? 'Comparing' : 'Compare'}</span>
+                        </button>
+                      )}
                       <button
                         type="button"
                         className="post-outro-mute-btn"
                         onClick={(e) => {
                           e.stopPropagation();
                           fireSignal(item, 'mute');
-                          onNotify(`Showing fewer papers like ${briefing.shortTitle}`);
+                          onNotify(`Showing fewer briefings like ${briefing.shortTitle}`);
                         }}
                       >
                         Less like this
@@ -3630,177 +2753,205 @@ export function FeedView({
           })}
         </section>
 
-        {/* Desktop Frontier Rail */}
-        <aside className="frontier-rail" aria-label="Frontier tools and reading queue">
-          {effectiveViewMode !== 'swipe' && (
-          <>
-          <div className="rail-section">
-            <div className="rail-section-head">
-              <ArrowLeftRight size={14} />
-              <h3>SOTA Head-to-Head</h3>
-            </div>
-            <p className="rail-section-desc">
-              Compare benchmarks, mechanisms, and failure modes across two papers in one table.
-            </p>
-            <div className="rail-matchup-list">
-              {smartMatchups.map((pair, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  className="rail-matchup-btn"
-                  onClick={() => {
-                    setCompareIds([pair.a.arxivId, pair.b.arxivId]);
-                    setCompareModalOpen(true);
-                  }}
-                >
-                  <span className="rail-matchup-topic">{pair.topic}</span>
-                  <span className="rail-matchup-titles">
-                    {briefingsById.get(pair.a.arxivId)?.shortTitle ?? pair.a.title}
-                    {' vs '}
-                    {briefingsById.get(pair.b.arxivId)?.shortTitle ?? pair.b.title}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="rail-section">
-            <div className="rail-section-head">
-              <Layers size={14} />
-              <h3>Your Workspace</h3>
-            </div>
-            <div className="rail-stat-rows">
-              <div className="rail-stat-row">
-                <span>Saved Library</span>
-                <strong>{totalPapersCount}</strong>
-              </div>
-              {statusCounts && (
-                <div className="rail-stat-row">
-                  <span>To Read Queue</span>
-                  <strong>{statusCounts.to_read}</strong>
-                </div>
-              )}
-              <div className="rail-stat-row">
-                <span>Unread arXiv Radar</span>
-                <strong>{unreadRadarCount}</strong>
-              </div>
-            </div>
-            <div className="rail-jump-links">
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={onOpenRadar}
-              >
-                <Radar size={13} />
-                <span>arXiv Radar</span>
-              </button>
-              {onOpenSaved && (
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={onOpenSaved}
-                >
-                  <span>Open Saved</span>
-                </button>
-              )}
-            </div>
-          </div>
-
-          </>
-          )}
-
+        {/* Unboxed Editorial Right Index Rail (Desktop >= 1120px) */}
+        <aside className="ig-right-rail" aria-label="Today on Quanta">
           {effectiveViewMode === 'swipe' ? (
             <>
-            <div className="rail-section rail-section--quiet">
-              <div className="rail-section-head rail-section-head--split">
-                <div className="rail-section-title-group">
-                  <Layers2 size={14} />
-                  <h3>Kept This Session</h3>
+              <div className="ig-rail-block">
+                <div className="ig-rail-head-split">
+                  <h2 className="ig-rail-subhead">Kept this session</h2>
+                  <span className="ig-rail-count">
+                    {swipeStats.save + swipeStats.must_read} kept · {swipeStats.pass} passed
+                  </span>
                 </div>
-                <span className="rail-depth-count" aria-label="Swipe session tally">
-                  {swipeStats.save + swipeStats.must_read} kept · {swipeStats.pass} passed
-                </span>
+                {swipeStats.save + swipeStats.must_read === 0 ? (
+                  <p className="ig-rail-copy">
+                    Drag right to save a briefing, or tap the star for a high-priority must-read.
+                  </p>
+                ) : (
+                  <ul className="rail-kept-list">
+                    {swipeDecisions
+                      .filter((d) => d.kind !== 'pass')
+                      .slice(-6)
+                      .reverse()
+                      .map((d) => {
+                        const keptItem = itemById.get(d.arxivId);
+                        const keptPaper = savedPaperByArxiv.get(d.arxivId.toLowerCase().trim());
+                        const label =
+                          briefingsById.get(d.arxivId)?.shortTitle ?? keptItem?.title ?? d.arxivId;
+                        return (
+                          <li key={d.arxivId}>
+                            <button
+                              type="button"
+                              className="rail-kept-btn"
+                              disabled={!keptPaper}
+                              onClick={() => keptPaper && onOpenPaper(keptPaper.id)}
+                            >
+                              {d.kind === 'must_read' ? (
+                                <Star size={12} className="rail-kept-star" />
+                              ) : (
+                                <Bookmark size={12} />
+                              )}
+                              <span>{label}</span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                  </ul>
+                )}
+                {Object.keys(passedIds).length > 0 && (
+                  <button type="button" className="tune-link-btn" onClick={handleReviewPassed}>
+                    Review {Object.keys(passedIds).length} passed
+                  </button>
+                )}
               </div>
-              {swipeStats.save + swipeStats.must_read === 0 ? (
-                <p className="rail-section-desc">
-                  Drag right to add a paper to your To Read queue. Tap the star for a
-                  high-priority must-read. Passing shows you less like it.
-                </p>
-              ) : (
-                <ul className="rail-kept-list">
-                  {swipeDecisions
-                    .filter((d) => d.kind !== 'pass')
-                    .slice(-6)
-                    .reverse()
-                    .map((d) => {
-                      const keptItem = itemById.get(d.arxivId);
-                      const keptPaper = savedPaperByArxiv.get(d.arxivId.toLowerCase().trim());
-                      const label =
-                        briefingsById.get(d.arxivId)?.shortTitle ?? keptItem?.title ?? d.arxivId;
-                      return (
-                        <li key={d.arxivId}>
-                          <button
-                            type="button"
-                            className="rail-kept-btn"
-                            disabled={!keptPaper}
-                            onClick={() => keptPaper && onOpenPaper(keptPaper.id)}
-                            title={keptPaper ? 'Open in Saved Library' : undefined}
-                          >
-                            {d.kind === 'must_read' ? (
-                              <Star size={12} className="rail-kept-star" />
-                            ) : (
-                              <Bookmark size={12} />
-                            )}
-                            <span>{label}</span>
-                          </button>
-                        </li>
-                      );
-                    })}
-                </ul>
-              )}
-              {Object.keys(passedIds).length > 0 && (
-                <button type="button" className="tune-link-btn" onClick={handleReviewPassed}>
-                  Review {Object.keys(passedIds).length} passed
-                </button>
-              )}
-            </div>
-            <div className="rail-section rail-section--quiet">
-              <div className="rail-section-head">
-                <Sparkles size={14} />
-                <h3>Swipe Keys</h3>
+
+              <div className="ig-rail-block">
+                <h3 className="ig-rail-subhead">Triage keys</h3>
+                <div className="rail-kbd-grid">
+                  <span><kbd>←</kbd> pass</span>
+                  <span><kbd>→</kbd> save</span>
+                  <span><kbd>↑</kbd> must read</span>
+                  <span><kbd>Space</kbd> next slide</span>
+                  <span><kbd>z</kbd> undo</span>
+                  <span><kbd>o</kbd> details</span>
+                </div>
               </div>
-              <div className="rail-kbd-grid">
-                <span><kbd>←</kbd> pass</span>
-                <span><kbd>→</kbd> save</span>
-                <span><kbd>↑</kbd> must read</span>
-                <span><kbd>Space</kbd> next slide</span>
-                <span><kbd>z</kbd> undo</span>
-                <span><kbd>o</kbd> details</span>
-              </div>
-            </div>
             </>
           ) : (
-          <div className="rail-section rail-section--quiet">
-            <div className="rail-section-head rail-section-head--split">
-              <div className="rail-section-title-group">
-                <Sparkles size={14} />
-                <h3>Scroll Keys</h3>
+            <>
+              <div className="ig-rail-block">
+                <h2 className="ig-rail-title">Today on Quanta</h2>
+                <p className="ig-rail-copy">
+                  Visual briefings of trending AI papers, lab engineering posts, and Hacker News.
+                </p>
+                <div className="ig-stat-grid">
+                  <div className="ig-stat-card">
+                    <span className="ig-stat-label">Briefings</span>
+                    <strong className="ig-stat-value">{curatedDecksCount}</strong>
+                  </div>
+                  <div className="ig-stat-card">
+                    <span className="ig-stat-label">Indexed</span>
+                    <strong className="ig-stat-value">
+                      {(items.length + radarEntriesCount).toLocaleString()}
+                    </strong>
+                  </div>
+                </div>
               </div>
-              {visibleItems.length > 0 && (
-                <span className="rail-depth-count" aria-label="Feed scroll depth">
-                  {focusedIndex + 1} / {visibleItems.length}
-                </span>
+
+              {topRailItems.length > 0 && (
+                <div className="ig-rail-block">
+                  <h3 className="ig-rail-subhead">Top briefings</h3>
+                  <div className="ig-top-list">
+                    {topRailItems.map((topItem) => {
+                      const pal = getDeckPalette(topItem.topic, topItem.arxivId);
+                      const count =
+                        slidesById.get(topItem.arxivId)?.length ??
+                        topItem.deck?.slides.length ??
+                        4;
+                      return (
+                        <button
+                          key={topItem.arxivId}
+                          type="button"
+                          className="ig-top-row"
+                          onClick={() => {
+                            const el = cardRefs.current.get(topItem.arxivId);
+                            const vIdx = visibleItems.findIndex(
+                              (v) => v.arxivId === topItem.arxivId,
+                            );
+                            if (el && vIdx >= 0) {
+                              keyboardScrollUntilRef.current = Date.now() + 500;
+                              setFocusedIndex(vIdx);
+                              el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                            } else {
+                              openDeeperDrawer(topItem.arxivId, 'builder');
+                            }
+                          }}
+                        >
+                          <span
+                            className="ig-top-swatch"
+                            style={{
+                              background: `linear-gradient(135deg, ${pal.glow}, ${pal.deep} 72%)`,
+                            }}
+                            aria-hidden="true"
+                          />
+                          <span className="ig-top-meta">
+                            <strong className="ig-top-title">{stripLatex(topItem.title)}</strong>
+                            <span className="ig-top-sub">
+                              {topItem.topic} · {count} slides
+                            </span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               )}
-            </div>
-            <div className="rail-kbd-grid">
-              <span><kbd>j</kbd> / <kbd>k</kbd> next / prev</span>
-              <span><kbd>←</kbd> / <kbd>→</kbd> slides</span>
-              <span><kbd>b</kbd> brief</span>
-              <span><kbd>o</kbd> go deeper</span>
-              <span><kbd>c</kbd> compare</span>
-              <span><kbd>s</kbd> save</span>
-            </div>
-          </div>
+
+              <div className="ig-rail-block">
+                <h3 className="ig-rail-subhead">Browse by topic</h3>
+                <div className="ig-topic-pills">
+                  {visibleTracks
+                    .filter((t) => t !== 'All')
+                    .map((topic) => (
+                      <button
+                        key={topic}
+                        type="button"
+                        className={`ig-topic-pill ${activeTrack === topic ? 'active' : ''}`}
+                        onClick={() =>
+                          setActiveTrack((prev) => (prev === topic ? 'All' : topic))
+                        }
+                      >
+                        {topic}
+                      </button>
+                    ))}
+                </div>
+              </div>
+
+              {smartMatchups.length > 0 && (
+                <div className="ig-rail-block">
+                  <h3 className="ig-rail-subhead">Head-to-head compare</h3>
+                  <div className="ig-matchup-list">
+                    {smartMatchups.slice(0, 2).map((pair, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        className="ig-matchup-link"
+                        onClick={() => {
+                          setCompareIds([pair.a.arxivId, pair.b.arxivId]);
+                          setCompareModalOpen(true);
+                        }}
+                      >
+                        <ArrowLeftRight size={13} aria-hidden="true" />
+                        <span>
+                          {briefingsById.get(pair.a.arxivId)?.shortTitle ?? pair.a.title}
+                          {' vs '}
+                          {briefingsById.get(pair.b.arxivId)?.shortTitle ?? pair.b.title}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="ig-rail-foot">
+                <button type="button" className="ig-rail-foot-link" onClick={onOpenRadar}>
+                  Radar{unreadRadarCount > 0 ? ` (${unreadRadarCount})` : ''}
+                </button>
+                <span aria-hidden="true">·</span>
+                {onOpenSaved && (
+                  <>
+                    <button type="button" className="ig-rail-foot-link" onClick={onOpenSaved}>
+                      Saved ({totalPapersCount})
+                    </button>
+                    <span aria-hidden="true">·</span>
+                  </>
+                )}
+                <span>
+                  <kbd>j</kbd>/<kbd>k</kbd> · <kbd>←</kbd>/<kbd>→</kbd>
+                </span>
+              </div>
+            </>
           )}
         </aside>
       </div>
@@ -4713,85 +3864,6 @@ export function FeedView({
         </div>
       )}
 
-      {isMobileViewport && !focusedArxivId && showViewOnboarding && (
-        <div
-          className="view-onboarding-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="view-onboarding-title"
-          onClick={dismissViewOnboarding}
-        >
-          <div className="view-onboarding-sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="view-onboarding-grab" aria-hidden="true" />
-            <div className="view-onboarding-head">
-              <div>
-                <h2 id="view-onboarding-title">Choose your feed style</h2>
-                <p>Pick how you want to browse papers — switch anytime from the top bar.</p>
-              </div>
-              <button
-                type="button"
-                className="btn-icon"
-                aria-label="Keep default Cards view"
-                onClick={dismissViewOnboarding}
-              >
-                <X size={17} />
-              </button>
-            </div>
-
-            <div className="view-onboarding-options">
-              <button
-                type="button"
-                className="view-onboarding-card view-onboarding-card--featured"
-                onClick={() => changeViewMode('snap')}
-              >
-                <span className="view-onboarding-icon" aria-hidden="true">
-                  <GalleryVerticalEnd size={20} />
-                </span>
-                <span className="view-onboarding-copy">
-                  <strong>
-                    Cards <span className="view-onboarding-tag">Recommended</span>
-                  </strong>
-                  <small>
-                    Full-screen tall cards. Swipe up for the next paper, tap sides for slides.
-                  </small>
-                </span>
-              </button>
-
-              <button
-                type="button"
-                className="view-onboarding-card"
-                onClick={() => changeViewMode('scroll')}
-              >
-                <span className="view-onboarding-icon" aria-hidden="true">
-                  <Rows3 size={20} />
-                </span>
-                <span className="view-onboarding-copy">
-                  <strong>Scroll</strong>
-                  <small>
-                    Classic continuous feed for skimming decks, inline briefs, and trending rows.
-                  </small>
-                </span>
-              </button>
-
-              <button
-                type="button"
-                className="view-onboarding-card"
-                onClick={() => changeViewMode('swipe')}
-              >
-                <span className="view-onboarding-icon" aria-hidden="true">
-                  <Layers2 size={20} />
-                </span>
-                <span className="view-onboarding-copy">
-                  <strong>Triage</strong>
-                  <small>
-                    Drag right to save or left to pass — actively trains your For you ranking.
-                  </small>
-                </span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

@@ -1,32 +1,38 @@
-# Quanta Feed — Design System (v3)
+# Quanta Feed — Design System (v4)
 
-**Aesthetic:** *Archival Stone & Signal Vermilion* — editorial 4:5 portrait paper decks with per-paper color palettes, benchmark tables, equations, and guided figures, paired with deep reproducibility specs (`Go Deeper` + `Side-by-Side SOTA Compare`).
+**Aesthetic:** *Gallery Daylight & Obsidian Jewel* — an Instagram-native reading layout pairing a calm, borderless feed canvas (`#ffffff` light / `#090a0d` dark) with colorful, hook-first 4:5 editorial decks (`Source Serif 4` display + `Source Sans 3` prose + `JetBrains Mono` metrics), 3×3 colorful cover discovery (`Explore`), and a dedicated ambient full-screen reading mode (`Flow`).
 
 ## Color Tokens (`src/styles/tokens.css`)
 
 | Role | Light (`[data-theme="light"]`) | Dark (`[data-theme="dark"]`) |
 | --- | --- | --- |
-| Canvas | `#f6f5f0` (Archival Stone) | `#0e0f11` (Matte Carbon) |
-| Surface | `#ffffff` | `#15171a` |
-| Subtle Surface / Hover | `#eeece4` / `#e5e2d7` | `#1d2025` / `#252930` |
-| Hairline Border | `#ddd9ce` / `#bdb8a9` | `#282b31` / `#3c414b` |
+| Canvas | `#ffffff` (Gallery White) | `#090a0d` (Matte Obsidian) |
+| Surface | `#ffffff` | `#111318` |
+| Subtle Surface / Hover | `#f5f5f3` / `#ecece8` | `#181b22` / `#222630` |
+| Hairline Border | `#e8e7e2` / `#d3d1c8` | `#232731` / `#353b49` |
 | Primary Ink / Secondary / Muted | `#141413` / `#3f3e39` / `#65635b` | `#f3f2ec` / `#c8c6bc` / `#939188` |
 | Accent (`--accent`) | `#d64218` (Signal Vermilion) | `#ff6a3d` |
-| Dark Anchor (`--rail-bg`) | `#16171a` | `#0b0c0e` |
+| Left Rail Width (`--nav-rail-width`) | `224px` (`72px` tablet `768–1079px`) | `224px` (`72px` tablet `768–1079px`) |
 
-## 4:5 Editorial Slide System (Schema v2)
+## 4:5 Editorial Slide System & Uniform Dark-Mode Color Grading (`src/styles/editorial-deck.css`)
 
-- **Unified Theme-Native Slide Canvas (`.post-stage` & `.inshorts-stage`):** Every slide in a deck shares one cohesive theme ground — warm archival paper (`#faf9f5`) in Light Mode and matte obsidian (`#101217`) in Dark Mode — paired with calm elevated surfaces (`--slide-card`, `--slide-card-elevated`), whisper-thin hairlines, and a single per-paper topic accent (`--deck-accent`) reserved for numbered indices (`01 02 03`), hero metrics, active progress segments, highlighted winners, and links.
-- **Zero-Trap Mobile Cards View & Balanced Vertical Rhythm:** Cards view (`.inshorts-scroller`) keeps all slides strictly `overflow: hidden` with density-aware typography (`.post-slide--dense`, `.post-slide--very-dense`) and `overscroll-behavior-x: contain` on `.post-carousel-track`, eliminating inner vertical scroll traps so vertical swipes always advance to the next card and horizontal swipes smoothly step across slides. Every slide fills its height cleanly without bottom dead space — `compare`, `catch`, and `outro` pair a vertically centered `.post-slide-body` with bottom-anchored takeaways/callouts/links, `steps` and `bullets` span the canvas in hairline-ruled `flex: 1` bands, `results` and `equation` anchor their footnotes/glossaries at the bottom, and `cover` displays a 1-sentence gist beneath the hero metric.
-- **Aligned Running-Head Chrome:** Every slide opens with a clean uppercase monospace tag on the left (`TAKEAWAYS`, `BEFORE & AFTER`, `HOW IT WORKS`) aligned with a zero-padded counter (`02 / 09`) on the right.
-- **Procedural Cover Art (`DeckCoverArt`):** Whisper-subtle SVG motifs (`grid`, `orbit`, `halftone`, `contour`) tinted in `--deck-accent` behind bold cover headlines and tabular hero metrics.
-- **9 Slide Templates:** `cover` (headline + tabular metric + concise gist + bottom paper byline), `compare` (calm recessed before vs. accent-tinted elevated after + bottom-anchored takeaway), `steps` (hairline-ruled mono numbered bands), `results` (spark-bar table with ↑/↓, elevated accent-tinted winner row + badge, bottom-anchored setup footnote), `equation` (recessed blueprint KaTeX card + bottom-anchored symbol glossary), `visual` (soft matte exhibition plate + zoom + guided `lookAt` callout; videos with poster/`#t=0.1` + theme-matched caption bar), `bullets` (hairline-ruled mono numbered bands), `catch` (mono numbered caveats + bottom-anchored elevated `Best used when` callout), and `outro` (numbered `Why it matters` takeaways + bottom-anchored structured `Paper / Code / HN` links card + quiet action pills).
-- **Also Trending List:** Uncurated papers render below all curated decks as compact editorial rows (`title · org · arXiv:<id> · 1-line summary · PDF/Code/Go Deeper/Save`) instead of thin fallback carousels.
-- **No Raw Page-1 PDF PNGs:** `cdn-thumbnails.huggingface.co` thumbnails are strictly blocked across the briefing extractor, validator, and curator scripts.
+Each paper deterministically maps to a jewel palette (`--deck-deep`, `--deck-deep-soft`, `--deck-paper`, `--deck-paper-alt`, `--deck-ink`, `--deck-mark`, `--deck-glow`) and procedural SVG cover motif (`orbit`, `grid`, `halftone`, `contour`, `strata` in `DeckCoverArt.tsx`).
 
-## Typography & Navigation
+- **Deep Jewel Slides (`.post-slide--deep` — `cover`, `equation`, `outro`, `video`):** Rendered on `--deck-deep` with soft radial depth from `--deck-deep-soft`, crisp `--deck-paper` serif headlines, luminous `--deck-glow` metrics and accents, and a subtle bottom watermark (`Quanta Feed` + `arXiv <id>`).
+- **Interior Breakdown Slides (`.post-slide--paper` — `compare`, `steps`, `results`, `bullets`, `figure`, `catch`):**
+  - **Light Mode:** Hue-matched `--deck-paper` tint with crisp `--deck-ink` typography, `--deck-mark` numerals/accents, dashed recessed `Before` cards, and solid `--deck-deep` elevated `After` / winner rows.
+  - **Dark Mode (Uniform Dark Color Grading):** Interior slides stay inside the **same paper's dark hue family** (`color-mix(in srgb, var(--deck-deep) 74%, #090a0d)` ground, lifted `--deck-deep-soft` surfaces, `--deck-paper` text, `--deck-glow` accents, and softly dimmed `#ebeae5` matte figure plates) — eliminating glaring white/cream slide flashes during dark-mode reading.
+- **Zero-Reflow Performance:** Removed forced synchronous `useLayoutEffect` DOM measurement loops (`applyFit`), wrapped `PaperSlide` and `DeckCoverArt` in `React.memo`, debounced workspace persistence (`1100ms` + `requestIdleCallback` + `pagehide` flush), and defaulted Feed to native vertical scroll without nested CSS `scroll-snap` contention.
 
-- **UI & Slide Sans:** `Source Sans 3 Variable` — crisp bold slide headings, cover hooks, numbered takeaways, feed prose, navigation, labels, tables, and action bars.
-- **Editorial Serif:** `Source Serif 4 Variable` — Library, Radar, Go Deeper drawer titles, and archival headers.
-- **Technical Mono:** `JetBrains Mono Variable` — arXiv IDs, hero metrics, tabular result numbers, slide counters (`02 / 09`), numbered indices (`01 02 03`), structured source URLs, and BibTeX keys.
-- **Feed-First Header:** Single `56px` sticky bar (`Feed` · `Radar` · `Saved`), global search (`/`), theme switcher, Data & Backup, Keyboard Shortcuts, and `+ Import`. Mobile (`<768px`) collapses primary tabs into a 3-button bottom navigation bar.
+## Navigation & Layout Architecture (`src/styles/shell.css`)
+
+- **Desktop (`>= 768px`):** Fixed Left Navigation Rail (`Feed`, `Explore`, `Flow`, `Radar`, `Library`, `+ Import paper` + bottom `Settings`, `Shortcuts`, `Light/Dark mode`), centered `520px` borderless Feed stream with a single underline tab bar (`For you`, `Papers`, `Tech`, `Latest` + filter popover), and an unboxed `280px` Right Index Rail (`Today on Quanta` stats, `Top briefings` gradient swatches, `Browse by topic`, `Head-to-head compare`).
+- **Explore (`#explore`):** 3×3 colorful Slide 1 cover mosaic (`container-type: inline-size`) with instant search, wrapped topic chips, unboxed right rail, and an in-place focused deck viewer modal.
+- **Flow (`#flow`):** Dedicated ambient full-screen vertical mode tinted dynamically to the active deck's `--deck-deep`, centered floating 4:5 card, external action rail (desktop right / mobile horizontal row below card — zero text overlap), and 8px axis-locked pointer/wheel/keyboard navigation.
+- **Mobile (`< 768px`):** Slim `46px` top header, single underline tab bar, smooth native vertical scroll, full-bleed edge-to-edge 4:5 cards with action bar and 2-line caption cleanly below the card, and a 5-tab bottom navigation bar (`Feed · Explore · Flow · Radar · Library`).
+
+## Typography
+
+- **Display & Slide Headlines:** `Source Serif 4 Variable` — bold cover hooks, interior slide headings, italic paper titles, and wordmark.
+- **UI & Slide Body:** `Source Sans 3 Variable` — crisp body copy, navigation, captions, comparison cards, and action bars.
+- **Technical Mono:** `JetBrains Mono Variable` — hero stats, slide counters (`2 / 10`), numbered steps, arXiv IDs, watermarks, and BibTeX keys.

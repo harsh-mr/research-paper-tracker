@@ -7,6 +7,7 @@ import './styles/tokens.css';
 import './styles/base.css';
 import './styles/shell.css';
 import './styles/components.css';
+import './styles/editorial-deck.css';
 import { App } from './App';
 import { HintProvider } from './state/hints';
 

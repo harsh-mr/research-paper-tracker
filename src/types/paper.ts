@@ -358,7 +358,7 @@ export interface WorkspaceBackup extends WorkspaceState {
   exportedAt: string;
 }
 
-export type AppView = 'feed' | 'radar' | 'library' | 'graph' | 'watches';
+export type AppView = 'feed' | 'explore' | 'flow' | 'radar' | 'library' | 'graph' | 'watches';
 export type LibraryDisplayMode = 'list' | 'board';
 export type LibrarySortField = 'updated' | 'published' | 'priority' | 'rating' | 'title';
 export type PaperDetailTab = 'overview' | 'notes' | 'citations' | 'bibtex';

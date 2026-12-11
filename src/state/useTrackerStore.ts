@@ -220,11 +220,54 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
     };
   }, []);
 
-  // Persist changes after hydration
+  // Debounce workspace persistence so scroll/dwell/swipe updates never block animation frames.
+  const latestWorkspaceRef = useRef<WorkspaceState>(workspace);
+  latestWorkspaceRef.current = workspace;
+  const dirtyWorkspaceRef = useRef<boolean>(false);
+
   useEffect(() => {
     if (!hydrated) return;
-    void saveWorkspace(workspace);
+    dirtyWorkspaceRef.current = true;
+    const flush = () => {
+      if (!dirtyWorkspaceRef.current) return;
+      dirtyWorkspaceRef.current = false;
+      void saveWorkspace(latestWorkspaceRef.current);
+    };
+    const timer = window.setTimeout(() => {
+      const ric = (
+        window as Window & {
+          requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+        }
+      ).requestIdleCallback;
+      if (typeof ric === 'function') {
+        ric(flush, { timeout: 1000 });
+      } else {
+        flush();
+      }
+    }, 1100);
+    return () => {
+      window.clearTimeout(timer);
+    };
   }, [workspace, hydrated]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const flushNow = () => {
+      if (!dirtyWorkspaceRef.current) return;
+      dirtyWorkspaceRef.current = false;
+      void saveWorkspace(latestWorkspaceRef.current);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flushNow();
+    };
+    window.addEventListener('pagehide', flushNow);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pagehide', flushNow);
+      document.removeEventListener('visibilitychange', onVisibility);
+      flushNow();
+    };
+  }, [hydrated]);
 
   const syncCommunityAction = useCallback(
     (arxivId: string, action: 'upvote' | 'save', active: boolean) => {

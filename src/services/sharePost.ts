@@ -131,6 +131,8 @@ export function parseShareLocation(loc: {
       return { view: 'feed' };
     }
   }
+  if (raw === 'explore') return { view: 'explore' };
+  if (raw === 'flow') return { view: 'flow' };
   if (raw === 'radar') return { view: 'radar' };
   if (raw === 'library' || raw === 'saved') return { view: 'library' };
   if (raw === 'graph') return { view: 'graph' };

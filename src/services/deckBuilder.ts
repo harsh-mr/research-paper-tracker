@@ -423,7 +423,7 @@ export function computeReadTime(slideCount: number): string {
   return '2 min';
 }
 
-export type CoverMotif = 'grid' | 'orbit' | 'halftone' | 'contour';
+export type CoverMotif = 'grid' | 'orbit' | 'halftone' | 'contour' | 'strata';
 
 export interface DeckPalette {
   /** Deep archival editorial dark ground (cover, equation, outro). */
@@ -495,6 +495,17 @@ const PALETTE_SWATCHES: Record<string, Array<Omit<DeckPalette, 'motif'>>> = {
       glow: '#38BDF8',
       mark: '#0369A1',
       hairline: '#CDDEE2',
+    },
+    {
+      deep: '#102920',
+      deepSoft: '#193E31',
+      paper: '#EDF5F1',
+      paperAlt: '#E2EFE8',
+      ink: '#10221B',
+      inkSoft: '#3D574C',
+      glow: '#6EE7B7',
+      mark: '#047857',
+      hairline: '#CBE0D5',
     },
   ],
   'Video & 3D': [
@@ -571,33 +582,77 @@ const PALETTE_SWATCHES: Record<string, Array<Omit<DeckPalette, 'motif'>>> = {
   ],
   LLMs: [
     {
-      deep: '#2C1D07',
-      deepSoft: '#422C0C',
-      paper: '#F6F2E8',
-      paperAlt: '#EFE9DA',
-      ink: '#21190E',
-      inkSoft: '#594C38',
-      glow: '#FBBF24',
-      mark: '#B45309',
-      hairline: '#E3D9C3',
+      deep: '#2A1C05',
+      deepSoft: '#402B0B',
+      paper: '#F6F1E4',
+      paperAlt: '#EDE5D2',
+      ink: '#221807',
+      inkSoft: '#5A4A30',
+      glow: '#FFCD4D',
+      mark: '#9A6300',
+      hairline: '#E0D5BC',
+    },
+    {
+      deep: '#1F142D',
+      deepSoft: '#312046',
+      paper: '#F2EEF7',
+      paperAlt: '#E8E2F0',
+      ink: '#1A1226',
+      inkSoft: '#4E4161',
+      glow: '#E4A8FF',
+      mark: '#7C2D9C',
+      hairline: '#D9CFE6',
+    },
+    {
+      deep: '#10243E',
+      deepSoft: '#1A365C',
+      paper: '#EDF3FA',
+      paperAlt: '#E2EBF6',
+      ink: '#0E1B30',
+      inkSoft: '#3E516D',
+      glow: '#7DD3FC',
+      mark: '#0284C7',
+      hairline: '#CEDCEF',
+    },
+    {
+      deep: '#351422',
+      deepSoft: '#4E1E33',
+      paper: '#F8EFF3',
+      paperAlt: '#F0E2E9',
+      ink: '#261019',
+      inkSoft: '#5E3D4B',
+      glow: '#FF9FB6',
+      mark: '#BE185D',
+      hairline: '#E6D0DA',
     },
   ],
   'AI Research': [
     {
-      deep: '#18191D',
-      deepSoft: '#26282F',
-      paper: '#F4F3EE',
-      paperAlt: '#EBE9E1',
-      ink: '#141413',
-      inkSoft: '#4E4D47',
-      glow: '#FF7A52',
-      mark: '#D64218',
-      hairline: '#DDD9CE',
+      deep: '#181A20',
+      deepSoft: '#262933',
+      paper: '#F2F1EC',
+      paperAlt: '#E8E6DF',
+      ink: '#15161A',
+      inkSoft: '#4D4E55',
+      glow: '#EEDCC0',
+      mark: '#7A6236',
+      hairline: '#DCD9CF',
+    },
+    {
+      deep: '#2C140A',
+      deepSoft: '#422011',
+      paper: '#F5EEE8',
+      paperAlt: '#ECE2D9',
+      ink: '#22120B',
+      inkSoft: '#5A4238',
+      glow: '#FFB98A',
+      mark: '#AD521A',
+      hairline: '#E0D0C4',
     },
   ],
 };
 
-const MOTIFS: CoverMotif[] = ['grid', 'orbit', 'halftone', 'contour'];
+const MOTIFS: CoverMotif[] = ['grid', 'orbit', 'halftone', 'contour', 'strata'];
 
 function hashString(input: string): number {
   let h = 2166136261;
