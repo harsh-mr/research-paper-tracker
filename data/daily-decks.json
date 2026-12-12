@@ -1,7 +1,1683 @@
 {
   "version": 2,
-  "updatedAt": "2026-12-12T06:33:09.008Z",
+  "updatedAt": "2026-12-12T12:07:07.228Z",
   "decks": {
+    "2611.38678": {
+      "arxivId": "2611.38678",
+      "generatedAt": "2026-12-12T12:04:00Z",
+      "topic": "Video & 3D",
+      "paperTitle": "Causal Self Forcing: Causal Teachers Beat Bidirectional Teachers in Interactive Video Model Distillation",
+      "kind": "empirical",
+      "authors": [
+        "Jingyang Ou",
+        "Ziheng Chen",
+        "Hongzhou Zhu",
+        "Liangyu Yuan",
+        "Yicheng Ji",
+        "Wenbo Su",
+        "Bo Zheng",
+        "Chongxuan Li"
+      ],
+      "orgName": "alibaba",
+      "gist": "Distills few-step interactive video world models from a causal Diffusion Forcing teacher instead of a bidirectional one, avoiding context mismatch by letting the teacher score on-policy student rollouts under noisy history.",
+      "builder": {
+        "code": "Paper only (no repo linked)",
+        "scope": "Training/distillation recipe for 5B causal video world models on 5s clips",
+        "baseline": "Wan2.2-5B DMD baselines (Self Forcing, Full Context-Matched Distillation (CMD), CausVid)",
+        "catch": "Teacher data quality caps student; lacks explicit revisit memory."
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Core Result",
+          "heading": "A causal teacher outperforms bidirectional teachers in video distillation",
+          "metric": {
+            "value": "75.7",
+            "label": "WBench Navigation overall score (Wan2.2-5B, few-step)",
+            "baseline": "vs 72.8 Self Forcing (bi-teacher) & 69.6 multi-step DF teacher"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "The Shift",
+          "heading": "Two-stage causal distillation replaces four-stage bidirectional pipelines",
+          "before": {
+            "label": "Bidirectional-Teacher Distillation",
+            "text": "Needs 3–4 stages (bidirectional camera training, causal flow initialization, Self Forcing). Bidirectional teachers do not extrapolate cleanly past their fixed training window."
+          },
+          "after": {
+            "label": "Causal Self Forcing (CSF)",
+            "text": "Uses a 2-stage pipeline (DF teacher pretraining + on-policy DMD) where the DF teacher scores student rollouts under independently noised history frames."
+          },
+          "takeaway": "Matching the teacher's Diffusion Forcing training distribution lets a causal critic beat multi-stage bidirectional teachers."
+        },
+        {
+          "type": "visual",
+          "tag": "Architecture",
+          "heading": "How the teacher scores student rollouts without drift propagation",
+          "mediaUrl": "https://arxiv.org/html/2611.38678v1/method_overview.png",
+          "mediaKind": "image",
+          "caption": "Causal Self Forcing (CSF): the student generates an on-policy clean rollout (1), both future frames and history are noised independently (2), and the DF teacher critic scores under mixed noise (3).",
+          "lookAt": "Notice step (2): history is re-noised to s < t before entering the DF teacher, blocking drifted clean-context predictions."
+        },
+        {
+          "type": "steps",
+          "tag": "3-Stage Diagnostic",
+          "heading": "Why prior causal teachers failed and how CSF fixes it",
+          "steps": [
+            {
+              "title": "Isolate the failure mode",
+              "text": "Evaluating a Diffusion Forcing (DF) teacher with clean history triggers spatial artifacts because causal exposure bias builds up frame by frame."
+            },
+            {
+              "title": "Noise the history context",
+              "text": "Rather than scoring student chunks conditioned on clean history, add independent Gaussian noise so history matches the DF teacher's mixed-noise regime."
+            },
+            {
+              "title": "Cut history influence during DMD",
+              "text": "Causal Self Forcing (CSF) optimizes distribution matching on on-policy student rollouts where teacher scores stay sharp across long horizons."
+            }
+          ]
+        },
+        {
+          "type": "equation",
+          "tag": "Key Mechanism",
+          "heading": "DF teacher scoring objective with noisy history",
+          "latex": "\\mathcal{L}_{\\mathrm{CSF}}(\\theta) = \\mathbb{E}\\!\\left[ \\sum_{i=1}^{N} w(t_i)\\left( s_{\\mathrm{real}}(\\hat{\\bm{x}}_{t_i}^{i} \\mid \\hat{\\bm{x}}_{s_{<i}}^{<i}) - s_{\\mathrm{fake}}(\\hat{\\bm{x}}_{t_i}^{i} \\mid \\hat{\\bm{x}}_{s_{<i}}^{<i}) \\right) \\nabla_{\\theta} G_{\\theta} \\right]",
+          "meaning": "Re-noising the student's self-generated history to mixed levels keeps the causal DF critic in-distribution while steering the student toward sharp rollouts.",
+          "symbols": [
+            {
+              "symbol": "G_{\\theta}",
+              "text": "Few-step causal video generator distilled on on-policy rollouts"
+            },
+            {
+              "symbol": "\\hat{\\bm{x}}_{s_{<i}}^{<i}",
+              "text": "Student history re-noised to earlier noise levels instead of clean"
+            },
+            {
+              "symbol": "s_{\\mathrm{real}}, s_{\\mathrm{fake}}",
+              "text": "Frozen DF teacher and trainable fake score networks"
+            }
+          ]
+        },
+        {
+          "type": "results",
+          "tag": "WBench Navigation",
+          "heading": "Matched Wan2.2-5B comparison on interactive control",
+          "columns": [
+            {
+              "label": "Overall",
+              "better": "higher"
+            },
+            {
+              "label": "Physical",
+              "better": "higher"
+            },
+            {
+              "label": "User Rank",
+              "better": "lower"
+            }
+          ],
+          "rows": [
+            {
+              "method": "+ CausVid (Causal teacher, clean GT)",
+              "values": [
+                "70.9",
+                "48.0",
+                "3.06"
+              ]
+            },
+            {
+              "method": "+ Full CMD (Causal teacher, low-noise ctx)",
+              "values": [
+                "72.3",
+                "50.1",
+                "2.94"
+              ]
+            },
+            {
+              "method": "+ Self Forcing (Bi-teacher)",
+              "values": [
+                "72.8",
+                "54.8",
+                "2.33"
+              ]
+            },
+            {
+              "method": "+ CSF (Causal teacher, noisy context)",
+              "values": [
+                "75.7",
+                "58.6",
+                "1.67"
+              ],
+              "highlight": true,
+              "badge": "Best"
+            }
+          ],
+          "footnote": "All baselines distilled onto Wan2.2-5B. Full Context-Matched Distillation (CMD) scores a causal teacher under low-noise context; DF multi-step teacher hits 69.6; noised-GT CausVid 67.8.",
+          "source": "Table 2 & Table 4, arXiv:2611.38678"
+        },
+        {
+          "type": "visual",
+          "tag": "Author Demo",
+          "heading": "Minute-long interactive navigation after 5-second clip training",
+          "mediaUrl": "https://cdn-uploads.huggingface.co/production/uploads/656949b71d7c2ca7b7aae5f2/KfdvmpGx6ZxGahbDt8D8a.mp4",
+          "mediaKind": "video",
+          "caption": "Generated interactive 60-second navigation rollouts conditioned on user camera actions using the 5B CSF student."
+        },
+        {
+          "type": "bullets",
+          "tag": "60s Extrapolation",
+          "heading": "Minute-long generalization on SANA-WM at 480p",
+          "bullets": [
+            {
+              "lead": "Outperforms 14B bidirectional baseline",
+              "text": "On SANA-WM (world-model benchmark), 5B CSF hits 79.40 VBench and 19.86 RotErr on hard split vs 78.39 and 42.89 for 14B LingBot-World-Fast."
+            },
+            {
+              "lead": "Two stages vs four",
+              "text": "Eliminates separate bidirectional camera-control tuning and causal flow initialization stages."
+            },
+            {
+              "lead": "Clean-context ablation drops to 67.8",
+              "text": "Swapping on-policy generation back to noised ground-truth context loses 7.9 points on WBench Navigation."
+            }
+          ]
+        },
+        {
+          "type": "catch",
+          "tag": "Constraints",
+          "heading": "Where CSF hits structural boundaries",
+          "limitations": [
+            {
+              "lead": "Revisit memory gap",
+              "text": "CSF lacks an explicit 3D or frame-retrieval memory, so long-horizon loop closures trail memory-augmented HY-WorldPlay."
+            },
+            {
+              "lead": "Bounded by teacher data quality",
+              "text": "As sole score critic, a DF teacher trained on noisy or synthetic clips pulls down the distilled student ceiling."
+            },
+            {
+              "lead": "Extrapolation needs SGF",
+              "text": "Rolling 5s training stably out to 60s builds on Self Gradient Forcing (SGF) long-horizon mechanics."
+            }
+          ],
+          "bestUsedWhen": "Training few-step interactive video world models when you want simpler 2-stage distillation and cleaner long camera extrapolation."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaway",
+          "heading": "Rethinking causal critics in video distillation",
+          "points": [
+            "Causal teachers were weak only because Distribution Matching Distillation (DMD) evaluated them on drifted clean contexts.",
+            "Re-noising the student's context before teacher scoring aligns inference with Diffusion Forcing training.",
+            "Simpler 2-stage CSF distillation exceeds multi-step teachers and beats bidirectional baselines with half the stages."
+          ]
+        }
+      ]
+    },
+    "2611.40627": {
+      "arxivId": "2611.40627",
+      "generatedAt": "2026-12-12T12:04:00Z",
+      "topic": "Vision",
+      "paperTitle": "Palimpsest: Spatial Belief Improvement through Self-Evolving Agents",
+      "kind": "empirical",
+      "authors": [
+        "Tianjun Gu",
+        "Shao Zeng",
+        "Ruixin Zhang",
+        "Chenghua Gong",
+        "Haoran Li",
+        "Haonan Wang",
+        "Yuan Xie",
+        "Jingyu Gong",
+        "Jingyun Zhang",
+        "Jun Wang",
+        "Rizen Guo",
+        "Lizhuang Ma"
+      ],
+      "orgName": "East China Normal University",
+      "gist": "Replaces one-shot VLM spatial guessing with a persistent, executable 3D object world that an agent iteratively edits using targeted video checks and reuses across follow-up questions.",
+      "builder": {
+        "code": "Paper only (project page: grady10086.github.io/tianjungu.github.io/palimpsest/)",
+        "scope": "Python geometry, Segment Anything Model (SAM) 3, and Qwen3-VL-8B readout over 32-64 frames",
+        "baseline": "Direct Qwen3-VL-8B, SpatialSpeak, and Gemini 3 Pro on ReVSI",
+        "catch": "External questions trigger edits; fragments lower instance F1."
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Core Result",
+          "heading": "Persistent self-evolving 3D worlds boost VLM spatial accuracy by 19.9 points",
+          "metric": {
+            "value": "67.2",
+            "label": "ReVSI 7-task average score (Qwen3-VL-8B + Palimpsest)",
+            "baseline": "vs 47.3 direct Qwen3-VL-8B (32 frames) & 60.9 Gemini 3 Pro"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "The Shift",
+          "heading": "Editable persistent geometry beats frozen one-pass perception",
+          "before": {
+            "label": "One-Shot Scene Construction",
+            "text": "Early spatial builders extract boxes once before seeing any query, missing occluded items and reading out frozen errors without revision."
+          },
+          "after": {
+            "label": "Self-Evolving Spatial World",
+            "text": "Treats geometry as an editable state: builds entities, binds new aliases, detects missing items when queried, and writes fixes back permanently."
+          },
+          "takeaway": "Question-triggered verification fixes perception omissions that accumulate into +19.9 pts over direct video and +24.7 pts over initial readouts."
+        },
+        {
+          "type": "visual",
+          "tag": "System Flow",
+          "heading": "Build, evolve on evidence, and execute typed spatial programs",
+          "mediaUrl": "https://arxiv.org/html/2611.40627v1/palimpsest-method.png",
+          "mediaKind": "image",
+          "caption": "Palimpsest builds a metric 3D entity table from video, revises it via targeted frame evidence when asked a query, and compiles questions into typed programs.",
+          "lookAt": "Compare the Middle panel: accepted edits persist in the world ledger so later questions benefit without re-running detection."
+        },
+        {
+          "type": "steps",
+          "tag": "3-Step Loop",
+          "heading": "How the agent evolves its 3D belief over time",
+          "steps": [
+            {
+              "title": "Build a metric entity table",
+              "text": "Unproject posed RGB-D estimates and Segment Anything Model (SAM) 3 masks to initialize entities with surface bounds and source frames."
+            },
+            {
+              "title": "Verify and commit revisions",
+              "text": "When queries expose missing objects or ungrounded aliases, inspect selected keyframes to bind aliases, update poses, or insert new objects."
+            },
+            {
+              "title": "Execute deterministic programs",
+              "text": "Route queries to a typed reader using exact 3D extents and min-surface distance instead of raw language priors."
+            }
+          ]
+        },
+        {
+          "type": "equation",
+          "tag": "3D Geometry",
+          "heading": "Minimum surface-to-surface object distance",
+          "latex": "d_{i} = \\min_{\\mathbf{x} \\in S(B_{i}),\\, \\mathbf{y} \\in S(B_{r})} \\|\\mathbf{x}-\\mathbf{y}\\|_{2}, \\qquad i^{*} = \\arg\\min_{i} d_{i}",
+          "meaning": "Replaces center-to-center heuristics by evaluating Euclidean distance directly between the bounding surfaces of candidate objects and the reference object.",
+          "symbols": [
+            {
+              "symbol": "S(B_{i})",
+              "text": "Surface mesh of candidate 3D entity bounding box i"
+            },
+            {
+              "symbol": "B_{r}",
+              "text": "Reference object bounding box resolved from world state"
+            },
+            {
+              "symbol": "i^{*}",
+              "text": "Selected nearest entity returned by the executable spatial program"
+            }
+          ]
+        },
+        {
+          "type": "results",
+          "tag": "ReVSI Benchmark",
+          "heading": "Palimpsest on 380 scenes (6,158 spatial reasoning questions)",
+          "columns": [
+            {
+              "label": "7-Task Avg",
+              "better": "higher"
+            },
+            {
+              "label": "Backbone",
+              "better": "higher"
+            }
+          ],
+          "rows": [
+            {
+              "method": "Direct video (32 frames)",
+              "values": [
+                "47.3",
+                "Qwen3-VL-8B"
+              ]
+            },
+            {
+              "method": "GPT-5.2 (64 frames)",
+              "values": [
+                "50.9",
+                "GPT-5.2"
+              ]
+            },
+            {
+              "method": "Gemini 3 Pro (1 FPS)",
+              "values": [
+                "60.9",
+                "Gemini 3 Pro"
+              ]
+            },
+            {
+              "method": "SpatialSpeak",
+              "values": [
+                "62.8",
+                "Qwen3-VL-4B"
+              ]
+            },
+            {
+              "method": "Palimpsest (self-evolving world)",
+              "values": [
+                "67.2",
+                "Qwen3-VL-8B"
+              ],
+              "highlight": true,
+              "badge": "Best"
+            }
+          ],
+          "footnote": "Factorial replay on the same 380 scenes: initial world+reader (W_0+R_0) scores 59.3; revising only the world raises R_1 from 62.7 to 67.2.",
+          "source": "Table 1 & Table S3, arXiv:2611.40627"
+        },
+        {
+          "type": "visual",
+          "tag": "Author Demo",
+          "heading": "Watch world revisions persist across sequential scene queries",
+          "mediaUrl": "https://cdn-uploads.huggingface.co/production/uploads/65df1b5cd1a8a1790d6b20c0/-N0BmbeykMck0m2yJngh7.mp4",
+          "mediaKind": "video",
+          "caption": "Video walkthrough showing initial missing objects added through inspection and reused to resolve downstream distance and routing queries."
+        },
+        {
+          "type": "bullets",
+          "tag": "Cross-Query Reuse",
+          "heading": "Key findings from factorial and transfer experiments",
+          "bullets": [
+            {
+              "lead": "87% of missing-object gains transfer",
+              "text": "Objects found while answering other queries recover +7.21 points out of the full +8.29 missing-object gain."
+            },
+            {
+              "lead": "Semantic size reads beat defaults",
+              "text": "World revision plus typed reader R_1 lifts object size mean relative accuracy (MRA) from 51.6 to 70.7 vs 69.0 direct 8B."
+            },
+            {
+              "lead": "Partial sketches work",
+              "text": "Starts seamlessly from noisy prebuilt partial geometry or directly from video frames."
+            }
+          ]
+        },
+        {
+          "type": "catch",
+          "tag": "Limitations",
+          "heading": "Open weaknesses in world maintenance",
+          "limitations": [
+            {
+              "lead": "Higher recall without cleaner F1",
+              "text": "Accepting edits catches missed items, yet fragments and duplicate entity boxes stay unresolved in the world state."
+            },
+            {
+              "lead": "Occluded extents stay uncertain",
+              "text": "Parts hidden behind foreground surfaces can still extend outside the depth-lifted 3D bounding volume."
+            },
+            {
+              "lead": "Externally triggered evolution",
+              "text": "Revisions happen when external question batches arrive rather than through an autonomous curiosity schedule."
+            }
+          ],
+          "bestUsedWhen": "A VLM agent answers multiple spatial queries over one indoor scene and can afford targeted keyframe checks."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaway",
+          "heading": "Make spatial memory editable, not write-once",
+          "points": [
+            "Freezing 3D perception before reading questions locks in detection omissions that ruin downstream reasoning.",
+            "Persisting verified entity bindings and missing objects across queries transfers gains to future tasks.",
+            "Combining editable metric 3D tables with deterministic geometry programs outperforms larger monolithic VLMs."
+          ]
+        }
+      ]
+    },
+    "2612.05288": {
+      "arxivId": "2612.05288",
+      "generatedAt": "2026-12-12T12:04:00Z",
+      "topic": "Agents",
+      "paperTitle": "Perdura: The Model Decides, the Runtime Keeps State",
+      "kind": "system",
+      "authors": [
+        "Haoyu Wang",
+        "Zhen Wang",
+        "Zhiyu Yang",
+        "Hanqing Wang",
+        "Kaichen Huang",
+        "Shuo Wang",
+        "Bo An"
+      ],
+      "orgName": "Nanyang Technological University",
+      "gist": "Moves execution state out of the LLM context window into a persistent runtime ledger, variable namespace, and work queue, allowing agents to survive process crashes and slash costs across 7 of 8 benchmark settings.",
+      "builder": {
+        "code": "Open on GitHub (R0k1e/perdura-agent)",
+        "scope": "Durable agent runtime tested with GPT-5.6 Terra and GLM-5.3 Flash across 4 harnesses",
+        "baseline": "Claude Code, Codex, Hermes, and OpenClaw on WildClaw, ToolMaze, BEAM, SentinelBench",
+        "catch": "Unoptimized step loop runs 1.7x-1.86x slower on ToolMaze."
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Core Result",
+          "heading": "Separating runtime state from context puts agents on the cost-score frontier",
+          "metric": {
+            "value": "7 / 8",
+            "label": "Pareto frontier settings across 4 benchmarks & 2 models",
+            "baseline": "30-62% cheaper than best-scoring baseline in 5 settings; 15/15 crash recoveries"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "The Shift",
+          "heading": "Persistent runtime stores replace fragile transcript memory",
+          "before": {
+            "label": "Transcript-Bound Harnesses",
+            "text": "The prompt transcript doubles as memory. Long tool outputs bloat tokens, variables vanish on reset, and a killed process cannot tell if a call finished."
+          },
+          "after": {
+            "label": "Perdura Durable Runtime",
+            "text": "The runtime commits an execution ledger, typed Python variable handles, and queued jobs to storage, rendering only a fresh state projection each turn."
+          },
+          "takeaway": "Models think about next actions rather than re-summarizing files, surviving mid-step kills without replaying side effects."
+        },
+        {
+          "type": "visual",
+          "tag": "Architecture",
+          "heading": "One persistent state store projected into each fresh model call",
+          "mediaUrl": "https://arxiv.org/html/2612.05288v1/Perdura_figure2_acl.png",
+          "mediaKind": "image",
+          "caption": "The model sees a projection of the ledger, namespace, and work lifecycle, proposes Python actions, and settles them through durable commits.",
+          "lookAt": "Notice how large intermediate objects stay inside the persistent Python namespace behind small handles rather than raw transcript text."
+        },
+        {
+          "type": "steps",
+          "tag": "3-Layer State",
+          "heading": "Inside Perdura's separated runtime primitives",
+          "steps": [
+            {
+              "title": "Execution Ledger (L)",
+              "text": "Records every proposed action and settled tool outcome before execution, establishing a single source of truth after process crashes."
+            },
+            {
+              "title": "Persistent Namespace (N)",
+              "text": "Stores Python variables across turns and exposes compact typed Handles to the context so megabytes of fetched JSON do not clog prompts."
+            },
+            {
+              "title": "Work Lifecycle (W) & Projection",
+              "text": "Tracks pending sub-tasks or watch triggers in W and builds a clean, deterministic prompt projection c_t each step."
+            }
+          ]
+        },
+        {
+          "type": "equation",
+          "tag": "State Model",
+          "heading": "State separation and context projection",
+          "latex": "s_{t} = (L_{t}, N_{t}, W_{t}), \\qquad c_{t} = \\Pi(s_{t}, o_{t}) = \\big[\\Pi_{L}(L_{t}), \\Pi_{N}(N_{t}), \\Pi_{W}(W_{t}), \\Pi_{O}(o_{t})\\big]",
+          "meaning": "Instead of appending an ever-growing transcript, each step deterministically projects only the settled ledger, variable handles, work queue, and current observation.",
+          "symbols": [
+            {
+              "symbol": "L_{t}, N_{t}, W_{t}",
+              "text": "Execution ledger, persistent Python namespace, and work queue at step t"
+            },
+            {
+              "symbol": "\\Pi",
+              "text": "Projection operators mapping raw runtime tables to bounded prompt views"
+            },
+            {
+              "symbol": "o_{t}",
+              "text": "Latest tool output summarized via handle references and tail snippets"
+            }
+          ]
+        },
+        {
+          "type": "results",
+          "tag": "Benchmark Frontier",
+          "heading": "Perdura scores highest or slashes API cost on agentic suites",
+          "columns": [
+            {
+              "label": "ToolMaze GLM Score",
+              "better": "higher"
+            },
+            {
+              "label": "ToolMaze Cost",
+              "better": "lower"
+            },
+            {
+              "label": "BEAM Terra Score",
+              "better": "higher"
+            }
+          ],
+          "rows": [
+            {
+              "method": "Claude Code",
+              "values": [
+                "37.50",
+                "$1.67",
+                "34.15"
+              ]
+            },
+            {
+              "method": "Codex",
+              "values": [
+                "31.75",
+                "$1.37",
+                "30.25"
+              ]
+            },
+            {
+              "method": "Hermes",
+              "values": [
+                "41.08",
+                "$1.69",
+                "31.62"
+              ]
+            },
+            {
+              "method": "OpenClaw",
+              "values": [
+                "37.83",
+                "$2.77",
+                "38.32"
+              ]
+            },
+            {
+              "method": "Perdura",
+              "values": [
+                "49.17",
+                "$1.62",
+                "39.73"
+              ],
+              "highlight": true,
+              "badge": "Pareto"
+            }
+          ],
+          "footnote": "BEAM (memory benchmark) with GPT-5.6 Terra: Perdura cuts cost from $38.01 (OpenClaw) down to $14.62 while scoring 39.73. GLM (GLM-5.3 Flash) runs fast.",
+          "source": "Table 1, arXiv:2612.05288"
+        },
+        {
+          "type": "visual",
+          "tag": "Author Demo",
+          "heading": "Killing an agent mid-tool-call without losing progress or re-running side effects",
+          "mediaUrl": "https://cdn-uploads.huggingface.co/production/uploads/6544a21726612e5469b20317/N31cLKpPBl9OASHeauN2e.mp4",
+          "mediaKind": "video",
+          "caption": "Demonstrating durable step settlement and crash-safe resumption across variable handles and pending work queues."
+        },
+        {
+          "type": "bullets",
+          "tag": "Ablations & Faults",
+          "heading": "Each runtime mechanism stops redundant model work",
+          "bullets": [
+            {
+              "lead": "15/15 crash recovery",
+              "text": "Across 5 fault-injection kill points (3 runs each), Perdura restored state cleanly without duplicating dispatched calls."
+            },
+            {
+              "lead": "Removing handles hikes cost 38%",
+              "text": "On GPT-5.6 Terra subsets, disabling namespace, queue, or projection leaves scores steady while raising BEAM cost +38%."
+            },
+            {
+              "lead": "Edge grows with difficulty",
+              "text": "On GLM-5.3 Flash ToolMaze, Perdura beats the next harness by +8.08 pts overall, widening on C3 and C4 tiers."
+            }
+          ]
+        },
+        {
+          "type": "catch",
+          "tag": "Trade-offs",
+          "heading": "Where Perdura still pays a latency tax",
+          "limitations": [
+            {
+              "lead": "Slower wall-clock step time",
+              "text": "On ToolMaze, unoptimized runtime calls and projection overhead ran 1.70x–1.86x longer in wall-clock time than the top baseline."
+            },
+            {
+              "lead": "One off-frontier setting",
+              "text": "On BEAM with GLM-5.3 Flash, Perdura trailed Claude Code by 0.56 pts at 1.11x cost due to 1.84x more model calls."
+            },
+            {
+              "lead": "Sequential sandbox bottleneck",
+              "text": "Commit ordering and Python sandbox transitions limit fine-grained parallel turn throughput today."
+            }
+          ],
+          "bestUsedWhen": "Long-running coding, tool-heavy, or fault-sensitive agent workflows where prompt bloat and mid-run crashes are the main failure costs."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaway",
+          "heading": "Let the model reason; let the runtime persist",
+          "points": [
+            "Prompt transcripts are brittle databases: storing state externally turns long horizons into compact projections.",
+            "Pre-call ledger commits prevent double-charging side effects after worker restarts.",
+            "Persistent Python handles slash API spend by 30-62% without hurting task completion."
+          ]
+        }
+      ]
+    },
+    "2612.04135": {
+      "arxivId": "2612.04135",
+      "generatedAt": "2026-12-12T12:04:00Z",
+      "topic": "AI Research",
+      "paperTitle": "Behavioral Hijacking of World Models",
+      "kind": "empirical",
+      "authors": [
+        "Shaoyang Zhang",
+        "Haoran Dai",
+        "Zhixin Liu",
+        "Boming Zhang",
+        "Binghui Wang",
+        "Nuno Vasconcelos",
+        "Haozheng Luo",
+        "Xingyi Yang",
+        "Yijiang Li"
+      ],
+      "gist": "Introduces SPiCA, a two-stage semantic-to-pixel attack that plants nearly imperceptible video perturbations to silently hijack autonomous driving and game world models into executing attacker-chosen trajectories.",
+      "builder": {
+        "code": "Open on GitHub (OnionGreen123/SPiCA-prerelease)",
+        "scope": "White-box physical-scene attack against ViDAR (driving) and ForgeWM (gaming) on BHBench",
+        "baseline": "Direct pixel optimization and Video Pixel Hijacking (VPH) on 78 scenes",
+        "catch": "Needs white-box access, ~8.74 H200 GPU-h/scene; drops to 10.3% under resizing."
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Core Result",
+          "heading": "Tiny pixel tweaks steer world models to attacker trajectories up to 89.7% of the time",
+          "metric": {
+            "value": "76.9%",
+            "label": "ViDAR targeted video attack success rate (0.403% RMS noise)",
+            "baseline": "vs 35.9% VPH (5.097% RMS) and 8.3% direct pixel optimization"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "The Shift",
+          "heading": "Semantic teachers unlock covert perturbations that direct pixel backprop misses",
+          "before": {
+            "label": "Naive Pixel Optimization",
+            "text": "Backpropagating target trajectories directly through an interactive world model blows up VRAM across rollout steps, stalling at 8.3% success or leaving glaring artifacts."
+          },
+          "after": {
+            "label": "Semantic-Pixel Cascaded Attack (SPiCA)",
+            "text": "First edits scenes in a 3D/semantic proxy to find minimal trajectory-flipping changes, then distills those targets into tiny per-frame pixel perturbations."
+          },
+          "takeaway": "Cascading through a semantic teacher boosts ViDAR attack success rate (ASR) by +41 points while cutting MSE distortion by 99.4% vs VPH."
+        },
+        {
+          "type": "steps",
+          "tag": "2-Stage Cascade",
+          "heading": "How SPiCA bypasses world-model rollout gradients",
+          "steps": [
+            {
+              "title": "Stage 1: Semantic teacher discovery",
+              "text": "Instead of blind pixel search, optimize compact semantic scene tweaks (camera pose, foreground edits, lighting) that consistently induce the target action rollout."
+            },
+            {
+              "title": "Stage 2: Pixel-level distillation",
+              "text": "Initialize pixel perturbation δ on clean input frames and train it to match the semantic teacher's internal rollout trajectory under a tight perceptual norm."
+            }
+          ]
+        },
+        {
+          "type": "visual",
+          "tag": "Author Demo",
+          "heading": "Behavioral hijacking on ViDAR driving and ForgeWM gaming rollouts",
+          "mediaUrl": "https://cdn-uploads.huggingface.co/production/uploads/69ea860c2fa5b84f328e1e87/yAQeCbehgHJwwniWZ7sN2.mp4",
+          "mediaKind": "video",
+          "caption": "Side-by-side clean vs SPiCA-perturbed sequences showing nearly invisible pixel changes redirecting world-model rollouts to attacker paths."
+        },
+        {
+          "type": "results",
+          "tag": "BHBench Suite",
+          "heading": "Targeted hijacking across 39 driving & 39 gaming scenes",
+          "columns": [
+            {
+              "label": "ViDAR Video ASR",
+              "better": "higher"
+            },
+            {
+              "label": "ViDAR PSNR (dB)",
+              "better": "higher"
+            },
+            {
+              "label": "ForgeWM ASR",
+              "better": "higher"
+            }
+          ],
+          "rows": [
+            {
+              "method": "Direct pixel optimization",
+              "values": [
+                "8.3%",
+                "—",
+                "—"
+              ]
+            },
+            {
+              "method": "Video Pixel Hijacking (VPH)",
+              "values": [
+                "35.9%",
+                "25.86",
+                "0.0%"
+              ]
+            },
+            {
+              "method": "SPiCA (ours)",
+              "values": [
+                "76.9%",
+                "48.00",
+                "89.7%"
+              ],
+              "highlight": true,
+              "badge": "Best"
+            }
+          ],
+          "footnote": "SPiCA reaches 48.00 dB peak signal-to-noise ratio (PSNR) and 0.9909 structural similarity (SSIM) on ViDAR, plus 71.8% inverse dynamics model (IDM) ASR and 100.0% ForgeWM off-bound rate.",
+          "source": "Table 1, arXiv:2612.04135"
+        },
+        {
+          "type": "bullets",
+          "tag": "Ablations & Defenses",
+          "heading": "Cost cuts, semantic initialization, and defense stress tests",
+          "bullets": [
+            {
+              "lead": "3.73x faster optimization",
+              "text": "On a 12-scene ablation, semantic init cuts fitting from 101.26 to 27.11 GPU-hours and raises ASR from 25.0% to 75.0%."
+            },
+            {
+              "lead": "High perceptual stealth",
+              "text": "Drops ViDAR root-mean-square (RMS) pixel delta from 5.097% to 0.403%, slashing mean squared error (MSE) by 99.4%."
+            },
+            {
+              "lead": "Preprocessing breaks static triggers",
+              "text": "A 75% down/up spatial resize cuts non-adaptive ViDAR ASR from 76.9% to 10.3%, though adaptive BPDA recovers 43.6%."
+            }
+          ]
+        },
+        {
+          "type": "catch",
+          "tag": "Attack Limits",
+          "heading": "Practical barriers before real-world deployment",
+          "limitations": [
+            {
+              "lead": "Compute-heavy offline white-box access",
+              "text": "Assumes full white-box gradients and takes ~8.74 H200 GPU-hours per hijacked scene."
+            },
+            {
+              "lead": "Weak zero-shot transfer",
+              "text": "Transferring ViDAR perturbations directly onto further-trained Vidarc weights falls to 12.8% overall success (16.7% among targeted scenes)."
+            },
+            {
+              "lead": "Fragile under image resizing",
+              "text": "Standard spatial resampling erases most non-adaptive perturbations unless attacked with backward pass differentiable approximation (BPDA)."
+            }
+          ],
+          "bestUsedWhen": "Red-teaming interactive embodied world models and autonomous-driving planners against adversarial sensory inputs."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaway",
+          "heading": "Visual stealth meets long-horizon action vulnerability",
+          "points": [
+            "End-to-end world models are vulnerable not just to misclassified frames, but to targeted trajectory hijacking.",
+            "Routing optimization through a semantic teacher resolves long-rollout gradient failures and preserves 48 dB image fidelity.",
+            "Simple resizing checks curb static attacks, making adaptive red-teaming essential for safety evaluation."
+          ]
+        }
+      ]
+    },
+    "2612.17162": {
+      "arxivId": "2612.17162",
+      "generatedAt": "2026-12-12T12:04:00Z",
+      "topic": "Video & 3D",
+      "paperTitle": "DONK: Multiplayer World Models with Generative World State",
+      "kind": "empirical",
+      "authors": [
+        "Guian Fang",
+        "Dongyue Lu",
+        "Shengju Qian",
+        "Xin Wang",
+        "Mike Zheng Shou"
+      ],
+      "orgName": "Show Lab",
+      "gist": "Jointly denoises all players' video views alongside a shared row of physical 3D entity state tokens in one diffusion backbone, then distills it to a 1-step 26.7 FPS world model that stays editable and sharp over 60 seconds.",
+      "builder": {
+        "code": "Open on GitHub (Enderfga/DONK)",
+        "scope": "4-player Rocket League & Counter-Strike 2 video + 3D entity state tokens",
+        "baseline": "MIRA, Solaris, WorldCast, and progressive self-distillation (PSD) on matched budgets",
+        "catch": "Requires entity schema annotations; no standalone CS2 speed benchmark."
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Core Result",
+          "heading": "One-step multiplayer world simulation hits 26.7 FPS per view with editable 3D physics",
+          "metric": {
+            "value": "26.7 FPS",
+            "label": "Real-time 4-view streaming speed at 288×512 (1 step)",
+            "baseline": "vs 9.0 FPS 10-step teacher; beats Rocket League's 20 FPS rate"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "The Shift",
+          "heading": "Shared generative 3D state tokens keep views coherent and editable",
+          "before": {
+            "label": "Implicit View Exchange or Simulator Render",
+            "text": "Cross-view register baselines drift across players and cannot be edited, while simulate-then-render drops action attribution to 0.609 when external physics errs."
+          },
+          "after": {
+            "label": "Joint Generative World State (DONK)",
+            "text": "Appends a shared row of 3D entity state tokens denoised at the same noise schedule as all player frames, giving a readable, editable world state."
+          },
+          "takeaway": "Generating state alongside video lets every player read, synchronize, and inject physical kicks directly into neural simulation."
+        },
+        {
+          "type": "visual",
+          "tag": "Architecture",
+          "heading": "Jointly denoising four player grids plus one shared entity state row",
+          "mediaUrl": "https://arxiv.org/html/2612.17162v1/overview.png",
+          "mediaKind": "image",
+          "caption": "DONK denoises per-player video grids and shared 3D entity tokens simultaneously, aligning views through spatial attention while allowing runtime state injection.",
+          "lookAt": "Notice the shared entity row at the top: every player view attends to the same 3D positions and velocities at every denoising step."
+        },
+        {
+          "type": "steps",
+          "tag": "3-Stage Recipe",
+          "heading": "Compressing 10 denoising steps into a sharp 1-step multiplayer rollout",
+          "steps": [
+            {
+              "title": "Encode canonical entity rows",
+              "text": "Map each car or player's 3D position, velocity, 6D rotation, and angular velocity into shared tokens ordered canonically to match view indices."
+            },
+            {
+              "title": "Stage 1: Joint Flow-Map Training",
+              "text": "Train a joint flow map over both visual latents and state tokens via AnyFlow so single-step sampling lands on crisp predictions rather than blurry means."
+            },
+            {
+              "title": "Stage 2: On-Policy DMD & View Alignment",
+              "text": "Apply distribution matching distillation (DMD) with view-state alignment on student rollouts, cutting 4-view cross-view error from 1.367 down to 0.990."
+            }
+          ]
+        },
+        {
+          "type": "equation",
+          "tag": "Joint Dynamics",
+          "heading": "Shared autoregressive generation of views and state",
+          "latex": "\\mathbf{x}_{t}^{1:P},\\, \\mathbf{s}_{t} \\sim p_{\\theta}\\big(\\,\\cdot \\mid \\mathbf{x}_{<t}^{1:P}, \\mathbf{s}_{<t}, \\mathbf{a}_{\\leq t}^{1:P}\\big), \\qquad \\mathbf{q}_{t}^{e} = \\phi_{s}(\\mathbf{s}_{t}^{e}) + \\mathbf{b}_{e}",
+          "meaning": "All player camera streams and entity kinematics evolve together under one conditional distribution anchored by typed entity embeddings.",
+          "symbols": [
+            {
+              "symbol": "\\mathbf{x}_{t}^{1:P}",
+              "text": "Generated visual frames across all P multiplayer views at step t"
+            },
+            {
+              "symbol": "\\mathbf{s}_{t}^{e}",
+              "text": "Continuous 3D state vector (position, velocity, rotation) for entity e"
+            },
+            {
+              "symbol": "\\mathbf{a}_{\\leq t}^{1:P}",
+              "text": "Per-player control inputs conditioning future frames and entity state"
+            }
+          ]
+        },
+        {
+          "type": "results",
+          "tag": "Multiplayer Quality",
+          "heading": "One-step DONK beats 10-step baselines on 4s and 60s Rocket League",
+          "columns": [
+            {
+              "label": "gFID",
+              "better": "lower"
+            },
+            {
+              "label": "X-View Error",
+              "better": "lower"
+            },
+            {
+              "label": "60s gFID",
+              "better": "lower"
+            }
+          ],
+          "rows": [
+            {
+              "method": "MIRA (multiplayer baseline, 10 steps)",
+              "values": [
+                "12.48",
+                "1.035",
+                "17.70"
+              ]
+            },
+            {
+              "method": "MIRA, 1 step (PSD)",
+              "values": [
+                "13.22",
+                "1.058",
+                "17.78"
+              ]
+            },
+            {
+              "method": "DONK, 1 step (ours)",
+              "values": [
+                "12.23",
+                "0.990",
+                "17.17"
+              ],
+              "highlight": true,
+              "badge": "Best + Edit"
+            }
+          ],
+          "footnote": "Also transfers to Counter-Strike 2: 4-step DONK hits 36.04 gFID vs 41.48 for MIRA (multiplayer world-model baseline), and 1-step DONK lifts action recognition recall (ARR) to 0.755 (vs 0.693).",
+          "source": "Table 2 & Table 3, arXiv:2612.17162"
+        },
+        {
+          "type": "visual",
+          "tag": "State Editing",
+          "heading": "Injecting physical impulses directly into the generated ball state",
+          "mediaUrl": "https://arxiv.org/html/2612.17162v1/edit.png",
+          "mediaKind": "image",
+          "caption": "Editing the generated ball velocity by injecting a 3000 uu/s kick sends the ball flying cleanly toward the player camera across all views.",
+          "lookAt": "Observe the bottom row at +0.5s, +1s, and +2s: the ball trajectory diverges cleanly across frames while preserving background geometry."
+        },
+        {
+          "type": "visual",
+          "tag": "Author Demo",
+          "heading": "Real-time 4-player rollouts and live physics editing",
+          "mediaUrl": "https://cdn-uploads.huggingface.co/production/uploads/623461fccd8a0462e55b3666/tY6QksiLZmPrk5ALSowTw.mp4",
+          "mediaKind": "video",
+          "caption": "Four-view Rocket League and Counter-Strike 2 rollouts running at 26.7 FPS per view with interactive ball impulse overrides."
+        },
+        {
+          "type": "bullets",
+          "tag": "Ablation Insights",
+          "heading": "Why generative diffusion of state beats alternatives",
+          "bullets": [
+            {
+              "lead": "97% edit compliance",
+              "text": "Over 64 test clips, injecting kicks redirects the ball 97% of the time and scales displacement from 669 to 2,956 uu."
+            },
+            {
+              "lead": "SGF backprop degrades quality",
+              "text": "Detached history suffices: letting Self Gradient Forcing (SGF) backprop through history worsens 60s gFID to 18.33."
+            },
+            {
+              "lead": "4.6x serial generator speedup",
+              "text": "One-step denoising drops generator latency from 257.9 ms to 55.6 ms, overlapping VAE decoding to hit 26.7 FPS."
+            }
+          ]
+        },
+        {
+          "type": "catch",
+          "tag": "Limitations",
+          "heading": "Boundaries of the shared entity state schema",
+          "limitations": [
+            {
+              "lead": "Assumes known fixed entity schemas",
+              "text": "Training relies on replay-logged 3D coordinates and bounding dimensions (15-dim Rocket League, 19-dim CS2) rather than open-world object discovery."
+            },
+            {
+              "lead": "Synthetic risk if unlabeled",
+              "text": "Authors note generated gameplay closely resembles real match footage and needs watermarking or labels to avoid player spoofing."
+            },
+            {
+              "lead": "One-stage distillation drifts",
+              "text": "Stage 1 progressive flow-map alone degrades 4-view agreement to 1.367 before on-policy Stage 2 refinement."
+            }
+          ],
+          "bestUsedWhen": "Simulating synchronized multi-agent games or robotics arenas where designers need both fast pixel rendering and direct 3D physics hooks."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaway",
+          "heading": "Making multiplayer world state first-class and editable",
+          "points": [
+            "Denoising physical 3D entity tokens inside the diffusion backbone gives every view a shared geometric anchor.",
+            "Joint flow-map plus on-policy DMD compresses multi-step rollouts to 1 step at 26.7 FPS while preserving 60-second sharpness.",
+            "Direct state edits override trajectories predictably across all player cameras without retraining."
+          ]
+        }
+      ]
+    },
+    "2612.17284": {
+      "arxivId": "2612.17284",
+      "generatedAt": "2026-12-12T12:04:00Z",
+      "topic": "Vision",
+      "paperTitle": "Video and World Models Should Understand the Arrow of Time, but Can Secretly Cheat with Compression Artifacts Instead",
+      "kind": "empirical",
+      "authors": [
+        "Jessica Bader",
+        "Mateusz Pach",
+        "Serge Belongie",
+        "Bartosz Zieliński",
+        "Dawid Rymarczyk"
+      ],
+      "orgName": "Jagiellonian University",
+      "gist": "Demonstrates that video encoders and probes routinely classify playback direction from asymmetric video-codec compression artifacts rather than physical time understanding, collapsing near chance once codec cues are removed.",
+      "builder": {
+        "code": "Open on GitHub (gmum/aot-cheat)",
+        "scope": "Audit across H.264/H.265/VP9 codecs, DINOv3, V-JEPA 2, Qwen3-VL, and raw pixels",
+        "baseline": "Compressed benchmarks (SSv2, AoT-PPB) vs COCOCHAOS & lossless AoT-CF",
+        "catch": "Audits probing & VoE; does not cover generative predictors."
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Core Result",
+          "heading": "Models cheat Arrow-of-Time tests using invisible video compression trails",
+          "metric": {
+            "value": "97% → 54%",
+            "label": "V-JEPA 2 attention probe accuracy dropping from H.264/VP9 to lossless AoT-CF",
+            "baseline": "And pixel linear probes swing 98% → 2% under backward re-encoding on COCOCHAOS"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "The Shift",
+          "heading": "Codec-free physics reveals probes rely on bitrate decay rather than time",
+          "before": {
+            "label": "Standard Compressed Benchmarks",
+            "text": "Evaluating Arrow of Time (AoT) on stored MP4s rewards classifiers that spot declining PSNR, P/B-frame gaps, and blockiness patterns rather than physical irreversibility."
+          },
+          "after": {
+            "label": "Codec-Controlled AoT Audit",
+            "text": "Separates cues with COCOCHAOS (symmetric motion, directional codec) and lossless AoT-CF (irreversible physics, no video codec)."
+          },
+          "takeaway": "Once compression direction cues disappear or reverse, apparent temporal mastery drops sharply toward random 50% chance."
+        },
+        {
+          "type": "visual",
+          "tag": "Codec Asymmetry",
+          "heading": "Why lossy compression encodes playback direction into pixels",
+          "mediaUrl": "https://arxiv.org/html/2612.17284v1/codec_cues_pair.svg",
+          "mediaKind": "image",
+          "caption": "Forward compression budgets more bytes and I-frames upfront, giving first halves higher PSNR, SSIM, sharpness, and different block boundaries than later frames.",
+          "lookAt": "Track the forward vs reverse curves across frame halves: simple low-level statistics separate forward from backward with >71% accuracy."
+        },
+        {
+          "type": "steps",
+          "tag": "3-Part Diagnosis",
+          "heading": "How the audit isolates codec cheating from physics",
+          "steps": [
+            {
+              "title": "Measure asymmetric quality decay",
+              "text": "Across H.264, H.265, and VP9 on Xiph raw clips, 93.1% carry more encoded bytes and 75.0% have higher peak signal-to-noise ratio (PSNR) in the first half."
+            },
+            {
+              "title": "Test zero-AoT video (COCOCHAOS)",
+              "text": "Compress time-reversible geometric clips (50.6% human 2-alternative forced choice): a frozen pixel probe guesses 98% forward-encoded vs 2% backward-encoded."
+            },
+            {
+              "title": "Test codec-free physics (AoT-CF)",
+              "text": "Evaluate irreversible physical dynamics saved losslessly with no temporal codec cues, forcing models to rely strictly on visual semantics."
+            }
+          ]
+        },
+        {
+          "type": "equation",
+          "tag": "Blockiness Metric",
+          "heading": "Quantifying codec grid periodicity from decoded pixels",
+          "latex": "\\mathrm{Periodicity}(Y) = \\frac{\\max_{\\phi} p(\\phi)}{\\frac{1}{P}\\sum_{\\phi=0}^{P-1} p(\\phi) + \\varepsilon}, \\qquad d(x) = \\frac{1}{H}\\sum_{y=1}^{H}\\bigl|Y_{y,x}-2Y_{y,x+1}+Y_{y,x+2}\\bigr|",
+          "meaning": "Measures how strongly vertical second-difference gradients align to the 4-pixel macroblock grid, detecting compression history directly inside decoded RGB frames.",
+          "symbols": [
+            {
+              "symbol": "Y",
+              "text": "Decoded frame luma matrix of height H and width W"
+            },
+            {
+              "symbol": "p(\\phi)",
+              "text": "Average column curvature sampled at macroblock phase offset φ"
+            },
+            {
+              "symbol": "P = 4",
+              "text": "Macroblock boundary period exposed in residual compression grid traces"
+            }
+          ]
+        },
+        {
+          "type": "visual",
+          "tag": "Probe Collapse",
+          "heading": "Linear probe accuracy flips across forward and backward re-encoding",
+          "mediaUrl": "https://arxiv.org/html/2612.17284v1/aot_probes_laot2x2_content_acc.svg",
+          "mediaKind": "image",
+          "caption": "Frozen probes trained on SSv2 across pixels, DINOv3, JEPA (Joint Embedding Predictive Architecture) V-JEPA 2, and Qwen3-VL drop steeply under backward re-encoding.",
+          "lookAt": "Compare Original/Forward bars against Backward re-encoding on irreversible AoT-PPB (physical-process benchmark) and lossless AoT-CF."
+        },
+        {
+          "type": "results",
+          "tag": "Audit Evidence",
+          "heading": "Codec traces drive both pixel statistics and attention probes",
+          "columns": [
+            {
+              "label": "Forward / Compressed",
+              "better": "higher"
+            },
+            {
+              "label": "Backward / Lossless",
+              "better": "lower"
+            }
+          ],
+          "rows": [
+            {
+              "method": "Pixel blockiness (Xiph w/o Raw)",
+              "values": [
+                "72.6%",
+                "47.0% (Raw)"
+              ]
+            },
+            {
+              "method": "Pixel linear probe (COCOCHAOS H.264/35)",
+              "values": [
+                "98%",
+                "2% (bwd)"
+              ]
+            },
+            {
+              "method": "V-JEPA 2 attn probe (AoT-PPB)",
+              "values": [
+                "92%",
+                "18% (bwd)"
+              ]
+            },
+            {
+              "method": "V-JEPA 2 attn probe (AoT-CF)",
+              "values": [
+                "97%",
+                "54% (lossless)"
+              ],
+              "highlight": true,
+              "badge": "43pt drop"
+            }
+          ],
+          "footnote": "74.8% of compressed Xiph clips have higher structural similarity (SSIM) in half 1; pixel blockiness distinguishes playback direction at 71.3% on SSv2/K400/Ego10K vs 50% chance.",
+          "source": "Tables 1-2 & Sec 6-7, arXiv:2612.17284"
+        },
+        {
+          "type": "visual",
+          "tag": "Author Demo",
+          "heading": "Visualizing how compression direction tricks temporal world evaluations",
+          "mediaUrl": "https://cdn-uploads.huggingface.co/production/uploads/6669a500016083d85a5206b1/jjKl-S6j_cGnnCGsNH6cv.mp4",
+          "mediaKind": "video",
+          "caption": "Animated walkthrough of forward vs backward compression signatures in COCOCHAOS and AoT-CF evaluation clips."
+        },
+        {
+          "type": "catch",
+          "tag": "Scope & Limits",
+          "heading": "What this compression audit leaves open",
+          "limitations": [
+            {
+              "lead": "Evaluates frozen & attention probes plus VoE",
+              "text": "Tests DINOv3, V-JEPA 2, and Qwen3-VL via probes and Violation of Expectation rather than end-to-end generative video rollout models."
+            },
+            {
+              "lead": "Early transformer layers leak artifacts",
+              "text": "Codec traces remain detectable even in intermediate layers (e.g., layer 12 on COCOCHAOS), complicating simple last-layer fixes."
+            },
+            {
+              "lead": "Paradoxical VoE inversion",
+              "text": "Under compression, V-JEPA 2 Violation of Expectation even flagged reversed clips as less surprising before collapsing toward chance without codecs."
+            }
+          ],
+          "bestUsedWhen": "Designing or benchmarking any video temporal understanding or physical world-model benchmark to prevent shortcut overfitting."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaway",
+          "heading": "Audit your video benchmarks before claiming physical intuition",
+          "points": [
+            "Asymmetric I-frame budgets and quantization leave strong temporal directional fingerprints in standard MP4 datasets.",
+            "Both 8K-parameter linear probes and 13.7M-parameter attention probes latch onto codec cues when present.",
+            "Pair lossless benchmarks like AoT-CF with bidirectional re-encoding stress tests to measure genuine physical arrow-of-time understanding."
+          ]
+        }
+      ]
+    },
+    "2612.16400": {
+      "arxivId": "2612.16400",
+      "generatedAt": "2026-12-12T12:04:00Z",
+      "topic": "Agents",
+      "paperTitle": "B-MEM: Belief-Grounded Procedural Knowledge Use for LLM Agents",
+      "kind": "empirical",
+      "authors": [
+        "Minsung Kim",
+        "Nakyeong Yang",
+        "Kang-il Lee",
+        "Seunghyun Yoon",
+        "Minbeom Kim",
+        "Kyomin Jung"
+      ],
+      "orgName": "Seoul National University",
+      "gist": "Introduces an explicit natural-language belief state that decides when to retrieve procedural skills and rewrites them for the agent's current preconditions, boosting inference, GRPO RL, and real-world Codex CLI workflows.",
+      "builder": {
+        "code": "Open on GitHub (kms0805/B-Mem)",
+        "scope": "Inference wrapper + SFT/GRPO Qwen2.5-7B + Codex CLI hook across 3 benchmarks",
+        "baseline": "ReAct, ExpRAG, ReMem, MemHarness, SkillRL, Skill1, GiGPO, and no-skill Codex",
+        "catch": "Tested only on text environments; informal natural-language beliefs."
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Core Result",
+          "heading": "Belief-grounded skill adaptation lifts agent RL to 98.8% on ALFWorld",
+          "metric": {
+            "value": "98.8%",
+            "label": "ALFWorld average RL success rate (Qwen2.5-7B + B-Mem)",
+            "baseline": "vs 97.5% Skill1, 89.9% SkillRL, and 82.1% pre-RL inference avg"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "The Shift",
+          "heading": "Belief-filtered skill adaptation beats dumping raw memories into prompts",
+          "before": {
+            "label": "Static Prompt Injection (Standard RAG)",
+            "text": "Conventional retrieval-augmented generation (RAG) dumps raw procedural skills directly into context, causing agents to repeat finished steps or act on unverified preconditions."
+          },
+          "after": {
+            "label": "Belief-Grounded Skill Adaptation (B-Mem)",
+            "text": "Maintains a recursive belief of held items, done work, and open hypotheses, using it to filter skills for applicability and rewrite steps into tailored guidance."
+          },
+          "takeaway": "Separating world tracking from skill rewriting beats static injection by +9.2 pts on ALFWorld and +7.6 pts on WebShop inference."
+        },
+        {
+          "type": "steps",
+          "tag": "3-Step Turn Loop",
+          "heading": "Inside every partially observable agent decision step",
+          "steps": [
+            {
+              "title": "Update explicit natural-language belief",
+              "text": "Modeling the environment as a partially observable Markov decision process (POMDP), summarize object states, completed milestones, failed attempts, and unverified guesses."
+            },
+            {
+              "title": "Query on uncertainty & adapt skills",
+              "text": "Trigger retrieval only when unsure, then inspect each retrieved skill's applicability and utility against the current belief to omit completed subgoals."
+            },
+            {
+              "title": "Act on belief + adapted guidance",
+              "text": "Sample the next environment command conditioned on both belief and adapted steps—splitting retrieval queries cleanly from action turns."
+            }
+          ]
+        },
+        {
+          "type": "equation",
+          "tag": "Belief Policy",
+          "heading": "Recursive belief update and skill adaptation",
+          "latex": "b_{t} \\sim \\pi_{\\theta}(\\cdot \\mid g, h_{t}, b_{t-1}), \\qquad u_{t} \\sim \\pi_{\\theta}(\\cdot \\mid p_{\\mathrm{adapt}}, g, o_{t}, b_{t}, M_{t})",
+          "meaning": "Rewrites previous belief states from new history and adapts retrieved memories M_t specifically against current goal, observation, and belief preconditions.",
+          "symbols": [
+            {
+              "symbol": "b_{t}",
+              "text": "Explicit natural-language belief replacing b_{t-1} at turn t"
+            },
+            {
+              "symbol": "M_{t}",
+              "text": "Top-k skills returned only when query q_t is non-empty"
+            },
+            {
+              "symbol": "u_{t}",
+              "text": "Tailored execution guidance retaining only applicable, helpful steps"
+            }
+          ]
+        },
+        {
+          "type": "results",
+          "tag": "Inference & RL",
+          "heading": "Higher success with fewer steps before and after GRPO RL",
+          "columns": [
+            {
+              "label": "ALFWorld Pre-RL",
+              "better": "higher"
+            },
+            {
+              "label": "Steps",
+              "better": "lower"
+            },
+            {
+              "label": "ALFWorld RL",
+              "better": "higher"
+            }
+          ],
+          "rows": [
+            {
+              "method": "ReAct / Standard GRPO",
+              "values": [
+                "53.3%",
+                "30.4",
+                "77.6%"
+              ]
+            },
+            {
+              "method": "MemHarness",
+              "values": [
+                "68.6%",
+                "25.3",
+                "85.2%"
+              ]
+            },
+            {
+              "method": "ExpRAG / SkillRL",
+              "values": [
+                "72.9%",
+                "24.4",
+                "89.9%"
+              ]
+            },
+            {
+              "method": "Skill1 (RL baseline)",
+              "values": [
+                "—",
+                "—",
+                "97.5%"
+              ]
+            },
+            {
+              "method": "B-Mem (ours)",
+              "values": [
+                "82.1%",
+                "21.3",
+                "98.8%"
+              ],
+              "highlight": true,
+              "badge": "Best"
+            }
+          ],
+          "footnote": "Pre-RL means average GPT-6-luna, Qwen3-235B-A22B, and Qwen2.5-7B-Finetuned (WebShop rises from 26.0% ExpRAG to 33.6% at 10.8 steps). RL uses Qwen2.5-7B-Instruct + GRPO, reaching 90.3 WebShop score.",
+          "source": "Tables 1 & 3, arXiv:2612.16400"
+        },
+        {
+          "type": "visual",
+          "tag": "RL Dynamics",
+          "heading": "B-Mem adapts skills efficiently while cutting query overhead",
+          "mediaUrl": "https://arxiv.org/html/2612.16400v1/rl_training.svg",
+          "mediaKind": "image",
+          "caption": "During GRPO training on ALFWorld, B-Mem learns faster toward near-perfect success while gradually reducing retrieval queries per episode.",
+          "lookAt": "Look at panel (b): as policy competence rises during RL, B-Mem learns to skip unnecessary skill queries automatically."
+        },
+        {
+          "type": "visual",
+          "tag": "Codex CLI",
+          "heading": "PostToolUse hook integration boosts production Codex CLI on SkillsBench",
+          "mediaUrl": "https://arxiv.org/html/2612.16400v1/cua_bars.svg",
+          "mediaKind": "image",
+          "caption": "Across 84 realistic SkillsBench tasks retrieving from 34k skills, adding B-Mem's belief-and-adapt hook achieves the highest verifier rewards (34.8% GPT-6-luna, 51.3% GPT-6-sol).",
+          "lookAt": "Compare standard retrieved skills vs B-Mem hook: without belief adaptation, noisy retrieved instructions mislead the CLI agent onto wrong output paths."
+        },
+        {
+          "type": "bullets",
+          "tag": "Component Ablations",
+          "heading": "Why both belief tracking and skill rewriting matter",
+          "bullets": [
+            {
+              "lead": "Adaptation adds +2.8 to +3.9 pts",
+              "text": "Dropping belief-grounded skill rewriting drops ALFWorld from 82.1% to 79.3% and WebShop from 33.6% to 29.7%."
+            },
+            {
+              "lead": "Belief conditioning critical on WebShop",
+              "text": "Adapting skills without an explicit belief drops WebShop by 8.5 points (from 33.6% down to 25.1%)."
+            },
+            {
+              "lead": "Outperforms on shared MemHarness bank",
+              "text": "Even with identical skills, B-Mem reaches 86.4% ALFWorld avg vs 79.8% ExpRAG and 78.6% ReMem."
+            }
+          ]
+        },
+        {
+          "type": "catch",
+          "tag": "Limitations",
+          "heading": "Where B-Mem remains untested",
+          "limitations": [
+            {
+              "lead": "Text-only evaluation scope",
+              "text": "Validated on text-rendered household tasks, web shopping, and Codex CLI; multimodal GUI screenshots and physical robotics remain unexplored."
+            },
+            {
+              "lead": "LLM-generated informal beliefs",
+              "text": "Beliefs are natural-language summaries generated by the policy rather than grounded in a formal probabilistic world filter."
+            },
+            {
+              "lead": "Unfiltered public skills",
+              "text": "Retrieved community skill banks carry prompt-injection or stale-instruction risks if adapters trust malicious content."
+            }
+          ],
+          "bestUsedWhen": "Building coding CLI agents or RL tool policies that retrieve noisy procedural skills from large libraries."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaway",
+          "heading": "Track state first, rewrite skills second",
+          "points": [
+            "Raw RAG treats stale procedures as unconditionally valid; grounding skills in a running belief filters out completed or invalid steps.",
+            "Explicit belief-and-adapt turns lift both zero-shot models and GRPO-trained 7B policies with fewer steps.",
+            "A lightweight PostToolUse hook brings belief-grounded skill adaptation straight into production CLI coding harnesses."
+          ]
+        }
+      ]
+    },
+    "2612.15277": {
+      "arxivId": "2612.15277",
+      "generatedAt": "2026-12-12T12:04:00Z",
+      "topic": "Robotics",
+      "paperTitle": "Steer-S1: Scaling World-Action Models via Steerability Pretraining",
+      "kind": "empirical",
+      "authors": [
+        "Hanyang Yu",
+        "Haitao Lin",
+        "Qijin She",
+        "Wun Lam Yeung",
+        "Yu Liu",
+        "Yutong Wang",
+        "Jingbo Zhang",
+        "Zeyu Huang",
+        "He Zhang",
+        "Zeming Li",
+        "Ping Tan"
+      ],
+      "orgName": "Tencent",
+      "gist": "Pretrains a steerable world-action model on 6,500 hours of robot demonstrations aligned with subtask text, target boxes, and 2D paths, letting slow frontier VLMs steer fast robot execution with 96% fewer tokens and 80.1% RoboTwin 2.0 success.",
+      "builder": {
+        "code": "Open on GitHub (hanyangyu1021/Steer-S1)",
+        "scope": "System 1 WAM (6,500h SteerData) paired with System 2 VLM guidance",
+        "baseline": "OpenWAM-alpha, UniWAM, VPP2 (14B), pi_0.5, and direct VLM control",
+        "catch": "Struggles on rare pretraining motions; VLM query adds ~4s latency."
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Core Result",
+          "heading": "Steerable world-action pretraining boosts randomized manipulation by 55 points",
+          "metric": {
+            "value": "80.1%",
+            "label": "RoboTwin 2.0 overall success with VLM guidance (S2+S1)",
+            "baseline": "vs 71.34% UniWAM, 69.05% OpenWAM-alpha, and 96%+ fewer VLM tokens vs direct VLM"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "The Shift",
+          "heading": "Coarse 2D VLM paths turn scaling into +55 points over unsteered WAMs",
+          "before": {
+            "label": "Direct VLM or Unsteered WAM",
+            "text": "Direct VLM control burns >20M tokens and up to 179 minutes per episode with imprecise geometry, while vanilla WAM policies struggle when objects or rules shift (+11 pts from scaling)."
+          },
+          "after": {
+            "label": "Two-System Steer-S1 (S2 + S1)",
+            "text": "Frontier VLMs output a coarse subtask, target box, and 2D end-effector path; Steer-S1 predicts smooth 150ms action chunks plus progress video frames."
+          },
+          "takeaway": "Separating high-level VLM reasoning from low-level motor priors turns data scaling from +11 pts into a +55 pt jump."
+        },
+        {
+          "type": "visual",
+          "tag": "System Architecture",
+          "heading": "Predicting joint robot actions and visual progress toward coarse guidance",
+          "mediaUrl": "https://arxiv.org/html/2612.15277v1/pipeline2.png",
+          "mediaKind": "image",
+          "caption": "(a) Steer-S1 jointly denoises action chunks and progress frames from spatial guidance; (b) at runtime, System 2 plans boxes/paths when needed while System 1 executes.",
+          "lookAt": "Focus on the conditioned frame: target bounding boxes and shrinking trajectory suffixes visualize progress directly in future pixel predictions."
+        },
+        {
+          "type": "steps",
+          "tag": "3-Part Recipe",
+          "heading": "Making heterogeneous robot data steerable across embodiments",
+          "steps": [
+            {
+              "title": "Curate 6,500h SteerData",
+              "text": "Align 700K episodes across 6 data sources with canonical tool center point (TCP) frames, subtask descriptions, object boxes, and 2D paths."
+            },
+            {
+              "title": "Train with Guidance Progress Modeling (GPM)",
+              "text": "Jointly denoise action chunks and future frames overlaid with shrinking guidance suffixes so attention stays anchored on the prompted target."
+            },
+            {
+              "title": "Jitter guidance in post-training",
+              "text": "Randomly perturb boxes, paths, and keypoint density on conditioning frames during adaptation so System 1 executes imprecise VLM prompts cleanly."
+            }
+          ]
+        },
+        {
+          "type": "equation",
+          "tag": "Joint Flow",
+          "heading": "Steer-S1 joint video-action flow matching",
+          "latex": "\\mathcal{L} = \\mathbb{E}\\!\\left[ \\lambda_{v} \\|v_{\\theta}^{v} - v_{*}^{v}\\|_{\\mathrm{valid}}^{2} + \\lambda_{a} \\|v_{\\theta}^{a} - v_{*}^{a}\\|_{\\mathrm{valid}}^{2} \\right]",
+          "meaning": "Supervises both the progress-frame visual velocity and normalized action velocity simultaneously over valid degrees of freedom.",
+          "symbols": [
+            {
+              "symbol": "v_{\\theta}^{v}, v_{*}^{v}",
+              "text": "Predicted and target flow velocities over encoded progress frames"
+            },
+            {
+              "symbol": "v_{\\theta}^{a}, v_{*}^{a}",
+              "text": "Predicted and target flow velocities for robot action chunks"
+            },
+            {
+              "symbol": "\\lambda_{v}, \\lambda_{a}",
+              "text": "Loss weights balancing visual progress modeling with motor precision"
+            }
+          ]
+        },
+        {
+          "type": "visual",
+          "tag": "GPM Effect",
+          "heading": "Progress modeling sharpens action-query attention on prompted objects",
+          "mediaUrl": "https://arxiv.org/html/2612.15277v1/atten_teaser_final.png",
+          "mediaKind": "image",
+          "caption": "Action-query attention concentrates directly onto the steered mug/handle when trained with Guidance Progress Modeling (GPM), resolving distractor ambiguity.",
+          "lookAt": "Compare the attention maps before vs after GPM: unsupervised action queries drift to distractors unless anchored by future guidance progress."
+        },
+        {
+          "type": "results",
+          "tag": "RoboDojo & Reasoning",
+          "heading": "Leading manipulation scores while slashing VLM cost and runtime",
+          "columns": [
+            {
+              "label": "RoboDojo Avg Score",
+              "better": "higher"
+            },
+            {
+              "label": "RoboDojo SR",
+              "better": "higher"
+            },
+            {
+              "label": "Real-World Solve & Act",
+              "better": "higher"
+            }
+          ],
+          "rows": [
+            {
+              "method": "π0.5 (VLA)",
+              "values": [
+                "11.44",
+                "6.93%",
+                "15.0%"
+              ]
+            },
+            {
+              "method": "OpenWAM-α (WAM)",
+              "values": [
+                "17.18",
+                "11.92%",
+                "10.0%"
+              ]
+            },
+            {
+              "method": "GPT-6 Astra (direct VLM)",
+              "values": [
+                "28.97",
+                "22.48%",
+                "—"
+              ]
+            },
+            {
+              "method": "VPP2 (14B WAM)",
+              "values": [
+                "39.26",
+                "32.26%",
+                "—"
+              ]
+            },
+            {
+              "method": "Steer-S1 (S2+S1)",
+              "values": [
+                "41.67",
+                "34.24%",
+                "95.0%"
+              ],
+              "highlight": true,
+              "badge": "Best"
+            }
+          ],
+          "footnote": "VLM efficiency subset: Steer-S1 cuts Terra VLM tokens by >96% (0.69M vs 20.22M), cuts episode wall time from 118 min to 5.3 min, and lifts direct Terra SR from 0% to 34%.",
+          "source": "Tables 2, 4 & Sec 4.5, arXiv:2612.15277"
+        },
+        {
+          "type": "bullets",
+          "tag": "Scaling & Ablations",
+          "heading": "Why steerability unlocks pretraining scale and reasoning",
+          "bullets": [
+            {
+              "lead": "5x scaling return (750h → 6,500h)",
+              "text": "With fixed adaptation budgets, guided Steer-S1 jumps +55 pts (25% → 80%) vs +11 pts for standard WAM."
+            },
+            {
+              "lead": "85-100% real-world reasoning tasks",
+              "text": "On XTrainer2 with VLM guidance, achieves 85% Tic-Tac-Toe, 95% Solve and Act, and 100% Shuffled Layout."
+            },
+            {
+              "lead": "Prompt jitter adds +19 points",
+              "text": "Box+path guidance hits 80% on C2R RoboTwin 2.0, while jitter augmentation adds +19 pts over raw post-training (80% vs 61%)."
+            }
+          ]
+        },
+        {
+          "type": "catch",
+          "tag": "Limitations",
+          "heading": "Constraints in rare motions and planning latency",
+          "limitations": [
+            {
+              "lead": "Rare motion blind spots",
+              "text": "Even with accurate VLM paths, System 1 fails when executing unfamiliar motor skills scarce in the 6,500h pretraining corpus."
+            },
+            {
+              "lead": "~4-second VLM planning pause",
+              "text": "System 1 yields an action chunk in ~150 ms, but each System 2 VLM call takes ~4 seconds, needing a learned trigger router."
+            },
+            {
+              "lead": "Unsteered S1 lags on open tasks",
+              "text": "Without System 2 spatial guidance, standalone S1 still hits memory and reasoning ceilings on novel out-of-distribution layouts."
+            }
+          ],
+          "bestUsedWhen": "Pairing frontier reasoning VLMs with dexterous physical robots so slow VLMs plan coarsely while fast WAMs execute contact cleanly."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaway",
+          "heading": "Turn frontier VLMs into visual path directors, not joint-angle controllers",
+          "points": [
+            "Pretraining WAMs to follow coarse boxes and 2D paths unlocks steep scaling dividends (+55 pts vs +11 pts).",
+            "Guidance Progress Modeling forces video-action features to track spatial goals step by step.",
+            "Decoupling 4s reasoning from 150ms control delivers >85% real-world reasoning success while cutting VLM tokens by over 96%."
+          ]
+        }
+      ]
+    },
     "2612.17132": {
       "arxivId": "2612.17132",
       "generatedAt": "2026-12-12T06:30:00.000Z",
