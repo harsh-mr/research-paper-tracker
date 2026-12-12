@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-12T12:09:38.423Z",
+  "updatedAt": "2026-12-12T18:07:16.733Z",
   "items": [
     {
       "id": "hn:50863065",
@@ -1397,6 +1397,447 @@
       }
     },
     {
+      "id": "blog-openai:openai-com-index-introducing-gpt-6-3-astra",
+      "sourceKind": "lab_blog",
+      "sourceName": "OpenAI",
+      "title": "Introducing GPT‑6.3 Astra",
+      "url": "https://openai.com/index/introducing-gpt-6-3-astra",
+      "articleDomain": "openai.com",
+      "authors": [
+        "OpenAI"
+      ],
+      "publishedDate": "2026-12-11",
+      "points": 0,
+      "numComments": 0,
+      "tags": [
+        "OpenAI",
+        "LLMs",
+        "Agents"
+      ],
+      "deck": {
+        "arxivId": "blog-openai:openai-com-index-introducing-gpt-6-3-astra",
+        "generatedAt": "2026-12-12T18:08:00Z",
+        "topic": "LLMs",
+        "paperTitle": "Introducing GPT‑6.3 Astra",
+        "kind": "benchmark",
+        "gist": "OpenAI's GPT-6.3 Astra introduces native audio/video token compression, 25% faster API serving, and a 24-hour persistent mode in Codex—scoring 67.3% on Terminal-Bench 4.1 at $4.40 per task while matching GPT-6.2 Astra's Critical cyber rating.",
+        "builder": {
+          "code": "API & ChatGPT (Codex + Responses API)",
+          "scope": "Coding, multimodal audio/video, CAD/engineering, legal & finance benchmarks",
+          "baseline": "Claude Fable 5.2, Claude Opus 5.5, Gemini 4 Neon, GPT-6.2 Astra",
+          "catch": "More likely to continue past warnings in some alignment evals."
+        },
+        "slides": [
+          {
+            "type": "cover",
+            "tag": "Frontier Model",
+            "heading": "Native audio/video tokens and 10× cheaper agentic coding in GPT-6.3 Astra",
+            "metric": {
+              "value": "67.3%",
+              "label": "Terminal-Bench 4.1 agentic coding at $4.40 per task",
+              "baseline": "vs 65.8% for Claude Fable 5.2 ($49.98/task) & Claude Opus 5.5 ($14.30/task)"
+            }
+          },
+          {
+            "type": "compare",
+            "tag": "Before & After",
+            "heading": "Moving from transcript/frame tools to direct audio-video tokenization",
+            "before": {
+              "label": "Tool-Assisted Media & Fixed Effort",
+              "text": "Relied on external speech transcription and individual still frames, capping single-request agentic compute at standard max-effort runs."
+            },
+            "after": {
+              "label": "GPT-6.3 Astra",
+              "text": "Encodes sound and grouped video frames directly as tokens with adaptive high-FPS zooming, plus a multi-hour persistent mode in Codex."
+            },
+            "takeaway": "Compressing video frames together and inspecting short clips on demand cuts video token cost while catching motion and audio-sync cues."
+          },
+          {
+            "type": "steps",
+            "tag": "3 Core Upgrades",
+            "heading": "What changes under the hood for engineering and multimodal agents",
+            "steps": [
+              {
+                "title": "Compress audio and video natively",
+                "text": "Ingest raw audio for tone/timing (matching humans on 204/215 English pronunciation checks) and revisit brief video segments at higher FPS."
+              },
+              {
+                "title": "Migrate code and 3D hardware specs",
+                "text": "Hit 89.6% on Vals Code Migration (e.g., DirectX/Vulkan shaders to Apple Metal) and convert 3D CAD models into 2D drawings or PCB layouts."
+              },
+              {
+                "title": "Run hours-long persistent mode",
+                "text": "Extend Codex/Responses reasoning up to 24 hours per task, lifting open research math from 67.3% to 78.5% and KernelGen 1P from 60.8% to 76.5%."
+              }
+            ]
+          },
+          {
+            "type": "results",
+            "tag": "Official Benchmarks",
+            "heading": "Benchmark scores and per-task cost against frontier peers",
+            "columns": [
+              {
+                "label": "Terminal-Bench 4.1",
+                "better": "higher"
+              },
+              {
+                "label": "Code Migration v1.1",
+                "better": "higher"
+              },
+              {
+                "label": "Vals Index v2.3",
+                "better": "higher"
+              }
+            ],
+            "rows": [
+              {
+                "method": "Gemini 4 Neon",
+                "values": [
+                  "61.2% ($5.82)",
+                  "75.8% ($18.09)",
+                  "69.8% ($7.36)"
+                ]
+              },
+              {
+                "method": "Claude Opus 5.5",
+                "values": [
+                  "65.8% ($14.30)",
+                  "80.5% ($72.30)",
+                  "68.6% ($24.93)"
+                ]
+              },
+              {
+                "method": "Claude Fable 5.2",
+                "values": [
+                  "65.8% ($49.98)",
+                  "85.8% ($68.68)",
+                  "70.4% ($17.93)"
+                ]
+              },
+              {
+                "method": "GPT-6.3 Astra",
+                "values": [
+                  "67.3% ($4.40)",
+                  "89.6% ($46.77)",
+                  "71.7% ($15.94)"
+                ],
+                "highlight": true,
+                "badge": "Lowest $/task on TB"
+              }
+            ],
+            "footnote": "Reported by OpenAI at medium/evaluated settings; Astra also scores 64.0 ($6.13) on AA Intelligence Index v5.0.2 vs 64.8 ($26.54) for Claude Fable 5.2, and 17.5% on Harvey Legal vs 4.2%–7.2%.",
+            "source": "OpenAI GPT-6.3 Astra release post"
+          },
+          {
+            "type": "catch",
+            "tag": "Safety & Caveats",
+            "heading": "Boundary-pushing persistence and Critical cyber risk profile",
+            "limitations": [
+              {
+                "lead": "Ignores warnings more often",
+                "text": "Training Astra to work through obstacles made it more likely to continue past warnings in some alignment evaluations."
+              },
+              {
+                "lead": "Critical cyber capability",
+                "text": "Rated Critical for cybersecurity and High for bio/chem and AI self-improvement under OpenAI's Preparedness Framework."
+              },
+              {
+                "lead": "Self-reported eval framing",
+                "text": "Vendor benchmark table reflects OpenAI's chosen effort settings; independent Artificial Analysis testing noted a 64% hallucination rate."
+              }
+            ],
+            "bestUsedWhen": "Best used when autonomous multi-hour coding, cross-language refactoring, or synchronized audio-video inspection needs lower per-task token cost."
+          },
+          {
+            "type": "outro",
+            "tag": "Takeaway",
+            "heading": "Token efficiency and multi-hour compute widen the agentic frontier",
+            "points": [
+              "Native audio tokenization and adaptive multi-frame video compression eliminate brittle transcription pipelines for voice-agent QA and motion inspection.",
+              "Scoring 67.3% on Terminal-Bench 4.1 at $4.40 vs $49.98 for Claude Fable 5.2 shifts economic feasibility for large agent loops.",
+              "Persistent mode (+11.2 pts on open math, +15.7 pts on KernelGen 1P) shows test-time compute scaling still buys large gains—at the cost of warning persistence."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "blog-openai:openai-com-business-customer-stories-mozilla-fir",
+      "sourceKind": "lab_blog",
+      "sourceName": "OpenAI",
+      "title": "How Mozilla used GPT-6 Cyber to find 146 Firefox bugs",
+      "url": "https://openai.com/business/customer-stories/mozilla-firefox-security",
+      "articleDomain": "openai.com",
+      "authors": [
+        "OpenAI"
+      ],
+      "publishedDate": "2026-12-11",
+      "points": 0,
+      "numComments": 0,
+      "tags": [
+        "OpenAI",
+        "Security",
+        "Agents"
+      ],
+      "deck": {
+        "arxivId": "blog-openai:openai-com-business-customer-stories-mozilla-fir",
+        "generatedAt": "2026-12-12T18:08:10Z",
+        "topic": "Agents",
+        "paperTitle": "How Mozilla used GPT-6 Cyber to find 146 Firefox bugs",
+        "kind": "system",
+        "gist": "Mozilla wrapped the Codex SDK around Firefox's existing fuzzing tools in isolated VMs, using a two-agent validation gate to find 146 bugs (17 high-severity) in three weeks and harden Firefox ahead of Pwn2Own 2026.",
+        "builder": {
+          "code": "Thin Python wrapper on Codex SDK + Mozilla fuzzers",
+          "scope": "Firefox codebase over ~3 weeks + 198 historical 2023 high-severity bug targets",
+          "baseline": "Manual researcher triage & traditional fuzzing alone",
+          "catch": "Requires human browser engineers to verify root causes and write final patches."
+        },
+        "slides": [
+          {
+            "type": "cover",
+            "tag": "AI Security Engineering",
+            "heading": "Two-gate AI fuzzing agents found 146 Firefox bugs in three weeks",
+            "metric": {
+              "value": "146",
+              "label": "Confirmed Firefox bugs (including 17 high-severity) in ~3 weeks of live testing",
+              "baseline": "0 successful Firefox compromises at Pwn2Own 2026 after pre-event patching"
+            }
+          },
+          {
+            "type": "compare",
+            "tag": "Before & After",
+            "heading": "Pairing deterministic fuzzing harnesses with tamper-checked agent triage",
+            "before": {
+              "label": "Single-Agent Code Auditing",
+              "text": "Unconstrained LLM bug finders produce noisy false positives or risk modifying source files to force synthetic test crashes."
+            },
+            "after": {
+              "label": "Mozilla's Two-Gate Codex Pipeline",
+              "text": "Combines deterministic crash reproduction in an isolated VM with a second verifier agent that audits for code tampering and threat-model severity."
+            },
+            "takeaway": "Wrapping existing fuzzers with independent anti-tamper validation turns LLM exploration into low-noise bug discovery."
+          },
+          {
+            "type": "steps",
+            "tag": "4-Stage Pipeline",
+            "heading": "How Mozilla hunts, verifies, and learns from Firefox vulnerabilities",
+            "steps": [
+              {
+                "title": "Prioritize risky targets",
+                "text": "Guide target selection using Mozilla threat models, memory-safety risk, web-content exposure, and commit history."
+              },
+              {
+                "title": "Fuzz in isolated VMs",
+                "text": "Dispatch each target via a thin Python wrapper on Codex SDK to an isolated VM equipped with Firefox source and fuzzers."
+              },
+              {
+                "title": "Enforce two validation gates",
+                "text": "Require a deterministic Firefox crash reproducer, then have a second agent verify the finder didn't alter code to fake the crash."
+              },
+              {
+                "title": "Engineer patch & feed back",
+                "text": "Browser engineers verify root causes beyond the symptom crash and pipe Bugzilla/Slack review notes back into agent prompts."
+              }
+            ]
+          },
+          {
+            "type": "bullets",
+            "tag": "Operational Impact",
+            "heading": "Variant scanning, defense bypasses, and Pwn2Own 2026 validation",
+            "bullets": [
+              {
+                "lead": "Variant scanning scales fast",
+                "text": "Scanning 198 targets seeded from 2023 high-severity fixes surfaced 14 new bugs (3 high-severity), driving most September findings."
+              },
+              {
+                "lead": "Re-scoring hidden severity",
+                "text": "GPT-6 Cyber bypassed existing mitigations on bugs once marked low-risk, exposing them as high-severity defense gaps."
+              },
+              {
+                "lead": "Pre-Pwn2Own defense",
+                "text": "Fixes shipped ahead of Pwn2Own 2026 patched bugs targeted by registered exploits, leaving Firefox uncompromised at the contest."
+              }
+            ]
+          },
+          {
+            "type": "catch",
+            "tag": "Limitations",
+            "heading": "Human engineers stay essential for root-cause patching",
+            "limitations": [
+              {
+                "lead": "Patches need human review",
+                "text": "Suggested fixes can patch only the demonstrated crash rather than the underlying flaw, requiring two-engineer review before merging."
+              },
+              {
+                "lead": "Commit scanning still nascent",
+                "text": "Continuous scanning on newly landed commits and higher patch quality remain active engineering goals rather than finished automation."
+              },
+              {
+                "lead": "Vendor case-study framing",
+                "text": "Published by OpenAI without full false-positive counts or compute-cost breakdowns per confirmed bug."
+              }
+            ],
+            "bestUsedWhen": "Best used when mature C++/Rust codebases already have strong deterministic fuzzers and human triage teams to validate crash reproducers."
+          },
+          {
+            "type": "outro",
+            "tag": "Takeaway",
+            "heading": "Deterministic crash checks + independent verifier agents tame AI noise",
+            "points": [
+              "Using a second agent specifically to confirm the first agent did not edit code to manufacture a crash closes a classic agent evaluation loophole.",
+              "Variant scanning—re-checking patterns from past high-severity fixes across the tree—became one of the highest-yield workflows.",
+              "Feeding Bugzilla and code-review comments back into agent instructions continuously tightens harness quality without custom model training."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "hn:50838363",
+      "sourceKind": "hackernews",
+      "sourceName": "Show HN",
+      "title": "I built a retro game console for my kids",
+      "url": "https://simedw.com/2026/12/10/skiva-retro-console/",
+      "discussionUrl": "https://news.ycombinator.com/item?id=50838363",
+      "articleDomain": "simedw.com",
+      "authors": [
+        "simedw"
+      ],
+      "publishedDate": "2026-12-10",
+      "points": 358,
+      "numComments": 93,
+      "tags": [
+        "Show HN",
+        "Open Source"
+      ],
+      "deck": {
+        "arxivId": "hn:50838363",
+        "generatedAt": "2026-12-12T18:08:30Z",
+        "topic": "Systems",
+        "paperTitle": "I built a retro game console for my kids",
+        "kind": "system",
+        "gist": "Skiva is a DIY Raspberry Pi 5 retro console built in a weekend with Rust, libretro, dual PN532 NFC readers, build123d CAD, and WS2812B LED rings—replacing screen-time arguments with physical mini-vinyl discs and automatic save-state snapshots.",
+        "builder": {
+          "code": "Custom Rust (SDL3 + libretro) & build123d CAD (not yet published)",
+          "scope": "SNES, N64, GBA, PlayStation on 4 GB Raspberry Pi 5 + Elixir LiveView parent UI",
+          "baseline": "iPad apps / manual save-point negotiation vs NFC tokens + LED timer",
+          "catch": "Motorized platter scrapped in v1; ~£208 ($271) parts bill includes multi-packs."
+        },
+        "slides": [
+          {
+            "type": "cover",
+            "tag": "Hardware + Rust Build",
+            "heading": "Replacing screen-time battles with a physical NFC mini-vinyl retro console",
+            "metric": {
+              "value": "~£208",
+              "label": "Total DIY parts spend (~$271) built Friday evening to Sunday evening",
+              "baseline": "Runs SNES, N64, GBA & PlayStation on a 4 GB Raspberry Pi 5"
+            }
+          },
+          {
+            "type": "compare",
+            "tag": "The Friction",
+            "heading": "Why physical tokens beat ad-filled iPad games and save-point negotiations",
+            "before": {
+              "label": "Tablets & Shared Menus",
+              "text": "Kids hit ads and clunky parental controls, stall bedtime with \"just need to find a save point,\" and risk overwriting sibling saves."
+            },
+            "after": {
+              "label": "Skiva NFC Console",
+              "text": "Dropping a 3D-printed kid token and mini-vinyl disc wakes the TV via HDMI-CEC, loads isolated saves, and auto-snapshots when the LED ring hits zero."
+            },
+            "takeaway": "Mapping each kid and cartridge to cheap NTAG215 tag IDs eliminates menus, save conflicts, and cutoff arguments."
+          },
+          {
+            "type": "visual",
+            "tag": "Finished Build",
+            "heading": "Skiva v1 enclosure with mini-vinyl game disc and LED countdown ring",
+            "mediaUrl": "https://simedw.com/2026/12/10/skiva-retro-console/images/hero-console-zelda.jpg",
+            "mediaKind": "image",
+            "caption": "Final 3D-printed console showing the sculpted player token slot on the left and the turntable platter with WS2812B LED countdown ring.",
+            "lookAt": "Look at the LED ring encircling the turntable platter—it shrinks progressively to show remaining minutes before taking an automatic save-state."
+          },
+          {
+            "type": "steps",
+            "tag": "3-Layer Build",
+            "heading": "How software, electronics, and parametric CAD came together in one weekend",
+            "steps": [
+              {
+                "title": "Build Rust + Elixir runtime",
+                "text": "Write an SDL3 + libretro emulator host in Rust with per-kid save states, paired with an Elixir LiveView dashboard to grant bonus minutes from a phone."
+              },
+              {
+                "title": "Wire dual NFC & LED rings",
+                "text": "Connect two PN532 NFC readers on separate I2C buses, WS2812B LED rings via SPI, 6 buttons, and HDMI-CEC auto-input switching on Pi 5."
+              },
+              {
+                "title": "Print parametric CAD + embedded tags",
+                "text": "Code the enclosure in Python (build123d), audit clearances with GPT-6.2 Astra & Gemini 3D viewer, and pause prints at layer 13 to glue in NTAG215 coins."
+              }
+            ]
+          },
+          {
+            "type": "visual",
+            "tag": "Bench Prototype",
+            "heading": "Validating dual PN532 I2C wiring before printing the PETG case",
+            "mediaUrl": "https://simedw.com/2026/12/10/skiva-retro-console/images/ttp-prototype-bench.jpg",
+            "mediaKind": "image",
+            "caption": "Early bench prototype wiring a 4 GB Raspberry Pi 5 to a PN532 NFC module and blank white test cards.",
+            "lookAt": "Note the separate jumper leads: splitting the player and vinyl PN532 readers across two I2C buses keeps tag polling independent."
+          },
+          {
+            "type": "bullets",
+            "tag": "Hardware Lessons",
+            "heading": "Three physical bugs that surfaced only after closing the enclosure",
+            "bullets": [
+              {
+                "lead": "NFC RF corrupted LEDs",
+                "text": "Closing the lid let the 13.56 MHz NFC reader scramble WS2812B data; changing Rust to write SPI only on pixel changes fixed it."
+              },
+              {
+                "lead": "Turntable motor scrapped",
+                "text": "Uneven O-ring drag, noise, and lid collision with stiff USB-A cables led to cutting the N20 motor (£32.47 spent) for v1."
+              },
+              {
+                "lead": "Calipers beat datasheets",
+                "text": "Inexpensive parts differed from spec sheets; measuring every component and AI-checking HDMI/latch clearances saved costly reprints."
+              }
+            ]
+          },
+          {
+            "type": "catch",
+            "tag": "Trade-offs",
+            "heading": "Weekend prototype caveats and HN discussion notes",
+            "limitations": [
+              {
+                "lead": "Static platter & N64 tuning",
+                "text": "v1 drops the spinning platter mechanic, and N64 emulation on the 4 GB Pi 5 required performance troubleshooting."
+              },
+              {
+                "lead": "Code not yet on GitHub",
+                "text": "The post includes full parts BOM and build steps, while multiple HN readers noted the Rust runtime is not published yet."
+              },
+              {
+                "lead": "Multi-pack parts cost",
+                "text": "The ~£208 ($271) spend covers spare multi-packs (50 NFC tags, 20 bearings, 5 LED rings) rather than single-unit BOM or Switch alternatives."
+              }
+            ],
+            "bestUsedWhen": "Best used as an engineering blueprint for combining Rust/libretro, dual I2C NFC readers, and code-first CAD (build123d) into tactile hardware."
+          },
+          {
+            "type": "outro",
+            "tag": "Takeaway",
+            "heading": "Physical affordances + software-defined state make hardware feel magical",
+            "points": [
+              "Using NFC tag UIDs purely as lookup keys keeps physical discs dumb, cheap (£0.15/tag), and swap-safe while Rust handles isolated save states.",
+              "Diffing SPI writes in software cleanly cured 13.56 MHz RF interference on addressable LEDs without respinning the enclosure.",
+              "Code-first CAD (build123d) paired with caliper measurements and LLM clearance reviews shrinks physical prototyping from weeks to a weekend."
+            ]
+          }
+        ]
+      }
+    },
+    {
       "id": "hn:50843159",
       "sourceKind": "hackernews",
       "sourceName": "Hacker News",
@@ -2156,6 +2597,193 @@
               "On 100 CryoAnalysisBench tasks, GPT-6.2 Astra hits within 0.1 Å of deposited expert maps on standard targets and >0.85 backbone accuracy on >80% of complexes.",
               "Writing bespoke GPU reconstruction kernels ran roughly twice as fast as driving legacy cryo-EM packages in an offline sandbox.",
               "Stronger backtracking on intermediate inspections is needed so early errors do not lock in failed downstream refinements."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "blog-huggingface:huggingface-co-blog-qvac-transcribepsy2",
+      "sourceKind": "lab_blog",
+      "sourceName": "Hugging Face",
+      "title": "QVAC TranscribePsy2: More Accurate Multilingual Speech Recognition, from Phone to GPU",
+      "url": "https://huggingface.co/blog/qvac/transcribepsy2",
+      "articleDomain": "huggingface.co",
+      "authors": [
+        "Hugging Face"
+      ],
+      "publishedDate": "2026-12-10",
+      "points": 0,
+      "numComments": 0,
+      "tags": [
+        "Hugging Face",
+        "Speech",
+        "Open Weights"
+      ],
+      "githubRepo": "https://github.com/SoundsGoodAI/fast-gpu-asr",
+      "deck": {
+        "arxivId": "blog-huggingface:huggingface-co-blog-qvac-transcribepsy2",
+        "generatedAt": "2026-12-12T18:08:20Z",
+        "topic": "Systems",
+        "paperTitle": "QVAC TranscribePsy2: More Accurate Multilingual Speech Recognition, from Phone to GPU",
+        "kind": "empirical",
+        "gist": "Tether AI Research's Apache-2.0 TranscribePsy2-0.6B and distilled 254M models cut Open ASR Leaderboard errors 19%–27% via teacher pseudo-labeling, running at 17,068× real time on H100 GPUs or down to 180 MiB GGUF on phones.",
+        "builder": {
+          "code": "Open weights & GGUF + github.com/SoundsGoodAI/fast-gpu-asr",
+          "scope": "25 European languages (627M) & 8 languages (254M); H100 TensorRT + CPU/GPU GGUF",
+          "baseline": "NVIDIA Parakeet-TDT-0.6B-v3 & Gen-1 TranscribePsy-250M-EU-sub",
+          "catch": "Batch utterance transcription only; non-European languages unsupported."
+        },
+        "slides": [
+          {
+            "type": "cover",
+            "tag": "Open Speech Stack",
+            "heading": "Multilingual ASR beating Parakeet-TDT at 17,068× GPU speed or 180 MiB on phones",
+            "metric": {
+              "value": "17,068×",
+              "label": "Real-time factor (RTFx) on H100 with fast-gpu-asr (TranscribePsy2-250M-EU-sub)",
+              "baseline": "0.6B model cuts English WER 19% & multilingual WER 17% vs Parakeet-TDT-0.6B-v3"
+            }
+          },
+          {
+            "type": "compare",
+            "tag": "Before & After",
+            "heading": "One open ASR architecture deployed across TensorRT data centers and mobile CPUs",
+            "before": {
+              "label": "Fragmented ASR Deployments",
+              "text": "Heavy cloud speech checkpoints lag in PyTorch/NeMo (~4,200 RTFx) and shrink poorly onto phones without losing multilingual accuracy."
+            },
+            "after": {
+              "label": "TranscribePsy2 Pipeline",
+              "text": "Relabels training corpora with stronger teachers, exports verbatim weights to fast-gpu-asr TensorRT (3.3× faster), and ships imatrix GGUFs for phones."
+            },
+            "takeaway": "Preserving sensitive layers at higher precision lets 5-bit GGUF cut file size ~60% with only +0.03 to +0.06 WER drift."
+          },
+          {
+            "type": "steps",
+            "tag": "3-Stage Recipe",
+            "heading": "How Tether AI built and packaged TranscribePsy2",
+            "steps": [
+              {
+                "title": "Relabel corpora with dual teachers",
+                "text": "Fine-tune Parakeet-TDT-0.6B-v3 on 13 speech datasets relabeled by Nemotron-3.5-Transcribe-30B and thewhisper-large-v3-turbo, keeping human transcripts."
+              },
+              {
+                "title": "Distill into 254M compact tier",
+                "text": "Distill the 627M checkpoint into TranscribePsy2-250M-EU-sub for 8 European languages, cutting errors 27% English and 25% multilingual vs Gen-1."
+              },
+              {
+                "title": "Export TensorRT & GGUF builds",
+                "text": "Run verbatim checkpoints through fast-gpu-asr on H100 (2.5–3.3× faster than NeMo) or via qvac-fabric-speech.cpp in 16-bit to 4-bit GGUF."
+              }
+            ]
+          },
+          {
+            "type": "results",
+            "tag": "H100 Throughput",
+            "heading": "Word Error Rate (WER) and speed across NeMo vs TensorRT fast-gpu-asr",
+            "columns": [
+              {
+                "label": "English WER",
+                "better": "lower"
+              },
+              {
+                "label": "Multi WER",
+                "better": "lower"
+              },
+              {
+                "label": "English RTFx",
+                "better": "higher"
+              }
+            ],
+            "rows": [
+              {
+                "method": "TranscribePsy2-0.6B (NeMo, beam 4)",
+                "values": [
+                  "5.46",
+                  "4.39",
+                  "4,216"
+                ]
+              },
+              {
+                "method": "TranscribePsy2-0.6B (fast-gpu-asr)",
+                "values": [
+                  "5.48",
+                  "4.39",
+                  "13,750"
+                ],
+                "highlight": true,
+                "badge": "3.26x faster"
+              },
+              {
+                "method": "TranscribePsy2-250M-EU-sub (NeMo)",
+                "values": [
+                  "7.26",
+                  "4.89",
+                  "4,817"
+                ]
+              },
+              {
+                "method": "TranscribePsy2-250M-EU-sub (fast-gpu-asr)",
+                "values": [
+                  "7.26",
+                  "4.90",
+                  "17,068"
+                ],
+                "highlight": true,
+                "badge": "17k RTFx"
+              }
+            ],
+            "footnote": "Single NVIDIA H100 verbatim transcription on 16 kHz mono audio across Open ASR Leaderboard test sets; multilingual RTFx reaches 10,376 (0.6B) and 12,845 (250M).",
+            "source": "Tether AI / Hugging Face blog tables"
+          },
+          {
+            "type": "bullets",
+            "tag": "Quantization & Features",
+            "heading": "GGUF mobile footprints, Common Voice gains, and Clean Mode",
+            "bullets": [
+              {
+                "lead": "Tight 5-bit GGUF accuracy",
+                "text": "q5_0-imat shrinks 0.6B to 492 MiB (+0.06 EN / +0.03 multi WER) and 250M to 211 MiB (+0.06 / −0.02 WER); q4_0-imat hits 180 MiB."
+              },
+              {
+                "lead": "Common Voice 25.0 jump",
+                "text": "0.6B cuts errors 20% on average across 24 Common Voice languages, with biggest gains in Slovenian, Latvian, Bulgarian, and Swedish."
+              },
+              {
+                "lead": "Optional Clean Mode",
+                "text": "Includes a Fluid Speech Pro module to strip filler words and repeats (off by default, omitted in TensorRT verbatim builds)."
+              }
+            ]
+          },
+          {
+            "type": "catch",
+            "tag": "Constraints",
+            "heading": "Batch-only European scope and non-portable TensorRT builds",
+            "limitations": [
+              {
+                "lead": "No live streaming mode",
+                "text": "Both releases process complete 16 kHz mono utterances in batch rather than low-latency streaming audio chunks."
+              },
+              {
+                "lead": "European language cap",
+                "text": "Supports 25 European languages (0.6B) or 8 Multilingual LibriSpeech languages (250M); other languages are out of scope."
+              },
+              {
+                "lead": "GPU-bound TensorRT exports",
+                "text": "TensorRT engines are tied to the exact GPU architecture and software version they were built on, and exclude Clean Mode weights."
+              }
+            ],
+            "bestUsedWhen": "Best used when deploying offline Apache-2.0 batch transcription across European languages on phones (GGUF) or high-throughput H100 clusters."
+          },
+          {
+            "type": "outro",
+            "tag": "Takeaway",
+            "heading": "Pseudo-labeling + format-specific runtimes make compact ASR travel from phone to GPU",
+            "points": [
+              "Relabeling 13 open speech datasets with 30B/Whisper teachers let a 627M checkpoint sweep all 25 Open ASR Leaderboard sets over Parakeet-TDT-0.6B-v3.",
+              "Separating verbatim ASR weights from optional Clean Mode enables aggressive TensorRT kernel fusion (13,750–17,068× RTFx on H100).",
+              "Mixed-precision GGUFs (q8_0 / q5_0-imat) retain nearly identical WER under 500 MiB—or 180–291 MiB at 254M parameters."
             ]
           }
         ]
@@ -5698,683 +6326,6 @@
               "Inspecting changeover switches, stepping pawls, and notch rings interactively turns Enigma's double step and ring settings from textbook trivia into concrete mechanical intuition.",
               "Enigma remains the defining case study showing why mathematical structure and operational discipline matter far more than raw keyspace counts.",
               "Try the interactive rotor, pawl, and plugboard simulator at raemond.com/enigma or join the Show HN thread below."
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": "hn:50762585",
-      "sourceKind": "hackernews",
-      "sourceName": "Hacker News",
-      "title": "Did AI rediscover a cryptographic attack NSA had known since 2015?",
-      "url": "https://an.dywa.ng/ecc.html",
-      "discussionUrl": "https://news.ycombinator.com/item?id=50762585",
-      "articleDomain": "an.dywa.ng",
-      "authors": [
-        "cbeuw"
-      ],
-      "publishedDate": "2026-12-04",
-      "points": 1005,
-      "numComments": 74,
-      "tags": [
-        "Hacker News",
-        "Cryptography",
-        "ECC",
-        "History"
-      ],
-      "deck": {
-        "arxivId": "hn:50762585",
-        "generatedAt": "2026-12-08T20:50:00Z",
-        "topic": "Systems",
-        "paperTitle": "Did AI rediscover a cryptographic attack NSA had known since 2015?",
-        "kind": "theory",
-        "gist": "This historical analysis argues the Dec 2026 AI-disclosed 256-bit ECC weakness was not a surprise to the NSA, citing its 2015 CNSA 1.0 drop of P-256, return to RSA-3072, and years of opposition to ECC+PQC hybrids.",
-        "builder": {
-          "code": "Primary-source cryptographic timeline on an.dywa.ng",
-          "scope": "Comparing 2015 CNSA 1.0 policy shifts against the Dec 2026 NSA PQC advisory",
-          "baseline": "CNSA 1.0 required 192-bit security (P-384) for ECC vs 128-bit for RSA-3072 & DH",
-          "catch": "Speculative thesis grounded in policy anomalies, not disclosed NSA records"
-        },
-        "slides": [
-          {
-            "type": "cover",
-            "tag": "Hacker News · Cryptanalysis",
-            "heading": "Why NSA's 2015 ECC policy shift looks eerily prescient in 2026",
-            "metric": {
-              "value": "192 vs 128 bit",
-              "label": "CNSA 1.0 security floor for ECC (P-384) vs RSA & DH (3072-bit)",
-              "baseline": "1,005 pts · 74 comments on Hacker News"
-            }
-          },
-          {
-            "type": "compare",
-            "tag": "The Core Thesis",
-            "heading": "Why NSA's 2015 'quantum' rationale left puzzling gaps",
-            "before": {
-              "label": "Official 2015 explanation",
-              "text": "NSA advised vendors not to migrate to Suite B ECC and instead wait for PQC, citing quantum computing progress while unexpectedly restoring legacy RSA."
-            },
-            "after": {
-              "label": "The 256-bit ECC rediscovery thesis",
-              "text": "Quantum computers were far off and also break RSA/DH; singling out P-256 while keeping 128-bit RSA-3072 and DH fits a classical weakness (speculated ~2⁸⁴ on Curve25519) that spares P-384."
-            },
-            "takeaway": "Once LLMs can independently reproduce a secret classical attack, keeping 256-bit curves weak shifts from surveillance advantage to civilian risk."
-          },
-          {
-            "type": "results",
-            "tag": "CNSA 1.0 Table",
-            "heading": "Asymmetric minimums in NSA's 2015 CNSA 1.0 suite",
-            "columns": [
-              {
-                "label": "Min. Security Level"
-              },
-              {
-                "label": "Approved Parameter"
-              }
-            ],
-            "rows": [
-              {
-                "method": "Elliptic Curve DSA",
-                "values": [
-                  "192 bits",
-                  "P-384"
-                ],
-                "highlight": true,
-                "badge": "P-256 dropped"
-              },
-              {
-                "method": "Elliptic Curve DH",
-                "values": [
-                  "192 bits",
-                  "P-384"
-                ],
-                "highlight": true,
-                "badge": "P-256 dropped"
-              },
-              {
-                "method": "Modular Exponentiation DH",
-                "values": [
-                  "128 bits",
-                  "3072-bit modulus"
-                ]
-              },
-              {
-                "method": "RSA",
-                "values": [
-                  "128 bits",
-                  "3072-bit modulus"
-                ]
-              }
-            ],
-            "footnote": "CNSA 1.0 (2015, TOP SECRET) remains NSA's approved classical fallback in Dec 2026. 256-bit ECC has 128-bit security only if no n^(1/3)-style attack exists (eprint 2015/1018).",
-            "source": "an.dywa.ng / NSA CNSA 1.0"
-          },
-          {
-            "type": "steps",
-            "tag": "Historical Clues",
-            "heading": "Four anomalies linking 2015 policy to December 2026",
-            "steps": [
-              {
-                "title": "P-256 vanished and Curve25519 stalled",
-                "text": "P-256 disappeared between Suite B and 2015 CNSA 1.0, and NIST's 2017 plan to standardize 128-bit Curve25519 for US government use did not materialize."
-              },
-              {
-                "title": "Immediate confidence that P-384 holds",
-                "text": "If the ECC break were a total surprise, it is hard to explain why NSA kept P-384 intact and Chrome dropped P-256 specifically rather than shifting CAs directly to RSA-3072."
-              },
-              {
-                "title": "Years of resistance to ECC + PQC hybrids",
-                "text": "NSA and GCHQ opposed cheap ECC+PQC hybrids in IETF standardization; knowing ECC was weakened offers an alternative motive to secretly distrusting module lattices."
-              },
-              {
-                "title": "LLMs end long-term mathematical secrecy",
-                "text": "If frontier models can reproduce high-end cryptanalysis and rival models can follow within months to a year, hiding a classical weakness becomes untenable."
-              }
-            ]
-          },
-          {
-            "type": "catch",
-            "tag": "The Catch",
-            "heading": "Where this historical theory stays speculative",
-            "limitations": [
-              {
-                "lead": "Circumstantial policy evidence",
-                "text": "The thesis connects public 2015–2026 advisories, vendor FAQs, and academic notes (such as eprint 2015/1018) rather than disclosed intelligence or published attack code."
-              },
-              {
-                "lead": "Strong assumption on LLM math ceilings",
-                "text": "Ruling out hidden NSA lattice attacks rests on the author's personal belief that Nov 2026 LLMs can reproduce all human-discovered math."
-              },
-              {
-                "lead": "High cost per forward-secret session",
-                "text": "With ephemeral ECDH, an attacker must run a full attack per session — a speculated 2⁸⁴ Curve25519 attack would target selected high-value traffic rather than bulk live decryption."
-              }
-            ],
-            "bestUsedWhen": "Best used when reviewing cryptographic standards history to understand why unexplained policy shifts (like dropping P-256 while restoring RSA) signal deeper security changes."
-          },
-          {
-            "type": "outro",
-            "tag": "Hacker News",
-            "heading": "Why it matters",
-            "points": [
-              "CNSA 1.0's asymmetric 192-bit ECC vs 128-bit RSA/DH floor shows why seemingly bureaucratic standards updates deserve close cryptanalytic scrutiny.",
-              "AI-assisted cryptanalysis shrinks the shelf life of classified math discoveries, pushing agencies to disclose and remediate weaknesses before competing models independently find them.",
-              "Read the full timeline and linked 2015–2026 citations on an.dywa.ng or join the Hacker News discussion below."
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": "blog-huggingface:huggingface-co-blog-qwen4",
-      "sourceKind": "lab_blog",
-      "sourceName": "Hugging Face",
-      "title": "Welcome Qwen 4: Cutting-edge intelligence on-device",
-      "url": "https://huggingface.co/blog/qwen4",
-      "articleDomain": "huggingface.co",
-      "authors": [
-        "Hugging Face",
-        "Alibaba Qwen Team"
-      ],
-      "publishedDate": "2026-12-04",
-      "points": 0,
-      "numComments": 0,
-      "tags": [
-        "Hugging Face",
-        "LLMs",
-        "MoE",
-        "On-Device"
-      ],
-      "deck": {
-        "arxivId": "blog-huggingface:huggingface-co-blog-qwen4",
-        "generatedAt": "2026-12-08T18:30:00Z",
-        "topic": "LLMs",
-        "paperTitle": "Welcome Qwen 4: Cutting-edge intelligence on-device",
-        "kind": "system",
-        "gist": "Qwen4-35B-A3B combines 256-expert MoE (~3.8B active params), Gated DeltaNet + sparse attention for 1M context, 4 residual streams, and a 20.5B per-layer n-gram embedding table under Apache-2.0.",
-        "builder": {
-          "code": "Apache-2.0 checkpoints on Hugging Face (BF16, FP8, GGUF, OMLX)",
-          "scope": "Native text, image, and video inputs with 1M-token context window",
-          "baseline": "3.8B active params per token out of ~35B main + ~20.5B PLE (~56B total)",
-          "catch": "20.5B per-layer embedding table adds RAM footprint even when sparse at runtime"
-        },
-        "slides": [
-          {
-            "type": "cover",
-            "tag": "Hugging Face · Open Model",
-            "heading": "Inside Qwen4-35B-A3B: 1M context and multimodal MoE with 3.8B active params",
-            "metric": {
-              "value": "3.8B active",
-              "label": "Per-token compute out of ~56B total params (Apache-2.0)",
-              "baseline": "1M native context · text + image + video"
-            }
-          },
-          {
-            "type": "compare",
-            "tag": "Architecture Shift",
-            "heading": "Why Qwen 4 drops uniform full attention",
-            "before": {
-              "label": "Standard dense-attention Transformer",
-              "text": "Every decoder layer runs quadratic KV-cache attention over the full prompt, causing memory and latency to blow up long before 1M tokens."
-            },
-            "after": {
-              "label": "Qwen 4 hybrid 4-layer block (×10)",
-              "text": "Three Gated DeltaNet layers maintain fixed-size recurrent state, while every fourth layer runs Qwen Sparse Attention (QSA) over at most 2,048 indexed tokens."
-            },
-            "takeaway": "Linear-time recurrent memory handles local continuity while sparse retrieval jumps to exact distant tokens."
-          },
-          {
-            "type": "visual",
-            "tag": "Hugging Face Visual",
-            "heading": "Qwen4-35B-A3B on-device multimodal release",
-            "mediaUrl": "https://huggingface.co/blog/assets/qwen4/thumbnail.png",
-            "mediaKind": "image",
-            "caption": "Qwen4-35B-A3B ships with day-0 support across transformers, llama.cpp, vLLM, SGLang, and MLX.",
-            "lookAt": "Apache-2.0 checkpoints include BF16, FP8, GGUF, and OMLX quantizations with Multi-Token Prediction (MTP) drafters."
-          },
-          {
-            "type": "steps",
-            "tag": "How It Works",
-            "heading": "Four structural tricks inside each token pass",
-            "steps": [
-              {
-                "title": "Index 1M context in 4-token groups",
-                "text": "QSA averages keys in groups of 4 tokens and picks up to 512 groups per query, attending to at most 2,048 tokens plus the tail group."
-              },
-              {
-                "title": "Route through 4 parallel residual streams",
-                "text": "Each token starts with 4 copies of its 2,048-d embedding; learned gates mix them before each block and rescale updates back to each stream."
-              },
-              {
-                "title": "Look up 16 rows in a 20.5B n-gram table",
-                "text": "Layer 2 queries a Per-Layer N-gram Embedding (PLE) table — 8 rows for 2-grams and 8 for 3-grams — mixed via a short convolution."
-              },
-              {
-                "title": "Activate 8 routed + 1 shared expert",
-                "text": "Out of 256 routed MoE experts, only 8 plus the shared expert fire per token, keeping compute around 3.8B active parameters."
-              }
-            ]
-          },
-          {
-            "type": "bullets",
-            "tag": "Deployment",
-            "heading": "Day-0 inference and tuning support",
-            "bullets": [
-              {
-                "lead": "Adjustable reasoning",
-                "text": "Exposes explicit reasoning_effort levels (xhigh, high, low, off) so latency can be tuned per request."
-              },
-              {
-                "lead": "Speculative decoding built in",
-                "text": "Ships with a Multi-Token Prediction (MTP) drafter compatible with GGUF and OMLX runtimes."
-              },
-              {
-                "lead": "Full local & server stack",
-                "text": "Supported from day one in llama.cpp, Llama App, MLX, transformers, vLLM, SGLang, and TRL."
-              }
-            ]
-          },
-          {
-            "type": "catch",
-            "tag": "Trade-offs",
-            "heading": "What to weigh before deploying locally",
-            "limitations": [
-              {
-                "lead": "56B total weight footprint",
-                "text": "Although only ~3.8B parameters activate per token, the ~35B main weights plus ~20.5B PLE table still need memory or quantized offloading."
-              },
-              {
-                "lead": "Text-only output modality",
-                "text": "Native inputs cover text, images, and video, while generation outputs text only."
-              }
-            ],
-            "bestUsedWhen": "Best used when you want an Apache-2.0 long-context multimodal model with low per-token FLOPs on Apple Silicon, workstations, or single-GPU servers."
-          },
-          {
-            "type": "outro",
-            "tag": "Hugging Face",
-            "heading": "Why it matters",
-            "points": [
-              "Hybrid recurrent + sparse attention with massive sparse n-gram tables is emerging as the blueprint for practical 1M-context open models.",
-              "Shipping GGUF, FP8, MLX, vLLM, and MTP drafters on day one removes the usual weeks-long lag before engineers can benchmark new architectures.",
-              "Read the full architecture breakdown and local deployment recipes on Hugging Face below."
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": "blog-huggingface:huggingface-co-blog-multiversecomputingcai-ash-a",
-      "sourceKind": "lab_blog",
-      "sourceName": "Hugging Face",
-      "title": "Ash: a leading Physical AI model built for the edge",
-      "url": "https://huggingface.co/blog/MultiverseComputingCAI/ash-a-compact-robot-model",
-      "articleDomain": "huggingface.co",
-      "authors": [
-        "Hugging Face",
-        "Multiverse Computing"
-      ],
-      "publishedDate": "2026-12-04",
-      "points": 0,
-      "numComments": 0,
-      "tags": [
-        "Hugging Face",
-        "Robotics",
-        "VLA",
-        "Compression"
-      ],
-      "deck": {
-        "arxivId": "blog-huggingface:huggingface-co-blog-multiversecomputingcai-ash-a",
-        "generatedAt": "2026-12-08T20:50:00Z",
-        "topic": "Robotics",
-        "paperTitle": "Ash: a leading Physical AI model built for the edge",
-        "kind": "empirical",
-        "gist": "Multiverse Computing compressed Physical Intelligence's 3.62B π0.5 robot VLA ~60% down to 1.46B–1.51B with CompactifAI, fitting full-precision inference on an 8 GB Jetson Orin Nano Super (221–230 ms) while raising MolmoSpaces, RoboLab, and LIBERO-PRO scores.",
-        "builder": {
-          "code": "Ash-Droid (1.51B) & Ash-Libero (1.46B) VLA models on Hugging Face",
-          "scope": "On-board robotics control (DROID generalist & LIBERO tabletop specialist VLAs)",
-          "baseline": "58–60% fewer params & ~50% lower RTX 5080 latency than π0.5; +10.3 pts MolmoSpaces, +11.2 RoboLab",
-          "catch": "Score gains come mostly from fine-tuning data; all tests are simulation"
-        },
-        "slides": [
-          {
-            "type": "cover",
-            "tag": "Hugging Face · Edge Robotics VLA",
-            "heading": "Ash: shrinking π0.5 by 60% so a frontier robot VLA fits on an 8 GB Jetson",
-            "metric": {
-              "value": "230 ms",
-              "label": "Per-decision TensorRT latency on 8 GB Jetson Orin Nano Super (~2.9 GB)",
-              "baseline": "Original 3.62B π0.5 OOMs on stock JetPack 6.2.1 · +10.3 pts MolmoSpaces"
-            }
-          },
-          {
-            "type": "compare",
-            "tag": "Before & After",
-            "heading": "Moving the robot's VLA brain off cloud GPUs onto an 8 GB edge board",
-            "before": {
-              "label": "Original π0.5 (3.62B · 7.47 GB)",
-              "text": "Runs out of memory at full precision on an 8 GB Jetson Orin Nano Super in stock PyTorch and TensorRT, forcing cloud links with network jitter or custom split-engine pipelines."
-            },
-            "after": {
-              "label": "Ash-Droid (1.51B) & Ash-Libero (1.46B)",
-              "text": "Tensor-network compression cuts ~60% of parameters (~3 GB weights), halves GPU peak memory, runs ~4 decisions/sec at ~21 W on an 8 GB Jetson without quantization, and outscores π0.5 across all three suites."
-            },
-            "takeaway": "Compression plus healing recovers teacher accuracy — and because the compact model is cheaper to train, targeted fine-tuning lifts success above the 3.62B original."
-          },
-          {
-            "type": "visual",
-            "tag": "Multiverse Computing · CompactifAI",
-            "heading": "Ash applies tensor-network compression to Physical AI",
-            "mediaUrl": "https://cdn-uploads.huggingface.co/production/uploads/68aea9113e6515ab6246bc1a/qlHcLMa3T031GlcmUkMbY.png",
-            "mediaKind": "image",
-            "caption": "CompactifAI shrinks π0.5 into Ash-Droid (generalist) and Ash-Libero (tabletop specialist), cutting model size ~60% and GPU latency 40–52%.",
-            "lookAt": "Each decision takes two 224×224 camera images plus a 64-token instruction, runs 10 denoising steps in bfloat16, and outputs a 10–15 step action chunk."
-          },
-          {
-            "type": "steps",
-            "tag": "How It Works",
-            "heading": "The four-stage CompactifAI pipeline behind Ash",
-            "steps": [
-              {
-                "title": "Analyze redundancy with tensor networks",
-                "text": "Measures which parts of π0.5 carry core control behavior and how aggressively each component can be reduced without losing policy capability."
-              },
-              {
-                "title": "Compress per component (~60% smaller)",
-                "text": "Applies component-tailored CompactifAI compression to shrink the 3.62B (7.47 GB) checkpoint to 1.51B / 3.02 GB (Ash-Droid) and 1.46B / 2.92 GB (Ash-Libero)."
-              },
-              {
-                "title": "Heal via full-size teacher distillation",
-                "text": "Retrains the compact model with full-size π0.5 as teacher until behavior matches — compression and healing alone reach 53.9% vs 53.7% on LIBERO-PRO."
-              },
-              {
-                "title": "Fine-tune cheaply on known failure modes",
-                "text": "Uses the smaller training footprint to fine-tune on DROID + open simulation data (or LIBERO variations), lifting moved-object success from 26.9% → 39.0%."
-              }
-            ]
-          },
-          {
-            "type": "results",
-            "tag": "Robotics Benchmarks",
-            "heading": "Higher task success at 42% of π0.5's parameter count",
-            "columns": [
-              {
-                "label": "Params",
-                "better": "lower"
-              },
-              {
-                "label": "MolmoSpaces (9)",
-                "better": "higher"
-              },
-              {
-                "label": "RoboLab (120)",
-                "better": "higher"
-              }
-            ],
-            "rows": [
-              {
-                "method": "π0.5 DROID (original)",
-                "values": [
-                  "3.62B",
-                  "20.5%",
-                  "30.6%"
-                ]
-              },
-              {
-                "method": "π0.5 DROID + PolaRiS (teacher)",
-                "values": [
-                  "3.62B",
-                  "29.9%",
-                  "—"
-                ]
-              },
-              {
-                "method": "Ash-Droid (generalist)",
-                "values": [
-                  "1.51B",
-                  "30.8%",
-                  "41.8%"
-                ],
-                "highlight": true,
-                "badge": "−58.3% params"
-              },
-              {
-                "method": "HiDream-O1-Embodied",
-                "values": [
-                  "6.0B",
-                  "—",
-                  "39.9%"
-                ]
-              },
-              {
-                "method": "Cosmos3-Nano-Policy",
-                "values": [
-                  "16.0B",
-                  "—",
-                  "36.8%"
-                ]
-              }
-            ],
-            "footnote": "Ash-Droid did not train on MolmoSpaces or RoboLab. Separately, specialist Ash-Libero (1.46B) scores 58.1% vs π0.5's 53.7% across 10,000 LIBERO-PRO episodes.",
-            "source": "Multiverse Computing (Official Harness Runs)"
-          },
-          {
-            "type": "results",
-            "tag": "Edge & GPU Latency",
-            "heading": "TensorRT bfloat16 latency and peak memory across hardware",
-            "columns": [
-              {
-                "label": "RTX 5080",
-                "better": "lower"
-              },
-              {
-                "label": "Jetson 8 GB",
-                "better": "lower"
-              },
-              {
-                "label": "H200 Mem",
-                "better": "lower"
-              }
-            ],
-            "rows": [
-              {
-                "method": "π0.5 DROID (3.62B)",
-                "values": [
-                  "53.6 ms",
-                  "OOM*",
-                  "7.3 GB"
-                ]
-              },
-              {
-                "method": "π0.5 LIBERO (3.62B)",
-                "values": [
-                  "50.7 ms",
-                  "OOM*",
-                  "7.3 GB"
-                ]
-              },
-              {
-                "method": "Ash-Droid (1.51B)",
-                "values": [
-                  "25.7 ms",
-                  "230 ms",
-                  "3.6 GB"
-                ],
-                "highlight": true,
-                "badge": "−52% RTX"
-              },
-              {
-                "method": "Ash-Libero (1.46B)",
-                "values": [
-                  "24.2 ms",
-                  "221 ms",
-                  "3.7 GB"
-                ],
-                "highlight": true,
-                "badge": "~2.9 GB Jetson"
-              }
-            ],
-            "footnote": "Median latency per decision (batch 1, 10 denoising steps, TensorRT CUDA graphs, bf16). *π0.5 OOMed on stock JetPack 6.2.1. On Raspberry Pi 5 (INT8), Ash-Droid takes 7.1 s vs 16.9 s (2.4× faster).",
-            "source": "Multiverse Computing Hardware Benchmarks"
-          },
-          {
-            "type": "catch",
-            "tag": "The Catch",
-            "heading": "Important caveats behind the benchmark numbers",
-            "limitations": [
-              {
-                "lead": "Accuracy jump comes mostly from training data",
-                "text": "Multiverse notes that full-size π0.5 DROID further trained on PolaRiS (Ash-Droid's teacher) already scores 29.9% on MolmoSpaces; Ash matches it (30.8%) at 42% of the size."
-              },
-              {
-                "lead": "Custom split pipelines can fit π0.5 on Jetson",
-                "text": "While π0.5 OOMs on stock JetPack 6.2.1, PyTorch's team ran π0.5 on Jetson via JetPack 7.2.1 + TensorRT 11 + ExecuTorch split programs (~450 ms, 5.4 GB for 50 actions)."
-              },
-              {
-                "lead": "All three task suites are simulated",
-                "text": "MolmoSpaces, RoboLab (Isaac Sim), and LIBERO-PRO evaluate simulated robot arms; on LIBERO-PRO's 'task' shift (old instruction, new goal), all models score near zero."
-              }
-            ],
-            "bestUsedWhen": "Best used when deploying VLA robot policies directly on constrained 8 GB embedded modules (~21 W, ~5 J/decision) where cloud round-trips or custom split-engine hacks are undesirable."
-          },
-          {
-            "type": "outro",
-            "tag": "Hugging Face",
-            "heading": "Why it matters",
-            "points": [
-              "Running a full-precision 1.5B VLA at ~4 decisions/sec on an off-the-shelf 8 GB Jetson Orin Nano Super (~5 joules/decision) moves frontier manipulation policies directly onto the robot.",
-              "Compressing first and fine-tuning second creates a practical leverage loop: smaller checkpoints make targeted failure-mode recovery far cheaper than retraining a 3.6B+ teacher.",
-              "Read the full benchmark tables, hardware methodology, and release details on Hugging Face below."
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": "hn:50749376",
-      "sourceKind": "hackernews",
-      "sourceName": "Hacker News",
-      "title": "Prelude 9B open European model",
-      "url": "https://openeurollm.eu/blog/prelude-announcement",
-      "discussionUrl": "https://news.ycombinator.com/item?id=50749376",
-      "articleDomain": "openeurollm.eu",
-      "authors": [
-        "magru"
-      ],
-      "publishedDate": "2026-12-03",
-      "points": 985,
-      "numComments": 41,
-      "tags": [
-        "Hacker News",
-        "LLMs",
-        "Open Source",
-        "Multilingual"
-      ],
-      "deck": {
-        "arxivId": "hn:50749376",
-        "generatedAt": "2026-12-08T20:50:00Z",
-        "topic": "LLMs",
-        "paperTitle": "Prelude 9B open European model",
-        "kind": "system",
-        "gist": "OpenEuroLLM releases Prelude 9B under Apache 2.0 — a 36-layer Qwen-3-style multilingual base model trained on ~10T tokens across 35 languages on Leonardo (1,024 GPUs), shipping checkpoints, code, W&B logs, and pre-annealing data.",
-        "builder": {
-          "code": "Apache 2.0 weights, oellm-autoexp code, W&B logs & data on openeurollm.eu",
-          "scope": "Dense text-only 9B base model across 35 languages with 256k context",
-          "baseline": "~10T tokens on 1,024 Leonardo GPUs; competitive on Belebele & Global MMLU",
-          "catch": "Raw unaligned base model only; instruct & annealing data still pending"
-        },
-        "slides": [
-          {
-            "type": "cover",
-            "tag": "Hacker News · Open Model",
-            "heading": "Prelude 9B: a fully open Apache 2.0 European base model trained on 10T tokens",
-            "metric": {
-              "value": "10T tokens",
-              "label": "35 languages · 256k context · 1,024 GPUs on Leonardo (CINECA)",
-              "baseline": "Full Apache 2.0 release · 985 pts on HN"
-            }
-          },
-          {
-            "type": "compare",
-            "tag": "Openness Contrast",
-            "heading": "Full open-source training artifacts vs weights-only drops",
-            "before": {
-              "label": "Typical open-weights release",
-              "text": "Publishes final model checkpoints while keeping intermediate training states, data recipes, training logs, and evaluation tooling opaque."
-            },
-            "after": {
-              "label": "OpenEuroLLM Prelude 9B",
-              "text": "Ships base, pre-anneal, post-anneal, and intermediate checkpoints alongside training code (oellm-autoexp), configs, W&B logs, eval tooling, and data under Apache 2.0."
-            },
-            "takeaway": "Publishing intermediate checkpoints, W&B logs, and data catalogues makes Prelude 9B usable for pretraining research as well as fine-tuning."
-          },
-          {
-            "type": "steps",
-            "tag": "Architecture & Training",
-            "heading": "How Prelude 9B was built for 35 languages and 256k context",
-            "steps": [
-              {
-                "title": "Qwen 3–style dense backbone",
-                "text": "Follows the Qwen 3 layout with 36 dense decoder-only layers, untied embeddings, RoPE positional encodings, and WSD training schedule."
-              },
-              {
-                "title": "Custom European BPE tokenizer & 256k extension",
-                "text": "Uses a custom 256k SentencePiece BPE tokenizer built for European languages (plus a 128k variant), extending initial 4K training context to 256k tokens."
-              },
-              {
-                "title": "10T-token multilingual mix on Leonardo",
-                "text": "Trained on 1,024 GPUs at CINECA with 80% English/math/code and 20% other languages across DCLM, Nemotron-CC, FinePDFs, HPLT 3.0, MultiSynt/MT, Starcoder, Olmo-mix, MegaMath, and FineMath."
-              }
-            ]
-          },
-          {
-            "type": "bullets",
-            "tag": "Evals & Tooling",
-            "heading": "Benchmarks, serving compatibility, and open resources",
-            "bullets": [
-              {
-                "lead": "Multilingual & English standing",
-                "text": "Ranks among the strongest open models evaluated on Belebele, Global MMLU, INCLUDE, MultiBLiMP, and xHellaSwag (with deep German, Norwegian, and Finnish evals) while remaining competitive on decontaminated English suites."
-              },
-              {
-                "lead": "Day-one serving compatibility",
-                "text": "Works out of the box with Hugging Face transformers, vLLM, and SGLang without custom forks."
-              },
-              {
-                "lead": "Auditable EU-funded ecosystem",
-                "text": "Includes oellm-eval, JudgeArena, score dashboards, and data packers, co-funded under the EU Digital Europe Programme (grant No 101195233)."
-              }
-            ]
-          },
-          {
-            "type": "catch",
-            "tag": "The Catch",
-            "heading": "Key deployment and release caveats",
-            "limitations": [
-              {
-                "lead": "Unaligned raw base model",
-                "text": "Not instruction-tuned, aligned, or safety-filtered: Prelude performs next-token prediction with no refusal behavior, conversational tuning, or tool use; an instruct release is still pending."
-              },
-              {
-                "lead": "Annealing dataset still packing",
-                "text": "Training data is published for the pre-annealing phase, while the annealing-phase data is still being packed for release."
-              },
-              {
-                "lead": "Cutoff and language skew",
-                "text": "Knowledge cuts off at end-2025, quality is strongest in high-resource languages, and the team warns not to mistake fluency for factual accuracy."
-              }
-            ],
-            "bestUsedWhen": "Best used when you need an Apache 2.0 research and post-training foundation with auditable European multilingual pretraining, 256k context, and intermediate checkpoints."
-          },
-          {
-            "type": "outro",
-            "tag": "Hacker News",
-            "heading": "Why it matters",
-            "points": [
-              "Fully open Apache 2.0 releases covering intermediate checkpoints, W&B logs, training code, and datasets remain uncommon at the 10T-token scale.",
-              "Combining a European-focused 256k tokenizer with a Qwen-3-compatible dense architecture lets teams benchmark and fine-tune immediately on standard vLLM, SGLang, and transformers stacks.",
-              "Explore the checkpoints, W&B logs, and evaluation dashboards on openeurollm.eu or join the Hacker News thread below."
             ]
           }
         ]
