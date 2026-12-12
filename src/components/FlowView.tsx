@@ -50,6 +50,9 @@ export type BriefsChannel = 'for-you' | 'papers' | 'tech';
 
 export interface FlowViewProps {
   items: TrendingPaper[];
+  hasMoreArchive?: boolean;
+  loadingMoreArchive?: boolean;
+  onLoadMoreArchive?: () => Promise<number> | void;
   papers: Paper[];
   watches: RadarWatch[];
   tasteProfile: TasteProfile;
@@ -473,6 +476,9 @@ const BriefCard = memo(function BriefCard({
  */
 export function FlowView({
   items,
+  hasMoreArchive = false,
+  loadingMoreArchive = false,
+  onLoadMoreArchive,
   papers,
   watches,
   tasteProfile,
@@ -610,6 +616,15 @@ export function FlowView({
     }, 1400);
     return () => window.clearTimeout(timer);
   }, [currentItem, onMarkFeedSeen]);
+
+  // Seamlessly fetch older archive pages as the reader approaches the end of loaded Briefs
+  useEffect(() => {
+    if (!hasMoreArchive || loadingMoreArchive || !onLoadMoreArchive) return;
+    if (activeEntries.length === 0) return;
+    if (safeIdx >= activeEntries.length - 4) {
+      void onLoadMoreArchive();
+    }
+  }, [safeIdx, activeEntries.length, hasMoreArchive, loadingMoreArchive, onLoadMoreArchive]);
 
   const handleSwitchChannel = useCallback(
     (nextChannel: BriefsChannel) => {

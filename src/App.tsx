@@ -709,8 +709,12 @@ export function App() {
       const norm = normalizeArxivId(deck.arxivId || key);
       if (norm) ids.add(norm);
     }
+    for (const entry of store.catalogEntries) {
+      const norm = normalizeArxivId(entry.id);
+      if (norm) ids.add(norm);
+    }
     return ids;
-  }, [feedItems, store.curatedDecks]);
+  }, [feedItems, store.curatedDecks, store.catalogEntries]);
 
   const selectedPaperHasBriefing = useMemo(() => {
     if (!selectedPaper?.arxivId) return false;
@@ -1174,6 +1178,11 @@ export function App() {
             {activeView === 'feed' && (
               <FeedView
                 items={feedItems}
+                catalogEntries={store.catalogEntries}
+                hasMoreArchive={store.hasMoreArchive}
+                loadingMoreArchive={store.loadingMoreArchive}
+                onLoadMoreArchive={store.loadMoreArchive}
+                onEnsurePostsLoaded={store.ensurePostsLoaded}
                 loading={store.trendingLoading}
                 error={store.trendingError}
                 papers={workspace.papers}
@@ -1231,6 +1240,8 @@ export function App() {
             {activeView === 'explore' && (
               <ExploreView
                 items={feedItems}
+                catalogEntries={store.catalogEntries}
+                onEnsurePostsLoaded={store.ensurePostsLoaded}
                 papers={workspace.papers}
                 watches={workspace.watches}
                 tasteProfile={store.tasteProfile}
@@ -1275,6 +1286,9 @@ export function App() {
             {activeView === 'flow' && (
               <FlowView
                 items={feedItems}
+                hasMoreArchive={store.hasMoreArchive}
+                loadingMoreArchive={store.loadingMoreArchive}
+                onLoadMoreArchive={store.loadMoreArchive}
                 papers={workspace.papers}
                 watches={workspace.watches}
                 tasteProfile={store.tasteProfile}

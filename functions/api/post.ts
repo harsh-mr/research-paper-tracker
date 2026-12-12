@@ -1,3 +1,5 @@
+import { loadGithubJson } from '../../shared/edgeJson.ts';
+import { normalizeLookupId, type CuratedTechPayload } from '../../shared/feedPagination.ts';
 import {
   buildTechSlug,
   extractArticleInsights,
@@ -199,35 +201,41 @@ async function enrichSingleTechItem(item: RawTechFeedItem): Promise<RawTechFeedI
   };
 }
 
-export async function lookupCuratedTechDeck(rawId: string): Promise<RawTechFeedItem | null> {
-  const lowerId = rawId.trim().toLowerCase();
-  if (!lowerId) return null;
-  const fetched = await fetchTextWithTimeout(
-    TECH_DECKS_RAW_URL,
-    3_000,
-    512 * 1024,
-    'application/json',
-  );
-  if (!fetched) return null;
-  try {
-    const parsed = JSON.parse(fetched.text) as { items?: RawTechFeedItem[] };
-    const items = Array.isArray(parsed.items) ? parsed.items : [];
-    return items.find((it) => it?.id?.trim().toLowerCase() === lowerId) ?? null;
-  } catch {
-    return null;
-  }
+function isValidTechPayload(data: unknown): boolean {
+  if (!data || typeof data !== 'object') return false;
+  const items = (data as { items?: unknown }).items;
+  return Array.isArray(items) && items.length > 0;
+}
+
+export async function lookupCuratedTechDeck(
+  rawId: string,
+  waitUntil?: (promise: Promise<unknown>) => void,
+): Promise<RawTechFeedItem | null> {
+  const normId = normalizeLookupId(rawId);
+  if (!normId) return null;
+  const loaded = await loadGithubJson<CuratedTechPayload>({
+    rawUrl: TECH_DECKS_RAW_URL,
+    snapshotName: 'tech-decks',
+    emptyPayload: '{"version":1,"updatedAt":"","items":[]}',
+    isUsable: isValidTechPayload,
+    timeoutMs: 3_500,
+    waitUntil,
+  });
+  if (!loaded) return null;
+  const items = Array.isArray(loaded.data.items) ? loaded.data.items : [];
+  return items.find((it) => it?.id && normalizeLookupId(it.id) === normId) ?? null;
 }
 
 export async function resolveTechPostById(
   rawId: string,
-  options: { enrich?: boolean } = {},
+  options: { enrich?: boolean; waitUntil?: (promise: Promise<unknown>) => void } = {},
 ): Promise<RawTechFeedItem | null> {
   const id = rawId.trim();
   if (!id) return null;
   const enrich = options.enrich !== false;
 
   // 0. Check curated Schema v2 tech decks first (data/tech-decks.json)
-  const curated = await lookupCuratedTechDeck(id);
+  const curated = await lookupCuratedTechDeck(id, options.waitUntil);
   if (curated) return curated;
 
   // 1. Hacker News story: hn:<numericId>
@@ -337,7 +345,10 @@ export const onRequestGet: PagesFunction = async (context) => {
   }
 
   try {
-    const item = await resolveTechPostById(id, { enrich: true });
+    const item = await resolveTechPostById(id, {
+      enrich: true,
+      waitUntil: context.waitUntil.bind(context),
+    });
     if (!item) {
       return new Response(JSON.stringify({ item: null }), {
         status: 404,

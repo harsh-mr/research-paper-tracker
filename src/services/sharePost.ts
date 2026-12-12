@@ -10,7 +10,11 @@ import {
 } from './paperApis';
 import { stripLatex } from './paperSummary';
 import { isTechFeedItem, normalizeTechFeedItems } from './techFeedApi';
-import { buildFallbackTrendingFromDecks } from './trendingApi';
+import {
+  buildFallbackTrendingFromDecks,
+  fetchCuratedDeckById,
+  normalizeArxivId,
+} from './trendingApi';
 
 export interface ShareablePost {
   /** Canonical Quanta Feed post ID (arXiv ID, hn:<id>, blog-..., doi:..., or empty if URL-only). */
@@ -685,11 +689,11 @@ export async function resolveSharedPostById(
 ): Promise<TrendingPaper | null> {
   const postId = rawPostId.trim();
   if (!postId) return null;
-  const lowerId = postId.toLowerCase();
+  const normId = normalizeArxivId(postId);
 
-  // 1. Check all curated decks (including older authored decks that rotated off today's top 60)
+  // 1. Check all curated decks already in memory
   for (const [key, deck] of Object.entries(curatedDecks)) {
-    if ((deck.arxivId || key).trim().toLowerCase() === lowerId) {
+    if (normalizeArxivId(deck.arxivId || key) === normId) {
       const built = buildFallbackTrendingFromDecks({ [deck.arxivId || key]: deck });
       if (built[0]) return built[0];
     }
@@ -731,9 +735,16 @@ export async function resolveSharedPostById(
     }
   }
 
-  // 4. Any arXiv paper (past trending, Radar, Saved Library, or any arXiv ID ever published)
+  // 4. Any arXiv paper: check single-deck endpoint (/api/decks?id=) before falling back to raw arXiv API
   const bareArxiv = postId.replace(/^arxiv:/i, '');
   if (ARXIV_ID_RE.test(bareArxiv)) {
+    const remoteDeck = await fetchCuratedDeckById(bareArxiv);
+    if (remoteDeck) {
+      const built = buildFallbackTrendingFromDecks({
+        [remoteDeck.arxivId || bareArxiv]: remoteDeck,
+      });
+      if (built[0]) return built[0];
+    }
     try {
       const draft = await fetchArxivById(bareArxiv);
       return fetchedDraftToTrendingPaper(draft);

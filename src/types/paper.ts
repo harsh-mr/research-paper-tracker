@@ -296,6 +296,21 @@ export interface DailyDecksFile {
 
 export type FeedItemSource = 'paper' | 'hackernews' | 'lab_blog';
 
+export interface CatalogItemMeta {
+  slideCount: number;
+  hasResults: boolean;
+  hasVideo: boolean;
+  deckKind?: PaperKind;
+  builderCode?: string;
+  coverTag?: string;
+  coverHeading?: string;
+  metric?: {
+    value: string;
+    label: string;
+    baseline?: string;
+  };
+}
+
 export interface TrendingPaper {
   arxivId: string;
   title: string;
@@ -317,6 +332,8 @@ export interface TrendingPaper {
   topic: string;
   bullets: PaperBullet[];
   deck?: PaperDeck;
+  /** Lightweight metadata from `/api/catalog` for archived posts whose full slides are hydrated on demand. */
+  catalogMeta?: CatalogItemMeta;
   /** Content origin: defaults to 'paper' when omitted. */
   sourceKind?: FeedItemSource;
   /** Publisher / platform label, e.g. 'Hacker News', 'Show HN', 'Anthropic', 'OpenAI', 'Cloudflare'. */

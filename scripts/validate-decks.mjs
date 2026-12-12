@@ -759,7 +759,7 @@ async function main() {
 
     const sortedEntries = Object.entries(merged)
       .sort((a, b) => String(b[1].generatedAt).localeCompare(String(a[1].generatedAt)))
-      .slice(0, 250);
+      .slice(0, 1000);
 
     const anyV2 = sortedEntries.some(([, d]) => isV2Deck(d));
     const nextPayload = {

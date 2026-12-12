@@ -65,12 +65,18 @@ import { formatVoteDisplay } from '../services/voteDisplay';
 import { normalizeCanonicalArxivId, type PaperCommunityCounts } from '../services/votesApi';
 import { stripLatex } from '../services/paperSummary';
 import { topicPathForName } from '../../shared/seo';
+import { normalizeLookupId, type CatalogIndexEntry } from '../../shared/feedPagination';
+import { catalogEntryToPreviewItem } from '../services/catalogApi';
 import { DeckCoverArt } from './DeckCoverArt';
 import { PaperSlide, type SlideSourceLink } from './PaperSlide';
 import { formatCompactStars, formatRelativeAge, UNKNOWN_CREATOR } from './feedFormat';
 
+const ROOM_PAGE_SIZE = 24;
+
 export interface ExploreViewProps {
   items: TrendingPaper[];
+  catalogEntries?: CatalogIndexEntry[];
+  onEnsurePostsLoaded?: (ids: readonly string[]) => Promise<TrendingPaper[]>;
   papers: Paper[];
   watches: RadarWatch[];
   tasteProfile: TasteProfile;
@@ -120,6 +126,8 @@ function LensIcon({ id }: { id: SmartLensId }) {
  */
 export function ExploreView({
   items,
+  catalogEntries,
+  onEnsurePostsLoaded,
   papers,
   watches,
   tasteProfile,
@@ -145,10 +153,13 @@ export function ExploreView({
   const [internalRoom, setInternalRoom] = useState<BriefsFilter | null>(controlledRoom ?? null);
   const activeRoom = controlledRoom !== undefined ? controlledRoom : internalRoom;
   const [roomSubFilter, setRoomSubFilter] = useState<RoomSubFilter>('all');
+  const [roomRenderLimit, setRoomRenderLimit] = useState<number>(ROOM_PAGE_SIZE);
   const [brokenImages, setBrokenImages] = useState<Set<string>>(() => new Set());
   const [modalItemId, setModalItemId] = useState<string | null>(null);
+  const [modalHydratingId, setModalHydratingId] = useState<string | null>(null);
   const [modalSlideIdx, setModalSlideIdx] = useState<number>(0);
   const modalTrackRef = useRef<HTMLDivElement | null>(null);
+  const roomLoadMoreRef = useRef<HTMLDivElement | null>(null);
   const searchRef = useRef<HTMLInputElement | null>(null);
   const lastNoResultsKeyRef = useRef<string>('');
 
@@ -185,23 +196,42 @@ export function ExploreView({
     return map;
   }, [papers]);
 
+  const allItems = useMemo(() => {
+    if (!catalogEntries || catalogEntries.length === 0) return items;
+    const seen = new Set<string>();
+    const merged: TrendingPaper[] = [];
+    for (const item of items) {
+      const norm = normalizeLookupId(item.arxivId);
+      if (!norm || seen.has(norm)) continue;
+      seen.add(norm);
+      merged.push(item);
+    }
+    for (const entry of catalogEntries) {
+      const norm = normalizeLookupId(entry.id);
+      if (!norm || seen.has(norm)) continue;
+      seen.add(norm);
+      merged.push(catalogEntryToPreviewItem(entry));
+    }
+    return merged;
+  }, [items, catalogEntries]);
+
   const briefingsById = useMemo(() => {
     const map = new Map<string, PaperBriefing>();
-    for (const item of items) {
+    for (const item of allItems) {
       map.set(item.arxivId, extractPaperBriefing(item));
     }
     return map;
-  }, [items]);
+  }, [allItems]);
 
   const frontierHubs = useMemo(
-    () => buildFrontierHubs(items, briefingsById),
-    [items, briefingsById],
+    () => buildFrontierHubs(allItems, briefingsById),
+    [allItems, briefingsById],
   );
 
   const catalogCounts = useMemo(
     () =>
       computeCatalogCounts({
-        items,
+        items: allItems,
         savedArxivSet,
         radarEntries: [],
         dismissedArxivIds: [],
@@ -213,7 +243,7 @@ export function ExploreView({
           errors: [],
         },
       }),
-    [items, savedArxivSet],
+    [allItems, savedArxivSet],
   );
 
   const lensCounts = useMemo(() => {
@@ -223,16 +253,16 @@ export function ExploreView({
       'systems-infra': 0,
       surveys: 0,
     };
-    for (const item of items) {
+    for (const item of allItems) {
       const b = briefingsById.get(item.arxivId);
       for (const lens of SMART_LENSES) {
         if (matchesSmartLens(item, lens.id, b)) counts[lens.id] += 1;
       }
     }
     return counts;
-  }, [items, briefingsById]);
+  }, [allItems, briefingsById]);
 
-  const activeLabs = useMemo(() => buildActiveLabs(items, 14), [items]);
+  const activeLabs = useMemo(() => buildActiveLabs(allItems, 14), [allItems]);
 
   const followedTopicsSet = useMemo(() => new Set(followedTopics ?? []), [followedTopics]);
 
@@ -263,7 +293,7 @@ export function ExploreView({
 
   const roomBaseItems = useMemo(() => {
     if (!effectiveFilter) return [];
-    return items
+    return allItems
       .filter((item) => matchesBriefsFilter(item, briefingsById.get(item.arxivId), effectiveFilter))
       .sort((a, b) => {
         if (effectiveFilter.kind === 'lens' && effectiveFilter.value === 'open-code') {
@@ -274,12 +304,13 @@ export function ExploreView({
           );
         }
         return (
-          (b.deck ? 1 : 0) - (a.deck ? 1 : 0) ||
+          (b.deck || (b.catalogMeta?.slideCount ?? 0) > 0 ? 1 : 0) -
+            (a.deck || (a.catalogMeta?.slideCount ?? 0) > 0 ? 1 : 0) ||
           b.upvotes - a.upvotes ||
           b.publishedDate.localeCompare(a.publishedDate)
         );
       });
-  }, [effectiveFilter, items, briefingsById]);
+  }, [effectiveFilter, allItems, briefingsById]);
 
   const roomItems = useMemo(() => {
     if (roomSubFilter === 'all') return roomBaseItems;
@@ -288,6 +319,32 @@ export function ExploreView({
       hasMeasuredBenchmark(it, briefingsById.get(it.arxivId)),
     );
   }, [roomBaseItems, roomSubFilter, briefingsById]);
+
+  useEffect(() => {
+    setRoomRenderLimit(ROOM_PAGE_SIZE);
+  }, [effectiveFilter?.kind, effectiveFilter?.value, roomSubFilter]);
+
+  const visibleRoomItems = useMemo(
+    () => roomItems.slice(0, roomRenderLimit),
+    [roomItems, roomRenderLimit],
+  );
+  const hasMoreRoomItems = visibleRoomItems.length < roomItems.length;
+
+  useEffect(() => {
+    if (!hasMoreRoomItems || typeof IntersectionObserver === 'undefined') return;
+    const sentinel = roomLoadMoreRef.current;
+    if (!sentinel) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setRoomRenderLimit((prev) => prev + ROOM_PAGE_SIZE);
+        }
+      },
+      { rootMargin: '400px 0px' },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMoreRoomItems]);
 
   const roomCodeCount = useMemo(
     () => roomBaseItems.filter((it) => hasImplementationCode(it)).length,
@@ -300,10 +357,10 @@ export function ExploreView({
 
   const canonicalMatchInItems = useMemo(() => {
     if (!parsedQuery.canonicalPaperId) return undefined;
-    return items.find((it) =>
+    return allItems.find((it) =>
       matchesParsedSearchQuery({ arxivId: it.arxivId, fields: [] }, parsedQuery),
     );
-  }, [items, parsedQuery]);
+  }, [allItems, parsedQuery]);
 
   useEffect(() => {
     if (!trimmedQuery || parsedQuery.inputKind === 'empty' || roomItems.length > 0) {
@@ -335,8 +392,11 @@ export function ExploreView({
 
   // Modal state & keyboard navigation
   const modalItem = useMemo(
-    () => (modalItemId ? items.find((i) => i.arxivId === modalItemId) ?? null : null),
-    [items, modalItemId],
+    () => (modalItemId ? allItems.find((i) => i.arxivId === modalItemId) ?? null : null),
+    [allItems, modalItemId],
+  );
+  const isModalHydrating = Boolean(
+    modalItem && modalHydratingId === modalItem.arxivId && !modalItem.deck,
   );
   const modalBriefing = modalItem ? briefingsById.get(modalItem.arxivId) ?? null : null;
   const modalSlides: CarouselSlide[] = useMemo(() => {
@@ -376,9 +436,39 @@ export function ExploreView({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [modalItem, modalSlideIdx, goModalSlide]);
 
+  const launchBriefsWithHydration = useCallback(
+    (filterObj: BriefsFilter, candidates: TrendingPaper[]) => {
+      if (onEnsurePostsLoaded) {
+        const unloadedIds = candidates
+          .filter((it) => !it.deck && (it.catalogMeta?.slideCount ?? 0) > 0)
+          .slice(0, 16)
+          .map((it) => it.arxivId);
+        if (unloadedIds.length > 0) {
+          void onEnsurePostsLoaded(unloadedIds);
+        }
+      }
+      onLaunchBriefsFilter(filterObj);
+    },
+    [onEnsurePostsLoaded, onLaunchBriefsFilter],
+  );
+
   const openModalFor = (arxivId: string) => {
     setModalItemId(arxivId);
     setModalSlideIdx(0);
+    const target = allItems.find((i) => i.arxivId === arxivId);
+    if (
+      target &&
+      !target.deck &&
+      (target.catalogMeta?.slideCount ?? 0) > 0 &&
+      onEnsurePostsLoaded
+    ) {
+      setModalHydratingId(arxivId);
+      void onEnsurePostsLoaded([arxivId]).finally(() => {
+        setModalHydratingId((cur) => (cur === arxivId ? null : cur));
+      });
+    } else {
+      setModalHydratingId(null);
+    }
     requestAnimationFrame(() => {
       if (modalTrackRef.current) modalTrackRef.current.scrollLeft = 0;
     });
@@ -523,7 +613,7 @@ export function ExploreView({
         {trimmedQuery.length > 0 && (
           <div className="section-query-status" role="status" aria-live="polite">
             <span className="section-query-count">
-              {roomItems.length} of {items.length} in Topics
+              {roomItems.length} of {allItems.length} in Topics
             </span>
             <button
               type="button"
@@ -655,7 +745,7 @@ export function ExploreView({
                           className="frontier-swipe-btn"
                           onClick={(e) => {
                             e.stopPropagation();
-                            onLaunchBriefsFilter(filterObj);
+                            launchBriefsWithHydration(filterObj, hub.items);
                           }}
                           aria-label={`Swipe ${hub.meta.label} in Briefs`}
                         >
@@ -785,7 +875,7 @@ export function ExploreView({
                   <button
                     type="button"
                     className="topic-room-cta topic-room-cta--primary"
-                    onClick={() => onLaunchBriefsFilter(effectiveFilter)}
+                    onClick={() => launchBriefsWithHydration(effectiveFilter, roomBaseItems)}
                   >
                     <Layers size={14} />
                     <span>Swipe {roomBaseItems.length} in Briefs</span>
@@ -1057,18 +1147,22 @@ export function ExploreView({
               );
             })()
           ) : (
+            <>
             <div className="room-list" role="list" aria-label="Topic briefings">
-              {roomItems.map((item) => {
+              {visibleRoomItems.map((item) => {
                 const briefing = briefingsById.get(item.arxivId) ?? extractPaperBriefing(item);
                 const pal = getDeckPalette(item.topic, item.arxivId);
                 const rowStyle = getDeckStyleVars(pal) as CSSProperties;
                 const isTech = isTechFeedItem(item);
                 const slideCount =
                   item.deck?.slides.length ??
+                  item.catalogMeta?.slideCount ??
                   Math.max(1, buildCarouselSlides({ ...briefing, visuals: [] }).length);
                 const creator = item.orgName || item.sourceName || item.authors[0] || UNKNOWN_CREATOR;
-                const headline = briefing.hookHeadline || stripLatex(item.title);
+                const headline =
+                  briefing.hookHeadline || item.catalogMeta?.coverHeading || stripLatex(item.title);
                 const gist = briefing.gist || item.aiSummary || item.abstract;
+                const rowMetric = briefing.metric ?? item.catalogMeta?.metric;
                 const canonicalId = normalizeCanonicalArxivId(item.arxivId);
                 const communityCount = canonicalId ? communityCounts[canonicalId] : undefined;
                 const isLiked = likedSet.has(item.arxivId);
@@ -1149,8 +1243,8 @@ export function ExploreView({
 
                       <div className="room-row-tags">
                         <span className="room-row-creator">{creator}</span>
-                        {briefing.metric && (
-                          <span className="room-row-metric">{briefing.metric.value}</span>
+                        {rowMetric && (
+                          <span className="room-row-metric">{rowMetric.value}</span>
                         )}
                         {isSurvey && (
                           <span className="room-row-code">
@@ -1194,6 +1288,21 @@ export function ExploreView({
                 );
               })}
             </div>
+            {hasMoreRoomItems && (
+              <div ref={roomLoadMoreRef} className="feed-load-more">
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm feed-load-more-btn"
+                  onClick={() => setRoomRenderLimit((prev) => prev + ROOM_PAGE_SIZE)}
+                >
+                  Show more briefings
+                </button>
+                <span className="feed-load-more-meta">
+                  Showing {visibleRoomItems.length} of {roomItems.length}
+                </span>
+              </div>
+            )}
+            </>
           )}
         </div>
       )}
@@ -1288,6 +1397,16 @@ export function ExploreView({
               </header>
 
               <div className="post-stage explore-modal-stage">
+                {isModalHydrating ? (
+                  <div className="explore-modal-loading" role="status" aria-live="polite">
+                    <span className="explore-modal-loading-eyebrow">{modalItem.topic}</span>
+                    <strong className="explore-modal-loading-title">{displayTitle}</strong>
+                    <span className="explore-modal-loading-sub">
+                      Loading {modalItem.catalogMeta?.slideCount ?? ''} briefing slides…
+                    </span>
+                  </div>
+                ) : (
+                  <>
                 {modalSlides.length > 1 && (
                   <div className="post-progress-bar" aria-hidden="true">
                     {modalSlides.map((_, sIdx) => (
@@ -1391,6 +1510,8 @@ export function ExploreView({
                     </div>
                   ))}
                 </div>
+                  </>
+                )}
               </div>
 
               <footer className="explore-modal-actions">

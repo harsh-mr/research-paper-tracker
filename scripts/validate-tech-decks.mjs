@@ -265,14 +265,14 @@ async function main() {
     for (const item of existing) byId.set(item.id, item);
     for (const item of incoming) byId.set(item.id, item);
 
-    // Keep freshest 40 curated tech decks sorted by publishedDate desc, then points desc
+    // Keep freshest 400 curated tech decks sorted by publishedDate desc, then points desc
     const merged = Array.from(byId.values())
       .sort(
         (a, b) =>
           (b.publishedDate || '').localeCompare(a.publishedDate || '') ||
           (b.points || 0) - (a.points || 0),
       )
-      .slice(0, 40);
+      .slice(0, 400);
 
     const payload = {
       version: 1,
