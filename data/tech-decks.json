@@ -1,7 +1,460 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-11T18:23:12.263Z",
+  "updatedAt": "2026-12-12T06:34:50.899Z",
   "items": [
+    {
+      "id": "hn:50850418",
+      "sourceKind": "hackernews",
+      "sourceName": "Hacker News",
+      "title": "OpenFace – A permanent archive for open-source AI models",
+      "url": "https://openface.co/",
+      "discussionUrl": "https://news.ycombinator.com/item?id=50850418",
+      "articleDomain": "openface.co",
+      "authors": [
+        "RachelF"
+      ],
+      "publishedDate": "2026-12-11",
+      "points": 946,
+      "numComments": 182,
+      "tags": [
+        "Hacker News",
+        "Open Source",
+        "Distributed Systems"
+      ],
+      "githubRepo": "https://github.com/openface-ai/openface",
+      "deck": {
+        "arxivId": "hn:50850418",
+        "generatedAt": "2026-12-12T06:35:00.000Z",
+        "topic": "Systems",
+        "paperTitle": "OpenFace – A permanent archive for open-source AI models",
+        "kind": "system",
+        "gist": "OpenFace archives open-weight AI models and datasets via deterministic BitTorrent v2 swarms, HTTP WebSeeds, and drop-in HF_ENDPOINT mirrors—using RAM-streamed SHA-256 verification and Ed25519 signatures with zero central weight storage.",
+        "builder": {
+          "code": "Open on GitHub (openface-ai/openface, MIT)",
+          "scope": "Hugging Face weight/dataset archival over clearnet & Tor v3 .onion",
+          "baseline": "$0/mo central weight storage (~$40–50/mo metadata VPS)",
+          "catch": "Availability depends on volunteer seeders; lab-signed keys still nascent"
+        },
+        "slides": [
+          {
+            "type": "cover",
+            "tag": "Decentralized Infra",
+            "heading": "Backing up open AI weights with BitTorrent v2, WebSeeds, and $0 central storage",
+            "metric": {
+              "value": "$0/mo",
+              "label": "Central weight storage cost (~$40–50/mo metadata VPS)",
+              "baseline": "946 HN points · Drop-in HF_ENDPOINT compatible"
+            }
+          },
+          {
+            "type": "compare",
+            "tag": "Distribution Shift",
+            "heading": "Single-platform model hosting vs verifiable peer-to-peer archival",
+            "before": {
+              "label": "Centralized Hub Hosting",
+              "text": "Hugging Face holds >300 PB across ~270 staff, leaving open-weight availability tied to one centralized host, DNS, and moderation policy."
+            },
+            "after": {
+              "label": "OpenFace Swarm & Mirrors",
+              "text": "Publishes signed canonical BitTorrent v2 .torrents backed by HTTP WebSeeds, zero-disk volunteer HF-cache seeders, and Tor .onion mirrors."
+            },
+            "takeaway": "Separating lightweight signed indexes from peer-hosted weight bytes lets anyone mirror the catalog on a small VPS."
+          },
+          {
+            "type": "steps",
+            "tag": "How It Works",
+            "heading": "Zero-disk archiving, cryptographic verification, and endangered seeding",
+            "steps": [
+              {
+                "title": "Stream-hash in RAM",
+                "text": "Witness workers pull any public Hugging Face repo in memory (zero disk), verify upstream SHA-256 hashes, sign with Ed25519, and emit a deterministic BitTorrent v2 .torrent."
+              },
+              {
+                "title": "Pull via HF_ENDPOINT or torrent",
+                "text": "Clients verify SHA-256 chunks across BitTorrent peers and HTTP WebSeeds simultaneously, acting as a drop-in HF_ENDPOINT replacement."
+              },
+              {
+                "title": "Auto-adopt endangered Tier-0",
+                "text": "Volunteer nodes monitor swarm health and automatically seed archives with the fewest live copies up to their disk cap—or seed existing local HF caches."
+              },
+              {
+                "title": "Mirror across clearnet & Tor",
+                "text": "Anyone can sync the full JSONL catalog and .torrent index to run an independent mirror or use the Tor v3 .onion endpoint for zero-DNS access."
+              }
+            ]
+          },
+          {
+            "type": "bullets",
+            "tag": "Architecture & HN Feedback",
+            "heading": "Design primitives and practical requests from 182 HN comments",
+            "bullets": [
+              {
+                "lead": "BitTorrent v2 + WebSeeds",
+                "text": "Combines SHA-256-native v2 torrents with HTTP fallback so pulls work smoothly even when P2P swarm peers are sparse."
+              },
+              {
+                "lead": "Zero-extra-disk seeding",
+                "text": "Developers who already downloaded weights into their Hugging Face cache can seed directly without duplicating multi-gigabyte tensors."
+              },
+              {
+                "lead": "Curation vs GGUF bloat",
+                "text": "HN commenters highlighted deciding whether to focus on canonical upstream releases or absorb thousands of derivative GGUF quantizations."
+              },
+              {
+                "lead": "Lab-rooted trust chain",
+                "text": "Commenters emphasized verifying hashes back to model labs' own independently hosted PGP keys alongside OpenFace's Ed25519 signatures."
+              }
+            ]
+          },
+          {
+            "type": "catch",
+            "tag": "The Catch",
+            "heading": "Persistence hinges on volunteer seeders and upstream provenance",
+            "limitations": [
+              {
+                "lead": "Seeder availability risk",
+                "text": "With zero central weight storage, survival of Tier-0 or unpopular models still relies on enough volunteer disk pledges or surviving WebSeeds."
+              },
+              {
+                "lead": "Trust stops at witness time",
+                "text": "Ed25519 witness signatures confirm an archive matches what Hugging Face served at ingestion, not independently signed lab PGP keys."
+              },
+              {
+                "lead": "Early discovery UX",
+                "text": "HN testers requested browser history state on search filters and VRAM-footprint sliders (e.g., 36 GB vs 128 GB BF16 fit) plus an explicit About/governance page."
+              }
+            ],
+            "bestUsedWhen": "Archival mirroring of high-value open-weight releases, censorship-resistant HF_ENDPOINT downloads, or donating spare NAS/HF-cache bandwidth to endangered models."
+          },
+          {
+            "type": "outro",
+            "tag": "Takeaways",
+            "heading": "Why it matters",
+            "points": [
+              "Applies BitTorrent v2, HTTP WebSeeds, and Ed25519 witness hashing to keep open-source AI weights mirrorable for ~$40–50/mo in metadata costs.",
+              "Zero-disk RAM witness verification and existing HF-cache seeding lower the barrier for developers to participate without buying extra drives.",
+              "Signals growing community focus on independent distribution and cryptographic provenance for open-weight models."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "hn:50859326",
+      "sourceKind": "hackernews",
+      "sourceName": "Hacker News",
+      "title": "GPT-6.3 Astra is 1 point behind Claude Fable 5.2 at ~4x lower cost per task",
+      "url": "https://artificialanalysis.ai/articles/gpt-6-3-astra-new-number-two-intelligence",
+      "discussionUrl": "https://news.ycombinator.com/item?id=50859326",
+      "articleDomain": "artificialanalysis.ai",
+      "authors": [
+        "waximabbax"
+      ],
+      "publishedDate": "2026-12-11",
+      "points": 364,
+      "numComments": 152,
+      "tags": [
+        "Hacker News",
+        "Benchmarks",
+        "LLMs"
+      ],
+      "deck": {
+        "arxivId": "hn:50859326",
+        "generatedAt": "2026-12-12T06:35:00.000Z",
+        "topic": "LLMs",
+        "paperTitle": "GPT-6.3 Astra is 1 point behind Claude Fable 5.2 at ~4x lower cost per task",
+        "kind": "benchmark",
+        "gist": "Artificial Analysis benchmarked OpenAI's GPT-6.3 Astra at #2 on its Intelligence Index v5 (64 vs 65 for Claude Fable 5.2) while spending ~4× less per task ($6.13 vs $26.54) and ~6× fewer output tokens—though hallucination rate rose 5 points to 64%.",
+        "builder": {
+          "code": "Commercial API ($8/$40 per M <272K ctx; $16/$60 ≥272K)",
+          "scope": "Artificial Analysis Intelligence Index v5, Coding Agent & Omniscience",
+          "baseline": "64 vs 65 Fable 5.2 Intelligence Index; $6.13 vs $26.54/task",
+          "catch": "AA-Omniscience hallucination hit 64%; >272K context doubles input cost"
+        },
+        "slides": [
+          {
+            "type": "cover",
+            "tag": "Independent Benchmark",
+            "heading": "Matching frontier intelligence within 1 point—at roughly one-quarter the cost",
+            "metric": {
+              "value": "$6.13",
+              "label": "Cost per Intelligence Index v5 task at max effort (score: 64)",
+              "baseline": "vs $26.54 for Claude Fable 5.2 (score: 65)"
+            }
+          },
+          {
+            "type": "compare",
+            "tag": "Token Economics",
+            "heading": "Short reasoning bursts vs 230k-token output marathons",
+            "before": {
+              "label": "Claude Fable 5.2 Profile",
+              "text": "Edges out the #1 Intelligence Index spot (65), yet burns ~230k more output tokens per task than GPT-6.3 Astra—driving cost to $26.54 per task."
+            },
+            "after": {
+              "label": "GPT-6.3 Astra Profile",
+              "text": "Gains +2 pts over GPT-6.2 Astra using ~4k extra output tokens ($6.13/task), putting four effort levels directly on the Cost-per-Task Pareto frontier."
+            },
+            "takeaway": "Token brevity—not just per-token list price—drives the ~4× total-cost gap across multi-turn agentic evaluations."
+          },
+          {
+            "type": "steps",
+            "tag": "Key Findings",
+            "heading": "Four takeaways from Artificial Analysis's full suite",
+            "steps": [
+              {
+                "title": "Leads science & knowledge work",
+                "text": "Takes #1 on Terminal-Bench-Science 0.1 (83% vs 78% for GPT-6.2 Astra) and jumps +113 Elo to 1755 on AA-Briefcase."
+              },
+              {
+                "title": "Closes the agentic coding gap",
+                "text": "Reaches 48% on FrontierCode-AA 2.0 (1 pt behind Fable 5.2), lifting Codex to 55 on the Coding Agent Index (Antigravity + Gemini 4 Neon leads at 59)."
+              },
+              {
+                "title": "Introduces deadline-based persistent mode",
+                "text": "Replaces fixed effort with a time budget (up to 24h), boosting FrontierCode-AA +3 pts (45 → 48) at 3× max-effort cost."
+              },
+              {
+                "title": "Trades abstention for guessing",
+                "text": "Knows slightly less than GPT-6.2 Astra on AA-Omniscience and abstains less often—pushing its hallucination rate +5 pts up to 64%."
+              }
+            ]
+          },
+          {
+            "type": "results",
+            "tag": "Intelligence Index v5",
+            "heading": "Frontier scores vs task cost across top models",
+            "columns": [
+              {
+                "label": "Intel. Index",
+                "better": "higher"
+              },
+              {
+                "label": "Terminal-Science",
+                "better": "higher"
+              },
+              {
+                "label": "Cost / Task",
+                "better": "lower"
+              }
+            ],
+            "rows": [
+              {
+                "method": "Claude Fable 5.2",
+                "values": [
+                  "65",
+                  "—",
+                  "$26.54"
+                ]
+              },
+              {
+                "method": "Gemini 4 Neon",
+                "values": [
+                  "62",
+                  "—",
+                  "$6.44"
+                ]
+              },
+              {
+                "method": "GPT-6.2 Astra",
+                "values": [
+                  "62",
+                  "78%",
+                  "—"
+                ]
+              },
+              {
+                "method": "GPT-6.3 Astra (max)",
+                "values": [
+                  "64",
+                  "83%",
+                  "$6.13"
+                ],
+                "highlight": true,
+                "badge": "~4× cheaper"
+              }
+            ],
+            "footnote": "Also scores 72% on CritPt v2 hard (vs 77% Fable 5.2), 74% on HLE-Diamond (vs 80%), and 76% on AutomationBench-AA (vs 79% Gemini 4 Neon).",
+            "source": "Artificial Analysis"
+          },
+          {
+            "type": "catch",
+            "tag": "The Catch",
+            "heading": "Hallucination uptick, >272K pricing cliff, and code style friction",
+            "limitations": [
+              {
+                "lead": "Higher hallucination rate",
+                "text": "AA-Omniscience hallucination rose 5 pts to 64% (above 59% for Fable 5.2), as GPT-6.3 Astra guesses confidently rather than abstaining."
+              },
+              {
+                "lead": "Full-request >272K price jump",
+                "text": "Crossing 272K input tokens switches the entire request from $8/$40 to $16/$60 per million—relevant since cache I/O dominates agent spend ($4.28 of $6.13)."
+              },
+              {
+                "lead": "Persistent & coding caveats",
+                "text": "Persistent mode drops Terminal-Bench-Science 83% → 79% at 3× max cost, while HN devs report terse code that can overlook unstated invariants."
+              }
+            ],
+            "bestUsedWhen": "High-volume agentic coding, science, and long-context workflows under 272K input tokens where 4× lower task cost outweighs a 1-point ceiling gap."
+          },
+          {
+            "type": "outro",
+            "tag": "Takeaways",
+            "heading": "Why it matters",
+            "points": [
+              "Token efficiency (~6× fewer output tokens than Fable 5.2) resets the cost-performance curve for multi-turn agentic workloads.",
+              "Higher AA-Omniscience guessing (64% hallucination) shows accuracy benchmarks alone can hide calibration regressions when abstention drops.",
+              "Deadline-driven persistent reasoning trades 3× compute for targeted coding gains (+3 pts) but does not improve every domain uniformly."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "hn:50848651",
+      "sourceKind": "hackernews",
+      "sourceName": "Show HN",
+      "title": "Underlay, Arch Linux full screen on a Mac without dual booting",
+      "url": "https://seg6.space/underlay/",
+      "discussionUrl": "https://news.ycombinator.com/item?id=50848651",
+      "articleDomain": "seg6.space",
+      "authors": [
+        "seg6"
+      ],
+      "publishedDate": "2026-12-11",
+      "points": 100,
+      "numComments": 54,
+      "tags": [
+        "Show HN",
+        "Open Source",
+        "Linux"
+      ],
+      "githubRepo": "https://github.com/seg6/underlay",
+      "deck": {
+        "arxivId": "hn:50848651",
+        "generatedAt": "2026-12-12T06:35:00.000Z",
+        "topic": "Systems",
+        "paperTitle": "Underlay, Arch Linux full screen on a Mac without dual booting",
+        "kind": "system",
+        "gist": "Underlay is an open-source (GPL-3.0) macOS app pairing a Swift/Metal display client with a Rust + libkrun + virtio backend (underlayd) to boot unmodified Arch Linux ARM full screen at 120 Hz on Apple Silicon in under a second.",
+        "builder": {
+          "code": "Open on GitHub (seg6/underlay, GPL-3.0)",
+          "scope": "Apple Silicon macOS running unmodified Arch Linux ARM (M4 Pro tested)",
+          "baseline": "Speedometer 3.1: 21.6 Hyprland Chromium vs 28.3 native macOS Chrome",
+          "catch": "Arch ARM64 only; requires xattr quarantine removal on first launch"
+        },
+        "slides": [
+          {
+            "type": "cover",
+            "tag": "Show HN · Virtualization",
+            "heading": "Full-screen 120 Hz Arch Linux on Apple Silicon—switching back in one hotkey",
+            "metric": {
+              "value": "120 Hz",
+              "label": "Display-synced Metal Linux compositing (<1 s resume)",
+              "baseline": "Speedometer 3.1: 21.6 vs 28.3 native Chrome (M4 Pro)"
+            }
+          },
+          {
+            "type": "compare",
+            "tag": "Architecture Split",
+            "heading": "Asynchronous VM frame timers vs display-synced dirty redraws",
+            "before": {
+              "label": "Typical Desktop VMs",
+              "text": "Draw on independent clocks causing dropped or late frames, stutter on first-seen shaders, and force awkward window/clipboard isolation from macOS."
+            },
+            "after": {
+              "label": "Underlay (Swift/Metal + libkrun)",
+              "text": "Locks Linux redraws to macOS display refresh, updates only changed pixel regions, pre-compiles seen shaders at startup, and bridges folders, ports, and Touch ID."
+            },
+            "takeaway": "Synchronizing virtio GPU frames with Metal vsync and caching shaders removes the micro-stutter that usually gives away a VM."
+          },
+          {
+            "type": "visual",
+            "tag": "First-Run Setup",
+            "heading": "Zero-config Arch Linux ARM bootstrap from one macOS window",
+            "mediaUrl": "https://seg6.space/underlay/media/first-run.png",
+            "mediaKind": "image",
+            "caption": "Underlay's first-run window prompts for username, desktop environment (Hyprland, Plasma, GNOME), and shared Mac folders before pulling official Arch ARM packages.",
+            "lookAt": "Notice how setup exposes only user, desktop choice, and host folder mounts while hiding kernel, libkrun, and virtio disk plumbing."
+          },
+          {
+            "type": "steps",
+            "tag": "Inside The Stack",
+            "heading": "How Swift, Metal, Rust, and libkrun split host and guest work",
+            "steps": [
+              {
+                "title": "Bootstrap official Arch ARM",
+                "text": "First launch fetches unmodified Arch Linux ARM packages directly from Arch mirrors and sets up Hyprland, Plasma, GNOME, or custom Wayland desktops."
+              },
+              {
+                "title": "Virtualize via Rust underlayd",
+                "text": "Uses Rust, libkrun, and virtio to expose GPU, block storage (optionally Touch ID encrypted), network, audio, and full keyboard/trackpad capture."
+              },
+              {
+                "title": "Composite on Metal at 120 Hz",
+                "text": "A Swift + Metal app presents frames synchronized to the Mac's refresh rate, redraws only dirty pixels (near-zero idle GPU), and warms cached shaders at boot."
+              },
+              {
+                "title": "Bridge macOS workflows seamlessly",
+                "text": "Mounts /mnt/mac for fast git/builds, forwards localhost ports, shares ⌘C/⌘V clipboard, runs commands via underlay make, and toggles OS with ⌃⌥⌘H."
+              }
+            ]
+          },
+          {
+            "type": "bullets",
+            "tag": "Benchmarks & Host Integration",
+            "heading": "Real-world M4 Pro numbers and quality-of-life bridges",
+            "bullets": [
+              {
+                "lead": "76% of native browser speed",
+                "text": "On an HN user's Speedometer 3.1 test (Underlay 0.1.4), Hyprland Chromium scored 21.6 vs 28.3 on native macOS Chrome."
+              },
+              {
+                "lead": "Host-level convenience",
+                "text": "Media keys control Mac audio, mac-open launches host apps/URLs from Linux shell, and Touch ID unlocks the encrypted Linux disk."
+              },
+              {
+                "lead": "Pure pacman rolling packages",
+                "text": "Uses unmodified upstream Arch ARM repositories (pacman -Syu) rather than custom container forks or non-standard package trees."
+              },
+              {
+                "lead": "Virtualization.framework debate",
+                "text": "HN commenters compared libkrun+Venus against Apple's Virtualization.framework, noting macOS 27+ is adding VZCustomVirtioDevice for custom graphics."
+              }
+            ]
+          },
+          {
+            "type": "catch",
+            "tag": "The Catch",
+            "heading": "ARM64 distro lock-in, Gatekeeper step, and VM overhead",
+            "limitations": [
+              {
+                "lead": "Arch Linux ARM only",
+                "text": "Built around unmodified Arch Linux ARM packages on Apple Silicon—no out-of-the-box x86_64 emulation or Fedora/Ubuntu installer yet."
+              },
+              {
+                "lead": "Manual quarantine bypass",
+                "text": "Because the app is unsigned against Apple notarization, macOS blocks first launch until users run xattr -dr com.apple.quarantine."
+              },
+              {
+                "lead": "Not 100% bare-metal speed",
+                "text": "While close enough for daily Linux dev and Wayland desktops, GPU/browser virtualization still trails native macOS (~21.6 vs 28.3 Speedometer 3.1)."
+              }
+            ],
+            "bestUsedWhen": "Running a genuine full-screen Wayland/Arch Linux workspace on Apple Silicon for native Linux tooling while keeping macOS battery, Touch ID, and browser one shortcut away."
+          },
+          {
+            "type": "outro",
+            "tag": "Takeaways",
+            "heading": "Why it matters",
+            "points": [
+              "Shows libkrun + virtio-gpu paired with a display-synced Metal frontend can deliver a responsive 120 Hz desktop Linux experience without dual booting.",
+              "Bridging /mnt/mac, localhost, clipboard, and Touch ID encryption removes the usual friction of keeping Linux dev workflows in a VM.",
+              "Open-sourced under GPL-3.0, offering a clean Rust + Swift reference architecture alongside emerging Virtualization.framework alternatives."
+            ]
+          }
+        ]
+      }
+    },
     {
       "id": "blog-cloudflare:blog-cloudflare-com-open-sourcing-infire",
       "sourceKind": "lab_blog",
@@ -588,6 +1041,177 @@
               "AI-discovered mathematical weaknesses in classical curves turned post-quantum migration from a multi-year roadmap into a 90-day operational deadline.",
               "Upstreaming 14× faster P-384 BoringSSL assembly helps the broader TLS ecosystem absorb the emergency curve shift without massive fleet CPU spikes.",
               "Post-handshake policy hooks in Workers and WAF let operators protect high-value routes with strict PQ enforcement while giving legacy users upgrade banners."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "blog-deepmind:deepmind-google-blog-canos-pst-and-canos-switch-",
+      "sourceKind": "lab_blog",
+      "sourceName": "Google DeepMind",
+      "title": "Easing power grid congestion",
+      "url": "https://deepmind.google/blog/canos-pst-and-canos-switch-easing-power-grid-congestion/",
+      "articleDomain": "deepmind.google",
+      "authors": [
+        "Google DeepMind"
+      ],
+      "publishedDate": "2026-12-11",
+      "points": 0,
+      "numComments": 0,
+      "tags": [
+        "Google DeepMind",
+        "Energy Grids",
+        "GNN"
+      ],
+      "deck": {
+        "arxivId": "blog-deepmind:deepmind-google-blog-canos-pst-and-canos-switch-",
+        "generatedAt": "2026-12-12T06:35:00.000Z",
+        "topic": "AI Research",
+        "paperTitle": "Easing power grid congestion",
+        "kind": "empirical",
+        "gist": "Google DeepMind introduced CANOS-PST and CANOS-Switch, physics-constrained graph neural networks with embedded differentiable power-flow solvers that cut transmission overloads by 31% and 21% in milliseconds—2–3 orders of magnitude faster than classical optimizers.",
+        "builder": {
+          "code": "Research preview (no repo linked; contact canos-grid-ai@google.com)",
+          "scope": "Synthetic U.S.-style grids (>1,000 substations, ARPA-E Grid Optimization data)",
+          "baseline": "31% overload cut (CANOS-PST); 21% vs 10% fast solver (CANOS-Switch)",
+          "catch": "Controls PSTs and switches separately; untested in live control rooms"
+        },
+        "slides": [
+          {
+            "type": "cover",
+            "tag": "Physics-Constrained ML",
+            "heading": "Rerouting overloaded power grids in milliseconds instead of redispatching plants",
+            "metric": {
+              "value": "31%",
+              "label": "Transmission line overload reduction (CANOS-PST, 29 PSTs)",
+              "baseline": "Matches classical optimizer 2–3 orders of magnitude faster"
+            }
+          },
+          {
+            "type": "compare",
+            "tag": "Grid Operations",
+            "heading": "Last-minute generator redispatch vs millisecond topology & flow control",
+            "before": {
+              "label": "Redispatch & Slow Solvers",
+              "text": "Congestion cost >$17B in the U.S. (2025) and ~€8.9B in Europe (2024). Operators curtail plants because AC power-flow optimizers are too slow for live operations."
+            },
+            "after": {
+              "label": "CANOS-PST & CANOS-Switch",
+              "text": "Take a grid snapshot and steer existing phase-shifting transformers (PSTs) or substation switches in milliseconds via a differentiable physics solver."
+            },
+            "takeaway": "Sub-second control unlocks unused headroom on neighboring transmission lines without paying generators to ramp up or down."
+          },
+          {
+            "type": "steps",
+            "tag": "How It Works",
+            "heading": "Pairing graph neural networks with differentiable AC physics",
+            "steps": [
+              {
+                "title": "Encode the live grid snapshot",
+                "text": "Represent substations, transmission lines, demand, and generation as a graph input capturing the full network topology."
+              },
+              {
+                "title": "Predict discrete or continuous controls",
+                "text": "CANOS-PST outputs phase-shifting transformer angles to steer line flow; CANOS-Switch outputs open/closed breaker configurations."
+              },
+              {
+                "title": "Enforce physics in the loop",
+                "text": "An embedded differentiable power-flow solver propagates network-wide alternating-current effects during training and inference so settings stay physically valid."
+              },
+              {
+                "title": "Screen thousands of scenarios",
+                "text": "Millisecond solve times let planners test solar and wind interconnection scenarios that slow classical optimizers cannot exhaustively evaluate."
+              }
+            ]
+          },
+          {
+            "type": "results",
+            "tag": "Grid Benchmarks",
+            "heading": "Overload reductions on >1,000-substation synthetic U.S. networks",
+            "columns": [
+              {
+                "label": "Hardware Controlled",
+                "better": "higher"
+              },
+              {
+                "label": "Overload Cut",
+                "better": "higher"
+              },
+              {
+                "label": "Speed / Baseline",
+                "better": "higher"
+              }
+            ],
+            "rows": [
+              {
+                "method": "Fast Approximate Switch Solver",
+                "values": [
+                  "15 switches",
+                  "10%",
+                  "Fast heuristic"
+                ]
+              },
+              {
+                "method": "Accurate Slow Optimizer",
+                "values": [
+                  "15 switches",
+                  "20%",
+                  "Too slow live"
+                ]
+              },
+              {
+                "method": "CANOS-Switch",
+                "values": [
+                  "15 switches",
+                  "21%",
+                  "2–3 orders faster"
+                ],
+                "highlight": true,
+                "badge": ">2× heuristic"
+              },
+              {
+                "method": "CANOS-PST",
+                "values": [
+                  "29 PSTs",
+                  "31%",
+                  "Matches slow opt."
+                ],
+                "highlight": true,
+                "badge": "Millisecond"
+              }
+            ],
+            "footnote": "Evaluated on synthetic transmission networks modeled on realistic U.S. grids and ARPA-E Grid Optimization Competition data, extending DeepMind's CANOS generator-dispatch work.",
+            "source": "Google DeepMind blog"
+          },
+          {
+            "type": "catch",
+            "tag": "The Catch",
+            "heading": "Uncoordinated equipment models and live-operations validation gap",
+            "limitations": [
+              {
+                "lead": "Separate control models",
+                "text": "CANOS-PST and CANOS-Switch steer phase-shifters and breakers independently, whereas real grid operators coordinate multiple equipment types jointly."
+              },
+              {
+                "lead": "Synthetic benchmark eval",
+                "text": "Reported gains come from simulated U.S.-style networks and ARPA-E competition datasets rather than live transmission control rooms."
+              },
+              {
+                "lead": "Domain verification required",
+                "text": "DeepMind notes rigorous offline testing and live-operation comparisons with grid engineers are needed before production deployment."
+              }
+            ],
+            "bestUsedWhen": "Screening thousands of renewable interconnection contingencies or fast topology/flow reconfigurations before running full slow AC verification."
+          },
+          {
+            "type": "outro",
+            "tag": "Takeaways",
+            "heading": "Why it matters",
+            "points": [
+              "Embedding differentiable power-flow solvers inside GNNs shifts grid topology and phase-shifter optimization from offline studies to millisecond decision loops.",
+              "CANOS-Switch doubles the overload reduction of fast heuristics (21% vs 10%) while matching slow exact optimizers (20%).",
+              "Faster congestion screening helps planners integrate solar and wind capacity without unnecessary curtailment or costly transmission overbuilds."
             ]
           }
         ]
@@ -5837,673 +6461,6 @@
               "Combining BiLD logit distillation, SFT weight souping, and task-vector-merged specialist GRPO shows post-training can substitute for 2–5× raw parameter count in edge VLMs.",
               "Delivering 74.9–120.5 tok/s and 0.17–0.22 s iPhone TTFT under Apache 2.0 makes local camera, screenshot, and ID processing practical with zero cloud round-trips.",
               "Download the safetensors/GGUF weights or inspect Transformers, vLLM, llama.cpp, and QVAC SDK scripts via the links below."
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": "hn:50734452",
-      "sourceKind": "hackernews",
-      "sourceName": "Hacker News",
-      "title": "What to Make of the NSA Advisory",
-      "url": "https://words.filippo.io/nsa-advisory/",
-      "discussionUrl": "https://news.ycombinator.com/item?id=50734452",
-      "articleDomain": "words.filippo.io",
-      "authors": [
-        "jvdheyden"
-      ],
-      "publishedDate": "2026-12-02",
-      "points": 1156,
-      "numComments": 61,
-      "tags": [
-        "Hacker News",
-        "Cryptography",
-        "Post-Quantum",
-        "Security"
-      ],
-      "deck": {
-        "arxivId": "hn:50734452",
-        "generatedAt": "2026-12-08T20:50:00Z",
-        "topic": "Systems",
-        "paperTitle": "What to Make of the NSA Advisory",
-        "kind": "survey",
-        "gist": "Cryptography engineer Filippo Valsorda decodes the NSA's urgent PQC advisory, arguing its algorithm exclusions point to a classical weakness specifically threatening 256-bit elliptic curves like P-256 and Curve25519.",
-        "builder": {
-          "code": "Line-by-line NSA advisory analysis on words.filippo.io",
-          "scope": "TLS key exchange (X25519MLKEM768), PKI certificates, and OpenSSH 10.6 auth",
-          "baseline": "Move off P-256 / Curve25519 / Ed25519 → ML-KEM & ML-DSA (or RSA-3072 / P-384)",
-          "catch": "Diagnosis is inferred from advisory wording; attack math stays undisclosed"
-        },
-        "slides": [
-          {
-            "type": "cover",
-            "tag": "Hacker News · Cryptography",
-            "heading": "Decoding the NSA advisory: why 256-bit elliptic curves are singled out",
-            "metric": {
-              "value": "256-bit ECC",
-              "label": "P-256, X25519 & Ed25519 flagged by exclusion in NSA guidance",
-              "baseline": "1,156 pts · 61 comments on Hacker News"
-            }
-          },
-          {
-            "type": "compare",
-            "tag": "Reading Between the Lines",
-            "heading": "What the advisory flags as urgent vs what it keeps as stopgaps",
-            "before": {
-              "label": "Flagged for immediate inventory",
-              "text": "Elliptic curves other than P-384/P-521 (implicitly P-256), EdDSA (Ed25519), DSA, deprecated DH groups, and pairing-based crypto (~256-bit prime subgroup order such as BLS12-381's 255-bit order)."
-            },
-            "after": {
-              "label": "Target PQC & interim fallbacks",
-              "text": "ML-KEM and ML-DSA as primary targets (explicitly allowing RFC 10024 hybrid X25519MLKEM768), with RSA-3072 or P-384 (and legacy RSA-2048) accepted as temporary PKI root stopgaps."
-            },
-            "takeaway": "Excluding 256-bit ECC and ~256-bit pairing groups while keeping P-384 and RSA-3072 points to a classical 256-bit ECC attack rather than a quantum computer."
-          },
-          {
-            "type": "steps",
-            "tag": "Action Plan",
-            "heading": "Four migration moves Valsorda prioritizes immediately",
-            "steps": [
-              {
-                "title": "Upgrade TLS key exchange to ML-KEM hybrids",
-                "text": "Drop standalone 256-bit ECC key exchange by enabling X25519MLKEM768 (RFC 10024) everywhere to blunt harvest-now-decrypt-later collection."
-              },
-              {
-                "title": "Move private PKIs off 256-bit ECC",
-                "text": "Migrate internal certificate authorities to ML-DSA where available, or fall back temporarily to RSA-3072 or P-384 root anchors."
-              },
-              {
-                "title": "Prepare WebPKI & ACME certificate rotation",
-                "text": "Inventory certificate chains and ready TLS/ACME stacks to replace P-256 anchors and leaf keys as ML-DSA and stopgap chains roll out."
-              },
-              {
-                "title": "Upgrade OpenSSH to version 10.6",
-                "text": "Update OpenSSH installations and transition SSH authentication keys to ssh-mldsa44-ed25519 while planning contingencies if ECC or RSA attacks tighten."
-              }
-            ]
-          },
-          {
-            "type": "bullets",
-            "tag": "Textual Signals",
-            "heading": "Four clues inside the NSA and ONCD/CISA joint statements",
-            "bullets": [
-              {
-                "lead": "Disclosed by frontier AI companies",
-                "text": "The joint statement cites recent discoveries responsibly disclosed by frontier AI labs without mentioning CRQC quantum hardware progress — pointing to a classical cryptanalytic attack."
-              },
-              {
-                "lead": "Policy reversal on hybrid key exchange",
-                "text": "Breaking with earlier anti-hybrid stances, the NSA explicitly directs operators needing hybrids to IETF RFC 10024 so X25519MLKEM768 can ship immediately."
-              },
-              {
-                "lead": "ML-KEM & ML-DSA remain trusted",
-                "text": "Headline guidance emphasizes PQC generally and moves CNSA 2.0 to a footnote, suggesting no practical concern about ML-KEM or ML-DSA despite a recent theoretical lattice paper."
-              },
-              {
-                "lead": "Costly today, not yet widespread",
-                "text": "A companion release notes no 'immediate and widespread' threat — consistent with a resource-heavy attack feasible for a few actors now that could improve over time."
-              }
-            ]
-          },
-          {
-            "type": "catch",
-            "tag": "The Catch",
-            "heading": "Uncertainty and real-world rollout friction",
-            "limitations": [
-              {
-                "lead": "Undisclosed technical mechanism",
-                "text": "Because the underlying AI-disclosed weakness was not published, the 256-bit ECC assessment is inferred from the NSA's inventory exclusions and fallback allowances."
-              },
-              {
-                "lead": "Authentication lags key exchange",
-                "text": "Post-quantum ML-DSA PKI tooling is far less available than X25519MLKEM768, and authentication remains vulnerable until every weak root anchor is removed."
-              },
-              {
-                "lead": "Stopgaps buy limited time",
-                "text": "P-384 and RSA-3072 are strictly interim measures — classical attacks tend to improve and future quantum computers remain a long-term threat."
-              }
-            ],
-            "bestUsedWhen": "Best used when triaging TLS, PKI, and SSH inventories after the NSA advisory so your team upgrades key exchange first and plans realistic PQC authentication cutovers."
-          },
-          {
-            "type": "outro",
-            "tag": "Hacker News",
-            "heading": "Why it matters",
-            "points": [
-              "Post-quantum authentication shifted from a distant multi-year milestone to an immediate engineering priority alongside PQ key exchange.",
-              "The NSA's endorsement of RFC 10024 hybrids removes major compliance friction for adopting X25519MLKEM768 across production TLS stacks.",
-              "Read Filippo Valsorda's annotated quotes from the NSA and CISA releases on words.filippo.io or join the Hacker News thread below."
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": "hn:50718402",
-      "sourceKind": "hackernews",
-      "sourceName": "Hacker News",
-      "title": "Amazon Ergo: A fast, cost-effective open-weights model",
-      "url": "https://www.aboutamazon.com/amazon-ergo",
-      "discussionUrl": "https://news.ycombinator.com/item?id=50718402",
-      "articleDomain": "aboutamazon.com",
-      "authors": [
-        "mtw14"
-      ],
-      "publishedDate": "2026-12-01",
-      "points": 1838,
-      "numComments": 110,
-      "tags": [
-        "Hacker News",
-        "LLMs",
-        "Open Weights",
-        "Coding Agents"
-      ],
-      "deck": {
-        "arxivId": "hn:50718402",
-        "generatedAt": "2026-12-08T20:50:00Z",
-        "topic": "LLMs",
-        "paperTitle": "Amazon Ergo: A fast, cost-effective open-weights model",
-        "kind": "benchmark",
-        "gist": "Amazon launches Ergo, an open-weights coding and agentic model reporting 50% faster speed and 10% lower cost than Kimi K3.1 Pro while leading open-weights models on FMR-Bench AI SWE (65.4), Ultra Long Horizon (20.5), and FrontierSWE v2 (31.5).",
-        "builder": {
-          "code": "Open-weights announcement & 13-model benchmark table on aboutamazon.com",
-          "scope": "Software engineering, long-horizon coding agents, ML, and automation evals",
-          "baseline": "50% faster & 10% lower cost vs Kimi K3.1 Pro; 65.4 vs 58.6 on AI SWE pass@1",
-          "catch": "Trails Kimi K3.1 Pro on Terminal-Bench 4.0 & Science; closed models lead"
-        },
-        "slides": [
-          {
-            "type": "cover",
-            "tag": "Hacker News · Open-Weights LLM",
-            "heading": "Amazon Ergo: open-weights coding performance at 50% higher speed",
-            "metric": {
-              "value": "65.4",
-              "label": "AI SWE pass@1 (top open-weights score vs 58.6 for Kimi K3.1 Pro)",
-              "baseline": "50% faster & 10% cheaper · 1,838 pts on HN"
-            }
-          },
-          {
-            "type": "compare",
-            "tag": "Competitive Trade-Off",
-            "heading": "Where Amazon Ergo pulls ahead of open rivals — and where it trails",
-            "before": {
-              "label": "Kimi K3.1 Pro (prior open leader)",
-              "text": "Holds the top open-weights scores on public suites like DeepSWE (77.9), Terminal-Bench 4.0 (63.3), and Terminal-Bench Science (35.7), at higher latency and cost."
-            },
-            "after": {
-              "label": "Amazon Ergo (open weights)",
-              "text": "Targets 50% faster speed and 10% lower cost vs Kimi K3.1 Pro while leading open-weights models on AI SWE (65.4), Ultra Long Horizon (20.5), Code Quality (32.1), and FrontierSWE v2 (31.5)."
-            },
-            "takeaway": "Ergo pairs top open-weights SWE rubric scores and lower cost/latency with a noticeable gap on terminal-heavy and science evals."
-          },
-          {
-            "type": "results",
-            "tag": "Benchmarks",
-            "heading": "Ergo vs open-weights peers and closed frontier references",
-            "columns": [
-              {
-                "label": "AI SWE",
-                "better": "higher"
-              },
-              {
-                "label": "FrontierSWE v2",
-                "better": "higher"
-              },
-              {
-                "label": "Terminal-Bench 4.0",
-                "better": "higher"
-              }
-            ],
-            "rows": [
-              {
-                "method": "Amazon Ergo (open)",
-                "values": [
-                  "65.4",
-                  "31.5",
-                  "46.2"
-                ],
-                "highlight": true,
-                "badge": "Best open SWE"
-              },
-              {
-                "method": "Kimi K3.1 Pro (open)",
-                "values": [
-                  "58.6",
-                  "29.3",
-                  "63.3"
-                ]
-              },
-              {
-                "method": "GLM 5.3 (open)",
-                "values": [
-                  "44.3",
-                  "30.2†",
-                  "36.9"
-                ]
-              },
-              {
-                "method": "Mistral Large 4 (open)",
-                "values": [
-                  "39.4",
-                  "15.8",
-                  "30.1"
-                ]
-              },
-              {
-                "method": "Fable 5.2 (closed ref.)",
-                "values": [
-                  "78.7",
-                  "69.9†",
-                  "65.2†"
-                ]
-              },
-              {
-                "method": "Opus 5.5 (closed ref.)",
-                "values": [
-                  "85.3",
-                  "62.3†",
-                  "65.2†"
-                ]
-              }
-            ],
-            "footnote": "† Independently run public leaderboard; unmarked cells are Amazon's runs. Ergo also posts 74.2 on DeepSWE, 20.5 on Ultra Long Horizon, and 70.0† on AutomationBench-AA.",
-            "source": "Amazon Ergo Announcement Table"
-          },
-          {
-            "type": "bullets",
-            "tag": "Full Evaluation Matrix",
-            "heading": "Additional coding, science, automation, and one-shot results",
-            "bullets": [
-              {
-                "lead": "FMR-Bench internal sweep",
-                "text": "Takes the top open-weights mark on AI SWE (65.4), Ultra Long Horizon pass@1 (20.5 vs Kimi's 13.1), and Code Quality Rubric (32.1 vs Kimi's 28.1)."
-              },
-              {
-                "lead": "Public coding & professional automation",
-                "text": "Scores 74.2 on DeepSWE (behind Kimi's 77.9, ahead of Opus 5.5's 71.3), 23.5 on ProgramBench (vs Kimi's 24.1), and 70.0† on AutomationBench-AA (vs Kimi's 73.3†)."
-              },
-              {
-                "lead": "Science & ML evaluations",
-                "text": "Records 24.5 on FrontierML (vs Kimi's 29.6† and GLM 5.3's 19.6†) and 21.3 on Terminal-Bench Science 0.1 (vs Kimi's 35.7 and GLM 5.3's 5.7†)."
-              },
-              {
-                "lead": "One-prompt chess engine demo",
-                "text": "From a single 31-word prompt with no human input, generated a playable chess app whose move generator matches standard perft counts with castling, en passant, promotion, draw rules, scoresheet, and multi-level AI."
-              }
-            ]
-          },
-          {
-            "type": "catch",
-            "tag": "The Catch",
-            "heading": "Benchmark gaps and missing disclosure details",
-            "limitations": [
-              {
-                "lead": "Trails Kimi K3.1 Pro on several public suites",
-                "text": "While leading internal FMR-Bench and FrontierSWE v2 (31.5 vs 29.3), Ergo trails Kimi K3.1 Pro on Terminal-Bench 4.0 (46.2 vs 63.3), Terminal-Bench Science (21.3 vs 35.7), DeepSWE (74.2 vs 77.9), and FrontierML (24.5 vs 29.6)."
-              },
-              {
-                "lead": "Wide gap to current closed frontier",
-                "text": "Closed reference models (Fable 5.2, Opus 5.5, GPT-6 Astra) still lead substantially on Ultra Long Horizon (44.9–72.6 vs 20.5) and FrontierSWE v2 (62.3–69.9 vs 31.5)."
-              },
-              {
-                "lead": "Self-reported runs & sparse technical text",
-                "text": "Most Ergo cells are Amazon's own runs rather than † independent leaderboards, and the launch summary omits detailed architecture parameters and pricing breakdowns."
-              }
-            ],
-            "bestUsedWhen": "Best used when your team needs a fast, lower-cost US open-weights coding model for SWE and automation pipelines rather than peak frontier long-horizon reasoning."
-          },
-          {
-            "type": "outro",
-            "tag": "Hacker News",
-            "heading": "Why it matters",
-            "points": [
-              "Amazon shipping a competitive open-weights coding model adds a major US contender competing directly on throughput and serving cost.",
-              "Comparing Ergo's wins on SWE/code-quality rubrics against its losses on Terminal-Bench and Science illustrates why benchmark selection matters when picking an agent backbone.",
-              "Inspect the full 13-model benchmark matrix on aboutamazon.com or join the Hacker News thread below."
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": "hn:50717444",
-      "sourceKind": "hackernews",
-      "sourceName": "Hacker News",
-      "title": "Ty 1.0: Fast Python type checker and language server",
-      "url": "https://astral.sh/blog/ty-1.0",
-      "discussionUrl": "https://news.ycombinator.com/item?id=50717444",
-      "articleDomain": "astral.sh",
-      "authors": [
-        "burntsushi"
-      ],
-      "publishedDate": "2026-12-01",
-      "points": 732,
-      "numComments": 38,
-      "tags": [
-        "Hacker News",
-        "Python",
-        "Rust",
-        "Type Systems"
-      ],
-      "deck": {
-        "arxivId": "hn:50717444",
-        "generatedAt": "2026-12-08T20:50:00Z",
-        "topic": "Systems",
-        "paperTitle": "Ty 1.0: Fast Python type checker and language server",
-        "kind": "empirical",
-        "gist": "Astral's Rust-based Python type checker and language server reaches 1.0 with an incremental set-theoretic type engine, delivering a median 24× speedup and 73% peak memory reduction at OpenAI.",
-        "builder": {
-          "code": "uv tool install ty@latest & VS Code extension (astral.sh)",
-          "scope": "Production Python type checking, LSP, PEP 723 scripts, Pydantic/Django/pytest",
-          "baseline": "1.46× faster CLI & 7.73× faster LSP than Pyrefly; 14 FP / 13 FN on conformance",
-          "catch": "PEP 723 uv script support is preview; 14 FP / 13 FN remain on conformance"
-        },
-        "slides": [
-          {
-            "type": "cover",
-            "tag": "Hacker News · Python Tooling",
-            "heading": "Ty 1.0 hits production: Rust-speed incremental Python typing",
-            "metric": {
-              "value": "24×",
-              "label": "Median speedup & 73% lower peak RAM migrating at OpenAI",
-              "baseline": "14 FP / 13 FN on conformance · 732 pts on HN"
-            }
-          },
-          {
-            "type": "compare",
-            "tag": "Before & After",
-            "heading": "From Beta to 1.0: sharper inference alongside Rust speed",
-            "before": {
-              "label": "Ty Beta & legacy Python checkers",
-              "text": "Ty's Beta recorded 224 false positives and 405 false negatives on the Python typing conformance suite, while mypy reports 190 false positives and 109 false negatives."
-            },
-            "after": {
-              "label": "Ty 1.0 (set-theoretic + incremental)",
-              "text": "Cuts conformance mismatches to 14 false positives and 13 false negatives while ranking fastest on 16/18 CLI and 14/17 editor LSP ecosystem projects."
-            },
-            "takeaway": "A novel generics solver and bidirectional inference let Ty improve type-system precision without sacrificing incremental Rust speed."
-          },
-          {
-            "type": "steps",
-            "tag": "How It Works",
-            "heading": "Four engineering pillars inside Ty 1.0",
-            "steps": [
-              {
-                "title": "Gradual & set-theoretic inference",
-                "text": "Uses bidirectional inference and a new generics solver to combine constraints from call sites — e.g. inferring that conjoined predicates require both Sized and Iterable[int]."
-              },
-              {
-                "title": "Fine-grained incremental LSP",
-                "text": "Built around incrementality for long-lived editor sessions, running 7.73× faster than Pyrefly and 3.22× faster than Zuban across 17 ecosystem editor benchmarks."
-              },
-              {
-                "title": "Built-in library & return-type intelligence",
-                "text": "Ships native support for Pydantic, Django, pytest, and attrs, plus opt-in return type inference for unannotated functions that preserves narrowed attribute checks for callers."
-              },
-              {
-                "title": "Auto-fixes, baselines, and PEP 723 scripts",
-                "text": "Adds ty check --fix, one-pass --add-ignore, --update-baseline files for incremental CI adoption, and uv-isolated checking for standalone PEP 723 scripts."
-              }
-            ]
-          },
-          {
-            "type": "results",
-            "tag": "Benchmarks",
-            "heading": "Speed and Python typing conformance across checkers",
-            "columns": [
-              {
-                "label": "CLI Rel. Time",
-                "better": "lower"
-              },
-              {
-                "label": "LSP Rel. Time",
-                "better": "lower"
-              },
-              {
-                "label": "Conformance FP / FN",
-                "better": "lower"
-              }
-            ],
-            "rows": [
-              {
-                "method": "ty 1.0 (Rust)",
-                "values": [
-                  "1.00×",
-                  "1.00×",
-                  "14 / 13"
-                ],
-                "highlight": true,
-                "badge": "Fastest 16/18"
-              },
-              {
-                "method": "Pyrefly (Rust)",
-                "values": [
-                  "1.46×",
-                  "7.73×",
-                  "—"
-                ]
-              },
-              {
-                "method": "Zuban (Rust)",
-                "values": [
-                  "3.56×",
-                  "3.22×",
-                  "—"
-                ]
-              },
-              {
-                "method": "mypy",
-                "values": [
-                  "—",
-                  "—",
-                  "190 / 109"
-                ]
-              },
-              {
-                "method": "ty Beta (prior)",
-                "values": [
-                  "—",
-                  "—",
-                  "224 / 405"
-                ]
-              }
-            ],
-            "footnote": "CLI: geometric mean over 18 projects (ty fastest on 16/18). LSP: 17 projects (ty fastest on 14/17). Conformance counts from Python's typing conformance suite.",
-            "source": "Astral ty 1.0 Launch Blog"
-          },
-          {
-            "type": "bullets",
-            "tag": "Ecosystem Adoption",
-            "heading": "Real-world deployment and strictness controls",
-            "bullets": [
-              {
-                "lead": "Default checker at OpenAI",
-                "text": "Covers millions of lines of critical Python at OpenAI, delivering a median 24× speedup and 73% lower peak memory usage after migration."
-              },
-              {
-                "lead": "29× PyPI download growth",
-                "text": "Adopted by FastAPI and tox; in a Nov 2026 audit of the top 25,000 PyPI packages, 11.6% of typed repos (and 22.6% of repos created in the past year) used ty."
-              },
-              {
-                "lead": "Tunable soundness rules",
-                "text": "Relaxes noisy isinstance narrowing by default to cut casts, while offering opt-in strict generic narrowing and deeper partial-Any return warnings beyond mypy's warn-return-any."
-              }
-            ]
-          },
-          {
-            "type": "catch",
-            "tag": "The Catch",
-            "heading": "Caveats and preview features to know",
-            "limitations": [
-              {
-                "lead": "Conformance is an imperfect proxy",
-                "text": "Astral notes the typing conformance suite only approximates real-world correctness, and 14 false positives / 13 false negatives still remain."
-              },
-              {
-                "lead": "Default ergonomics vs strict soundness",
-                "text": "Relaxed isinstance narrowing (e.g. accepting term.text on Term | list[Term]) trades strict soundness for fewer casts unless strict generic narrowing is enabled."
-              },
-              {
-                "lead": "Preview & roadmap items",
-                "text": "PEP 723 uv script integration (project-manager.script = \"uv\") is in preview, while type-aware linting, dead-code elimination, unused dependency analysis, and type-aware test selection are future work."
-              }
-            ],
-            "bestUsedWhen": "Best used when your Python team needs fast incremental LSP and CI type checking, baseline-driven legacy migrations, or native Pydantic/Django/pytest support."
-          },
-          {
-            "type": "outro",
-            "tag": "Hacker News",
-            "heading": "Why it matters",
-            "points": [
-              "Ty 1.0 pairs Ruff/uv-grade Rust performance with a set-theoretic type engine that cuts conformance errors dramatically compared to mypy and earlier betas.",
-              "First-class diagnostic baselines, one-pass --add-ignore, and --fix turn legacy Python typing migrations into incremental CI workflows.",
-              "Read Astral's full launch benchmarks and inference walkthrough on astral.sh or join the Hacker News discussion below."
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": "blog-deepmind:deepmind-google-blog-cellgemma-predicting-cell-r",
-      "sourceKind": "lab_blog",
-      "sourceName": "Google DeepMind",
-      "title": "CellGemma: Predicting cell responses to help accelerate cancer research",
-      "url": "https://deepmind.google/blog/cellgemma-predicting-cell-responses-to-help-accelerate-cancer-research/",
-      "articleDomain": "deepmind.google",
-      "authors": [
-        "Google DeepMind"
-      ],
-      "publishedDate": "2026-12-01",
-      "points": 0,
-      "numComments": 0,
-      "tags": [
-        "Google DeepMind",
-        "Biology",
-        "Open Model",
-        "Oncology"
-      ],
-      "deck": {
-        "arxivId": "blog-deepmind:deepmind-google-blog-cellgemma-predicting-cell-r",
-        "generatedAt": "2026-12-08T20:50:00Z",
-        "topic": "AI Research",
-        "paperTitle": "CellGemma: Predicting cell responses to help accelerate cancer research",
-        "kind": "empirical",
-        "gist": "Built on Gemma 4 E4B and trained on 564M+ cell states, CellGemma runs on one workstation GPU, beats the population average across all 32 perturbation benchmarks, and helped find drugs that sensitize tumor cells to CAR T therapy.",
-        "builder": {
-          "code": "Open foundation model built on Gemma 4 E4B by Google DeepMind",
-          "scope": "Predicting cellular gene-activity responses to drugs, genes, cytokines & patient treatments",
-          "baseline": "1/6 size of 27B prior model; ~50% more true biological signal than average across 32/32 evals",
-          "catch": "Wet-lab validation is in thyroid cancer cell lines, not clinical trials"
-        },
-        "slides": [
-          {
-            "type": "cover",
-            "tag": "Google DeepMind · AI for Biology",
-            "heading": "CellGemma: workstation-scale virtual cell screening validated in the wet lab",
-            "metric": {
-              "value": "32 / 32",
-              "label": "Benchmarks where CellGemma beats the population average (~50% more signal)",
-              "baseline": "1/6 size of prior 27B model · trained on 564M+ cell states"
-            }
-          },
-          {
-            "type": "compare",
-            "tag": "Architecture Shift",
-            "heading": "Why predicting relative shifts beats predicting raw cell states",
-            "before": {
-              "label": "Standard cell perturbation models",
-              "text": "Split unfamiliar gene names into subword pieces and spend capacity predicting thousands of unchanged background genes or generic stress responses — struggling to beat simple statistical averages."
-            },
-            "after": {
-              "label": "CellGemma (Gemma 4 E4B + whole-gene vocab)",
-              "text": "Assigns nearly 20,000 dedicated tokens so every human gene is one unit, pairs 'cell sentences' with drug structure or protein networks, and outputs only treatment-specific shifts relative to the average."
-            },
-            "takeaway": "Isolating how a specific cell diverges from the expected average yields nearly 50% more biological signal at one-sixth the size of DeepMind's 27B model."
-          },
-          {
-            "type": "visual",
-            "tag": "Google DeepMind",
-            "heading": "CellGemma brings large-scale virtual screening to a single GPU",
-            "mediaUrl": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/CellGemma-V2.width-1300.png",
-            "mediaKind": "image",
-            "caption": "Built on Gemma 4 E4B, CellGemma runs large-scale virtual screens privately and affordably on one workstation GPU without cloud compute clusters.",
-            "lookAt": "Models cellular reactions across four biological intervention categories — including small-molecule drugs, genetic edits, immune signals, and real patient tumor treatments."
-          },
-          {
-            "type": "steps",
-            "tag": "How It Works",
-            "heading": "Three architectural choices and one wet-lab oncology test",
-            "steps": [
-              {
-                "title": "Encode cells as whole-gene 'cell sentences'",
-                "text": "Nearly 20,000 dedicated gene tokens preserve each human gene as a single unit without subword splitting, compressing active gene sequences to hold richer biological context."
-              },
-              {
-                "title": "Attach molecular and protein-network context",
-                "text": "To generalize to brand-new treatments, CellGemma pairs each cell sentence with chemical structure for small-molecule drugs and local protein networks for gene or cytokine targets."
-              },
-              {
-                "title": "Predict compact deltas from the average response",
-                "text": "Instead of predicting unchanged background genes, it outputs only genes shifting upward or downward relative to the baseline average — capturing resistance and backup survival pathways."
-              },
-              {
-                "title": "Screen 1M+ simulations for CAR T sensitization",
-                "text": "Across ~20,000 human genes and 15,000 drugs, CellGemma prioritized candidates to boost GPNMB antigen; pretreating antigen-low thyroid tumor cells let human CAR T cells eliminate them."
-              }
-            ]
-          },
-          {
-            "type": "bullets",
-            "tag": "Key Specifications",
-            "heading": "Training scale, footprint, and wet-lab validation highlights",
-            "bullets": [
-              {
-                "lead": "Single-GPU open footprint:",
-                "text": "Built on the Gemma 4 E4B architecture — one-sixth the size of Google DeepMind's 27B model from last year — running on a single modern workstation GPU."
-              },
-              {
-                "lead": "564M+ training cell states:",
-                "text": "Predicts reactions to chemical drugs, real-world patient tumor treatments, immune signals, and simultaneous multi-gene combinations."
-              },
-              {
-                "lead": "32-benchmark sweep:",
-                "text": "Only model in DeepMind's study to beat the population average across all 32 evaluations measuring predicted gene-activity changes."
-              },
-              {
-                "lead": "CAR T oncology lab validation:",
-                "text": "Several prioritized drugs raised GPNMB surface protein on low/undetectable thyroid cancer cell lines, enabling human GPNMB CAR T cells to eliminate them where CAR T alone failed."
-              }
-            ]
-          },
-          {
-            "type": "catch",
-            "tag": "The Catch",
-            "heading": "Scope limits between virtual screens and clinical medicine",
-            "limitations": [
-              {
-                "lead": "Preclinical cell-line validation only",
-                "text": "The CAR T sensitization finding is a laboratory validation in thyroid cancer cell lines — well upstream of in-vivo studies or clinical trials."
-              },
-              {
-                "lead": "Prioritizes bench experiments, does not replace them",
-                "text": "Running over a million virtual simulations narrows 15,000 drugs and 20,000 genes to top candidates, but physical wet-lab confirmation remains essential."
-              },
-              {
-                "lead": "High-level benchmark summary in blog",
-                "text": "The post reports beating the population average across all 32 benchmarks and ~50% signal gain without breaking out per-benchmark scores or naming specific drug hits."
-              }
-            ],
-            "bestUsedWhen": "Best used when biology labs want to run private, workstation-scale virtual perturbation screens to prioritize drug or gene-target hypotheses before wet-lab assays."
-          },
-          {
-            "type": "outro",
-            "tag": "Google DeepMind",
-            "heading": "Why it matters",
-            "points": [
-              "Whole-gene tokenization plus relative delta prediction shows how domain-tailored representations let a compact 4B-class model outperform much larger general setups.",
-              "Moving from 1M+ virtual simulations to wet-lab elimination of previously resistant tumor cells demonstrates a concrete closed loop for AI-guided oncology discovery.",
-              "Read the full CellGemma overview and CAR T collaboration results on deepmind.google below."
             ]
           }
         ]

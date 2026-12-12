@@ -1,7 +1,1676 @@
 {
   "version": 2,
-  "updatedAt": "2026-12-11T18:27:03.468Z",
+  "updatedAt": "2026-12-12T06:33:09.008Z",
   "decks": {
+    "2612.17132": {
+      "arxivId": "2612.17132",
+      "generatedAt": "2026-12-12T06:30:00.000Z",
+      "topic": "Robotics",
+      "paperTitle": "Real-Time VLAs with World Model Foresight",
+      "kind": "empirical",
+      "authors": [
+        "Kangye Ji",
+        "Lei Bai",
+        "Huanan Liu",
+        "Ye Li",
+        "Hanyun Cui",
+        "Liuyang Song",
+        "Chenglei Wu",
+        "Hongbo Zhang",
+        "Yuan Meng",
+        "Zhi Wang"
+      ],
+      "orgName": "Tsinghua University",
+      "gist": "WM4VLA pairs an execution-aligned schedule with a 31.3 ms horizon-conditioned world model (cut from 4.18 s on one NVIDIA 4090 GPU) so asynchronous Vision-Language-Action (VLA) policies plan from predicted execution-time views rather than stale frames.",
+      "builder": {
+        "code": "Open on GitHub (ky-ji/WM4VLA)",
+        "scope": "Kinetix, Meta-World MT50 (delays d=1–4), and 50 Franka conveyor-picking trials",
+        "baseline": "67.06% vs 59.55% REMAC (d=1 Meta-World); 62% vs 52% RTC real-world",
+        "catch": "Single-frame history lacks velocity; co-deployment adds VRAM"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Real-Time Robotics",
+          "heading": "Forecasting future frames to align async robot policies with reality",
+          "metric": {
+            "value": "63.17%",
+            "label": "Macro success across delays d=1–4 on Meta-World MT50",
+            "baseline": "vs 55.91% frozen WM4VLA & 58.92% F2F-AP"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "Before & After",
+          "heading": "From stale planning frames to execution-time visual foresight",
+          "before": {
+            "label": "Naive Async & RTC",
+            "text": "Asynchronous real-time chunking (RTC) overlaps inference with execution, yet each chunk plans from an older frame while proprioceptive updates leave RGB unrefreshed."
+          },
+          "after": {
+            "label": "WM4VLA Execution Alignment",
+            "text": "Forecasts the RGB frame at exact chunk handoff from committed actions in 31.3 ms, giving the frozen or adapted VLA an execution-aligned scene view."
+          },
+          "takeaway": "Updating what the robot sees at chunk handoff—not just robot proprioception—reduces misses on moving targets."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 1",
+          "heading": "Synchronous stalls vs stale async vs execution-aligned foresight",
+          "mediaUrl": "https://arxiv.org/html/2612.17132v1/teaser.png",
+          "mediaKind": "image",
+          "caption": "Comparison of Synchronous control, Naive Async, and WM4VLA when grasping a moving target along a conveyor belt.",
+          "lookAt": "Compare the middle and bottom timelines: Naive Async reaches toward the object's past pose, while WM4VLA plans from the predicted handoff view."
+        },
+        {
+          "type": "steps",
+          "tag": "How It Works",
+          "heading": "Execution-aligned forecasting and policy adaptation",
+          "steps": [
+            {
+              "title": "Schedule around serial latency",
+              "text": "Set minimum forecast horizon h_min from world-model plus VLA latencies divided by control period so predictions land at chunk handoff."
+            },
+            {
+              "title": "Predict target horizon directly",
+              "text": "Inject horizon via Adaptive LayerNorm (AdaLN) and committed actions via cross-attention in a Diffusion Transformer (DiT) to skip intermediate frames."
+            },
+            {
+              "title": "Accelerate image-to-image path",
+              "text": "Combine guidance-free 1-step DMD2 distillation, LightVAE, full-graph compilation, source-only encoding, and selective decoding (4.18 s → 31.3 ms)."
+            },
+            {
+              "title": "Adapt policy with WM4VLA+",
+              "text": "Post-train the VLA on frozen student forecasts paired with target states and expert actions to close the real-to-predicted visual distribution gap."
+            }
+          ]
+        },
+        {
+          "type": "equation",
+          "tag": "The Equation",
+          "heading": "Serial latency sets the minimum horizon the world model must bridge",
+          "latex": "T_{\\mathrm{comp}}=\\delta_{\\mathrm{WM}}+\\delta_{\\mathrm{VLA}},\\qquad h_{\\min}=\\left\\lceil\\frac{T_{\\mathrm{comp}}}{\\Delta t}\\right\\rceil",
+          "meaning": "Because world-model prediction precedes VLA inference in sequence, cutting world-model latency shrinks the required forecast horizon and avoids control stalls.",
+          "symbols": [
+            {
+              "symbol": "T_{\\mathrm{comp}}",
+              "text": "Total serial compute latency combining world-model and VLA inference"
+            },
+            {
+              "symbol": "\\delta_{\\mathrm{WM}},\\,\\delta_{\\mathrm{VLA}}",
+              "text": "End-to-end latencies of the world model (31.3 ms) and VLA policy"
+            },
+            {
+              "symbol": "\\Delta t",
+              "text": "Robot controller period between consecutive steps"
+            },
+            {
+              "symbol": "h_{\\min}",
+              "text": "Minimum discrete horizon steps required for continuous stall-free launch"
+            }
+          ]
+        },
+        {
+          "type": "results",
+          "tag": "Meta-World MT50",
+          "heading": "Adapted WM4VLA+ leads at every delay across 50 manipulation tasks",
+          "columns": [
+            {
+              "label": "Delay d=1 ↑",
+              "better": "higher"
+            },
+            {
+              "label": "Delay d=2 ↑",
+              "better": "higher"
+            },
+            {
+              "label": "Delay d=4 ↑",
+              "better": "higher"
+            }
+          ],
+          "rows": [
+            {
+              "method": "Training-Time RTC",
+              "values": [
+                "56.77%",
+                "53.88%",
+                "48.40%"
+              ]
+            },
+            {
+              "method": "VLASH",
+              "values": [
+                "47.99%",
+                "51.95%",
+                "48.38%"
+              ]
+            },
+            {
+              "method": "REMAC",
+              "values": [
+                "59.55%",
+                "58.02%",
+                "50.78%"
+              ]
+            },
+            {
+              "method": "WM4VLA+ (Ours)",
+              "values": [
+                "67.06%",
+                "65.65%",
+                "58.95%"
+              ],
+              "highlight": true,
+              "badge": "63.17% across d"
+            }
+          ],
+          "footnote": "Macro success (%) across four Meta-World MT50 difficulty groups with policy adaptation (Table 2); all-delay macro mean reaches 63.17% vs 55.91% frozen WM4VLA.",
+          "source": "Table 2"
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 5",
+          "heading": "Real-world Franka Research 3 conveyor-picking rollouts",
+          "mediaUrl": "https://arxiv.org/html/2612.17132v1/franka_4row_selected.png",
+          "mediaKind": "image",
+          "caption": "Qualitative Franka Research 3 rollouts comparing Sync, Naive Async, RTC, and WM4VLA over time from left to right.",
+          "lookAt": "Follow the bottom row left to right: while Sync pauses and Naive Async and RTC miss the moving ball, WM4VLA tracks and completes the grasp."
+        },
+        {
+          "type": "bullets",
+          "tag": "Hardware & Ablation",
+          "heading": "Real-world conveyor trials and single-GPU latency breakdown",
+          "bullets": [
+            {
+              "lead": "62% real-robot success",
+              "text": "Across 50 Franka conveyor trials, frozen WM4VLA achieves 31/50 (62%) in 18.04 s vs 52% (19.72 s) for RTC and 40% (25.36 s) for Naive Async."
+            },
+            {
+              "lead": "133.5× inference speedup",
+              "text": "On one NVIDIA RTX (4090 GPU), latency drops 4,178.7 → 127.4 ms (DMD2) → 96.2 ms (LightVAE) → 42.9 ms (compile) → 31.3 ms."
+            },
+            {
+              "lead": "World-model transfer",
+              "text": "Swapping Cosmos-Predict2.5-2B for DreamDojo raises frozen MT50 macro success from 55.91% to 58.43% (Table 5)."
+            },
+            {
+              "lead": "Kinetix delay gain",
+              "text": "On frozen Kinetix with delay d_π=8 and d_WM=1, WM4VLA hits 68.3% solve rate vs ~36% for Naive Async on fast-changing scenes."
+            }
+          ]
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Memory overhead and single-frame forecast constraints",
+          "limitations": [
+            {
+              "lead": "Higher GPU memory demand",
+              "text": "Co-deploying the world model alongside the VLA raises VRAM usage, complicating deployment on memory-constrained edge robots."
+            },
+            {
+              "lead": "Single-frame velocity blind spot",
+              "text": "Conditioning on one visual frame limits explicit velocity estimation for independently moving scene objects."
+            },
+            {
+              "lead": "Horizon drift accumulation",
+              "text": "Longer forecast horizons accumulate visual prediction error when serial model latencies grow relative to the control step."
+            }
+          ],
+          "bestUsedWhen": "Best used when running asynchronous action-chunking VLAs in dynamic scenes where objects move during inference and ~31 ms single-GPU prediction fits the budget."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Shifts real-time robot control from compensating for stale observations to predicting the execution-time scene.",
+            "Shows full-RGB diffusion world models can run in 31.3 ms on consumer hardware via one-step distillation and selective decoding.",
+            "Decouples visual foresight from the policy backbone, boosting frozen and adapted VLAs across simulation and real hardware."
+          ]
+        }
+      ]
+    },
+    "2612.16310": {
+      "arxivId": "2612.16310",
+      "generatedAt": "2026-12-12T06:30:00.000Z",
+      "topic": "LLMs",
+      "paperTitle": "Into the Continuum: Efficient Semi-Continuous Diffusion LLMs",
+      "kind": "empirical",
+      "authors": [
+        "Xinyang Zhou",
+        "Zigeng Chen",
+        "Qi Li",
+        "Xinchao Wang"
+      ],
+      "orgName": "National University of Singapore",
+      "gist": "SC-dLLM (Semi-Continuous Diffusion Language Model) converts pretrained autoregressive (AR) LLMs into blockwise continuous-state generators using ~1.1B training tokens (about 1/41 of Embedded Language Flows, ELF), reaching 63.89 average at 7B across seven benchmarks.",
+      "builder": {
+        "code": "Open on GitHub (xyangzhou/SC-dLLM)",
+        "scope": "1.5B & 7B Qwen2.5 conversions across 7 code, math, QA & instruction benchmarks",
+        "baseline": "63.89 vs 60.3 Fast-dLLM v2 (7B avg); 1.27× HE+ & 1.14× MBPP+ speed",
+        "catch": "Needs ~1.1B conversion tokens; τ=0.9 trades slight quality for speed"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Diffusion LLMs",
+          "heading": "How 1.1B tokens turn an autoregressive LLM into a semi-continuous denoiser",
+          "metric": {
+            "value": "63.89",
+            "label": "7B overall score across 7 benchmarks (SC-dLLM)",
+            "baseline": "vs 60.3 Fast-dLLM v2 & 59.8 Qwen2.5-7B-FT"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "Before & After",
+          "heading": "From discrete remasking to semi-continuous block refinement",
+          "before": {
+            "label": "Discrete Remasking & Full-Continuous",
+            "text": "Remasking collapses unresolved predictions back to a mask token, while full-continuous models like ELF (45.2B tokens) must learn from random noise."
+          },
+          "after": {
+            "label": "SC-dLLM Semi-Continuous Blocks",
+            "text": "Starts each block from deterministic mask-token embeddings, refines unresolved slots along a noisy continuous bridge, and locks confident tokens as clean context."
+          },
+          "takeaway": "Bridging mask endpoints with continuous interior states keeps partial hypotheses alive at ~1/41 of ELF's training budget."
+        },
+        {
+          "type": "visual",
+          "tag": "Author Demo",
+          "heading": "Semi-continuous blockwise text generation in motion",
+          "mediaUrl": "https://cdn-uploads.huggingface.co/production/uploads/6b02855c39f517a17614940a/y6vw6vy1XlZgCDR2xNnbT.mp4",
+          "mediaKind": "video",
+          "caption": "Author demonstration showing active block tokens starting from mask tokens, evolving through continuous states, and committing to discrete text."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 2",
+          "heading": "Joint training and blockwise inference architecture",
+          "mediaUrl": "https://arxiv.org/html/2612.16310v1/Method.png",
+          "mediaKind": "image",
+          "caption": "Training uses same-position reconstruction with shared block times (a), while generation evolves an active block from mask embeddings over cached discrete context (b).",
+          "lookAt": "Compare panels (a) and (b): one AR-initialized vocabulary head predicts clean tokens from mask tokens, noisy bridge states, and cached discrete prefixes."
+        },
+        {
+          "type": "equation",
+          "tag": "The Equation",
+          "heading": "A Brownian-bridge interpolation links mask to clean token embeddings",
+          "latex": "z_{i}(t_{i})=(1-t_{i})m+t_{i}e(x_{i})+\\sigma\\sqrt{t_{i}(1-t_{i})}\\,\\epsilon_{i},\\qquad t_{i}\\in[0,1]",
+          "meaning": "Each position interpolates between the mask embedding at t=0 and clean token embedding at t=1, with Gaussian noise peaking in the interior.",
+          "symbols": [
+            {
+              "symbol": "m,\\;e(x_{i})",
+              "text": "Fixed mask embedding at t=0 and target clean token embedding at t=1"
+            },
+            {
+              "symbol": "t_{i}",
+              "text": "Bridge time shared across unresolved positions within an active block"
+            },
+            {
+              "symbol": "\\sigma",
+              "text": "Interior noise scale (default 0.2), vanishing at both endpoints"
+            },
+            {
+              "symbol": "\\epsilon_{i}",
+              "text": "Independent standard Gaussian perturbation sampled per position"
+            }
+          ]
+        },
+        {
+          "type": "steps",
+          "tag": "How It Works",
+          "heading": "Three mechanisms behind low-data AR-to-diffusion conversion",
+          "steps": [
+            {
+              "title": "Initialize same-position endpoints",
+              "text": "Run brief continuous endpoint initialization so the AR backbone predicts tokens at the same position from clean prefixes and mask inputs."
+            },
+            {
+              "title": "Mix endpoint and interior losses",
+              "text": "Jointly optimize endpoint reconstruction and blockwise interior denoising with a time-gated input residual that vanishes at t=0 and t=1."
+            },
+            {
+              "title": "Commit confident tokens early",
+              "text": "At inference, evolve unresolved positions continuously and lock high-confidence predictions (e.g., τ=0.9) to skip redundant denoising steps."
+            }
+          ]
+        },
+        {
+          "type": "results",
+          "tag": "7B Benchmarks",
+          "heading": "Outperforms AR fine-tuning and discrete block diffusion at 7B",
+          "columns": [
+            {
+              "label": "HumanEval+ ↑",
+              "better": "higher"
+            },
+            {
+              "label": "MBPP+ ↑",
+              "better": "higher"
+            },
+            {
+              "label": "7-Task Avg ↑",
+              "better": "higher"
+            }
+          ],
+          "rows": [
+            {
+              "method": "Qwen2.5-7B-FT (AR)",
+              "values": [
+                "50.2",
+                "52.2",
+                "59.8"
+              ]
+            },
+            {
+              "method": "Dream (7B)",
+              "values": [
+                "53.7",
+                "56.1",
+                "57.6"
+              ]
+            },
+            {
+              "method": "Fast-dLLM v2 (7B)",
+              "values": [
+                "58.5",
+                "52.3",
+                "60.3"
+              ]
+            },
+            {
+              "method": "Fast-dLLM v2-FT (7B)",
+              "values": [
+                "60.2",
+                "55.9",
+                "61.0"
+              ]
+            },
+            {
+              "method": "SC-dLLM (7B, Ours)",
+              "values": [
+                "64.8",
+                "59.6",
+                "63.89"
+              ],
+              "highlight": true,
+              "badge": "+2.89 vs FT"
+            }
+          ],
+          "footnote": "7B scores (%) at τ=1.0 over 3 seeds across HumanEval+, Mostly Basic Python Problems (MBPP) Plus, GSM8K, MATH (Competition Mathematics), IFEval (Instruction-Following Evaluation), MMLU, and Graduate-Level Science QA (GPQA); 1.5B reaches 46.8 vs 45.3 Fast-dLLM v2-FT.",
+          "source": "Table 1"
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Trade-offs across noise tuning, speed thresholds, and math",
+          "limitations": [
+            {
+              "lead": "Quality–throughput trade-off",
+              "text": "Lowering the commitment threshold from τ=1.0 to τ=0.9 boosts H200 throughput 2.13×–2.90×, yet drops HumanEval Plus by 3.27 points."
+            },
+            {
+              "lead": "Trails AR on MATH & GPQA",
+              "text": "At 7B, SC-dLLM scores below Qwen2.5-7B on MATH (61.1 vs 73.3) and GPQA (31.7 vs 33.5), favoring code and structured generation."
+            },
+            {
+              "lead": "Sensitive to bridge noise",
+              "text": "Removing interior noise (σ=0) or endpoint initialization drops 1.5B overall score from 46.21% down to 39.57% and 43.19% (Table 8)."
+            }
+          ],
+          "bestUsedWhen": "Best used when converting an existing autoregressive LLM to parallel blockwise diffusion on a ~1.1B-token adaptation budget, especially for code generation."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Shows continuous-state diffusion does not require 45B+ scratch budgets when anchored between deterministic mask and clean-token endpoints.",
+            "Unifies discrete masking and continuous embedding refinement inside one AR-initialized predictor using ~1.1B tokens.",
+            "Pairs quality gains over Fast-dLLM v2 with 1.27× HumanEval Plus and 1.14× MBPP Plus throughput via early token commitment."
+          ]
+        }
+      ]
+    },
+    "2612.13730": {
+      "arxivId": "2612.13730",
+      "generatedAt": "2026-12-12T06:30:00.000Z",
+      "topic": "Systems",
+      "paperTitle": "KTransformers-FineTune: Beyond Offload with Layout-Aware and Schedule-Optimized Heterogeneous MoE Fine-Tuning",
+      "kind": "system",
+      "authors": [
+        "Peilin Li",
+        "Xingxing Hao",
+        "Hongtao Chen",
+        "Weiyu Xie",
+        "Yaowei Zheng",
+        "Bowen Wu",
+        "Yujie Yang",
+        "Huanming Shen",
+        "Qingliang Ou",
+        "Boxin Zhang",
+        "Jingqi Tang",
+        "Ziwei Yuan"
+      ],
+      "orgName": "KVCache.ai",
+      "gist": "KTransformers-FineTune (KT-FT) replaces PCIe offloading with CPU-GPU co-compute, proactive tensor layouts, and GPU-resident LoRA Experts to fine-tune 671B DeepSeek MoE models in 10 GB VRAM at 4.0×–16.1× the throughput of offloading baselines.",
+      "builder": {
+        "code": "Open on GitHub (kvcache-ai/ktransformers)",
+        "scope": "DeepSeek 671B, Qwen 397B & 235B MoE LoRA fine-tuning up to 128K context",
+        "baseline": "4.0×–16.1× throughput vs APTMoE & ZeRO-Offload; 3.0× faster TTQ",
+        "catch": "Needs large host RAM & CPU AMX cores; ~60% GPU stall remains"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "ML Systems",
+          "heading": "Fine-tuning 671B MoE models on 10 GB VRAM by computing where weights live",
+          "metric": {
+            "value": "4.0×–16.1×",
+            "label": "Fine-tuning throughput across sequence lengths",
+            "baseline": "vs APTMoE & ZeRO-Offload (no OOM up to 128K ctx)"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "Before & After",
+          "heading": "From PCIe-starved expert offloading to heterogeneous co-compute",
+          "before": {
+            "label": "Offload (ZeRO-3 / APTMoE)",
+            "text": "Sparse routing activates ~5% of weights per token, leaving PCIe transfers 35× slower than GPU math (94% step time in ZeRO-3) and triggering out-of-memory (OOM) bloat."
+          },
+          "after": {
+            "label": "KT-FT Co-Compute",
+            "text": "Keeps 654B routed experts stationary on CPU Advanced Matrix Extensions (AMX) with pre-resolved layouts while GPU runs attention and dense LoRA Experts."
+          },
+          "takeaway": "Moving sparse expert math to host memory bypasses the PCIe transfer floor that traps offloading around 1.3% GPU utilization."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 1",
+          "heading": "Offloading pipelines vs KT-FT heterogeneous co-compute",
+          "mediaUrl": "https://arxiv.org/html/2612.13730v1/x1.png",
+          "mediaKind": "image",
+          "caption": "Comparison of traditional GPU-CPU offloading (ZeRO-Offload, APTMoE) against KT-FT's stationary CPU-GPU co-compute design.",
+          "lookAt": "Compare panels (b) and (c) with (d): eliminating per-step PCIe expert streaming turns host-resident weights into active CPU AMX compute."
+        },
+        {
+          "type": "steps",
+          "tag": "Three Components",
+          "heading": "Three designs cutting repacking, skew stalls, and GPU bubbles",
+          "steps": [
+            {
+              "title": "Pre-allocate stage-specific layouts",
+              "text": "Semantic-Aware Proactive Layout Engine assigns forward VNNI (Vector Neural Network Instructions), backward, and contiguous optimizer layouts at allocation (7.9× vs PyTorch-AMX)."
+            },
+            {
+              "title": "Schedule flat micro-tasks dynamically",
+              "text": "Skew-Tolerant Thread Scheduler splits base weights by weight dim and LoRA by sequence dim in a job-stealing queue (7× backward speedup)."
+            },
+            {
+              "title": "Fill GPU stalls with LoRA Experts",
+              "text": "Places a dense, routing-independent low-rank path in residual GPU VRAM (e.g., 1.2 GB) to compute inside CPU stalls and stabilize gradients."
+            }
+          ]
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 4",
+          "heading": "Hiding tensor layout transitions inside the proactive memory pool",
+          "mediaUrl": "https://arxiv.org/html/2612.13730v1/x4.png",
+          "mediaKind": "image",
+          "caption": "Stage-specific layouts (row-major, VNNI, transposed VNNI, contiguous optimizer) share parameter values without execution-time repacking stalls.",
+          "lookAt": "Compare the top PyTorch-AMX timeline against KT-FT below: asynchronous cross-layer layout prep overlaps with GPU steps instead of blocking CPU matrix multiplies."
+        },
+        {
+          "type": "results",
+          "tag": "Iso-Parameter Quality",
+          "heading": "Shared GPU LoRA Experts beat routed and shared controls at 4.1B budget",
+          "columns": [
+            {
+              "label": "Chat B-1 ↑",
+              "better": "higher"
+            },
+            {
+              "label": "Chat R-L ↑",
+              "better": "higher"
+            },
+            {
+              "label": "Llemr R-1 ↑",
+              "better": "higher"
+            }
+          ],
+          "rows": [
+            {
+              "method": "QW-35 Base (untrained)",
+              "values": [
+                "0.424",
+                "0.258",
+                "0.119"
+              ]
+            },
+            {
+              "method": "QW-35 Routed (4.1B)",
+              "values": [
+                "0.377",
+                "0.263",
+                "0.529"
+              ]
+            },
+            {
+              "method": "QW-35 Shared (4.1B)",
+              "values": [
+                "0.393",
+                "0.315",
+                "0.552"
+              ]
+            },
+            {
+              "method": "QW-35 KT-FT (Ours)",
+              "values": [
+                "0.530",
+                "0.368",
+                "0.581"
+              ],
+              "highlight": true,
+              "badge": "1.8×–3.0× TTQ"
+            }
+          ],
+          "footnote": "BeyondDialogue (B-1, R-L) and Llemr (R-1) on Qwen3.5-397B (QW-35) at matched 4.1B trainable params (Tables 3 & 4); cuts Time-to-Quality (TTQ) 1.8×–3.0× at <1% step cost.",
+          "source": "Tables 3 & 4"
+        },
+        {
+          "type": "bullets",
+          "tag": "Deployment Economics",
+          "heading": "Memory savings, long contexts, and real-world cost reductions",
+          "bullets": [
+            {
+              "lead": "10 GB VRAM for 671B",
+              "text": "LoRA-tunes DeepSeek 671B (2K context, BF16) with 17B GPU params and 654B CPU params while scaling up to 128K context windows without OOM."
+            },
+            {
+              "lead": "16K batch vs OOM walls",
+              "text": "APTMoE and ZeRO-Offload hit OOM at 1,024 and 2,048 tokens/batch, whereas KT-FT runs 16K tokens/batch and 13.9× faster optimizer updates."
+            },
+            {
+              "lead": "~$30 cloud 671B run",
+              "text": "Completes a 671B LoRA fine-tuning and eval loop on commodity GPUs in ~15 hours for ~$30 USD (or <$1 USD in 2 hours for 30B)."
+            },
+            {
+              "lead": "Drop-in stack plugin",
+              "text": "Built in 9K Line-of-Code (LOC) C++ and 4K LOC Python for Accelerate and LlamaFactory, cutting Small/Medium Enterprise (SME) compute costs 81.5%."
+            }
+          ]
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Hardware prerequisites and remaining host-CPU bottlenecks",
+          "limitations": [
+            {
+              "lead": "Large host RAM required",
+              "text": "While GPU VRAM drops to 10 GB, keeping 654B CPU-resident DeepSeek parameters and optimizer states still requires server-scale host RAM."
+            },
+            {
+              "lead": "Relies on CPU AMX support",
+              "text": "High CPU co-compute throughput depends on host processors with AMX and VNNI tensor support alongside PCIe-attached GPUs."
+            },
+            {
+              "lead": "Residual GPU idle gap",
+              "text": "Even with proactive layouts and dynamic scheduling, GPUs stay idle for ~60% of the CPU expert critical path, motivating shared LoRA Experts."
+            }
+          ],
+          "bestUsedWhen": "Best used when LoRA fine-tuning 200B–671B+ sparse MoE models locally or on privacy-sensitive on-premise servers with modest GPUs and high-RAM AMX CPUs."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Reframes heterogeneous MoE fine-tuning from GPU-centric PCIe paging to layout-aware CPU-GPU co-compute.",
+            "Shows residual GPU compute bubbles can host a dense shared LoRA Expert that accelerates TTQ 1.8×–3.0× while improving downstream accuracy.",
+            "Brings 671B-scale private adaptation to 10 GB VRAM setups via an open drop-in backend for HuggingFace Accelerate and LlamaFactory."
+          ]
+        }
+      ]
+    },
+    "2612.16424": {
+      "arxivId": "2612.16424",
+      "generatedAt": "2026-12-12T06:30:00.000Z",
+      "topic": "Video & 3D",
+      "paperTitle": "Casual Exo2Ego: From Third-Person Recordings to First-Person Videos",
+      "kind": "empirical",
+      "authors": [
+        "Meng-Li Shih",
+        "Yu-Hsuan Yeh",
+        "Yu-Lun Liu",
+        "Brian Curless"
+      ],
+      "orgName": "University of Washington",
+      "gist": "Casual Exo2Ego synthesizes first-person egocentric video from a single moving or static third-person clip by pairing reconstructed scene point clouds, SMPL-X (Skinned Multi-Person Linear Expressive) body motion, and a 3D camera-lattice prior inside MiniMax-H3.",
+      "builder": {
+        "code": "Open on GitHub (ShihMengLi/casual_exo2ego)",
+        "scope": "Ego-Exo4D (New Activity & Scene), Nymeria & DAVIS (in-the-wild video)",
+        "baseline": "18.85 vs 15.44 PSNR & 140.16 vs 217.29 FVD (EgoX, Ego-Exo4D New Activity)",
+        "catch": "Fast actions can blur; crowded scenes yield sparse RGB projections"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Video & 3D",
+          "heading": "Turning moving third-person videos into consistent first-person views",
+          "metric": {
+            "value": "19.74 dB",
+            "label": "Peak Signal-to-Noise Ratio (PSNR) on Nymeria New Participant",
+            "baseline": "vs 15.78 CrossView Warp & 12.10 EgoX (FVD 327.3 vs 572.0)"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "Before & After",
+          "heading": "From static-camera priors to moving-camera ego trajectory synthesis",
+          "before": {
+            "label": "Prior Exo-to-Ego Models",
+            "text": "Methods like EgoX degrade under moving exocentric cameras, while camera-control baselines like Vista4D often stay in an exocentric viewpoint instead of eye level."
+          },
+          "after": {
+            "label": "Casual Exo2Ego",
+            "text": "Jointly reconstructs scene point clouds and 3D human body motion, aligns eye pose across frames, and injects RGB, body, and 3D lattice cues via local attention."
+          },
+          "takeaway": "Explicitly encoding target camera motion with a 3D lattice supplies viewpoint geometry wherever projected scene RGB points are missing."
+        },
+        {
+          "type": "visual",
+          "tag": "Author Demo",
+          "heading": "First-person synthesis from casual monocular third-person video",
+          "mediaUrl": "https://cdn-uploads.huggingface.co/production/uploads/64367b5c1adb261e94e2a940/MRpBCmoUl-V2pt7jNfJCH.mp4",
+          "mediaKind": "video",
+          "caption": "Author video showing exocentric-to-egocentric synthesis across real benchmarks and casual in-the-wild recordings."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 3",
+          "heading": "Preprocessing and three-stream conditioning pipeline",
+          "mediaUrl": "https://arxiv.org/html/2612.16424v1/method_overview.png",
+          "mediaKind": "image",
+          "caption": "Reconstructs scene geometry and 3D body pose, derives the eye-level ego trajectory, and renders projected RGB prior P, body B, and lattice L.",
+          "lookAt": "Follow panel (a) left to right: scene point clouds and Segment Anything Model (SAM) body tracker SAM-Body4D align to yield the ego trajectory rendering the three conditioning streams."
+        },
+        {
+          "type": "steps",
+          "tag": "How It Works",
+          "heading": "Three steps from uncalibrated third-person video to ego generation",
+          "steps": [
+            {
+              "title": "Align body and scene for ego pose",
+              "text": "Pi3X estimates scene points and exo-camera poses while SAM-Body4D recovers SMPL-X meshes; pixel matches fit shared body scale and eye translation."
+            },
+            {
+              "title": "Render RGB, body, and lattice priors",
+              "text": "Project scene RGB points (P), render 3D bodies (B) for hand/limb cues, and render a masked 3D lattice (L) encoding ego camera motion and Field of View (FOV)."
+            },
+            {
+              "title": "Condition MiniMax-H3 with local RoPE",
+              "text": "Map compact body/lattice tokens to ego Rotary Positional Embedding (RoPE) grids, restrict ego attention to |Δτ|≤1, and tune grouped rank-32 LoRA on 5,728 clips."
+            }
+          ]
+        },
+        {
+          "type": "equation",
+          "tag": "The Equation",
+          "heading": "Fitting body scale and per-frame translation aligns the person to the scene",
+          "latex": "\\min_{s>0,\\,\\{\\mathbf{c}_{t}\\}}\\;\\sum_{t,i}\\left\\|\\mathbf{q}_{t,i}-s(\\mathbf{b}_{t,i}-\\mathbf{e}_{t})-\\mathbf{c}_{t}\\right\\|_{2}^{2}",
+          "meaning": "Matches visible 3D human body vertices to reconstructed scene points at corresponding pixels to place the virtual ego camera at the performer's eyes.",
+          "symbols": [
+            {
+              "symbol": "\\mathbf{q}_{t,i},\\,\\mathbf{b}_{t,i}",
+              "text": "Matched scene point and SMPL-X body point at pixel i and frame t"
+            },
+            {
+              "symbol": "s",
+              "text": "Shared scalar body scale reconciling monocular body and scene scales"
+            },
+            {
+              "symbol": "\\mathbf{e}_{t}",
+              "text": "Predicted eye position from SAM-Body4D in body coordinates"
+            },
+            {
+              "symbol": "\\mathbf{c}_{t}",
+              "text": "Fitted per-frame ego camera translation in exocentric world coordinates"
+            }
+          ]
+        },
+        {
+          "type": "results",
+          "tag": "Quantitative Results",
+          "heading": "Leads across Ego-Exo4D New Activity, New Scene, and Nymeria",
+          "columns": [
+            {
+              "label": "Exo4D Act. PSNR ↑",
+              "better": "higher"
+            },
+            {
+              "label": "Exo4D Scene PSNR ↑",
+              "better": "higher"
+            },
+            {
+              "label": "Nymeria PSNR ↑",
+              "better": "higher"
+            }
+          ],
+          "rows": [
+            {
+              "method": "EgoX",
+              "values": [
+                "15.44",
+                "13.90",
+                "12.10"
+              ]
+            },
+            {
+              "method": "Vista4D",
+              "values": [
+                "13.73",
+                "13.26",
+                "14.59"
+              ]
+            },
+            {
+              "method": "CrossView Warp",
+              "values": [
+                "13.52",
+                "13.74",
+                "15.78"
+              ]
+            },
+            {
+              "method": "Casual Exo2Ego (Ours)",
+              "values": [
+                "18.85",
+                "16.45",
+                "19.74"
+              ],
+              "highlight": true,
+              "badge": "+3.4 to +4.0 dB"
+            }
+          ],
+          "footnote": "PSNR (dB) across Table 2 splits (evaluating on Ego-Exo4D, Nymeria, and in-the-wild DAVIS clips). FVD drops 217.29 → 140.16 (New Activity), 695.74 → 506.86 (New Scene), and 571.97 → 327.32 (Nymeria).",
+          "source": "Table 2"
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 6 & Ablation",
+          "heading": "Why body rendering keeps hands and limbs visible in ego view",
+          "mediaUrl": "https://arxiv.org/html/2612.16424v1/body_conditioning.png",
+          "mediaKind": "image",
+          "caption": "Ablation showing the left hand disappears without body conditioning (d) and reappears with body rendering (e), matching ground truth (f).",
+          "lookAt": "Inspect the yellow boxes across (d), (e), and (f): adding the compact body render restores articulated hand geometry missing in (d)."
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Fast-motion blur and sparse priors in crowded scenes",
+          "limitations": [
+            {
+              "lead": "Fast motion induces blur",
+              "text": "Rapid performer or camera motion can cause motion blur and degraded sharpness in synthesized first-person sequences."
+            },
+            {
+              "lead": "Crowded-scene sparsity",
+              "text": "When bystanders occlude the performer, sparse projected RGB priors can hinder reconstruction of the selected person's viewpoint."
+            },
+            {
+              "lead": "Multi-dataset mixture needed",
+              "text": "Training on Ego-Exo4D alone drops New Scene PSNR from 16.45 to 15.75 and worsens FVD from 506.86 to 555.37 vs the 6-dataset mix (5,728 clips)."
+            }
+          ],
+          "bestUsedWhen": "Best used when generating first-person previews or synthetic egocentric training clips from casual single-camera footage of one visible performer."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Extends single-video exocentric-to-egocentric synthesis from static studio rigs to moving, uncalibrated casual recordings.",
+            "Demonstrates that lightweight aligned body and 3D lattice renders supply essential spatial cues when projected RGB views are incomplete.",
+            "Shows combining static- and moving-camera training mixtures (5,728 clips across 6 real and synthetic datasets including H2O and EgoHTR) boosts out-of-domain fidelity."
+          ]
+        }
+      ]
+    },
+    "2612.17345": {
+      "arxivId": "2612.17345",
+      "generatedAt": "2026-12-12T06:30:00.000Z",
+      "topic": "Video & 3D",
+      "paperTitle": "VITRO: Extracting Objects Sealed in Refractive Containers with Gaussian Ray Tracing",
+      "kind": "empirical",
+      "authors": [
+        "Li-Zhong Szu-Tu",
+        "Ting-Lin Wu",
+        "Chia-Jui Chang",
+        "He Syu",
+        "Yi-Ruei Liu",
+        "Wei-Lun Chao",
+        "Yu-Lun Liu"
+      ],
+      "orgName": "National Yang Ming Chiao Tung University",
+      "gist": "VITRO uses Gaussian ray tracing with Snell's law refraction through closed glass or resin containers—plus Refracted Visual Hull (RVH) and Referenced Iterative Dataset Update (Ref-IDU; IDU = Iterative Dataset Update)—to extract and render sealed objects alone at 394 FPS.",
+      "builder": {
+        "code": "Open on GitHub (Sytwu/VITRO)",
+        "scope": "32 synthetic scenes, 7 water-filled containers & 3 real museum specimen jars",
+        "baseline": "1.96 vs 3.86 mm Chamfer Distance; 394 FPS (>4,000× vs implicit)",
+        "catch": "Poorly viewed angles leave haze unless RVH and Ref-IDU priors run"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "3D Reconstruction",
+          "heading": "Extracting sealed specimens from refractive jars at 394 FPS",
+          "metric": {
+            "value": "1.96 mm",
+            "label": "Chamfer distance on 7 water-filled container scenes",
+            "baseline": "vs 3.86 mm best baseline (>4,000× faster than implicit)"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "Before & After",
+          "heading": "From straight rays or <1 FPS implicit tracers to fast refracted Gaussians",
+          "before": {
+            "label": "Straight-Ray Gaussians & Implicit Fields",
+            "text": "Straight-ray tracers like 3DGRT (3D Gaussian Ray Tracing) bake refraction into blurred, doubled geometry, while implicit refracting fields render under 1 FPS."
+          },
+          "after": {
+            "label": "VITRO Gaussian Ray Tracing",
+            "text": "Separates container, interior medium, and object while refracting every ray via Snell's law—rendering the extracted specimen alone at 394 FPS."
+          },
+          "takeaway": "Separating glass, fluid medium, and interior object eliminates baked-in optical distortion while preserving real-time Gaussian rendering."
+        },
+        {
+          "type": "visual",
+          "tag": "Author Demo",
+          "heading": "Peeling away glass containers and fluid to isolate the specimen",
+          "mediaUrl": "https://cdn-uploads.huggingface.co/production/uploads/6459d5da3b6fafd9664807ab/aBqIVxBwbqhEvIAOtllGN.mp4",
+          "mediaKind": "video",
+          "caption": "Author demo extracting objects photographed inside fluid-filled jars and resin blocks without container refraction artifacts."
+        },
+        {
+          "type": "steps",
+          "tag": "Four Stages",
+          "heading": "Four stages from refracted container photos to a clean 3D object",
+          "steps": [
+            {
+              "title": "Refract rays through closed glass",
+              "text": "Trace Gaussian ray-tracing paths that bend at the container interface by Snell's law while confining the refractive medium strictly inside."
+            },
+            {
+              "title": "Separate container, medium, and object",
+              "text": "Keep container, interior fluid or resin, and specimen as separate components so switching off medium and glass isolates the object alone."
+            },
+            {
+              "title": "Carve empty space with RVH",
+              "text": "Trace object masks back along refracted rays via Refracted Visual Hull (RVH) to suppress faint Gaussians left inside the container."
+            },
+            {
+              "title": "Repair occluded views with Ref-IDU",
+              "text": "Apply Referenced Iterative Dataset Update (Ref-IDU) to repair poorly viewed angles with a diffusion editor, keeping updates when silhouette fit ≥ 0.95."
+            }
+          ]
+        },
+        {
+          "type": "equation",
+          "tag": "The Equation",
+          "heading": "Snell's law governs ray bending across the container boundary",
+          "latex": "n_{1}\\sin\\theta_{1}=n_{2}\\sin\\theta_{2}",
+          "meaning": "Rays bend at the container-medium boundary according to the refractive index ratio between exterior air and the interior fluid or resin.",
+          "symbols": [
+            {
+              "symbol": "n_{1},\\;n_{2}",
+              "text": "Refractive indices of exterior air (n1) and interior fluid or resin (n2)"
+            },
+            {
+              "symbol": "\\theta_{1}",
+              "text": "Incoming camera ray angle relative to the container surface normal"
+            },
+            {
+              "symbol": "\\theta_{2}",
+              "text": "Refracted ray angle inside the medium toward the sealed specimen"
+            }
+          ]
+        },
+        {
+          "type": "results",
+          "tag": "Controlled Benchmark",
+          "heading": "Halves Chamfer error over implicit, Gaussian, and coding-agent baselines",
+          "columns": [
+            {
+              "label": "CD (mm) ↓",
+              "better": "lower"
+            },
+            {
+              "label": "Obj PSNR (dB) ↑",
+              "better": "higher"
+            }
+          ],
+          "rows": [
+            {
+              "method": "3DGRT",
+              "values": [
+                "7.85",
+                "9.90"
+              ]
+            },
+            {
+              "method": "GLINT",
+              "values": [
+                "12.26",
+                "11.96"
+              ]
+            },
+            {
+              "method": "ReNeuS",
+              "values": [
+                "26.11",
+                "10.82"
+              ]
+            },
+            {
+              "method": "Opus 5.5 agent",
+              "values": [
+                "4.52",
+                "11.50"
+              ]
+            },
+            {
+              "method": "Sol 6.1 agent",
+              "values": [
+                "3.86",
+                "13.65"
+              ]
+            },
+            {
+              "method": "VITRO (Ours)",
+              "values": [
+                "1.96",
+                "15.60"
+              ],
+              "highlight": true,
+              "badge": "394 FPS"
+            }
+          ],
+          "footnote": "7 controlled water-filled container scenes (project results table; ReNeuS averaged 5 passing scenes; GLINT = Gaussian Learning in Non-uniform Media). On 32 synthetic scenes without priors, VITRO reaches 0.0058 CD-L1 and 28.98 dB Peak Signal-to-Noise Ratio (PSNR); on 3 real jars, RVH+Ref-IDU cuts haze ~two-thirds.",
+          "source": "Project Results Table"
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Occlusion haze and container-interface requirements",
+          "limitations": [
+            {
+              "lead": "Medium hides training haze",
+              "text": "Occluders and reflections leave some angles poorly observed, wrapping extracted objects in container-shaped haze before priors run."
+            },
+            {
+              "lead": "Diffusion edits need fit checks",
+              "text": "Ref-IDU diffusion repairs can copy container glass into novel views, requiring silhouette fit gating (≥ 0.95) to discard mismatched edits."
+            },
+            {
+              "lead": "Assumes modeled container boundary",
+              "text": "Isolating the sealed object relies on modeling the closed refractive container interface and interior medium index rather than arbitrary open optics."
+            }
+          ],
+          "bestUsedWhen": "Best used when digitizing museum specimens, fossils, or artifacts sealed inside glass jars, tanks, or clear resin blocks where physical extraction is impossible."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Brings real-time 394 FPS novel-view rendering to objects photographed strictly through closed refractive containers.",
+            "Combines Snell's-law Gaussian ray tracing with RVH and Ref-IDU priors to cut real-specimen haze by roughly two-thirds.",
+            "Halves Chamfer error (1.96 vs 3.86 mm) over prior implicit, Gaussian, and coding-agent baselines with open code and dataset."
+          ]
+        }
+      ]
+    },
+    "2612.09618": {
+      "arxivId": "2612.09618",
+      "generatedAt": "2026-12-12T06:30:00.000Z",
+      "topic": "Agents",
+      "paperTitle": "Worlds at Anchor: Consistent Multi-Agent World Generation with 3D Anchors",
+      "kind": "empirical",
+      "authors": [
+        "Woonho Ko",
+        "Minjun Kim",
+        "Hyun-kyu Ko",
+        "Younghyun Kim",
+        "Woojeong Baek",
+        "Eunbyung Park"
+      ],
+      "orgName": "",
+      "gist": "Worlds at Anchor introduces 3D Anchor Attention—sampling fixed observed anchors and ray-refined unobserved anchors across agents—to connect matching 3D scene locations during rollout generation, lifting static consistency (TSED) from 0.277 to 0.742.",
+      "builder": {
+        "code": "Open on GitHub (kowoonho/Worlds-at-Anchor)",
+        "scope": "SharedScene-Bench static (UE5) & dynamic (Valdrada) two-agent rollouts",
+        "baseline": "0.742 vs 0.277 Solaris TSED (static); 0.822 vs 0.403 (dynamic)",
+        "catch": "Tested on 2 agents only; anchors are not persisted across chunks"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Multi-Agent Worlds",
+          "heading": "How shared 3D anchors keep multi-agent video worlds geometrically consistent",
+          "metric": {
+            "value": "0.742",
+            "label": "Static Thresholded Symmetric Epipolar Distance (TSED ↑)",
+            "baseline": "vs 0.277 Solaris & 0.182 MultiWorld (0.822 dynamic)"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "Before & After",
+          "heading": "From implicit cross-agent attention to explicit 3D geometric anchors",
+          "before": {
+            "label": "Implicit Cross-Agent Mixing",
+            "text": "Prior world models share tokens via joint self-attention or hub tokens, leaving the Diffusion Transformer (DiT) to infer spatial matches and drifting on newly revealed surfaces."
+          },
+          "after": {
+            "label": "3D Anchor Attention",
+            "text": "Projects shared 3D surface and ray-sampled anchors into every agent's frustum, gathering features (write), processing via 3D RoPE, and broadcasting back (read)."
+          },
+          "takeaway": "Routing cross-agent exchange through shared 3D points enforces consistent structure even in regions unseen at frame zero."
+        },
+        {
+          "type": "visual",
+          "tag": "Author Demo",
+          "heading": "Synchronized two-agent world rollouts across static and dynamic scenes",
+          "mediaUrl": "https://cdn-uploads.huggingface.co/production/uploads/6a4c97d2300d3b6459b6abee/Pr_oKMHDVXP1GQfKBUg51.mp4",
+          "mediaKind": "video",
+          "caption": "Author video comparing generated two-agent trajectories across SharedScene-Bench scenarios."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 2",
+          "heading": "Sampling fixed observed anchors and ray-refined unobserved anchors",
+          "mediaUrl": "https://arxiv.org/html/2612.09618v2/fig/overview.jpg",
+          "mediaKind": "image",
+          "caption": "Multi-agent rollout overview: green observed anchors lie on initial surfaces, while gray unobserved anchors refine along target rays toward surfaces (orange).",
+          "lookAt": "Trace panels (b) and (c): unobserved anchors shift along camera rays across DiT blocks so write-process-read attention connects matching scene locations."
+        },
+        {
+          "type": "steps",
+          "tag": "How It Works",
+          "heading": "Three mechanisms aligning unseen 3D geometry across agents",
+          "steps": [
+            {
+              "title": "Sample observed & greedy ray anchors",
+              "text": "Anchor visible surfaces with K_obs=512 fixed points and greedily sample K_unobs=1024 ray candidates maximizing target frustum coverage."
+            },
+            {
+              "title": "Run write-process-read anchor attention",
+              "text": "Project anchors to 2×2 token neighborhoods per view, cross-attend video→anchors (write), mix via 3D Rotary Positional Encoding (RoPE), and cross-attend back (read)."
+            },
+            {
+              "title": "Refine unobserved anchor depths",
+              "text": "Update scalar camera-axis depth ρ along each anchor's source ray across DiT blocks so unobserved points converge onto generated surfaces."
+            }
+          ]
+        },
+        {
+          "type": "equation",
+          "tag": "The Equation",
+          "heading": "Updating scalar depth along source rays preserves source-view projections",
+          "latex": "p_{k}^{(r)}=o_{k}+\\rho_{k}^{(r)}d_{k},\\qquad r=0,\\ldots,R",
+          "meaning": "Refining only camera-axis depth slides each unobserved anchor along its source ray onto emerging scene surfaces without breaking source alignment.",
+          "symbols": [
+            {
+              "symbol": "p_{k}^{(r)}",
+              "text": "3D world position of unobserved anchor k at refinement stage r"
+            },
+            {
+              "symbol": "o_{k},\\;d_{k}",
+              "text": "Source camera center and unit-z ray direction for anchor k"
+            },
+            {
+              "symbol": "\\rho_{k}^{(r)}",
+              "text": "Learned camera-axis depth progressively updated across DiT blocks"
+            }
+          ]
+        },
+        {
+          "type": "results",
+          "tag": "SharedScene-Bench",
+          "heading": "Strongest cross-agent consistency on both static and dynamic scenes",
+          "columns": [
+            {
+              "label": "Static TSED ↑",
+              "better": "higher"
+            },
+            {
+              "label": "Static MEt3R ↓",
+              "better": "lower"
+            },
+            {
+              "label": "Dynamic TSED ↑",
+              "better": "higher"
+            }
+          ],
+          "rows": [
+            {
+              "method": "Solaris",
+              "values": [
+                "0.277",
+                "0.379",
+                "0.403"
+              ]
+            },
+            {
+              "method": "γ-World",
+              "values": [
+                "0.154",
+                "0.432",
+                "0.127"
+              ]
+            },
+            {
+              "method": "MultiWorld",
+              "values": [
+                "0.182",
+                "0.401",
+                "0.213"
+              ]
+            },
+            {
+              "method": "Worlds at Anchor (Ours)",
+              "values": [
+                "0.742",
+                "0.297",
+                "0.822"
+              ],
+              "highlight": true,
+              "badge": ">2× Dyn. TSED"
+            }
+          ],
+          "footnote": "SharedScene-Bench (Table 1): TSED and Multi-View Equivalence Metric (MEt3R) score cross-agent consistency; static FID improves 75.38 → 67.00 and Peak Signal-to-Noise Ratio (PSNR) rises 12.70 → 14.70 dB.",
+          "source": "Table 1"
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 4",
+          "heading": "Consistent structures in newly revealed regions across two viewpoints",
+          "mediaUrl": "https://arxiv.org/html/2612.09618v2/fig/quali1.jpg",
+          "mediaKind": "image",
+          "caption": "Qualitative SharedScene-Bench comparison between two agents (red vs blue borders) over time from left to right.",
+          "lookAt": "Compare the green boxes in the bottom rows against the baselines' red boxes: previously hidden scene geometry stays matched across both agents' trajectories."
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Two-agent evaluation scope and stateless chunk anchors",
+          "limitations": [
+            {
+              "lead": "Evaluated with two agents only",
+              "text": "All experiments and SharedScene-Bench tasks test two-agent trajectories; consistency and compute scaling with three or more agents remain untested."
+            },
+            {
+              "lead": "No persistent 3D anchor memory",
+              "text": "Autoregressive rollouts select past history frames per chunk rather than retaining anchor features as persistent external 3D memory across long horizons."
+            },
+            {
+              "lead": "Simulator-trained datasets",
+              "text": "Training and evaluation rely on Unreal Engine 5 (UE5) static scenes and Valdrada dynamic urban scenes rather than real multi-camera footage."
+            }
+          ],
+          "bestUsedWhen": "Best used when generating synchronized multi-view or multi-agent simulation videos where camera frustums diverge and re-overlap over unseen regions."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Replaces implicit token mixing with an explicit 3D spatial scaffold that keeps newly generated regions coherent across agents.",
+            "Shows ray-constrained depth refinement lets video world models localize geometry in initially occluded space without pre-built 3D meshes.",
+            "Contributes paired static (UE5) and dynamic (Valdrada) two-agent datasets plus SharedScene-Bench for cross-agent evaluation."
+          ]
+        }
+      ]
+    },
+    "2612.15683": {
+      "arxivId": "2612.15683",
+      "generatedAt": "2026-12-12T06:30:00.000Z",
+      "topic": "Robotics",
+      "paperTitle": "FORM-HOI: A Large-Scale 4D Dataset and Markerless Pipeline for Human-Object Interactions",
+      "kind": "empirical",
+      "authors": [
+        "Daniel Zou",
+        "Shalin Jain",
+        "Xianghui Xie",
+        "Ziqiang Huang",
+        "Hang Qiu",
+        "Umar Iqbal",
+        "Jiefeng Li",
+        "Jingrui Yu",
+        "Aleksandr Efitorov",
+        "Xinghao Zhu",
+        "Huihua Zhao",
+        "Jan Kautz"
+      ],
+      "orgName": "NVIDIA",
+      "gist": "FORM-HOI captures 43.6 hours (5,325 episodes) of markerless multiview stereo 4D human-object interactions (HOI) across 50 subjects and 96 objects, fused via vision foundation models to centimeter accuracy and retargeted to a Unitree G1 humanoid.",
+      "builder": {
+        "code": "Link in paper (nvidia-isaac.github.io/FORM-HOI)",
+        "scope": "5,325 episodes (43.6h), 50 subjects, 96 objects, 4 stereo camera pairs",
+        "baseline": "ObjectForesight ADE 3.06 vs 8.68 cm (InterCap); 0.96 cm human CD vs Vicon",
+        "catch": "Requires 4 calibrated stereo cameras & pre-scanned rigid object meshes"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "4D HOI & Robotics",
+          "heading": "Markerless 4D human-object data at 43.6-hour scale via foundation models",
+          "metric": {
+            "value": "3.06 cm",
+            "label": "ObjectForesight Average Displacement Error (ADE) on InterCap",
+            "baseline": "vs 8.68 cm without FORM-HOI (0.96 cm human CD vs Vicon)"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "Before & After",
+          "heading": "From marker-suited studios to markerless foundation-model fusion",
+          "before": {
+            "label": "Traditional 4D HOI Capture",
+            "text": "Relies on optical markers, wearable sensors, or manual labeling—keeping visual datasets like BEHAVE (4.6h HOI dataset) at 8 subjects and 20 objects without robot retargeting."
+          },
+          "after": {
+            "label": "FORM-HOI Markerless Pipeline",
+            "text": "Records 43.6 hours from 4 synced stereo pairs and fuses Detectron2, Segment Anything Model (SAM), SAM3D-Body, FoundationStereo, and FoundationPose into 4D + Unitree G1 data."
+          },
+          "takeaway": "Fusing calibrated multiview stereo with frozen vision foundation models reaches sub-centimeter object error without markers or wearables."
+        },
+        {
+          "type": "visual",
+          "tag": "Author Demo",
+          "heading": "Markerless 4D capture, automatic pose fusion, and humanoid retargeting",
+          "mediaUrl": "https://cdn-uploads.huggingface.co/production/uploads/64aeee717b3b3386662e9e62/Rzjetiow0-unFutvIQIFc.mp4",
+          "mediaKind": "video",
+          "caption": "Author video showing 4-view stereo recordings, reconstructed 4D human-object meshes, and Unitree G1 loco-manipulation trajectories."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 2",
+          "heading": "Automatic multiview stereo annotation pipeline",
+          "mediaUrl": "https://arxiv.org/html/2612.15683v1/pipeline.png",
+          "mediaKind": "image",
+          "caption": "Given 4 synchronized stereo videos (100 μs sync), metric object mesh, and text prompt, the pipeline fuses SAM3D-Body, FoundationStereo, and FoundationPose.",
+          "lookAt": "Follow top to bottom: human pose estimation (Detectron2 + SAM + SAM3D-Body) runs in parallel with FoundationStereo + FoundationPose before automated checks."
+        },
+        {
+          "type": "steps",
+          "tag": "Pipeline Stages",
+          "heading": "Four stages from 8 synchronized RGB lenses to simulated humanoid control",
+          "steps": [
+            {
+              "title": "Capture 4-corner stereo & scan meshes",
+              "text": "Record 1536×1152 synced stereo streams across a 3–4 m capture square and scan metric 3D meshes once per object (96 everyday objects, 77 categories)."
+            },
+            {
+              "title": "Fit occlusion-aware human motion",
+              "text": "Predict per-view Momentum Human Rig (MHR) poses and 70 keypoints via SAM3D-Body, optimize multi-view reprojection, and export MHR, SMPL, and SOMA (body rig)."
+            },
+            {
+              "title": "Fuse 6-DoF object trajectories",
+              "text": "Recover stereo depth via FoundationStereo, score FoundationPose 6-DoF candidates, fuse world-frame poses, and flag failures via automated + human review."
+            },
+            {
+              "title": "Retarget to Unitree G1 humanoid",
+              "text": "Physically ground trajectories in simulation for every object and train CHORD (Contact-guided Humanoid) and H2S2R policies over frozen SONIC (whole-body controller)."
+            }
+          ]
+        },
+        {
+          "type": "results",
+          "tag": "Cross-Domain Transfer",
+          "heading": "Adding FORM-HOI improves unseen InterCap 4D HOI reconstruction",
+          "columns": [
+            {
+              "label": "Human CD-h (cm) ↓",
+              "better": "lower"
+            },
+            {
+              "label": "Object CD-o (cm) ↓",
+              "better": "lower"
+            },
+            {
+              "label": "Combined CD-c (cm) ↓",
+              "better": "lower"
+            }
+          ],
+          "rows": [
+            {
+              "method": "CARI4D (BEHAVE+HODome)",
+              "values": [
+                "11.06",
+                "15.69",
+                "12.88"
+              ]
+            },
+            {
+              "method": "CARI4D +FORM",
+              "values": [
+                "8.99",
+                "12.94",
+                "10.64"
+              ],
+              "highlight": true,
+              "badge": "-2.24 cm"
+            },
+            {
+              "method": "VisTracker (BEHAVE)",
+              "values": [
+                "8.78",
+                "22.49",
+                "14.11"
+              ]
+            },
+            {
+              "method": "VisTracker +FORM",
+              "values": [
+                "8.74",
+                "21.07",
+                "13.88"
+              ],
+              "highlight": true,
+              "badge": "-1.42 cm obj"
+            }
+          ],
+          "footnote": "Cross-domain Chamfer distance (cm) on unseen InterCap (Table 3). In Table 4 motion forecasting, +FORM cuts InterDiff joint error (JPE) 16.63→11.86 cm & mesh penetration (PEN) 2.91%→1.04%, and ObjectForesight ADE 8.68→3.06 cm.",
+          "source": "Tables 3 & 4"
+        },
+        {
+          "type": "bullets",
+          "tag": "Vicon & Diversity",
+          "heading": "Centimeter accuracy vs motion capture and dataset scale",
+          "bullets": [
+            {
+              "lead": "Sub-cm object accuracy",
+              "text": "Across 16 Vicon sequences (9,474 unfiltered frames, Table 2), pipeline object Chamfer distance averages 0.25 ± 0.12 cm and human CD 0.96 ± 0.11 cm."
+            },
+            {
+              "lead": "Forecasting gains on InterCap",
+              "text": "ObjectForesight ADE drops 8.68 → 3.06 cm (Final Displacement Error (FDE) 12.26 → 5.56 cm); InterDiff cuts JPE 16.63 → 11.86 cm and PEN 2.91% → 1.04%."
+            },
+            {
+              "lead": "50 subjects, 62 verbs",
+              "text": "Spans 20 female and 30 male subjects across 5,325 natural-language episodes (43.6 hours) and 96 everyday objects across 77 categories."
+            },
+            {
+              "lead": "Humanoid loco-manipulation",
+              "text": "Retargets Skinned Multi-Person Linear (SMPL), MHR, and SOMA fits to Unitree G1 with Dex3 hands across 3,456 training runs and 4,096 eval envs."
+            }
+          ]
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Capture rig assumptions and rigid-object mesh limits",
+          "limitations": [
+            {
+              "lead": "Pre-scanned rigid meshes",
+              "text": "Pipeline tracks separately acquired rigid object meshes rather than deformable or articulated objects, and handheld scanners struggle on dark or shiny surfaces."
+            },
+            {
+              "lead": "Calibrated 4-camera stereo rig",
+              "text": "Capture requires four 100 μs-synchronized stereo cameras framing a 3–4 m square rather than casual monocular internet video."
+            },
+            {
+              "lead": "Failure flagging still needed",
+              "text": "Automated checks plus lightweight human review are used to flag failure clips (without editing poses) before downstream training."
+            }
+          ],
+          "bestUsedWhen": "Best used when training cross-domain 4D HOI reconstruction, human-object motion forecasting, or physics-grounded humanoid loco-manipulation controllers."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Shows fusing frozen vision foundation models over markerless multiview stereo scales 4D HOI capture to 43.6 hours at centimeter accuracy.",
+            "Releases synchronized stereo video alongside MHR, SMPL, and SOMA body fits and metric 6-DoF object trajectories across 96 objects.",
+            "Connects human interaction capture directly to robotics by validating physically executable Unitree G1 policies for every object."
+          ]
+        }
+      ]
+    },
+    "2612.16893": {
+      "arxivId": "2612.16893",
+      "generatedAt": "2026-12-12T06:30:00.000Z",
+      "topic": "Vision",
+      "paperTitle": "C³-Edit: Rethinking Complex Instruction-Guided Image Editing across Scenes, Constraints, and Compositions",
+      "kind": "benchmark",
+      "authors": [
+        "Peiyuan Zhang",
+        "Qiuwei Ren",
+        "Xueying Li",
+        "Yibo Wang",
+        "Wenhui Jin",
+        "Hongbo Liu",
+        "Ningjing Liu",
+        "Xiangyu Zhao",
+        "Pengfei Chen",
+        "Yu Tian",
+        "Shaofeng Zhang",
+        "Zhihang Zhong"
+      ],
+      "orgName": "SJTU VisionXLab",
+      "gist": "C³-Edit introduces a 1,300-task benchmark scoring scene, constraint, and composition complexity plus C³-Edit Agent, showing even GPT Image 2 passes only 41.38% of Extreme edits while the training-free agent reaches 31.50 dB non-target Peak Signal-to-Noise Ratio (PSNR).",
+      "builder": {
+        "code": "Open on GitHub (VisionXLab/C3-Edit)",
+        "scope": "1,300 curated tasks across 4 tiers evaluating 21 closed, open & agent editors",
+        "baseline": "47.34% vs 25.31% prior agentic SIA; 31.50 dB vs 27.29 dB Qwen-Image-Edit PSNR",
+        "catch": "Single-image edits only; multi-candidate sampling increases compute"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Image Editing Benchmark",
+          "heading": "Why editors pass 87% of atomic checks yet fail over half of Extreme edits",
+          "metric": {
+            "value": "41.38%",
+            "label": "Top model (GPT Image 2) Strict Instruction Accuracy (SIA) on Extreme",
+            "baseline": "despite 87.28% atomic check rate (open models peak at 11.23%)"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "Before & After",
+          "heading": "From fragmented edit checks to checklist + region-decoupled scoring",
+          "before": {
+            "label": "Prior Benchmarks & Holistic Judges",
+            "text": "Capture isolated complexity axes and use holistic Multimodal Large Language Model (MLLM) ratings that miss skipped sub-goals or let untouched pixels hide incomplete edits."
+          },
+          "after": {
+            "label": "C³-Edit Bench & Agent",
+            "text": "Evaluates 1,300 tasks across 4 difficulty tiers with atomic checklists, Target Attribute Preservation (TAP), and Non-Target Consistency (NTC), plus training-free repair."
+          },
+          "takeaway": "Separating atomic checklist completion from masked pixel drift exposes instruction failures hidden by average satisfaction scores."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 3",
+          "heading": "Benchmark construction pipeline and decoupled evaluation metrics",
+          "mediaUrl": "https://arxiv.org/html/2612.16893v1/c3edit_main.png",
+          "mediaKind": "image",
+          "caption": "Pipeline from source image curation and complexity stratification (top) to atomic checklist ISR/SIA, TAP, and pixel-level NTC evaluation (bottom).",
+          "lookAt": "Follow the bottom protocol split: atomic checklists verify each operation independently while region masks decouple target attribute preservation from background PSNR/SSIM."
+        },
+        {
+          "type": "steps",
+          "tag": "C³-Edit Agent",
+          "heading": "Three training-free modules behind C³-Edit Agent",
+          "steps": [
+            {
+              "title": "Explore with Multi-Strategy Exploration (MSE)",
+              "text": "Run parallel direct seeds, visually grounded prompt enhancement, and step decomposition, then rank outputs against the atomic binary checklist."
+            },
+            {
+              "title": "Repair via Verifiable Progressive Refinement (VPR)",
+              "text": "Refocus on unmet checks and apply localized inpainting, accepting a patch only if checklist score strictly improves without regression."
+            },
+            {
+              "title": "Restore background via Source-Pixel Anchoring (SPA)",
+              "text": "Take the union of edited masks across source and refined images and blend original pixels outside that mask for local editing tasks."
+            }
+          ]
+        },
+        {
+          "type": "equation",
+          "tag": "The Equation",
+          "heading": "Combining operation count, per-op constraints, and scene clutter",
+          "latex": "\\mathrm{DS}=\\left(\\sum_{i=1}^{O}(1+0.5c_{i})\\right)\\cdot\\left(1+0.5(S-1)\\right)",
+          "meaning": "Difficulty Score (DS) scales multiplicatively from Easy (<6) to Extreme (≥23) as compositional steps, per-operation constraints, and scene clutter compound.",
+          "symbols": [
+            {
+              "symbol": "O",
+              "text": "Number of atomic editing operations in the instruction (1–8 across 17 types)"
+            },
+            {
+              "symbol": "c_{i}",
+              "text": "Count of attribute, spatial, quantity, context, or exclusion constraints on op i"
+            },
+            {
+              "symbol": "S",
+              "text": "IC9600 visual scene complexity level from L1 (simple) to L4 (cluttered)"
+            }
+          ]
+        },
+        {
+          "type": "results",
+          "tag": "21-Model Evaluation",
+          "heading": "Strict instruction accuracy collapses on Extreme tasks across closed and open models",
+          "columns": [
+            {
+              "label": "Overall ISR (%) ↑",
+              "better": "higher"
+            },
+            {
+              "label": "Overall SIA (%) ↑",
+              "better": "higher"
+            },
+            {
+              "label": "Extreme SIA (%) ↑",
+              "better": "higher"
+            }
+          ],
+          "rows": [
+            {
+              "method": "GPT Image 2 (Closed)",
+              "values": [
+                "89.35",
+                "61.61",
+                "41.38"
+              ]
+            },
+            {
+              "method": "Nano Banana Pro (Closed)",
+              "values": [
+                "84.26",
+                "47.51",
+                "24.39"
+              ]
+            },
+            {
+              "method": "HunyuanImage-3.0 (Open)",
+              "values": [
+                "78.82",
+                "36.08",
+                "11.23"
+              ]
+            },
+            {
+              "method": "RISE-Agent (Agentic)",
+              "values": [
+                "71.13",
+                "25.31",
+                "3.51"
+              ]
+            },
+            {
+              "method": "C³-Edit Agent (Ours)",
+              "values": [
+                "84.39",
+                "47.34",
+                "23.94"
+              ],
+              "highlight": true,
+              "badge": "31.50 dB NTC"
+            }
+          ],
+          "footnote": "Instruction Satisfaction Rate (ISR) and SIA across 1,300 tasks (Table 2). Built on Qwen-Image-2.1-Turbo, C³-Edit Agent lifts ISR 69.48%→84.39% and SIA 22.38%→47.34% (Table 5).",
+          "source": "Tables 2 & 5"
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 4",
+          "heading": "Architecture of Multi-Strategy Exploration, Refinement, and Anchoring",
+          "mediaUrl": "https://arxiv.org/html/2612.16893v1/c3edit_agent_final.png",
+          "mediaKind": "image",
+          "caption": "Overview of C³-Edit Agent showing parallel candidate exploration, checklist-guided refinement, and masked source-pixel blending.",
+          "lookAt": "Follow left to right from MSE candidate ranking to VPR local repair and SPA mask union, which jumps non-target PSNR from 25.38 to 31.50 dB in Table 5."
+        },
+        {
+          "type": "bullets",
+          "tag": "Diagnostic Insights",
+          "heading": "What controlled ablations reveal across 21 image editors",
+          "bullets": [
+            {
+              "lead": "Non-target preservation lead",
+              "text": "C³-Edit Agent hits 31.50 dB PSNR and 0.9046 Structural Similarity (SSIM) on unedited regions, while GPT Image 2 drops to 0.4531 SSIM on Extreme."
+            },
+            {
+              "lead": "Constraints vs scene clutter",
+              "text": "Higher scene complexity cuts both SIA and PSNR; adding constraints drops SIA sharply while background PSNR stays relatively flat."
+            },
+            {
+              "lead": "Judge alignment check",
+              "text": "Gemini 3.1 Pro reaches 0.8532 instruction accuracy and 0.6216 TAP Spearman correlation vs human experts (0.8768 and 0.7242, Table 4)."
+            }
+          ]
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Single-turn scope and judge/mask assumptions",
+          "limitations": [
+            {
+              "lead": "Single-image, single-turn focus",
+              "text": "Tasks evaluate single-image instructions from a 17-operation taxonomy rather than multi-turn interactive sessions or video."
+            },
+            {
+              "lead": "Local-edit scope for anchoring",
+              "text": "SPA pixel restoration applies only to localized edits; global style or lighting edits bypass mask anchoring."
+            },
+            {
+              "lead": "Minor target-attribute trade-off",
+              "text": "In Table 5, enabling VPR and SPA slightly shifts TAP from 3.74 to 3.70 as previously missed targets are edited and edges blend."
+            }
+          ],
+          "bestUsedWhen": "Best used when benchmarking instruction-guided editors under multi-constraint load or wrapping open-weight editors with verification-guided repair."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Shows high per-operation satisfaction masks severe all-or-nothing collapse: open models finish ≤11.23% of Extreme tasks.",
+            "Demonstrates training-free checklist verification and pixel anchoring lift an open editor from 22.38% to 47.34% strict accuracy with minimal drift.",
+            "Establishes a human-aligned benchmark from Shanghai Jiao Tong University (SJTU) VisionXLab separating completion, target fidelity, and background preservation."
+          ]
+        }
+      ]
+    },
     "2612.17181": {
       "arxivId": "2612.17181",
       "generatedAt": "2026-12-11T18:20:00.000Z",
