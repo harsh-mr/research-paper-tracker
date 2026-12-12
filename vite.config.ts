@@ -28,10 +28,47 @@ import {
 import type { DailyDecksFile } from './src/types/paper.ts';
 import { resolveTechPostById } from './functions/api/post.ts';
 import {
+  buildCatalogIndex,
+  parseFeedQuery,
+  queryDecksPayload,
+  queryTechFeedPayload,
+  type CuratedTechPayload,
+} from './shared/feedPagination.ts';
+import {
   computeBuildCacheVersion,
   renderServiceWorkerSource,
   selectPrecacheUrls,
 } from './shared/pwaSw.ts';
+
+function readLocalDecks(): DailyDecksFile | null {
+  try {
+    return JSON.parse(
+      fs.readFileSync(path.resolve(process.cwd(), 'data/daily-decks.json'), 'utf8'),
+    ) as DailyDecksFile;
+  } catch {
+    return null;
+  }
+}
+
+function readLocalTechDecks(): CuratedTechFile | null {
+  try {
+    return JSON.parse(
+      fs.readFileSync(path.resolve(process.cwd(), 'data/tech-decks.json'), 'utf8'),
+    ) as CuratedTechFile;
+  } catch {
+    return null;
+  }
+}
+
+function readLocalTechPayload(): CuratedTechPayload | null {
+  try {
+    return JSON.parse(
+      fs.readFileSync(path.resolve(process.cwd(), 'data/tech-decks.json'), 'utf8'),
+    ) as CuratedTechPayload;
+  } catch {
+    return null;
+  }
+}
 
 function devPostPlugin(): Plugin {
   return {
@@ -46,6 +83,15 @@ function devPostPlugin(): Plugin {
             res.statusCode = 400;
             res.end(JSON.stringify({ error: 'Missing post id.' }));
             return;
+          }
+          const localTech = readLocalTechPayload();
+          if (localTech) {
+            const localMatch = queryTechFeedPayload(localTech, new URLSearchParams({ id }));
+            if (localMatch.status === 200 && localMatch.body.items[0]) {
+              res.statusCode = 200;
+              res.end(JSON.stringify({ item: localMatch.body.items[0] }));
+              return;
+            }
           }
           const item = await resolveTechPostById(id, { enrich: true });
           res.statusCode = item ? 200 : 404;
@@ -63,19 +109,32 @@ function devTechFeedPlugin(): Plugin {
   return {
     name: 'quanta-feed-dev-tech-feed',
     configureServer(server) {
-      server.middlewares.use('/api/tech-feed', (_req, res) => {
-        res.statusCode = 200;
+      server.middlewares.use('/api/tech-feed', (req, res) => {
         res.setHeader('Content-Type', 'application/json; charset=utf-8');
         try {
-          const techPath = path.resolve(process.cwd(), 'data/tech-decks.json');
-          if (fs.existsSync(techPath)) {
-            res.end(fs.readFileSync(techPath, 'utf8'));
-            return;
+          const reqUrl = new URL(req.url ?? '', 'http://localhost');
+          const query = parseFeedQuery(reqUrl.searchParams);
+          if (!query.hasQuery) {
+            const techPath = path.resolve(process.cwd(), 'data/tech-decks.json');
+            if (fs.existsSync(techPath)) {
+              res.statusCode = 200;
+              res.end(fs.readFileSync(techPath, 'utf8'));
+              return;
+            }
+          } else {
+            const payload = readLocalTechPayload();
+            if (payload) {
+              const { status, body } = queryTechFeedPayload(payload, reqUrl.searchParams);
+              res.statusCode = status;
+              res.end(JSON.stringify(body));
+              return;
+            }
           }
         } catch {
           // fall through to empty payload
         }
-        res.end(JSON.stringify({ version: 1, updatedAt: '', items: [] }));
+        res.statusCode = 200;
+        res.end(JSON.stringify({ version: 1, updatedAt: '', items: [], total: 0, offset: 0, limit: 0, hasMore: false }));
       });
     },
   };
@@ -132,42 +191,53 @@ function devDecksPlugin(): Plugin {
   return {
     name: 'quanta-feed-dev-decks',
     configureServer(server) {
-      server.middlewares.use('/api/decks', (_req, res) => {
-        res.statusCode = 200;
+      server.middlewares.use('/api/decks', (req, res) => {
         res.setHeader('Content-Type', 'application/json; charset=utf-8');
         try {
-          const decksPath = path.resolve(process.cwd(), 'data/daily-decks.json');
-          if (fs.existsSync(decksPath)) {
-            res.end(fs.readFileSync(decksPath, 'utf8'));
-            return;
+          const reqUrl = new URL(req.url ?? '', 'http://localhost');
+          const query = parseFeedQuery(reqUrl.searchParams);
+          if (!query.hasQuery) {
+            const decksPath = path.resolve(process.cwd(), 'data/daily-decks.json');
+            if (fs.existsSync(decksPath)) {
+              res.statusCode = 200;
+              res.end(fs.readFileSync(decksPath, 'utf8'));
+              return;
+            }
+          } else {
+            const decksFile = readLocalDecks();
+            if (decksFile) {
+              const { status, body } = queryDecksPayload(decksFile, reqUrl.searchParams);
+              res.statusCode = status;
+              res.end(JSON.stringify(body));
+              return;
+            }
           }
         } catch {
           // fall through to empty payload
         }
-        res.end(JSON.stringify({ version: 1, updatedAt: '', decks: {} }));
+        res.statusCode = 200;
+        res.end(JSON.stringify({ version: 2, updatedAt: '', decks: {}, order: [], total: 0, offset: 0, limit: 0, hasMore: false }));
       });
     },
   };
 }
 
-function readLocalDecks(): DailyDecksFile | null {
-  try {
-    return JSON.parse(
-      fs.readFileSync(path.resolve(process.cwd(), 'data/daily-decks.json'), 'utf8'),
-    ) as DailyDecksFile;
-  } catch {
-    return null;
-  }
-}
-
-function readLocalTechDecks(): CuratedTechFile | null {
-  try {
-    return JSON.parse(
-      fs.readFileSync(path.resolve(process.cwd(), 'data/tech-decks.json'), 'utf8'),
-    ) as CuratedTechFile;
-  } catch {
-    return null;
-  }
+function devCatalogPlugin(): Plugin {
+  return {
+    name: 'quanta-feed-dev-catalog',
+    configureServer(server) {
+      server.middlewares.use('/api/catalog', (_req, res) => {
+        res.statusCode = 200;
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        try {
+          const catalog = buildCatalogIndex(readLocalDecks(), readLocalTechPayload());
+          res.end(JSON.stringify(catalog));
+        } catch {
+          res.end(JSON.stringify({ version: 1, updatedAt: '', total: 0, paperCount: 0, techCount: 0, items: [] }));
+        }
+      });
+    },
+  };
 }
 
 function devPrefersMarkdown(acceptHeader: string | string[] | undefined): boolean {
@@ -392,6 +462,7 @@ export default defineConfig({
   plugins: [
     react(),
     devDecksPlugin(),
+    devCatalogPlugin(),
     devFetchMetaPlugin(),
     devPaperVisualsPlugin(),
     devTechFeedPlugin(),

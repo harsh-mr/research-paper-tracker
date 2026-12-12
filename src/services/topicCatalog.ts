@@ -196,11 +196,12 @@ export function classifyCodeLink(item: TrendingPaper): CodeLinkClassification {
   const url = parsedUrl.toString();
   const host = parsedUrl.hostname.toLowerCase().replace(/^www\./, '');
   const path = parsedUrl.pathname.replace(/\/+$/, '');
-  const builderCode = item.deck?.builder?.code ?? '';
+  const builderCode = item.deck?.builder?.code ?? item.catalogMeta?.builderCode ?? '';
+  const deckKind = item.deck?.kind ?? item.catalogMeta?.deckKind;
 
   // 1. Resource / reading / awesome lists (must never qualify as runnable implementation code)
   const isSurveyResourceList =
-    item.deck?.kind === 'survey' &&
+    deckKind === 'survey' &&
     (SURVEY_RESOURCE_PATH_RE.test(path) || SURVEY_RESOURCE_TITLE_RE.test(item.title));
   if (RESOURCE_LIST_PATH_RE.test(path) || isSurveyResourceList) {
     return { kind: 'resource_list', label: 'Resource list', url };
@@ -274,12 +275,15 @@ export function hasMeasuredBenchmark(item: TrendingPaper, briefing?: PaperBriefi
         s.rows.some((row) => row.values.some((cell) => parseNumericCell(cell) !== null)),
     );
     if (hasMeasuredResultsTable) return true;
+  } else if (item.catalogMeta?.hasResults) {
+    return true;
   }
 
-  if (item.deck?.kind === 'benchmark') {
-    const coverMetric = slides?.find(
-      (s): s is Extract<typeof s, { type: 'cover' }> => s.type === 'cover',
-    )?.metric;
+  const deckKind = item.deck?.kind ?? item.catalogMeta?.deckKind;
+  if (deckKind === 'benchmark') {
+    const coverMetric =
+      slides?.find((s): s is Extract<typeof s, { type: 'cover' }> => s.type === 'cover')
+        ?.metric ?? item.catalogMeta?.metric;
     const metric = briefing !== undefined ? briefing.metric : coverMetric;
     return Boolean(metric && isMeasuredBenchmarkMetric(metric));
   }
@@ -288,7 +292,7 @@ export function hasMeasuredBenchmark(item: TrendingPaper, briefing?: PaperBriefi
 }
 
 export function isSystemsInfraItem(item: TrendingPaper): boolean {
-  return item.topic === 'Systems' || item.deck?.kind === 'system';
+  return item.topic === 'Systems' || (item.deck?.kind ?? item.catalogMeta?.deckKind) === 'system';
 }
 
 const SURVEY_TITLE_RE =
@@ -296,7 +300,7 @@ const SURVEY_TITLE_RE =
 const NON_SURVEY_REVIEW_RE = /\b(?:code|peer|pr|pull request)\s+review\b/i;
 
 export function isSurveyOrDeepGuide(item: TrendingPaper): boolean {
-  if (item.deck?.kind === 'survey') return true;
+  if ((item.deck?.kind ?? item.catalogMeta?.deckKind) === 'survey') return true;
   return SURVEY_TITLE_RE.test(item.title) && !NON_SURVEY_REVIEW_RE.test(item.title);
 }
 
@@ -345,9 +349,9 @@ export function matchesBriefsFilter(
       item.sourceName,
       ...item.authors,
       briefing?.paperTitle,
-      briefing?.hookHeadline,
-      briefing?.gist,
-      briefing?.metric?.value,
+      briefing?.hookHeadline ?? item.catalogMeta?.coverHeading,
+      briefing?.gist ?? item.abstract,
+      briefing?.metric?.value ?? item.catalogMeta?.metric?.value,
     ];
     const searchFields =
       parsed.inputKind === 'url' || parsed.inputKind === 'doi'
@@ -387,7 +391,8 @@ export function buildFrontierHubs(
       )
       .sort(
         (a, b) =>
-          (b.deck ? 1 : 0) - (a.deck ? 1 : 0) ||
+          (b.deck || (b.catalogMeta?.slideCount ?? 0) > 0 ? 1 : 0) -
+            (a.deck || (a.catalogMeta?.slideCount ?? 0) > 0 ? 1 : 0) ||
           b.upvotes - a.upvotes ||
           b.publishedDate.localeCompare(a.publishedDate),
       );
@@ -408,8 +413,11 @@ export function buildFrontierHubs(
       codeCount,
       benchmarkCount,
       leadItem,
-      leadHeadline: leadBriefing?.hookHeadline || stripLatex(leadItem.title),
-      leadMetric: leadBriefing?.metric,
+      leadHeadline:
+        leadBriefing?.hookHeadline ||
+        leadItem.catalogMeta?.coverHeading ||
+        stripLatex(leadItem.title),
+      leadMetric: leadBriefing?.metric ?? leadItem.catalogMeta?.metric,
     });
   }
 

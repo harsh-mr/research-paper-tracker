@@ -193,6 +193,16 @@ export async function fetchTrendingPapers(limit = 40): Promise<TrendingPaper[]> 
 }
 
 const VALID_TOPICS = new Set<string>(ALLOWED_DECK_TOPICS);
+const DECK_BATCH_LIMIT = 100;
+
+export interface CuratedDecksPageResult {
+  decks: Record<string, PaperDeck>;
+  order: string[];
+  total: number;
+  offset: number;
+  limit: number;
+  hasMore: boolean;
+}
 
 export async function fetchCuratedDecks(): Promise<Record<string, PaperDeck>> {
   try {
@@ -204,6 +214,124 @@ export async function fetchCuratedDecks(): Promise<Record<string, PaperDeck>> {
     return parseDailyDecksResponse(raw);
   } catch {
     return {};
+  }
+}
+
+export async function fetchCuratedDecksPage(
+  options: { limit?: number; offset?: number; topic?: string } = {},
+): Promise<CuratedDecksPageResult> {
+  const limit = Math.max(1, Math.min(100, options.limit ?? 24));
+  const offset = Math.max(0, options.offset ?? 0);
+  const params = new URLSearchParams({
+    limit: String(limit),
+    offset: String(offset),
+  });
+  if (options.topic?.trim()) {
+    params.set('topic', options.topic.trim());
+  }
+
+  try {
+    const res = await fetch(`/api/decks?${params.toString()}`, {
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) {
+      return { decks: {}, order: [], total: 0, offset, limit, hasMore: false };
+    }
+    const raw: unknown = await res.json();
+    const decks = parseDailyDecksResponse(raw);
+    const meta = (raw && typeof raw === 'object' ? raw : {}) as {
+      order?: unknown;
+      total?: unknown;
+      offset?: unknown;
+      limit?: unknown;
+      hasMore?: unknown;
+    };
+    const deckKeys = Object.keys(decks);
+    const order = Array.isArray(meta.order)
+      ? meta.order.filter((id): id is string => typeof id === 'string' && Boolean(decks[id]))
+      : deckKeys;
+    const total =
+      typeof meta.total === 'number' && Number.isFinite(meta.total)
+        ? meta.total
+        : deckKeys.length;
+    const resolvedOffset =
+      typeof meta.offset === 'number' && Number.isFinite(meta.offset)
+        ? meta.offset
+        : offset;
+    const resolvedLimit =
+      typeof meta.limit === 'number' && Number.isFinite(meta.limit)
+        ? meta.limit
+        : limit;
+    const hasMore = typeof meta.hasMore === 'boolean' ? meta.hasMore : false;
+
+    return {
+      decks,
+      order,
+      total,
+      offset: resolvedOffset,
+      limit: resolvedLimit,
+      hasMore,
+    };
+  } catch {
+    return { decks: {}, order: [], total: 0, offset, limit, hasMore: false };
+  }
+}
+
+export async function fetchCuratedDecksByIds(
+  ids: readonly string[],
+): Promise<Record<string, PaperDeck>> {
+  const uniqueIds = Array.from(
+    new Set(ids.map((id) => id.trim()).filter(Boolean)),
+  );
+  if (uniqueIds.length === 0) return {};
+
+  const chunks: string[][] = [];
+  for (let i = 0; i < uniqueIds.length; i += DECK_BATCH_LIMIT) {
+    chunks.push(uniqueIds.slice(i, i + DECK_BATCH_LIMIT));
+  }
+
+  const results = await Promise.all(
+    chunks.map(async (chunk) => {
+      try {
+        const params = new URLSearchParams({ ids: chunk.join(',') });
+        const res = await fetch(`/api/decks?${params.toString()}`, {
+          headers: { Accept: 'application/json' },
+        });
+        if (!res.ok) return {};
+        const raw: unknown = await res.json();
+        return parseDailyDecksResponse(raw);
+      } catch {
+        return {};
+      }
+    }),
+  );
+
+  const merged: Record<string, PaperDeck> = {};
+  for (const part of results) {
+    Object.assign(merged, part);
+  }
+  return merged;
+}
+
+export async function fetchCuratedDeckById(id: string): Promise<PaperDeck | null> {
+  const cleanId = id.trim();
+  if (!cleanId) return null;
+  try {
+    const res = await fetch(`/api/decks?id=${encodeURIComponent(cleanId)}`, {
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) return null;
+    const raw: unknown = await res.json();
+    const decks = parseDailyDecksResponse(raw);
+    const targetNorm = normalizeArxivId(cleanId);
+    for (const [key, deck] of Object.entries(decks)) {
+      if (normalizeArxivId(deck.arxivId || key) === targetNorm) {
+        return deck;
+      }
+    }
+    return Object.values(decks)[0] ?? null;
+  } catch {
+    return null;
   }
 }
 
@@ -388,6 +516,8 @@ export function readCachedTrendingPapers(): TrendingPaper[] {
   }
 }
 
+export const TRENDING_CACHE_LIMIT = 30;
+
 export function writeCachedTrendingPapers(items: TrendingPaper[]): void {
   try {
     if (
@@ -397,7 +527,10 @@ export function writeCachedTrendingPapers(items: TrendingPaper[]): void {
     ) {
       return;
     }
-    window.localStorage.setItem(TRENDING_CACHE_KEY, JSON.stringify(items));
+    window.localStorage.setItem(
+      TRENDING_CACHE_KEY,
+      JSON.stringify(items.slice(0, TRENDING_CACHE_LIMIT)),
+    );
   } catch {
     // ignore storage quota errors
   }

@@ -122,6 +122,7 @@ import { formatVoteDisplay } from '../services/voteDisplay';
 import { computeCatalogCounts, type CatalogCounts } from '../services/catalogCounts';
 import { buildCorrectionIssueUrl, extractEvidenceSummary } from '../services/evidence';
 import { recordReadingMetric, type ReadingMetricInputType } from '../services/readingMetrics';
+import { normalizeLookupId, type CatalogIndexEntry } from '../../shared/feedPagination';
 
 // Only people who open Swipe mode download the card stack.
 const SwipeDeck = lazy(() => import('./SwipeDeck').then((m) => ({ default: m.SwipeDeck })));
@@ -205,6 +206,11 @@ const POSITIVE_TASTE_SIGNALS = new Set<TasteSignalKind>([
 
 export interface FeedViewProps {
   items: TrendingPaper[];
+  catalogEntries?: CatalogIndexEntry[];
+  hasMoreArchive?: boolean;
+  loadingMoreArchive?: boolean;
+  onLoadMoreArchive?: () => Promise<number> | void;
+  onEnsurePostsLoaded?: (ids: readonly string[]) => Promise<TrendingPaper[]>;
   loading: boolean;
   error: string;
   papers: Paper[];
@@ -270,6 +276,8 @@ type DeeperTab = 'builder' | 'visuals' | 'source';
  * exhausted iOS WebKit memory ("Can't open this page" in mobile Chrome).
  */
 const FEED_RENDER_WINDOW = 2;
+/** Number of cards progressively appended into the scroll DOM per viewport batch. */
+const SCROLL_PAGE_SIZE = 24;
 
 const TRACK_ORDER = [
   'All',
@@ -284,6 +292,11 @@ const TRACK_ORDER = [
 
 export function FeedView({
   items,
+  catalogEntries,
+  hasMoreArchive = false,
+  loadingMoreArchive = false,
+  onLoadMoreArchive,
+  onEnsurePostsLoaded,
   loading,
   error,
   papers,
@@ -333,6 +346,8 @@ export function FeedView({
   const [feedMode, setFeedMode] = useState<FeedMode>('trending');
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all');
   const [focusedIndex, setFocusedIndex] = useState<number>(0);
+  const [renderLimit, setRenderLimit] = useState<number>(SCROLL_PAGE_SIZE);
+  const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
   const [rankingPolicy, setRankingPolicy] = useState<FeedRankingPolicy>(() =>
     loadFeedRankingPolicy(),
   );
@@ -1032,6 +1047,81 @@ export function FeedView({
   const demotedCount = triagedKey ? swipeDecisions.length : 0;
 
   useEffect(() => {
+    setRenderLimit(SCROLL_PAGE_SIZE);
+  }, [activeTrack, sourceFilter, feedMode, searchQuery, focusedArxivId]);
+
+  const renderedVisibleItems = useMemo(
+    () => (focusedArxivId ? visibleItems : visibleItems.slice(0, renderLimit)),
+    [focusedArxivId, visibleItems, renderLimit],
+  );
+
+  const hasMoreToShow =
+    !focusedArxivId && (renderedVisibleItems.length < visibleItems.length || hasMoreArchive);
+
+  const handleLoadMore = useCallback(() => {
+    setRenderLimit((prev) => prev + SCROLL_PAGE_SIZE);
+    if (
+      renderLimit + SCROLL_PAGE_SIZE >= visibleItems.length &&
+      hasMoreArchive &&
+      !loadingMoreArchive &&
+      onLoadMoreArchive
+    ) {
+      void onLoadMoreArchive();
+    }
+  }, [renderLimit, visibleItems.length, hasMoreArchive, loadingMoreArchive, onLoadMoreArchive]);
+
+  // Hydrate full curated decks from the compact `/api/catalog` archive index when search matches unloaded posts
+  useEffect(() => {
+    if (
+      parsedQuery.inputKind === 'empty' ||
+      !catalogEntries ||
+      catalogEntries.length === 0 ||
+      !onEnsurePostsLoaded
+    ) {
+      return;
+    }
+
+    const loadedNorms = new Set(items.map((it) => normalizeLookupId(it.arxivId)));
+    const unloadedMatchIds: string[] = [];
+
+    for (const entry of catalogEntries) {
+      const norm = normalizeLookupId(entry.id);
+      if (!norm || loadedNorms.has(norm)) continue;
+      if (sourceFilter === 'papers' && entry.kind === 'tech') continue;
+      if (sourceFilter === 'tech' && entry.kind !== 'tech') continue;
+      if (activeTrack !== 'All' && entry.topic !== activeTrack) continue;
+
+      const baseFields: Array<string | undefined> = [
+        entry.title,
+        entry.topic,
+        entry.id,
+        entry.orgName,
+        entry.sourceName,
+        ...entry.authors,
+        entry.coverHeading,
+        entry.gist,
+        entry.metric?.value,
+      ];
+      const fields =
+        parsedQuery.inputKind === 'url' || parsedQuery.inputKind === 'doi'
+          ? [...baseFields, entry.url, entry.discussionUrl, entry.githubRepo, entry.articleDomain]
+          : baseFields;
+
+      if (matchesParsedSearchQuery({ arxivId: entry.id, fields }, parsedQuery)) {
+        unloadedMatchIds.push(entry.id);
+        if (unloadedMatchIds.length >= 24) break;
+      }
+    }
+
+    if (unloadedMatchIds.length === 0) return;
+
+    const timer = window.setTimeout(() => {
+      void onEnsurePostsLoaded(unloadedMatchIds);
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [parsedQuery, catalogEntries, items, sourceFilter, activeTrack, onEnsurePostsLoaded]);
+
+  useEffect(() => {
     if (refreshAnchor && !focusedArxivId && viewMode !== 'swipe') {
       const anchorIdx = visibleItems.findIndex(
         (item) => item.arxivId === refreshAnchor.arxivId,
@@ -1360,7 +1450,7 @@ export function FeedView({
       },
     );
 
-    for (const item of visibleItems) {
+    for (const item of renderedVisibleItems) {
       const el = cardRefs.current.get(item.arxivId);
       if (el) observer.observe(el);
     }
@@ -1373,7 +1463,31 @@ export function FeedView({
       dwellTimerMapRef.current.clear();
       dwellEnterMapRef.current.clear();
     };
-  }, [visibleItems, effectiveViewMode]);
+  }, [visibleItems, renderedVisibleItems, effectiveViewMode]);
+
+  // Progressive DOM reveal & archive page prefetch when the reader nears the bottom of scroll mode
+  useEffect(() => {
+    if (
+      effectiveViewMode !== 'scroll' ||
+      !hasMoreToShow ||
+      typeof IntersectionObserver === 'undefined'
+    ) {
+      return;
+    }
+    const sentinel = loadMoreSentinelRef.current;
+    if (!sentinel) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          handleLoadMore();
+        }
+      },
+      { rootMargin: '600px 0px' },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [effectiveViewMode, hasMoreToShow, handleLoadMore]);
 
   // ── Swipe triage: decisions are explicit taste signals on the same ranked list ──
   const swipeExcluded = useMemo(() => {
@@ -1936,11 +2050,16 @@ export function FeedView({
         keyboardScrollUntilRef.current = Date.now() + 450;
         setRefreshAnchor(null);
         setFocusedIndex(nextIdx);
+        if (nextIdx >= renderLimit - 2) {
+          setRenderLimit((prev) => Math.max(prev, nextIdx + SCROLL_PAGE_SIZE));
+        }
         const nextItem = visibleItems[nextIdx];
         if (nextItem) {
-          cardRefs.current
-            .get(nextItem.arxivId)
-            ?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+          requestAnimationFrame(() => {
+            cardRefs.current
+              .get(nextItem.arxivId)
+              ?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+          });
         }
       } else if (e.key === 'k') {
         e.preventDefault();
@@ -2073,13 +2192,22 @@ export function FeedView({
 
   const handleJumpToItem = useCallback(
     (targetItem: TrendingPaper) => {
-      const el = cardRefs.current.get(targetItem.arxivId);
       const vIdx = visibleItems.findIndex((v) => v.arxivId === targetItem.arxivId);
-      if (el && vIdx >= 0) {
+      if (vIdx >= 0) {
         keyboardScrollUntilRef.current = Date.now() + 500;
         setRefreshAnchor(null);
         setFocusedIndex(vIdx);
-        el.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+        const existingEl = cardRefs.current.get(targetItem.arxivId);
+        if (existingEl) {
+          existingEl.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+        } else {
+          setRenderLimit((prev) => Math.max(prev, vIdx + 6));
+          requestAnimationFrame(() => {
+            cardRefs.current
+              .get(targetItem.arxivId)
+              ?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+          });
+        }
       } else {
         openDeeperDrawer(targetItem.arxivId, 'builder');
       }
@@ -3029,7 +3157,7 @@ export function FeedView({
             </div>
           )}
 
-          {effectiveViewMode === 'scroll' && visibleItems.map((item, idx) => {
+          {effectiveViewMode === 'scroll' && renderedVisibleItems.map((item, idx) => {
             const briefing = briefingsById.get(item.arxivId) ?? extractPaperBriefing(item);
             const topicSlug = getTopicSlug(item.topic);
             const savedPaper = savedPaperByArxiv.get(item.arxivId.toLowerCase());
@@ -3729,6 +3857,25 @@ export function FeedView({
               </article>
             );
           })}
+
+          {effectiveViewMode === 'scroll' && hasMoreToShow && (
+            <div ref={loadMoreSentinelRef} className="feed-load-more">
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm feed-load-more-btn"
+                disabled={loadingMoreArchive}
+                onClick={handleLoadMore}
+              >
+                {loadingMoreArchive ? 'Loading older briefings…' : 'Load more briefings'}
+              </button>
+              <span className="feed-load-more-meta">
+                Showing {renderedVisibleItems.length}
+                {catalogEntries && catalogEntries.length > visibleItems.length
+                  ? ` of ${catalogEntries.length}+ curated briefings`
+                  : ` of ${visibleItems.length}`}
+              </span>
+            </div>
+          )}
 
           {effectiveViewMode === 'scroll' &&
             focusedArxivId &&

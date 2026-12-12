@@ -9877,3 +9877,59 @@
   }
 }
 
+/* ── Progressive Archive Pagination & On-Demand Deck Hydration ── */
+.feed-load-more {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 20px 16px 28px;
+  text-align: center;
+}
+
+.feed-load-more-btn {
+  min-width: 196px;
+}
+
+.feed-load-more-meta {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--ink-muted);
+}
+
+.explore-modal-loading {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 28px 24px;
+  text-align: center;
+  background: var(--deck-deep, var(--surface-subtle));
+  color: var(--deck-ink, var(--ink));
+}
+
+.explore-modal-loading-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.78;
+}
+
+.explore-modal-loading-title {
+  font-family: var(--font-serif);
+  font-size: 1.15rem;
+  line-height: 1.3;
+  max-width: 34ch;
+}
+
+.explore-modal-loading-sub {
+  font-size: 13px;
+  opacity: 0.76;
+}
+
+
