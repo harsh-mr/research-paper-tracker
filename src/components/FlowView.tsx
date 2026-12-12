@@ -2,6 +2,7 @@ import {
   memo,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -124,6 +125,7 @@ const BriefCard = memo(function BriefCard({
 }: BriefCardProps) {
   const hTrackRef = useRef<HTMLDivElement | null>(null);
   const hScrollRafRef = useRef<number | null>(null);
+  const hProgrammaticScrollUntilRef = useRef<number>(0);
   const lastReportedSlideRef = useRef<number>(activeSlide);
 
   const slides: CarouselSlide[] = useMemo(() => {
@@ -178,7 +180,12 @@ const BriefCard = memo(function BriefCard({
       const clamped = Math.max(0, Math.min(Math.max(0, slides.length - 1), nextIdx));
       const track = hTrackRef.current;
       if (track && track.clientWidth > 0) {
-        track.scrollTo({ left: clamped * track.clientWidth, behavior });
+        hProgrammaticScrollUntilRef.current = Date.now() + (behavior === 'smooth' ? 420 : 160);
+        if (typeof track.scrollTo === 'function') {
+          track.scrollTo({ left: clamped * track.clientWidth, behavior });
+        } else {
+          track.scrollLeft = clamped * track.clientWidth;
+        }
       }
       if (clamped !== lastReportedSlideRef.current) {
         lastReportedSlideRef.current = clamped;
@@ -188,15 +195,18 @@ const BriefCard = memo(function BriefCard({
     [item.arxivId, onSlideIndexChange, slides.length],
   );
 
-  // Restore saved horizontal slide position if card re-hydrates after scrolling away
-  useEffect(() => {
+  // Restore saved horizontal slide position on re-hydration or if sibling reordering moves this card
+  useLayoutEffect(() => {
     const track = hTrackRef.current;
-    if (track && clampedSlide > 0 && track.clientWidth > 0) {
-      track.scrollLeft = clampedSlide * track.clientWidth;
+    if (!track || track.clientWidth <= 0) return;
+    const targetLeft = clampedSlide * track.clientWidth;
+    if (Math.abs(track.scrollLeft - targetLeft) > 2) {
+      hProgrammaticScrollUntilRef.current = Date.now() + 180;
+      track.scrollLeft = targetLeft;
     }
-    // Only on initial mount of this hydrated card
+    // Only on mount or when this card's vertical slot index changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [paperIndex]);
 
   useEffect(() => {
     onRegisterSlideScroller(item.arxivId, (idx: number) => scrollToSlide(idx, 'smooth'));
@@ -206,12 +216,18 @@ const BriefCard = memo(function BriefCard({
     };
   }, [item.arxivId, onRegisterSlideScroller, scrollToSlide]);
 
+  const clearProgrammaticHScroll = useCallback(() => {
+    hProgrammaticScrollUntilRef.current = 0;
+  }, []);
+
   const handleHScroll = useCallback(
     (e: UIEvent<HTMLDivElement>) => {
+      if (Date.now() < hProgrammaticScrollUntilRef.current) return;
       const el = e.currentTarget;
       if (hScrollRafRef.current !== null) return;
       hScrollRafRef.current = requestAnimationFrame(() => {
         hScrollRafRef.current = null;
+        if (Date.now() < hProgrammaticScrollUntilRef.current) return;
         const width = el.clientWidth;
         if (width <= 0) return;
         const idx = Math.max(0, Math.min(slides.length - 1, Math.round(el.scrollLeft / width)));
@@ -303,6 +319,8 @@ const BriefCard = memo(function BriefCard({
           ref={hTrackRef}
           className="briefs-h-track"
           onScroll={handleHScroll}
+          onTouchStart={clearProgrammaticHScroll}
+          onWheel={clearProgrammaticHScroll}
         >
           {slides.map((sl, sIdx) => (
             <div key={sIdx} className="briefs-h-slide">
@@ -497,13 +515,61 @@ export function FlowView({
   const [slideById, setSlideById] = useState<Record<string, number>>({});
   const [brokenImages, setBrokenImages] = useState<Set<string>>(() => new Set());
 
+  const [rankingSnapshot, setRankingSnapshot] = useState<{
+    tasteProfile: TasteProfile;
+    savedPapers: Paper[];
+    watches: RadarWatch[];
+  }>(() => ({
+    tasteProfile,
+    savedPapers: papers,
+    watches,
+  }));
+
   const vScrollerRef = useRef<HTMLDivElement | null>(null);
   const vScrollRafRef = useRef<number | null>(null);
+  const vProgrammaticScrollUntilRef = useRef<number>(0);
   const activeIdxRef = useRef<number>(0);
+  const currentArxivIdRef = useRef<string | null>(null);
   const wheelLockUntilRef = useRef<number>(0);
   const slideScrollersRef = useRef<Map<string, (idx: number) => void>>(new Map());
-  const sessionSeenSnapshotRef = useRef(tasteProfile.seenArxivIds);
   const seenSentRef = useRef<Set<string>>(new Set());
+  const deepSwipeSentRef = useRef<Set<string>>(new Set());
+
+  const latestTasteRef = useRef(tasteProfile);
+  latestTasteRef.current = tasteProfile;
+  const latestPapersRef = useRef(papers);
+  latestPapersRef.current = papers;
+  const latestWatchesRef = useRef(watches);
+  latestWatchesRef.current = watches;
+
+  const hasSessionActivityRef = useRef<boolean>(false);
+  const hydratedSnapshotSyncedRef = useRef<boolean>(
+    tasteProfile.interactionCount > 0 ||
+      Object.keys(tasteProfile.seenArxivIds).length > 0 ||
+      tasteProfile.preset !== 'balanced' ||
+      papers.length > 0,
+  );
+
+  // Sync persisted taste/library once after IndexedDB hydration, only before the reader interacts
+  useEffect(() => {
+    if (hydratedSnapshotSyncedRef.current || hasSessionActivityRef.current) {
+      return;
+    }
+    const hasPersistedState =
+      tasteProfile.interactionCount > 0 ||
+      Object.keys(tasteProfile.seenArxivIds).length > 0 ||
+      tasteProfile.preset !== 'balanced' ||
+      papers.length > 0;
+    if (hasPersistedState) {
+      hydratedSnapshotSyncedRef.current = true;
+      currentArxivIdRef.current = null;
+      setRankingSnapshot({
+        tasteProfile: { ...tasteProfile },
+        savedPapers: latestPapersRef.current,
+        watches: latestWatchesRef.current,
+      });
+    }
+  }, [tasteProfile, papers]);
 
   const markImageBroken = useCallback((url: string) => {
     setBrokenImages((prev) => (prev.has(url) ? prev : new Set(prev).add(url)));
@@ -524,15 +590,6 @@ export function FlowView({
     }
     return map;
   }, [papers]);
-
-  // Reset vertical scroll position whenever a Topics filter or controlled channel changes
-  useEffect(() => {
-    activeIdxRef.current = 0;
-    setActiveIdx(0);
-    if (vScrollerRef.current) {
-      vScrollerRef.current.scrollTo({ top: 0, behavior: 'auto' });
-    }
-  }, [filter?.kind, filter?.value, channel]);
 
   // Channel-aware briefing stack (or focused Topic/Lens/Lab stack launched from Topics)
   const activeEntries = useMemo(() => {
@@ -560,10 +617,10 @@ export function FlowView({
       return rankForYouFeed({
         items,
         briefingsById,
-        tasteProfile,
-        savedPapers: papers,
-        watches,
-        sessionSeenSnapshot: sessionSeenSnapshotRef.current,
+        tasteProfile: rankingSnapshot.tasteProfile,
+        savedPapers: rankingSnapshot.savedPapers,
+        watches: rankingSnapshot.watches,
+        sessionSeenSnapshot: rankingSnapshot.tasteProfile.seenArxivIds,
       });
     }
     const filtered = items.filter((item) =>
@@ -577,7 +634,10 @@ export function FlowView({
           b.publishedDate.localeCompare(a.publishedDate),
       )
       .map((item) => ({ item, score: item.upvotes }));
-  }, [filter, channel, items, briefingsById, tasteProfile, papers, watches]);
+  }, [filter, channel, items, briefingsById, rankingSnapshot]);
+
+  const activeEntriesRef = useRef(activeEntries);
+  activeEntriesRef.current = activeEntries;
 
   const safeIdx =
     activeEntries.length === 0 ? 0 : Math.max(0, Math.min(activeIdx, activeEntries.length - 1));
@@ -587,6 +647,70 @@ export function FlowView({
   const currentBriefing = currentItem
     ? briefingsById.get(currentItem.arxivId) ?? extractPaperBriefing(currentItem)
     : null;
+
+  const scopeKey = `${channel}|${filter?.kind ?? ''}|${filter?.value ?? ''}`;
+  const prevScopeKeyRef = useRef(scopeKey);
+
+  // Reset cleanly on channel/filter switch, and keep the active paper anchored if `items` refreshes
+  useLayoutEffect(() => {
+    if (prevScopeKeyRef.current !== scopeKey) {
+      prevScopeKeyRef.current = scopeKey;
+      if (vScrollRafRef.current !== null) {
+        cancelAnimationFrame(vScrollRafRef.current);
+        vScrollRafRef.current = null;
+      }
+      currentArxivIdRef.current = null;
+      activeIdxRef.current = 0;
+      setActiveIdx(0);
+      setRankingSnapshot({
+        tasteProfile: { ...latestTasteRef.current },
+        savedPapers: latestPapersRef.current,
+        watches: latestWatchesRef.current,
+      });
+      const scroller = vScrollerRef.current;
+      if (scroller) {
+        vProgrammaticScrollUntilRef.current = Date.now() + 180;
+        if (typeof scroller.scrollTo === 'function') {
+          scroller.scrollTo({ top: 0, behavior: 'auto' });
+        } else {
+          scroller.scrollTop = 0;
+        }
+      }
+      return;
+    }
+
+    const anchoredId = currentArxivIdRef.current;
+    if (anchoredId) {
+      const newIdx = activeEntries.findIndex((entry) => entry.item.arxivId === anchoredId);
+      if (newIdx >= 0) {
+        if (newIdx !== activeIdxRef.current || newIdx !== activeIdx) {
+          if (vScrollRafRef.current !== null) {
+            cancelAnimationFrame(vScrollRafRef.current);
+            vScrollRafRef.current = null;
+          }
+          activeIdxRef.current = newIdx;
+          setActiveIdx(newIdx);
+        }
+        const scroller = vScrollerRef.current;
+        if (scroller && scroller.clientHeight > 0) {
+          const targetTop = newIdx * scroller.clientHeight;
+          if (Math.abs(scroller.scrollTop - targetTop) > 2) {
+            vProgrammaticScrollUntilRef.current = Date.now() + 200;
+            scroller.scrollTop = targetTop;
+          }
+        }
+        return;
+      }
+    }
+
+    const clampedIdx =
+      activeEntries.length === 0
+        ? 0
+        : Math.max(0, Math.min(activeIdxRef.current, activeEntries.length - 1));
+    currentArxivIdRef.current = activeEntries[clampedIdx]?.item.arxivId ?? null;
+    // Intentionally keyed to scopeKey and activeEntries so normal vertical scrolls don't re-anchor
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scopeKey, activeEntries]);
 
   const currentSlides = useMemo(() => {
     if (!currentBriefing) return [];
@@ -606,6 +730,7 @@ export function FlowView({
     if (seenSentRef.current.has(currentItem.arxivId)) return;
     const timer = window.setTimeout(() => {
       seenSentRef.current.add(currentItem.arxivId);
+      hasSessionActivityRef.current = true;
       onMarkFeedSeen(currentItem.arxivId);
     }, 1400);
     return () => window.clearTimeout(timer);
@@ -615,36 +740,57 @@ export function FlowView({
     (nextChannel: BriefsChannel) => {
       setInternalChannel(nextChannel);
       onChannelChange?.(nextChannel);
-      activeIdxRef.current = 0;
-      setActiveIdx(0);
-      const scroller = vScrollerRef.current;
-      if (scroller) {
-        scroller.scrollTo({ top: 0, behavior: 'auto' });
+      if (nextChannel === channel) {
+        currentArxivIdRef.current = null;
+        activeIdxRef.current = 0;
+        setActiveIdx(0);
+        setRankingSnapshot({
+          tasteProfile: { ...latestTasteRef.current },
+          savedPapers: latestPapersRef.current,
+          watches: latestWatchesRef.current,
+        });
+        const scroller = vScrollerRef.current;
+        if (scroller) {
+          vProgrammaticScrollUntilRef.current = Date.now() + 180;
+          if (typeof scroller.scrollTo === 'function') {
+            scroller.scrollTo({ top: 0, behavior: 'auto' });
+          } else {
+            scroller.scrollTop = 0;
+          }
+        }
       }
     },
-    [onChannelChange],
+    [channel, onChannelChange],
   );
 
   const scrollToPaper = useCallback(
     (nextIdx: number) => {
-      const clamped = Math.max(0, Math.min(Math.max(0, activeEntries.length - 1), nextIdx));
+      hasSessionActivityRef.current = true;
+      const entries = activeEntriesRef.current;
+      const clamped = Math.max(0, Math.min(Math.max(0, entries.length - 1), nextIdx));
       const scroller = vScrollerRef.current;
       if (scroller && scroller.clientHeight > 0) {
         const prefersReduced =
           typeof window !== 'undefined' &&
           typeof window.matchMedia === 'function' &&
           window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        scroller.scrollTo({
-          top: clamped * scroller.clientHeight,
-          behavior: prefersReduced ? 'auto' : 'smooth',
-        });
+        vProgrammaticScrollUntilRef.current = Date.now() + (prefersReduced ? 160 : 420);
+        if (typeof scroller.scrollTo === 'function') {
+          scroller.scrollTo({
+            top: clamped * scroller.clientHeight,
+            behavior: prefersReduced ? 'auto' : 'smooth',
+          });
+        } else {
+          scroller.scrollTop = clamped * scroller.clientHeight;
+        }
       }
+      currentArxivIdRef.current = entries[clamped]?.item.arxivId ?? null;
       if (clamped !== activeIdxRef.current) {
         activeIdxRef.current = clamped;
         setActiveIdx(clamped);
       }
     },
-    [activeEntries.length],
+    [],
   );
 
   const stepPaper = useCallback(
@@ -654,26 +800,35 @@ export function FlowView({
     [scrollToPaper],
   );
 
+  const clearProgrammaticVScroll = useCallback(() => {
+    vProgrammaticScrollUntilRef.current = 0;
+  }, []);
+
   // Passive rAF-throttled scroll listener: only triggers a React update when active card index changes
   const handleVScroll = useCallback(
     (e: UIEvent<HTMLDivElement>) => {
+      if (Date.now() < vProgrammaticScrollUntilRef.current) return;
       const el = e.currentTarget;
       if (vScrollRafRef.current !== null) return;
       vScrollRafRef.current = requestAnimationFrame(() => {
         vScrollRafRef.current = null;
+        if (Date.now() < vProgrammaticScrollUntilRef.current) return;
         const height = el.clientHeight;
         if (height <= 0) return;
+        const entries = activeEntriesRef.current;
         const idx = Math.max(
           0,
-          Math.min(Math.max(0, activeEntries.length - 1), Math.round(el.scrollTop / height)),
+          Math.min(Math.max(0, entries.length - 1), Math.round(el.scrollTop / height)),
         );
         if (idx !== activeIdxRef.current) {
+          hasSessionActivityRef.current = true;
           activeIdxRef.current = idx;
+          currentArxivIdRef.current = entries[idx]?.item.arxivId ?? null;
           setActiveIdx(idx);
         }
       });
     },
-    [activeEntries.length],
+    [],
   );
 
   useEffect(() => {
@@ -692,10 +847,14 @@ export function FlowView({
 
   const handleSlideIndexChange = useCallback(
     (arxivId: string, slideIdx: number) => {
+      if (slideIdx > 0) {
+        hasSessionActivityRef.current = true;
+      }
       setSlideById((prev) => (prev[arxivId] === slideIdx ? prev : { ...prev, [arxivId]: slideIdx }));
-      if (slideIdx >= 2 && onTasteSignal) {
+      if (slideIdx >= 2 && onTasteSignal && !deepSwipeSentRef.current.has(arxivId)) {
         const target = items.find((it) => it.arxivId === arxivId);
         if (target) {
+          deepSwipeSentRef.current.add(arxivId);
           onTasteSignal(target, 'deep_swipe', briefingsById.get(arxivId));
         }
       }
@@ -751,6 +910,7 @@ export function FlowView({
 
   const handleCardToggleLike = useCallback(
     (item: TrendingPaper, briefing: PaperBriefing) => {
+      hasSessionActivityRef.current = true;
       onToggleLike(item.arxivId);
       if (!likedSet.has(item.arxivId)) {
         onTasteSignal?.(item, 'upvote', briefing);
@@ -761,6 +921,7 @@ export function FlowView({
 
   const handleCardSaveOrOpen = useCallback(
     (item: TrendingPaper, briefing: PaperBriefing, savedPaperId?: string) => {
+      hasSessionActivityRef.current = true;
       if (savedPaperId) {
         onOpenPaper(savedPaperId);
       } else {
@@ -773,6 +934,7 @@ export function FlowView({
 
   const handleCardOpenExternal = useCallback(
     (item: TrendingPaper, briefing: PaperBriefing, kind: 'open_pdf' | 'open_code') => {
+      hasSessionActivityRef.current = true;
       onTasteSignal?.(item, kind, briefing);
     },
     [onTasteSignal],
@@ -808,6 +970,7 @@ export function FlowView({
     activeSlideObj.kind === 'equation' ||
     activeSlideObj.kind === 'outro' ||
     (activeSlideObj.kind === 'visual' && activeSlideObj.mediaKind === 'video');
+  const anchoredArxivId = currentArxivIdRef.current;
 
   return (
     <div
@@ -888,10 +1051,14 @@ export function FlowView({
               className="briefs-v-scroller"
               aria-label="Daily briefs"
               onScroll={handleVScroll}
+              onTouchStart={clearProgrammaticVScroll}
+              onWheel={clearProgrammaticVScroll}
             >
               {activeEntries.map((entry, idx) => {
                 const { item } = entry;
-                const isHydrated = Math.abs(idx - safeIdx) <= 2;
+                const isHydrated =
+                  Math.abs(idx - safeIdx) <= 2 ||
+                  (anchoredArxivId !== null && item.arxivId === anchoredArxivId);
                 if (!isHydrated) {
                   const pal = getDeckPalette(item.topic, item.arxivId);
                   return (
