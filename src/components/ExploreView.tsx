@@ -336,16 +336,33 @@ export function ExploreView({
     (candidates: readonly TrendingPaper[], limit = ROOM_PREFETCH_COUNT) => {
       if (!onEnsurePostsLoaded) return;
       const idsToPrefetch: string[] = [];
+      const normsToPrefetch: string[] = [];
       for (const item of candidates) {
         if (item.deck || (item.catalogMeta?.slideCount ?? 0) <= 0) continue;
         const norm = normalizeLookupId(item.arxivId);
         if (!norm || prefetchedIdsRef.current.has(norm)) continue;
         prefetchedIdsRef.current.add(norm);
         idsToPrefetch.push(item.arxivId);
+        normsToPrefetch.push(norm);
         if (idsToPrefetch.length >= limit) break;
       }
       if (idsToPrefetch.length > 0) {
-        void onEnsurePostsLoaded(idsToPrefetch);
+        void onEnsurePostsLoaded(idsToPrefetch)
+          .then((hydrated) => {
+            const hydratedNorms = new Set(
+              hydrated.map((it) => normalizeLookupId(it.arxivId)),
+            );
+            for (const norm of normsToPrefetch) {
+              if (!hydratedNorms.has(norm)) {
+                prefetchedIdsRef.current.delete(norm);
+              }
+            }
+          })
+          .catch(() => {
+            for (const norm of normsToPrefetch) {
+              prefetchedIdsRef.current.delete(norm);
+            }
+          });
       }
     },
     [onEnsurePostsLoaded],
@@ -1495,56 +1512,55 @@ export function ExploreView({
                   }}
                 >
                   {modalSlides.map((sl, sIdx) => (
-                    <div key={sIdx} className="post-carousel-slide">
-                      <PaperSlide
-                        slide={sl}
-                        briefing={modalBriefing}
-                        dormant={Math.abs(sIdx - modalSlideIdx) > 1}
-                        isActive={sIdx === modalSlideIdx}
-                        hasNext={modalSlides.length > 1}
-                        arxivId={modalItem.arxivId}
-                        displayTitle={displayTitle}
-                        authorLine={authorLine}
-                        slideIndex={sIdx}
-                        slideCount={modalSlides.length}
-                        readTime={computeReadTime(modalSlides.length)}
-                        coverMotif={pal.motif}
-                        sourceLinks={sl.kind === 'outro' ? sourceLinks : undefined}
-                        onBrokenImage={markImageBroken}
-                        outroActions={
-                          <>
-                            <a
-                              href={isTechFeedItem(modalItem) ? modalItem.url : modalItem.pdfUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="post-pill post-pill--primary"
+                    <PaperSlide
+                      key={sIdx}
+                      slide={sl}
+                      briefing={modalBriefing}
+                      dormant={Math.abs(sIdx - modalSlideIdx) > 1}
+                      isActive={sIdx === modalSlideIdx}
+                      hasNext={modalSlides.length > 1}
+                      arxivId={modalItem.arxivId}
+                      displayTitle={displayTitle}
+                      authorLine={authorLine}
+                      slideIndex={sIdx}
+                      slideCount={modalSlides.length}
+                      readTime={computeReadTime(modalSlides.length)}
+                      coverMotif={pal.motif}
+                      sourceLinks={sl.kind === 'outro' ? sourceLinks : undefined}
+                      onBrokenImage={markImageBroken}
+                      outroActions={
+                        <>
+                          <a
+                            href={isTechFeedItem(modalItem) ? modalItem.url : modalItem.pdfUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="post-pill post-pill--primary"
+                            onClick={() =>
+                              recordReadingMetric({ event: 'source_open', surface: 'topics' })
+                            }
+                          >
+                            {isTechFeedItem(modalItem) ? (
+                              <ExternalLink size={13} />
+                            ) : (
+                              <FileText size={13} />
+                            )}
+                            <span>{isTechFeedItem(modalItem) ? 'Read Article' : 'Read PDF'}</span>
+                          </a>
+                          {onSharePost && (
+                            <button
+                              type="button"
+                              className="post-pill"
                               onClick={() =>
-                                recordReadingMetric({ event: 'source_open', surface: 'topics' })
+                                onSharePost(modalItem, modalSlideIdx, modalSlides.length)
                               }
                             >
-                              {isTechFeedItem(modalItem) ? (
-                                <ExternalLink size={13} />
-                              ) : (
-                                <FileText size={13} />
-                              )}
-                              <span>{isTechFeedItem(modalItem) ? 'Read Article' : 'Read PDF'}</span>
-                            </a>
-                            {onSharePost && (
-                              <button
-                                type="button"
-                                className="post-pill"
-                                onClick={() =>
-                                  onSharePost(modalItem, modalSlideIdx, modalSlides.length)
-                                }
-                              >
-                                <Share2 size={13} />
-                                <span>Share</span>
-                              </button>
-                            )}
-                          </>
-                        }
-                      />
-                    </div>
+                              <Share2 size={13} />
+                              <span>Share</span>
+                            </button>
+                          )}
+                        </>
+                      }
+                    />
                   ))}
                 </div>
                   </>
