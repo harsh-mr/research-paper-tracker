@@ -12,6 +12,7 @@ import type { RawTechFeedItem } from '../../../shared/techFeedParser';
 import type { DailyDecksFile, PaperDeck, TrendingPaper } from '../../types/paper';
 import { catalogEntryToPreviewItem } from '../catalogApi';
 import { computeCatalogCounts } from '../catalogCounts';
+import { stabilizeAppendOrder } from '../feedOrderStability';
 import { resolveSharedPostById } from '../sharePost';
 import {
   readCachedTechFeedItems,
@@ -457,6 +458,8 @@ describe('useTrackerStore incremental pagination, hydration, and vote batching',
     expect(deckRequests.some((q) => q.includes('ids=2612.10035'))).toBe(true);
     expect(latest.catalogEntries).toHaveLength(60);
     expect(latest.hasMoreArchive).toBe(true);
+    const bootGeneration = latest.feedGeneration;
+    expect(bootGeneration).toBeGreaterThan(0);
     expect(latest.trendingPapers.find((p) => p.arxivId === '2612.10035')?.deck?.paperTitle).toBe(
       'Paper Title 2612.10035',
     );
@@ -466,19 +469,26 @@ describe('useTrackerStore incremental pagination, hydration, and vote batching',
       new Set(['2612.10001', '2612.10002', '2612.10003', '2612.10004', '2612.10005', '2612.10035']),
     );
 
-    // On-demand hydration of an unloaded archived paper + unloaded tech story
+    // Concurrent on-demand hydration (simulating hover prefetch + immediate click) coalesces into 1 fetch
+    const deckRequestsBeforeHydrate = deckRequests.length;
     await act(async () => {
-      const hydrated = await latest.ensurePostsLoaded(['2612.10030', 'hn:80025']);
-      expect(hydrated.map((h) => h.arxivId).sort()).toEqual(['2612.10030', 'hn:80025']);
+      const [firstCall, secondCall] = await Promise.all([
+        latest.ensurePostsLoaded(['2612.10030', 'hn:80025']),
+        latest.ensurePostsLoaded(['2612.10030']),
+      ]);
+      expect(firstCall.map((h) => h.arxivId).sort()).toEqual(['2612.10030', 'hn:80025']);
+      expect(secondCall.map((h) => h.arxivId)).toEqual(['2612.10030']);
       await flushPromises(8);
     });
+    expect(deckRequests.length).toBe(deckRequestsBeforeHydrate + 1);
+    expect(latest.feedGeneration).toBe(bootGeneration);
     expect(latest.curatedDecks['2612.10030']?.paperTitle).toBe('Paper Title 2612.10030');
     expect(latest.trendingPapers.some((p) => p.arxivId === 'hn:80025')).toBe(true);
     // Incremental votes batch requested ONLY the newly added paper ID, never re-fetching 2612.10001 / 2612.10035
     expect(voteBatches.length).toBe(2);
     expect(voteBatches[1]).toEqual(['2612.10030']);
 
-    // Archive pagination loads older slices until exhausted
+    // Archive pagination loads older slices without bumping feedGeneration
     const beforeCount = latest.trendingPapers.length;
     await act(async () => {
       const added = await latest.loadMoreArchive();
@@ -486,6 +496,7 @@ describe('useTrackerStore incremental pagination, hydration, and vote batching',
       await flushPromises(8);
     });
     expect(latest.trendingPapers.length).toBeGreaterThan(beforeCount);
+    expect(latest.feedGeneration).toBe(bootGeneration);
 
     // Exhaust remaining pages
     for (let i = 0; i < 4 && latest.hasMoreArchive; i++) {
@@ -501,5 +512,46 @@ describe('useTrackerStore incremental pagination, hydration, and vote batching',
     // No vote batch ever re-fetched previously fetched canonical IDs
     const allFetchedVoteIds = voteBatches.flat();
     expect(new Set(allFetchedVoteIds).size).toBe(allFetchedVoteIds.length);
+  });
+});
+
+describe('stabilizeAppendOrder (scroll & Briefs jump prevention)', () => {
+  it('freezes existing card positions when higher-ranked archive items arrive, updates in place, and prepends pinned imports', () => {
+    const initial = [
+      { id: 'A', hydrated: false },
+      { id: 'B', hydrated: false },
+      { id: 'C', hydrated: false },
+    ];
+    const first = stabilizeAppendOrder([], initial, (x) => x.id);
+    expect(first.ids).toEqual(['A', 'B', 'C']);
+
+    // Archive page arrives: 'ARCH_HIGH' ranks above A/B/C, 'B' was muted, 'A' got hydrated, 'CUSTOM' was user-imported
+    const nextRanked = [
+      { id: 'ARCH_HIGH', hydrated: true, custom: false },
+      { id: 'CUSTOM', hydrated: false, custom: true },
+      { id: 'C', hydrated: false, custom: false },
+      { id: 'A', hydrated: true, custom: false },
+      { id: 'ARCH_LOW', hydrated: true, custom: false },
+    ];
+    const second = stabilizeAppendOrder(
+      first.ids,
+      nextRanked,
+      (x) => x.id,
+      (x) => Boolean(x.custom),
+    );
+
+    // Custom import prepends; A & C stay in original relative order with A updated in place;
+    // B dropped cleanly; ARCH_HIGH & ARCH_LOW strictly append below A & C without causing a scroll jump.
+    expect(second.ids).toEqual(['CUSTOM', 'A', 'C', 'ARCH_HIGH', 'ARCH_LOW']);
+    expect(second.items.find((x) => x.id === 'A')?.hydrated).toBe(true);
+
+    // Re-running with the same output IDs is 100% idempotent (StrictMode safe)
+    const third = stabilizeAppendOrder(
+      second.ids,
+      nextRanked,
+      (x) => x.id,
+      (x) => Boolean(x.custom),
+    );
+    expect(third.ids).toEqual(second.ids);
   });
 });

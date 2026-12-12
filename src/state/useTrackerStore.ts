@@ -322,6 +322,7 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
     () => ssrBootstrap.decks,
   );
   const [catalogEntries, setCatalogEntries] = useState<CatalogIndexEntry[]>([]);
+  const [feedGeneration, setFeedGeneration] = useState(0);
   const [hasMoreArchive, setHasMoreArchive] = useState(false);
   const [loadingMoreArchive, setLoadingMoreArchive] = useState(false);
   const [customFeedPapers, setCustomFeedPapers] = useState<TrendingPaper[]>(() =>
@@ -364,7 +365,7 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
   const techHasMoreRef = useRef(false);
   const unshownInitialDecksRef = useRef<PaperDeck[]>([]);
   const loadingMoreArchiveRef = useRef(false);
-  const hydratingIdsRef = useRef<Set<string>>(new Set());
+  const inFlightHydrationsRef = useRef<Map<string, Promise<void>>>(new Map());
   const fetchedVoteIdsRef = useRef<Set<string>>(new Set());
   const voteFlightRef = useRef<
     Map<string, { inFlightCount: number; confirmedActive: boolean; seq: number }>
@@ -772,6 +773,7 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
         unshownInitialDecksRef.current = unshownPage0;
         if (isMountedRef.current) {
           setTrendingPapers(list);
+          setFeedGeneration((g) => g + 1);
           setHasMoreArchive(
             unshownPage0.length > 0 || paperDeckHasMoreRef.current || techHasMoreRef.current,
           );
@@ -956,6 +958,8 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
     const localBuilt: TrendingPaper[] = [];
     const missingPaperIds: string[] = [];
     const missingTechIds: string[] = [];
+    const waitPromises: Promise<void>[] = [];
+    const awaitedNorms: string[] = [];
 
     for (const id of requested) {
       const norm = normalizeLookupId(id);
@@ -974,8 +978,12 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
           continue;
         }
       }
-      if (hydratingIdsRef.current.has(norm)) continue;
-      hydratingIdsRef.current.add(norm);
+      const existingFlight = inFlightHydrationsRef.current.get(norm);
+      if (existingFlight) {
+        waitPromises.push(existingFlight);
+        awaitedNorms.push(norm);
+        continue;
+      }
       if (TECH_ID_RE.test(id)) {
         missingTechIds.push(id);
       } else {
@@ -983,31 +991,39 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
       }
     }
 
-    try {
-      const [fetchedDecks, fetchedTech] = await Promise.all([
-        missingPaperIds.length > 0 ? fetchCuratedDecksByIds(missingPaperIds) : Promise.resolve({}),
-        missingTechIds.length > 0 ? fetchTechFeedByIds(missingTechIds) : Promise.resolve([]),
-      ]);
+    const batchNorms = [...missingPaperIds, ...missingTechIds]
+      .map((id) => normalizeLookupId(id))
+      .filter(Boolean);
 
-      const fetchedPaperItems = buildFallbackTrendingFromDecks(fetchedDecks);
-      const allIncoming = [...localBuilt, ...fetchedPaperItems, ...fetchedTech];
-      hydratedItems.push(...fetchedPaperItems, ...fetchedTech);
+    const runFetchBatch = async (): Promise<void> => {
+      try {
+        const [fetchedDecks, fetchedTech] = await Promise.all([
+          missingPaperIds.length > 0 ? fetchCuratedDecksByIds(missingPaperIds) : Promise.resolve({}),
+          missingTechIds.length > 0 ? fetchTechFeedByIds(missingTechIds) : Promise.resolve([]),
+        ]);
 
-      if (Object.keys(fetchedDecks).length > 0 && isMountedRef.current) {
-        setCuratedDecks((prev) => ({ ...prev, ...fetchedDecks }));
-      }
+        const fetchedPaperItems = buildFallbackTrendingFromDecks(fetchedDecks);
+        const allIncoming = [...localBuilt, ...fetchedPaperItems, ...fetchedTech];
+        hydratedItems.push(...fetchedPaperItems, ...fetchedTech);
 
-      if (allIncoming.length > 0) {
-        const incomingByNorm = new Map<string, TrendingPaper>();
-        for (const item of allIncoming) {
-          const norm = normalizeLookupId(item.arxivId);
-          if (norm) incomingByNorm.set(norm, item);
+        if (Object.keys(fetchedDecks).length > 0) {
+          const nextDecks = { ...curatedDecksRef.current, ...fetchedDecks };
+          curatedDecksRef.current = nextDecks;
+          if (isMountedRef.current) {
+            setCuratedDecks(nextDecks);
+          }
         }
-        unshownInitialDecksRef.current = unshownInitialDecksRef.current.filter(
-          (deck) => !incomingByNorm.has(normalizeLookupId(deck.arxivId)),
-        );
-        if (isMountedRef.current) {
-          setTrendingPapers((prev) => {
+
+        if (allIncoming.length > 0) {
+          const incomingByNorm = new Map<string, TrendingPaper>();
+          for (const item of allIncoming) {
+            const norm = normalizeLookupId(item.arxivId);
+            if (norm) incomingByNorm.set(norm, item);
+          }
+          unshownInitialDecksRef.current = unshownInitialDecksRef.current.filter(
+            (deck) => !incomingByNorm.has(normalizeLookupId(deck.arxivId)),
+          );
+          const mergeIncoming = (prev: TrendingPaper[]): TrendingPaper[] => {
             const seen = new Set<string>();
             const updated = prev.map((existing) => {
               const norm = normalizeLookupId(existing.arxivId);
@@ -1031,16 +1047,45 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
               }
             }
             return appended.length > 0 ? [...updated, ...appended] : updated;
-          });
+          };
+          trendingPapersRef.current = mergeIncoming(trendingPapersRef.current);
+          if (isMountedRef.current) {
+            setTrendingPapers(mergeIncoming);
+          }
+        }
+      } finally {
+        for (const norm of batchNorms) {
+          inFlightHydrationsRef.current.delete(norm);
         }
       }
+    };
 
-      return hydratedItems;
-    } finally {
-      for (const id of [...missingPaperIds, ...missingTechIds]) {
-        hydratingIdsRef.current.delete(normalizeLookupId(id));
+    const ownPromise =
+      batchNorms.length > 0 || localBuilt.length > 0 ? runFetchBatch() : Promise.resolve();
+    for (const norm of batchNorms) {
+      inFlightHydrationsRef.current.set(norm, ownPromise);
+    }
+
+    await Promise.all([ownPromise, ...waitPromises]);
+
+    if (awaitedNorms.length > 0) {
+      const latestByNorm = new Map<string, TrendingPaper>();
+      for (const item of trendingPapersRef.current) {
+        const norm = normalizeLookupId(item.arxivId);
+        if (norm) latestByNorm.set(norm, item);
+      }
+      const alreadyReturned = new Set(hydratedItems.map((it) => normalizeLookupId(it.arxivId)));
+      for (const norm of awaitedNorms) {
+        if (alreadyReturned.has(norm)) continue;
+        const resolved = latestByNorm.get(norm);
+        if (resolved) {
+          alreadyReturned.add(norm);
+          hydratedItems.push(resolved);
+        }
       }
     }
+
+    return hydratedItems;
   }, []);
 
   useEffect(() => {
@@ -2584,6 +2629,7 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
     trendingPapers: combinedTrendingPapers,
     curatedDecks,
     catalogEntries,
+    feedGeneration,
     hasMoreArchive,
     loadingMoreArchive,
     loadMoreArchive,

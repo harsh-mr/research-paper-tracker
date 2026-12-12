@@ -43,6 +43,7 @@ import {
 } from '../services/deckBuilder';
 import { stripLatex } from '../services/paperSummary';
 import { matchesBriefsFilter, type BriefsFilter } from '../services/topicCatalog';
+import { stabilizeAppendOrder } from '../services/feedOrderStability';
 import { PaperSlide, type SlideSourceLink } from './PaperSlide';
 import { UNKNOWN_CREATOR } from './feedFormat';
 
@@ -50,6 +51,7 @@ export type BriefsChannel = 'for-you' | 'papers' | 'tech';
 
 export interface FlowViewProps {
   items: TrendingPaper[];
+  feedGeneration?: number;
   hasMoreArchive?: boolean;
   loadingMoreArchive?: boolean;
   onLoadMoreArchive?: () => Promise<number> | void;
@@ -476,6 +478,7 @@ const BriefCard = memo(function BriefCard({
  */
 export function FlowView({
   items,
+  feedGeneration = 0,
   hasMoreArchive = false,
   loadingMoreArchive = false,
   onLoadMoreArchive,
@@ -510,6 +513,10 @@ export function FlowView({
   const slideScrollersRef = useRef<Map<string, (idx: number) => void>>(new Map());
   const sessionSeenSnapshotRef = useRef(tasteProfile.seenArxivIds);
   const seenSentRef = useRef<Set<string>>(new Set());
+  const orderStabilityRef = useRef<{ contextKey: string; ids: string[] }>({
+    contextKey: '',
+    ids: [],
+  });
 
   const markImageBroken = useCallback((url: string) => {
     setBrokenImages((prev) => (prev.has(url) ? prev : new Set(prev).add(url)));
@@ -542,48 +549,57 @@ export function FlowView({
 
   // Channel-aware briefing stack (or focused Topic/Lens/Lab stack launched from Topics)
   const activeEntries = useMemo(() => {
-    if (filter) {
-      return items
-        .filter((item) => matchesBriefsFilter(item, briefingsById.get(item.arxivId), filter))
-        .sort((a, b) => {
-          if (filter.kind === 'lens' && filter.value === 'open-code') {
+    const rawEntries = (() => {
+      if (filter) {
+        return items
+          .filter((item) => matchesBriefsFilter(item, briefingsById.get(item.arxivId), filter))
+          .sort((a, b) => {
+            if (filter.kind === 'lens' && filter.value === 'open-code') {
+              return (
+                (b.githubStars ?? 0) - (a.githubStars ?? 0) ||
+                b.upvotes - a.upvotes ||
+                b.publishedDate.localeCompare(a.publishedDate)
+              );
+            }
             return (
-              (b.githubStars ?? 0) - (a.githubStars ?? 0) ||
+              (b.deck ? 1 : 0) - (a.deck ? 1 : 0) ||
               b.upvotes - a.upvotes ||
               b.publishedDate.localeCompare(a.publishedDate)
             );
-          }
-          return (
+          })
+          .map((item) => ({ item, score: item.upvotes }));
+      }
+
+      if (channel === 'for-you') {
+        return rankForYouFeed({
+          items,
+          briefingsById,
+          tasteProfile,
+          savedPapers: papers,
+          watches,
+          sessionSeenSnapshot: sessionSeenSnapshotRef.current,
+        });
+      }
+      const filtered = items.filter((item) =>
+        channel === 'tech' ? isTechFeedItem(item) : !isTechFeedItem(item),
+      );
+      return filtered
+        .sort(
+          (a, b) =>
             (b.deck ? 1 : 0) - (a.deck ? 1 : 0) ||
             b.upvotes - a.upvotes ||
-            b.publishedDate.localeCompare(a.publishedDate)
-          );
-        })
+            b.publishedDate.localeCompare(a.publishedDate),
+        )
         .map((item) => ({ item, score: item.upvotes }));
-    }
+    })();
 
-    if (channel === 'for-you') {
-      return rankForYouFeed({
-        items,
-        briefingsById,
-        tasteProfile,
-        savedPapers: papers,
-        watches,
-        sessionSeenSnapshot: sessionSeenSnapshotRef.current,
-      });
-    }
-    const filtered = items.filter((item) =>
-      channel === 'tech' ? isTechFeedItem(item) : !isTechFeedItem(item),
-    );
-    return filtered
-      .sort(
-        (a, b) =>
-          (b.deck ? 1 : 0) - (a.deck ? 1 : 0) ||
-          b.upvotes - a.upvotes ||
-          b.publishedDate.localeCompare(a.publishedDate),
-      )
-      .map((item) => ({ item, score: item.upvotes }));
-  }, [filter, channel, items, briefingsById, tasteProfile, papers, watches]);
+    const contextKey = `${feedGeneration}|${channel}|${filter?.kind ?? ''}|${filter?.value ?? ''}`;
+    const prevIds =
+      orderStabilityRef.current.contextKey === contextKey ? orderStabilityRef.current.ids : [];
+    const stabilized = stabilizeAppendOrder(prevIds, rawEntries, (entry) => entry.item.arxivId);
+    orderStabilityRef.current = { contextKey, ids: stabilized.ids };
+    return stabilized.items;
+  }, [feedGeneration, filter, channel, items, briefingsById, tasteProfile, papers, watches]);
 
   const safeIdx =
     activeEntries.length === 0 ? 0 : Math.max(0, Math.min(activeIdx, activeEntries.length - 1));

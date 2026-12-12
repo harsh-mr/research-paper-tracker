@@ -122,6 +122,7 @@ import { formatVoteDisplay } from '../services/voteDisplay';
 import { computeCatalogCounts, type CatalogCounts } from '../services/catalogCounts';
 import { buildCorrectionIssueUrl, extractEvidenceSummary } from '../services/evidence';
 import { recordReadingMetric, type ReadingMetricInputType } from '../services/readingMetrics';
+import { stabilizeAppendOrder } from '../services/feedOrderStability';
 import { normalizeLookupId, type CatalogIndexEntry } from '../../shared/feedPagination';
 
 // Only people who open Swipe mode download the card stack.
@@ -207,6 +208,7 @@ const POSITIVE_TASTE_SIGNALS = new Set<TasteSignalKind>([
 export interface FeedViewProps {
   items: TrendingPaper[];
   catalogEntries?: CatalogIndexEntry[];
+  feedGeneration?: number;
   hasMoreArchive?: boolean;
   loadingMoreArchive?: boolean;
   onLoadMoreArchive?: () => Promise<number> | void;
@@ -293,6 +295,7 @@ const TRACK_ORDER = [
 export function FeedView({
   items,
   catalogEntries,
+  feedGeneration = 0,
   hasMoreArchive = false,
   loadingMoreArchive = false,
   onLoadMoreArchive,
@@ -348,6 +351,10 @@ export function FeedView({
   const [focusedIndex, setFocusedIndex] = useState<number>(0);
   const [renderLimit, setRenderLimit] = useState<number>(SCROLL_PAGE_SIZE);
   const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
+  const orderStabilityRef = useRef<{ contextKey: string; ids: string[] }>({
+    contextKey: '',
+    ids: [],
+  });
   const [rankingPolicy, setRankingPolicy] = useState<FeedRankingPolicy>(() =>
     loadFeedRankingPolicy(),
   );
@@ -379,6 +386,12 @@ export function FeedView({
     savedPapers: papers,
     watches,
   }));
+  const rankingSnapshotSeqRef = useRef(0);
+  const lastRankingSnapshotRef = useRef(rankingSnapshot);
+  if (lastRankingSnapshotRef.current !== rankingSnapshot) {
+    lastRankingSnapshotRef.current = rankingSnapshot;
+    rankingSnapshotSeqRef.current += 1;
+  }
 
   // Compare two papers side-by-side
   const [compareIds, setCompareIds] = useState<string[]>([]);
@@ -1016,6 +1029,7 @@ export function FeedView({
     viewMode !== 'swipe' && !keepTriagedInPlace && !focusedArxivId
       ? swipeDecisions.map((d) => d.arxivId).join(',')
       : '';
+  const rankingSnapshotSeq = rankingSnapshotSeqRef.current;
   const visibleItems = useMemo(() => {
     let base = rankedVisibleItems;
     if (triagedKey) {
@@ -1029,6 +1043,19 @@ export function FeedView({
         base = [...fresh, ...later];
       }
     }
+
+    const contextKey = `${feedGeneration}|${rankingSnapshotSeq}|${feedMode}|${sourceFilter}|${activeTrack}|${searchQuery.trim()}|${focusedArxivId ?? ''}|${rankingPolicy}|${triagedKey}`;
+    const prevIds =
+      orderStabilityRef.current.contextKey === contextKey ? orderStabilityRef.current.ids : [];
+    const stabilized = stabilizeAppendOrder(
+      prevIds,
+      base,
+      (item) => item.arxivId,
+      (item) => Boolean(customArxivSet?.has(item.arxivId.toLowerCase().trim())),
+    );
+    orderStabilityRef.current = { contextKey, ids: stabilized.ids };
+    base = stabilized.items;
+
     if (refreshAnchor && !focusedArxivId && viewMode !== 'swipe' && base.length > 1) {
       const anchorIdx = base.findIndex((item) => item.arxivId === refreshAnchor.arxivId);
       if (anchorIdx >= 0) {
@@ -1038,11 +1065,26 @@ export function FeedView({
           const [anchored] = next.splice(anchorIdx, 1);
           next.splice(targetIdx, 0, anchored);
           base = next;
+          orderStabilityRef.current = { contextKey, ids: base.map((i) => i.arxivId) };
         }
       }
     }
     return base;
-  }, [rankedVisibleItems, triagedKey, refreshAnchor, focusedArxivId, viewMode]);
+  }, [
+    rankedVisibleItems,
+    triagedKey,
+    refreshAnchor,
+    focusedArxivId,
+    viewMode,
+    feedGeneration,
+    rankingSnapshotSeq,
+    feedMode,
+    sourceFilter,
+    activeTrack,
+    searchQuery,
+    rankingPolicy,
+    customArxivSet,
+  ]);
   visibleItemsRef.current = visibleItems;
   const demotedCount = triagedKey ? swipeDecisions.length : 0;
 

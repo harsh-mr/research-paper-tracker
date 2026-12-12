@@ -72,6 +72,7 @@ import { PaperSlide, type SlideSourceLink } from './PaperSlide';
 import { formatCompactStars, formatRelativeAge, UNKNOWN_CREATOR } from './feedFormat';
 
 const ROOM_PAGE_SIZE = 24;
+const ROOM_PREFETCH_COUNT = 8;
 
 export interface ExploreViewProps {
   items: TrendingPaper[];
@@ -160,6 +161,7 @@ export function ExploreView({
   const [modalSlideIdx, setModalSlideIdx] = useState<number>(0);
   const modalTrackRef = useRef<HTMLDivElement | null>(null);
   const roomLoadMoreRef = useRef<HTMLDivElement | null>(null);
+  const prefetchedIdsRef = useRef<Set<string>>(new Set());
   const searchRef = useRef<HTMLInputElement | null>(null);
   const lastNoResultsKeyRef = useRef<string>('');
 
@@ -329,6 +331,38 @@ export function ExploreView({
     [roomItems, roomRenderLimit],
   );
   const hasMoreRoomItems = visibleRoomItems.length < roomItems.length;
+
+  const prefetchItems = useCallback(
+    (candidates: readonly TrendingPaper[], limit = ROOM_PREFETCH_COUNT) => {
+      if (!onEnsurePostsLoaded) return;
+      const idsToPrefetch: string[] = [];
+      for (const item of candidates) {
+        if (item.deck || (item.catalogMeta?.slideCount ?? 0) <= 0) continue;
+        const norm = normalizeLookupId(item.arxivId);
+        if (!norm || prefetchedIdsRef.current.has(norm)) continue;
+        prefetchedIdsRef.current.add(norm);
+        idsToPrefetch.push(item.arxivId);
+        if (idsToPrefetch.length >= limit) break;
+      }
+      if (idsToPrefetch.length > 0) {
+        void onEnsurePostsLoaded(idsToPrefetch);
+      }
+    },
+    [onEnsurePostsLoaded],
+  );
+
+  // Warm the top unloaded decks silently when entering a Topic Room, Lens, Lab, or Search
+  useEffect(() => {
+    if (!effectiveFilter || visibleRoomItems.length === 0) return;
+    if (effectiveFilter.kind === 'search') {
+      const timer = window.setTimeout(() => {
+        prefetchItems(visibleRoomItems, ROOM_PREFETCH_COUNT);
+      }, 180);
+      return () => window.clearTimeout(timer);
+    }
+    prefetchItems(visibleRoomItems, ROOM_PREFETCH_COUNT);
+    return undefined;
+  }, [effectiveFilter?.kind, effectiveFilter?.value, roomSubFilter, visibleRoomItems, prefetchItems]);
 
   useEffect(() => {
     if (!hasMoreRoomItems || typeof IntersectionObserver === 'undefined') return;
@@ -1182,6 +1216,9 @@ export function ExploreView({
                     tabIndex={0}
                     className="room-row"
                     style={rowStyle}
+                    onMouseEnter={() => prefetchItems([item], 1)}
+                    onFocus={() => prefetchItems([item], 1)}
+                    onTouchStart={() => prefetchItems([item], 1)}
                     onClick={() => openModalFor(item.arxivId)}
                     onKeyDown={(e) => {
                       if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {

@@ -1179,6 +1179,7 @@ export function App() {
               <FeedView
                 items={feedItems}
                 catalogEntries={store.catalogEntries}
+                feedGeneration={store.feedGeneration}
                 hasMoreArchive={store.hasMoreArchive}
                 loadingMoreArchive={store.loadingMoreArchive}
                 onLoadMoreArchive={store.loadMoreArchive}
@@ -1286,6 +1287,7 @@ export function App() {
             {activeView === 'flow' && (
               <FlowView
                 items={feedItems}
+                feedGeneration={store.feedGeneration}
                 hasMoreArchive={store.hasMoreArchive}
                 loadingMoreArchive={store.loadingMoreArchive}
                 onLoadMoreArchive={store.loadMoreArchive}
