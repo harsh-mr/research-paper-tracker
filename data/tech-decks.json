@@ -1,7 +1,349 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-13T00:08:44.685Z",
+  "updatedAt": "2026-12-13T06:08:30.474Z",
   "items": [
+    {
+      "id": "hn:50870672",
+      "sourceKind": "hackernews",
+      "sourceName": "Hacker News",
+      "title": "OpenAI's proof of the Extended Riemann Hypothesis passes lean checks",
+      "url": "https://math.mit.edu/~drew/erh/",
+      "discussionUrl": "https://news.ycombinator.com/item?id=50870672",
+      "articleDomain": "math.mit.edu",
+      "authors": [
+        "pelican0"
+      ],
+      "publishedDate": "2026-12-12",
+      "points": 295,
+      "numComments": 153,
+      "tags": [
+        "Hacker News"
+      ],
+      "deck": {
+        "arxivId": "hn:50870672",
+        "generatedAt": "2026-12-13T06:10:00Z",
+        "topic": "AI Research",
+        "paperTitle": "OpenAI's Extended Riemann Hypothesis formalization passes Lean checks",
+        "kind": "empirical",
+        "gist": "Independent MIT verification replayed OpenAI's 1,081-module, 199,784-line Lean v4.34.1 formalization of ERH, RH, GRH, and Hecke-Artin L-functions against pristine Mathlib in an offline 192-core sandbox, passing leanchecker, lean4lean, con-leche, con-ron, and nanoda.",
+        "builder": {
+          "code": "OpenAI challenge files + MIT audit logs (math.mit.edu/~drew/erh)",
+          "scope": "1,081 solution modules (199,784 Lean lines) on Lean v4.34.1 + Mathlib",
+          "baseline": "5 of 5 theorems rely solely on propext, Classical.choice, and Quot.sound",
+          "catch": "Verifies Lean typechecking against OpenAI challenge specs, not semantics"
+        },
+        "slides": [
+          {
+            "type": "cover",
+            "tag": "Formal Verification",
+            "heading": "1,081 Lean modules for Extended Riemann Hypothesis pass 5 independent kernel checkers",
+            "metric": {
+              "value": "2,008 / 2,008",
+              "label": "Modules accepted by leanchecker & lean4lean replay",
+              "baseline": "199,784 lines of Lean v4.34.1 on pristine Mathlib; 5 theorems checked"
+            }
+          },
+          {
+            "type": "compare",
+            "tag": "What Was Checked",
+            "heading": "Compiler acceptance of formal statements vs mathematical equivalence",
+            "before": {
+              "label": "Formal Kernel Verification",
+              "text": "Replays compiled Lean exports offline from scratch, confirming zero custom axioms, zero solution sorrys, and byte-identical Mathlib dependencies."
+            },
+            "after": {
+              "label": "Human Mathematical Adequacy",
+              "text": "Checking whether OpenAI's formal challenge definitions match textbook ERH/RH statements remains a separate question outside automated replay."
+            },
+            "takeaway": "Independent replay establishes syntactic trust in the Lean artifact, not yet human comprehension of 199,784 lines."
+          },
+          {
+            "type": "steps",
+            "tag": "Audit Pipeline",
+            "heading": "How the 192-core MIT sandbox verified the export end-to-end",
+            "steps": [
+              {
+                "title": "Build offline against pristine Mathlib",
+                "text": "Compiled all 1,081 solution modules on a 192-core AMD EPYC machine with zero network access in 210 s (0 errors, 8 byte-identical Mathlib dirs)."
+              },
+              {
+                "title": "Scan source and theorem axioms",
+                "text": "Audited 2,008 directory modules for axiom, sorry, native_decide, or run_cmd; confirmed all 5 theorems use only propext, Classical.choice, Quot.sound."
+              },
+              {
+                "title": "Replay via multiple Lean kernels",
+                "text": "Ran per-module leanchecker (192 s) and lean4lean (410 s), plus full export checks via con-leche, con-ron, nanoda, and leanchecker-paranoid."
+              }
+            ]
+          },
+          {
+            "type": "results",
+            "tag": "Independent Checkers",
+            "heading": "Export replay results across ExtendedRiemannHypothesis and HeckeArtin",
+            "columns": [
+              {
+                "label": "Checker Verdict",
+                "better": "higher"
+              },
+              {
+                "label": "ERH Runtime",
+                "better": "lower"
+              },
+              {
+                "label": "HeckeArtin Runtime",
+                "better": "lower"
+              }
+            ],
+            "rows": [
+              {
+                "method": "con-leche (--compare vs challenge)",
+                "values": [
+                  "Pass (762K decls)",
+                  "11 s",
+                  "9 s"
+                ]
+              },
+              {
+                "method": "con-ron (--compare vs challenge)",
+                "values": [
+                  "Pass",
+                  "14 s",
+                  "12 s"
+                ]
+              },
+              {
+                "method": "nanoda (export verifier)",
+                "values": [
+                  "Pass",
+                  "26 s",
+                  "24 s"
+                ]
+              },
+              {
+                "method": "Lean paranoid kernel (v4.36.0)",
+                "values": [
+                  "Pass",
+                  "5m 22s",
+                  "5m 08s"
+                ]
+              },
+              {
+                "method": "lake comparator (combined verdict)",
+                "values": [
+                  "\"Your solution is okay!\"",
+                  "13m 11s",
+                  "12m 39s"
+                ],
+                "highlight": true,
+                "badge": "All Kernels Pass"
+              }
+            ],
+            "footnote": "Note: bundled Lean v4.36.0 lean4lean could not read v4.34 export format, while v4.34.1 per-module lean4lean passed 2,008/2,008 modules (410 s).",
+            "source": "MIT Verification Tables"
+          },
+          {
+            "type": "bullets",
+            "tag": "Artifacts & Debate",
+            "heading": "Inside the verified theorems and HN verification discussion",
+            "bullets": [
+              {
+                "lead": "Five target theorems",
+                "text": "Covers riemannHypothesis, generalized_riemann_hypothesis, extended_riemann_hypothesis, exists_heckeLFunction, and exists_artinLFunction."
+              },
+              {
+                "lead": "Export scale",
+                "text": "Uncompressed lean4export v4.34.0 artifacts reach 418 MB (ExtendedRiemannHypothesis) and 249 MB (HeckeArtin), totaling ~820K declarations."
+              },
+              {
+                "lead": "Readability debate",
+                "text": "HN commenters noted that 199K+ lines of Lean output can satisfy formal checkers while remaining too vast for humans to parse easily."
+              }
+            ]
+          },
+          {
+            "type": "catch",
+            "tag": "The Catch",
+            "heading": "What automated Lean replay does not settle",
+            "limitations": [
+              {
+                "lead": "Statement-matching gap",
+                "text": "The audit checks OpenAI's own challenge files (which carry 5 sorrys as theorem placeholders); whether those definitions match classical math is open."
+              },
+              {
+                "lead": "Cross-version tooling quirk",
+                "text": "Bundled v4.36.0 lean4lean rejected the v4.34 export ('unknown constant'), requiring v4.34.1 per-module replay instead."
+              },
+              {
+                "lead": "Human readability barrier",
+                "text": "At nearly 200,000 lines across 1,081 modules, mathematical review of the underlying ideas and definitions remains slow and manual."
+              }
+            ],
+            "bestUsedWhen": "Best used when studying how multi-kernel formal verification pipelines audit large AI-generated Lean 4 repositories independently."
+          },
+          {
+            "type": "outro",
+            "tag": "Takeaways",
+            "heading": "Why it matters",
+            "points": [
+              "Sets a concrete blueprint for third-party verification of AI formal math: offline sandbox builds, byte-identical Mathlib checks, and multiple independent Lean kernels.",
+              "Demonstrates that scaling Lean formalizations to ~200K lines pushes export tooling (418 MB NDJSON) and highlights version-skew limits across checkers.",
+              "Separates type-theoretic validity from mathematical significance—shifting expert scrutiny squarely onto the 5 challenge statement definitions."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "hn:50864434",
+      "sourceKind": "hackernews",
+      "sourceName": "Show HN",
+      "title": "Building a peer to peer \"internet\"",
+      "url": "https://github.com/plainprince/pwb",
+      "discussionUrl": "https://news.ycombinator.com/item?id=50864434",
+      "articleDomain": "github.com",
+      "authors": [
+        "plainprince"
+      ],
+      "publishedDate": "2026-12-12",
+      "points": 226,
+      "numComments": 131,
+      "tags": [
+        "Show HN",
+        "Open Source"
+      ],
+      "githubRepo": "https://github.com/plainprince/pwb",
+      "deck": {
+        "arxivId": "hn:50864434",
+        "generatedAt": "2026-12-13T06:10:00Z",
+        "topic": "Systems",
+        "paperTitle": "PlainWeb (pwb): Building a decentralized peer-to-peer web stack in Rust",
+        "kind": "system",
+        "gist": "PlainWeb (pwb) is an open-source Rust decentralized web stack uniting DHT gossip, default onion circuits, blind-signature domain credits, and a custom native browser (.pml/.pss/.pjs bundles) with sharded P2P search and zero central servers.",
+        "builder": {
+          "code": "Open on GitHub (plainprince/pwb)",
+          "scope": "4 Rust crates (pwb-core, pwb-web, pwb-browser, pwb-node) over UDP 7921",
+          "baseline": "Default onion routing + sharded DHT search vs centralized DNS/HTTPS servers",
+          "catch": "Single maintainer-signed join descriptor; early production readiness"
+        },
+        "slides": [
+          {
+            "type": "cover",
+            "tag": "Show HN · Rust Systems",
+            "heading": "A serverless peer-to-peer web with native onion routing and sharded search",
+            "metric": {
+              "value": "4 Crates",
+              "label": "End-to-end Rust stack from wire crypto to native DOM browser",
+              "baseline": "Ships .plain system pages + .pwb user domains with default onion circuits"
+            }
+          },
+          {
+            "type": "compare",
+            "tag": "Before & After",
+            "heading": "Central DNS + web servers vs sharded P2P bundles and onion circuits",
+            "before": {
+              "label": "Traditional Web Stack",
+              "text": "Relies on central DNS registrars, origin HTTP servers, and third-party search engines that control discovery, naming, and traffic metadata."
+            },
+            "after": {
+              "label": "PlainWeb Architecture",
+              "text": "Nodes gossip peer tables via DHT, resolve .pwb bundles over default onion circuits, and shard search indexing across participants."
+            },
+            "takeaway": "Treating search, naming, and transport as built-in peer protocols eliminates central web infrastructure at the cost of network coordination."
+          },
+          {
+            "type": "steps",
+            "tag": "Stack Architecture",
+            "heading": "Four Rust crates powering nodes, bundles, and the native browser",
+            "steps": [
+              {
+                "title": "Bootstrap via signed join descriptor",
+                "text": "pwb-node reads deploy/join.json (signed by the maintainer release key) to dial a UDP 7921 seed, then learns peers via gossip and DHT."
+              },
+              {
+                "title": "Package static/scripted .pwb sites",
+                "text": "pwb-web compiles .pml markup, .pss stylesheets, and .pjs (PlainJS) scripts into .pwb artifacts served under .plain or .pwb namespaces."
+              },
+              {
+                "title": "Route searches & fetches over onions",
+                "text": "pwb-browser embeds a lightweight node and sends search, content fetches, and domain lookups over onion circuits by default (--direct opts out)."
+              },
+              {
+                "title": "Verify peers & gossip state",
+                "text": "Full nodes index search, hold blind-signed sparse credits to claim domains, relay onion cells, and run CRDT-based gossip merges and LAN beacons."
+              }
+            ]
+          },
+          {
+            "type": "bullets",
+            "tag": "Built-In Protocols",
+            "heading": "System pages, E2EE peer chat, and domain economics inside PlainWeb",
+            "bullets": [
+              {
+                "lead": "System TLD (.plain)",
+                "text": "Ships built-in browser protocols like search.plain, register.plain, nodes.plain, network.plain, devtools.plain, and chat.plain."
+              },
+              {
+                "lead": "Sealed peer chat",
+                "text": "Supports E2EE direct chat (marked ✓ on 8s peer ACK or ⚠ on timeout) plus signed, flooded public chat rooms (chat.plain?room=lobby)."
+              },
+              {
+                "lead": "Domain claim credits",
+                "text": "Participants claim unofficial domains (.pwb, .non, .arch, etc.) using sparse blind-signature credits verified across peers."
+              }
+            ]
+          },
+          {
+            "type": "bullets",
+            "tag": "HN Critique",
+            "heading": "What systems engineers questioned in the 131-comment thread",
+            "bullets": [
+              {
+                "lead": "Tor overlap",
+                "text": "Commenters asked why not simplify Tor .onion hidden services and naming rather than building a clean-slate stack and custom markup/JS."
+              },
+              {
+                "lead": "Reticulum & low-BW",
+                "text": "Engineers liked the potential for low-bandwidth transports and explored layering PlainWeb atop Reticulum mesh links."
+              },
+              {
+                "lead": "Bootstrap trust",
+                "text": "Adding extra public seeds currently requires opening a PR so maintainers re-sign deploy/join.json with the release key."
+              }
+            ]
+          },
+          {
+            "type": "catch",
+            "tag": "The Catch",
+            "heading": "Centralized bootstrap signing and custom-stack trade-offs",
+            "limitations": [
+              {
+                "lead": "Seed-key bottleneck",
+                "text": "Default bootstrapping pins one maintainer signing key in deploy/join.json; self-signed join lists are rejected unless overridden."
+              },
+              {
+                "lead": "Custom web runtime",
+                "text": "Sites must be authored in .pml, .pss, and PlainJS rather than standard HTML/CSS/W3C JavaScript, limiting existing web compatibility."
+              },
+              {
+                "lead": "Early readiness",
+                "text": "The project's own docs link to a production-readiness checklist noting remaining operational gaps and precise onion threat-model limits."
+              }
+            ],
+            "bestUsedWhen": "Best used when experimenting with clean-slate P2P naming, onion-routed content bundles, or Rust DHT/gossip systems."
+          },
+          {
+            "type": "outro",
+            "tag": "Takeaways",
+            "heading": "Why it matters",
+            "points": [
+              "Demonstrates a complete vertical slice of a decentralized web in Rust—uniting DHT discovery, onion transport, credit-gated naming, and a custom browser.",
+              "Balances anonymity and usability cleanly by making onion circuits default for browsing while allowing explicit --direct mode and local LAN beacons.",
+              "Highlights the persistent tension in P2P design between clean-slate custom formats (.pml/.pwb) and adoption friction vs Tor/HTTP standards."
+            ]
+          }
+        ]
+      }
+    },
     {
       "id": "hn:50863065",
       "sourceKind": "hackernews",
@@ -3291,6 +3633,353 @@
       }
     },
     {
+      "id": "blog-huggingface:huggingface-co-blog-phonon-15-languages",
+      "sourceKind": "lab_blog",
+      "sourceName": "Hugging Face",
+      "title": "Phonon TTS now speaks 15 languages",
+      "url": "https://huggingface.co/blog/phonon-15-languages",
+      "articleDomain": "huggingface.co",
+      "authors": [
+        "Hugging Face"
+      ],
+      "publishedDate": "2026-12-10",
+      "points": 0,
+      "numComments": 0,
+      "tags": [
+        "Hugging Face"
+      ],
+      "deck": {
+        "arxivId": "blog-huggingface:huggingface-co-blog-phonon-15-languages",
+        "generatedAt": "2026-12-13T06:10:00Z",
+        "topic": "Systems",
+        "paperTitle": "Phonon TTS now speaks 15 languages",
+        "kind": "empirical",
+        "gist": "Gradium's 40M-parameter Phonon TTS models expand to 15 languages via a pure-Rust zero-PyTorch runtime (ptts), achieving 35× real-time synthesis on one Apple M5 Pro core with ~5 ms first-audio latency while ranking #1 in 9 of 10 new languages.",
+        "builder": {
+          "code": "Open weights on Hugging Face + Rust ptts engine (CC BY-NC 4.0)",
+          "scope": "15 languages (~40M params/lang) on CPU, Wasm, Metal, CUDA, Vulkan, WebGPU, CoreML & QNN",
+          "baseline": "78–97% blind preference in 9/10 languages; #1 Open TTS Leaderboard in 9/10",
+          "catch": "CC BY-NC 4.0 non-commercial license; heteronyms can mispronounce"
+        },
+        "slides": [
+          {
+            "type": "cover",
+            "tag": "On-Device Speech AI",
+            "heading": "40M-parameter Phonon TTS runs 35× real-time on one CPU core across 15 languages",
+            "metric": {
+              "value": "~5 ms",
+              "label": "Time-to-first-audio on one Apple M5 Pro CPU core (35× real-time)",
+              "baseline": "Ranks #1 on Open TTS Leaderboard in 9/10 new languages vs 10–100× larger models"
+            }
+          },
+          {
+            "type": "compare",
+            "tag": "Before & After",
+            "heading": "Cloud-heavy 0.5B–4B TTS pipelines vs 40M per-language edge runtimes",
+            "before": {
+              "label": "Server-Bound Multi-Billion TTS",
+              "text": "Top leaderboard models like Ming-3.0 (0.5B), OmniVoice (0.6B), IndexTTS-2.5 (0.8B), Qwen3-TTS (1.7B), and higgs-tts-3 (4B) demand GPUs or cloud calls."
+            },
+            "after": {
+              "label": "Phonon 40M + Rust ptts",
+              "text": "Per-language ~40M models run completely offline on phones, laptops, or browser tabs with zero PyTorch dependencies across CPU, GPU, and NPU backends."
+            },
+            "takeaway": "Specializing tiny 40M checkpoints per language lets edge hardware match or outscore 10–100× larger generalist TTS models."
+          },
+          {
+            "type": "steps",
+            "tag": "Deployment Stack",
+            "heading": "How Phonon delivers private offline speech and voice cloning",
+            "steps": [
+              {
+                "title": "Load compact per-language checkpoints",
+                "text": "Pick one ~40M model per language (10 newly added: ar, nl, fi, hi, it, ja, ko, no, pl, sv alongside en, fr, de, es, pt) in Transformers or ptts."
+              },
+              {
+                "title": "Clone or design target voices",
+                "text": "Use built-in voices, gradium/phonon-voices, short-clip reference voice cloning, or custom voices exported from Gradium Studio."
+              },
+              {
+                "title": "Execute via zero-PyTorch Rust engine",
+                "text": "Run ptts across x86/Arm/WebAssembly CPUs, CUDA/Metal/Vulkan/WebGPU GPUs, and Apple Core ML or Qualcomm QNN NPUs, or via npm, Swift, Android, C, and Docker."
+              }
+            ]
+          },
+          {
+            "type": "results",
+            "tag": "Listening & Leaderboard",
+            "heading": "Native listener wins and Open TTS Leaderboard ranks across 10 new languages",
+            "columns": [
+              {
+                "label": "Evaluation Metric",
+                "better": "higher"
+              },
+              {
+                "label": "Phonon (40M)",
+                "better": "higher"
+              },
+              {
+                "label": "Baselines Compared",
+                "better": "higher"
+              }
+            ],
+            "rows": [
+              {
+                "method": "Blind preference (9/10 languages)",
+                "values": [
+                  "Human expressive vote",
+                  "78%–97%",
+                  "Kokoro, Supertonic 3, tiny-voca"
+                ],
+                "highlight": true,
+                "badge": "Top Rated"
+              },
+              {
+                "method": "Blind preference (Norwegian)",
+                "values": [
+                  "Human expressive vote",
+                  "61%",
+                  "OmniVoice (~0.6B, 15× larger)"
+                ]
+              },
+              {
+                "method": "Open TTS Fixed Voice (9/10 langs)",
+                "values": [
+                  "WER intelligibility rank",
+                  "#1 Rank",
+                  "0.5B–4B leaderboard models"
+                ]
+              },
+              {
+                "method": "Open TTS Voice Cloning (9/10 langs)",
+                "values": [
+                  "WER intelligibility rank",
+                  "#1 Rank",
+                  "0.5B–4B leaderboard models"
+                ]
+              },
+              {
+                "method": "Open TTS Fixed Voice (Italian)",
+                "values": [
+                  "WER intelligibility rank",
+                  "#2 Rank",
+                  "Reverb-TTS (~7× larger, #1)"
+                ]
+              }
+            ],
+            "footnote": "Per-language 40M models tested across 35-language Open TTS Leaderboard (transcribed WER) and native blind listening tests.",
+            "source": "Hugging Face / Gradium Blog"
+          },
+          {
+            "type": "bullets",
+            "tag": "Runtime Footprint",
+            "heading": "Where Phonon runs—from browser WebAssembly to Home Assistant",
+            "bullets": [
+              {
+                "lead": "Zero-PyTorch core",
+                "text": "ptts compiles natively to Rust, C, Swift (macOS/iOS), Android, and phonon-tts npm/WebGPU for in-browser synthesis."
+              },
+              {
+                "lead": "Drop-in integrations",
+                "text": "Ships a Docker image exposing an OpenAI-compatible speech API plus a Home Assistant add-on for local smart-home voice."
+              },
+              {
+                "lead": "1M+ prior downloads",
+                "text": "Builds on the October 5-language Phonon 40M release, extending offline voice cloning to 15 languages total."
+              }
+            ]
+          },
+          {
+            "type": "catch",
+            "tag": "The Catch",
+            "heading": "Licensing restrictions and linguistic edge cases",
+            "limitations": [
+              {
+                "lead": "Non-commercial license",
+                "text": "All ten new 40M checkpoints ship under CC BY-NC 4.0, restricting commercial deployment without separate licensing."
+              },
+              {
+                "lead": "Per-language footprint",
+                "text": "Because each language uses its own ~40M checkpoint, multilingual apps switching rapidly across many tongues must load separate weights."
+              },
+              {
+                "lead": "Heteronym ambiguity",
+                "text": "Community testers noted pronunciation slips on English heteronyms (e.g., 'take a bow' vs 'shoot a bow') without explicit instruct controls."
+              }
+            ],
+            "bestUsedWhen": "Best used when building offline, low-latency, single-language research or personal voice apps on CPU, mobile, browser Wasm, or edge NPUs."
+          },
+          {
+            "type": "outro",
+            "tag": "Takeaways",
+            "heading": "Why it matters",
+            "points": [
+              "Demonstrates that decoupling languages into ~40M specialist models achieves ~5 ms CPU latency and beats 10–100× larger models on WER intelligibility.",
+              "Shows how a portable Rust inference runtime (ptts) across Wasm, Metal, Core ML, and QNN unlocks browser and embedded deployment without PyTorch.",
+              "Underscores the gap between natural-sounding speech and non-commercial CC BY-NC licensing or context-dependent heteronym pronunciation."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "blog-cloudflare:blog-cloudflare-com-introducing-cloud-workload-s",
+      "sourceKind": "lab_blog",
+      "sourceName": "Cloudflare",
+      "title": "Introducing Cloud Workload Security: A policy check before cloud changes",
+      "url": "https://blog.cloudflare.com/introducing-cloud-workload-security/",
+      "articleDomain": "blog.cloudflare.com",
+      "authors": [
+        "Neil Brown",
+        "Vernon Jefferson",
+        "Noelle Kagan"
+      ],
+      "publishedDate": "2026-12-10",
+      "points": 0,
+      "numComments": 0,
+      "tags": [
+        "Cloudflare",
+        "AWS",
+        "Cloud Security",
+        "Cloud Workload Security"
+      ],
+      "deck": {
+        "arxivId": "blog-cloudflare:blog-cloudflare-com-introducing-cloud-workload-s",
+        "generatedAt": "2026-12-13T06:10:00Z",
+        "topic": "Systems",
+        "paperTitle": "Introducing Cloud Workload Security: A policy check before cloud changes",
+        "kind": "system",
+        "gist": "Cloudflare's Cloud Workload Security (CWS) places a local proxy in the AWS, Google Cloud, and Cloudflare API request path, mapping raw HTTP calls to provider IAM actions and enforcing Rego guardrails inline before misconfigurations go live.",
+        "builder": {
+          "code": "Cloudflare One beta (local proxy + Kivera operation maps)",
+          "scope": "AWS, Google Cloud, and Cloudflare APIs across Terraform, CLI, SDKs & workloads",
+          "baseline": "Inline pre-execution Rego blocking vs post-deployment CSPM alerts",
+          "catch": "Requires routing API traffic through local CWS proxy in cloud account"
+        },
+        "slides": [
+          {
+            "type": "cover",
+            "tag": "Cloud Security Architecture",
+            "heading": "Moving cloud misconfiguration checks inline—before resources are ever created",
+            "metric": {
+              "value": "Pre-Flight",
+              "label": "Inline Rego policy evaluation inside the cloud API path (open beta)",
+              "baseline": "Covers AWS, Google Cloud & Cloudflare APIs across CLI, Terraform, Boto3 & runtime"
+            }
+          },
+          {
+            "type": "compare",
+            "tag": "Before & After",
+            "heading": "Post-deploy CSPM alert backlogs vs inline API request interception",
+            "before": {
+              "label": "Reactive Cloud Scanning",
+              "text": "Tools detect public Redshift clusters, 0.0.0.0/0 SSH rules, or missing EU flags after deployment—leaving a window of exposure and remediation toil."
+            },
+            "after": {
+              "label": "CWS Inline API Proxy",
+              "text": "Evaluates API requests inside your own account before reaching the cloud provider, blocking violations immediately and returning actionable feedback."
+            },
+            "takeaway": "Enforcing policy at the shared cloud API choke point makes guardrails independent of whether teams use Terraform, CLI, or SDKs."
+          },
+          {
+            "type": "steps",
+            "tag": "How It Works",
+            "heading": "Four stages inside the local Cloud Workload Security proxy",
+            "steps": [
+              {
+                "title": "Intercept traffic in your account",
+                "text": "Deploy the CWS proxy locally within your own environment (keeping logs and data in-account, with optional forwarding to SIEMs like Splunk)."
+              },
+              {
+                "title": "Map HTTP calls to cloud actions",
+                "text": "Translate raw HTTP requests into canonical IAM actions (e.g., ec2:AuthorizeSecurityGroupIngress or redshift:CreateCluster) via SDK-synced operation maps."
+              },
+              {
+                "title": "Filter by caller & destination",
+                "text": "Scope policies to specific 'workload' identities (account, credentials, source network) and check runtime destination accounts (e.g., approved Lambda targets)."
+              },
+              {
+                "title": "Evaluate Rego before execution",
+                "text": "Pull policies and operation maps from Cloudflare's control plane and enforce Open Policy Agent Rego rules inline, blocking bad parameters pre-flight."
+              }
+            ]
+          },
+          {
+            "type": "bullets",
+            "tag": "Concrete Guardrails",
+            "heading": "Four policy patterns that IAM permissions alone miss",
+            "bullets": [
+              {
+                "lead": "Immutable bucket rules",
+                "text": "Blocks Cloudflare R2 CreateBucket calls missing EU jurisdiction before creation, preventing irreversible non-EU placement."
+              },
+              {
+                "lead": "Create & modify coverage",
+                "text": "Enforces PubliclyAccessible=false on both redshift:CreateCluster and subsequent ModifyCluster calls within one Rego rule."
+              },
+              {
+                "lead": "Tool-agnostic CIDR checks",
+                "text": "Maps both Terraform and Python Boto3 security-group changes to ec2:AuthorizeSecurityGroupIngress to block 0.0.0.0/0 and ::/0 port 22."
+              },
+              {
+                "lead": "Destination-account control",
+                "text": "Stops compromised EC2 workloads from invoking Lambda functions in unapproved external AWS accounts even when Lambda API access is permitted."
+              }
+            ]
+          },
+          {
+            "type": "bullets",
+            "tag": "Operations Design",
+            "heading": "Decoupling SDK operation maps from proxy upgrades",
+            "bullets": [
+              {
+                "lead": "Zero-redeploy updates",
+                "text": "New cloud provider SDK releases trigger automatic updates to CWS's operation map, distributed independently of the proxy binary."
+              },
+              {
+                "lead": "Local decision plane",
+                "text": "Although policies and mappings sync from Cloudflare One, all payload evaluation executes locally inside the customer's proxy."
+              },
+              {
+                "lead": "IAM-layer complement",
+                "text": "Requests passing CWS still face native AWS, Google Cloud, and Cloudflare IAM authorization downstream."
+              }
+            ]
+          },
+          {
+            "type": "catch",
+            "tag": "The Catch",
+            "heading": "Traffic-routing requirements and scope boundaries",
+            "limitations": [
+              {
+                "lead": "Proxy-path enforcement",
+                "text": "Inline prevention applies only to deployment tools and workloads configured to route cloud API traffic through the CWS proxy."
+              },
+              {
+                "lead": "Three-provider beta",
+                "text": "Current beta coverage targets AWS, Google Cloud, and Cloudflare APIs rather than arbitrary third-party SaaS endpoints."
+              },
+              {
+                "lead": "Policy authoring overhead",
+                "text": "Teams must define Rego policies and workload identity filters carefully to block risky parameters without stalling legitimate deploys."
+              }
+            ],
+            "bestUsedWhen": "Best used when regulated cloud teams want pre-deployment prevention across heterogeneous CI/CD tools plus runtime egress checks on cloud APIs."
+          },
+          {
+            "type": "outro",
+            "tag": "Takeaways",
+            "heading": "Why it matters",
+            "points": [
+              "Bridges the gap between coarse IAM permissions (who can call an action) and fine-grained parameter safety (what config or target account is allowed).",
+              "Shows how decoupling cloud SDK operation maps from proxy binaries keeps inline policy enforcement current as provider APIs evolve.",
+              "Combines local data residency—evaluating payloads inside the customer's own account—with centralized Rego policy distribution."
+            ]
+          }
+        ]
+      }
+    },
+    {
       "id": "hn:50818064",
       "sourceKind": "hackernews",
       "sourceName": "Hacker News",
@@ -5785,575 +6474,6 @@
               "Pixel-boundary isolation, editable layers, exact hex recoloring, and transparent backgrounds address the exact precision gaps that kept image generators out of production design work.",
               "Launching simultaneously in the Gemini API alongside Adobe and Figma signals image models maturing into layer-native editing engines.",
               "Read the full Nano Banana 3 overview and capability details on deepmind.google below."
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": "blog-huggingface:huggingface-co-blog-allenai-specter3",
-      "sourceKind": "lab_blog",
-      "sourceName": "Hugging Face",
-      "title": "SPECTER3: Embeddings for scientific search and patent retrieval",
-      "url": "https://huggingface.co/blog/allenai/specter3",
-      "articleDomain": "huggingface.co",
-      "authors": [
-        "Hugging Face",
-        "Ai2"
-      ],
-      "publishedDate": "2026-12-08",
-      "points": 0,
-      "numComments": 0,
-      "tags": [
-        "Hugging Face",
-        "Embeddings",
-        "Search",
-        "Science"
-      ],
-      "deck": {
-        "arxivId": "blog-huggingface:huggingface-co-blog-allenai-specter3",
-        "generatedAt": "2026-12-08T20:50:00Z",
-        "topic": "AI Research",
-        "paperTitle": "SPECTER3: Embeddings for scientific search and patent retrieval",
-        "kind": "empirical",
-        "gist": "Ai2's SPECTER3 replaces 512-token SciBERT adapters with 32K-context instruction-following embedders (270M–4B) trained on papers, patents, and filtered hard negatives, lifting 54-task nDCG@10 from 0.721 to 0.828.",
-        "builder": {
-          "code": "Open weights (270M–4B + late-interaction), SPECTER-Bench, ModernBERT filter & code on HF",
-          "scope": "Scientific paper/passage retrieval, patent prior-art search & biomedical entity linking",
-          "baseline": "SPECTER3-base 0.828 nDCG@10 & 82.4% Recall@100 vs SPECTER2 (0.721 / 67.1%) & Harrier-0.6B",
-          "catch": "Reranker distillation hurt some passage tasks if applied uniformly"
-        },
-        "slides": [
-          {
-            "type": "cover",
-            "tag": "Hugging Face · Ai2 Embeddings",
-            "heading": "SPECTER3: 32K scientific & patent embeddings punching a size tier up",
-            "metric": {
-              "value": "0.828",
-              "label": "Mean nDCG@10 for SPECTER3-base across 54 SPECTER-Bench test sets",
-              "baseline": "vs 0.721 SPECTER2 (+0.107) · 0.792 Harrier-0.6B · 83.8% Recall@100 (large)"
-            }
-          },
-          {
-            "type": "compare",
-            "tag": "Architecture Shift",
-            "heading": "From 512-token citation adapters to 32K instruction-following embedders",
-            "before": {
-              "label": "SPECTER2 (2023 · SciBERT)",
-              "text": "Read up to 512 tokens (titles and abstracts), relied on task-specific adapters to switch modes, and trained mainly on Semantic Scholar citation links without patents or agent queries."
-            },
-            "after": {
-              "label": "SPECTER3 (270M–4B + late interaction)",
-              "text": "Reads full papers up to 32,000 tokens, follows query-time task instructions (embedding papers once without prompts), adds patents and Asta agent logs, and supports Matryoshka & 32× binary quantization."
-            },
-            "takeaway": "SPECTER3-small and SPECTER3-base each beat the strongest general-purpose embedding model one size tier larger across scientific and patent search."
-          },
-          {
-            "type": "visual",
-            "tag": "Ai2 · Hugging Face",
-            "heading": "Dense and compressed vector representations for corpus-scale search",
-            "mediaUrl": "https://cdn-uploads.huggingface.co/production/uploads/638e39b249de7ae552d977b5/UVYoZDibbfOsHTn8i1wGv.png",
-            "mediaKind": "image",
-            "caption": "SPECTER3 trains with compression-aware Matryoshka objectives and evaluates 32× smaller binary quantization for Semantic Scholar-scale search indexes.",
-            "lookAt": "Four released variants span 270M (small), 0.6B (base), up to 4B (large), plus SPECTER3-late for token-level late interaction."
-          },
-          {
-            "type": "steps",
-            "tag": "How It Works",
-            "heading": "How Ai2 filtered false negatives and distilled a reranker",
-            "steps": [
-              {
-                "title": "Unify papers, patents, and agent queries",
-                "text": "SPECTER-Bench doubles SciRepEval's scope to 11 training tasks, 28 dev sets, and 54 test sets spanning Semantic Scholar citations, patent prior art, quoted passages, and opt-in Asta agent logs."
-              },
-              {
-                "title": "Strip false negatives from BM25 hard-negative pools",
-                "text": "Unlabeled relevant papers hurt contrastive training; Ai2 mines BM25 hard negatives and removes likely matches with a released ModernBERT cross-encoder (and GPT-6.1 on eval sets)."
-              },
-              {
-                "title": "Combine InfoNCE with selective zerank-2 distillation",
-                "text": "Fine-tunes Harrier (270M/0.6B), a 4B backbone, and pplx-embed-v2-late-0.6b with InfoNCE plus zerank-2 (Qwen3-4B reranker) score distillation — disabling it selectively on tasks it degraded."
-              },
-              {
-                "title": "Compress indexes with Matryoshka & binary vectors",
-                "text": "Compression-aware training lets teams truncate dimensions or apply binary quantization (32× fewer bits per dimension) to keep massive paper and patent indexes compact."
-              }
-            ]
-          },
-          {
-            "type": "results",
-            "tag": "SPECTER-Bench Results",
-            "heading": "Ranking (54 test sets) and full-pool retrieval (48 test sets)",
-            "columns": [
-              {
-                "label": "nDCG@10",
-                "better": "higher"
-              },
-              {
-                "label": "Recall@100",
-                "better": "higher"
-              }
-            ],
-            "rows": [
-              {
-                "method": "SPECTER2 (2023 baseline)",
-                "values": [
-                  "0.721",
-                  "67.1%"
-                ]
-              },
-              {
-                "method": "Harrier-0.6B (base checkpoint)",
-                "values": [
-                  "0.792",
-                  "79.6%"
-                ]
-              },
-              {
-                "method": "SPECTER3-base (0.6B)",
-                "values": [
-                  "0.828",
-                  "82.4%"
-                ],
-                "highlight": true,
-                "badge": "+0.107 vs v2"
-              },
-              {
-                "method": "SPECTER3-large (4B)",
-                "values": [
-                  "—",
-                  "83.8%"
-                ],
-                "highlight": true,
-                "badge": "Top Recall"
-              }
-            ],
-            "footnote": "nDCG@10 across 54 test sets (+0.065 in-domain, +0.033 held-out vs Harrier-0.6B); Recall@100 across 48 full-pool sets. SPECTER3-large ranked #1 on nDCG@10 (exact value in tech report).",
-            "source": "Ai2 SPECTER-Bench Evaluation"
-          },
-          {
-            "type": "catch",
-            "tag": "The Catch",
-            "heading": "Training subtleties and index trade-offs",
-            "limitations": [
-              {
-                "lead": "Uniform distillation hurt quoted-passage tasks",
-                "text": "Distilling from zerank-2 boosted held-out generalization but degraded some familiar training tasks such as retrieving quoted passages until disabled selectively on those tasks."
-              },
-              {
-                "lead": "Capacity vs storage footprint",
-                "text": "SPECTER3-large (4B) achieves top 83.8% Recall@100 at higher compute cost, while SPECTER3-late trades compact single-vector storage for token-level late interaction."
-              },
-              {
-                "lead": "LLM-filtered evaluation negatives",
-                "text": "Evaluation pools used GPT-6.1 to retain negatives only when the positive was clearly more relevant, improving label cleanliness while depending on that judge's criteria."
-              }
-            ],
-            "bestUsedWhen": "Best used when building scientific RAG agents, literature recommenders, peer-reviewer matchers, or patent prior-art retrieval over full-text documents up to 32K tokens."
-          },
-          {
-            "type": "outro",
-            "tag": "Hugging Face",
-            "heading": "Why it matters",
-            "points": [
-              "Filtering false negatives out of BM25 hard-negative pools (with a released ModernBERT cross-encoder) tackles one of the largest hidden noise sources in scientific retrieval training.",
-              "Combining 32K full-text reading, patent claims, compression-aware vectors, and real research-agent queries modernizes the SPECTER family for agentic literature workflows.",
-              "Explore all four SPECTER3 models, SPECTER-Bench datasets, ModernBERT filter, and code on Hugging Face below."
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": "blog-cloudflare:blog-cloudflare-com-ai-discovery",
-      "sourceKind": "lab_blog",
-      "sourceName": "Cloudflare",
-      "title": "Making sites using Cloudflare easier to find",
-      "url": "https://blog.cloudflare.com/ai-discovery/",
-      "articleDomain": "blog.cloudflare.com",
-      "authors": [
-        "Matthew Conroy",
-        "Jack Galilee",
-        "Lara Cohen"
-      ],
-      "publishedDate": "2026-12-08",
-      "points": 0,
-      "numComments": 0,
-      "tags": [
-        "Cloudflare",
-        "AI Search",
-        "Crawlers",
-        "Discovery"
-      ],
-      "deck": {
-        "arxivId": "blog-cloudflare:blog-cloudflare-com-ai-discovery",
-        "generatedAt": "2026-12-08T20:50:00Z",
-        "topic": "Agents",
-        "paperTitle": "Making sites using Cloudflare easier to find",
-        "kind": "system",
-        "gist": "After a 1% network pilot helped OpenAI discover hundreds of millions of unseen public pages, Cloudflare is enabling network-level page discovery insights across all plans starting Jan 15, 2027 to surface lightly linked pages and trim >30% redundant crawler traffic.",
-        "builder": {
-          "code": "Agent Readiness → Overview ('Share site and page insights' switch)",
-          "scope": "All Cloudflare plans (new sites Dec 8, 2026; existing sites Jan 15, 2027)",
-          "baseline": "1% pilot surfaced hundreds of millions of pages; >30% of Nov crawler hits redundant",
-          "catch": "Enabled by default across plans; opt out before Jan 15, 2027 if unwanted"
-        },
-        "slides": [
-          {
-            "type": "cover",
-            "tag": "Cloudflare · Web Discovery",
-            "heading": "Using edge traffic metadata to help AI crawlers find hidden public pages",
-            "metric": {
-              "value": "> 30%",
-              "label": "Named crawler requests in Nov 2026 that redundantly refetched data",
-              "baseline": "1% network pilot uncovered hundreds of millions of unseen pages"
-            }
-          },
-          {
-            "type": "compare",
-            "tag": "Before & After",
-            "heading": "Moving from blind link crawling to edge-observed discovery signals",
-            "before": {
-              "label": "Link-graph web crawling",
-              "text": "Traditional crawlers discover pages by following inbound links, overlooking niche or local pages while wasting over 30% of named crawler traffic repeatedly fetching unchanged URLs."
-            },
-            "after": {
-              "label": "Share site and page insights",
-              "text": "Cloudflare observes which public URLs exist, load, and changed — passing metadata (without page content) so compliant crawlers discover unseen pages and skip unchanged or broken ones."
-            },
-            "takeaway": "Separating URL existence and freshness signals from page content helps smaller sites surface in AI assistants while targeting lower crawl waste."
-          },
-          {
-            "type": "visual",
-            "tag": "Cloudflare Blog",
-            "heading": "Scaling the 1% AI discovery pilot to every Cloudflare plan",
-            "mediaUrl": "https://blog.cloudflare.com/_emdash/api/media/file/01M9BARXT24AZGVZW6VESJR629.png",
-            "mediaKind": "image",
-            "caption": "Cloudflare shares aggregate existence, change, and interest metadata while keeping page text, images, files, and visitor identities off-limits.",
-            "lookAt": "All existing WAF rules, bot management policies, and AI Crawl Control blocks remain enforced without modification."
-          },
-          {
-            "type": "steps",
-            "tag": "How It Works",
-            "heading": "What Cloudflare shares, verifies, and leaves out",
-            "steps": [
-              {
-                "title": "Share three lightweight metadata signals",
-                "text": "Insights cover what exists (public URLs, load status, HTML/RSS/API type), what changed since last seen, and what matters (aggregate human/bot demand by country and domain security flags)."
-              },
-              {
-                "title": "Exclude content and personal links",
-                "text": "Cloudflare shares no page text, images, files, IPs, cookies, or accounts, and filters out single-user URLs such as unsubscribe links."
-              },
-              {
-                "title": "Respect site controls and bot principles",
-                "text": "Recipients must adhere to Cloudflare's responsible AI bot principles, and your existing WAF, bot management, and AI Crawl Control rules stay fully intact."
-              },
-              {
-                "title": "Verify fetchability with a planned verifier",
-                "text": "An upcoming Cloudflare verifier will check known public URLs (including JavaScript-rendered pages) for reachability and changes without link-crawling, staying identifiable in logs and blockable."
-              }
-            ]
-          },
-          {
-            "type": "bullets",
-            "tag": "Rollout & Controls",
-            "heading": "Pilot evidence, rollout schedule, and single-switch opt-out",
-            "bullets": [
-              {
-                "lead": "1% pilot scale",
-                "text": "In Cloudflare's October 2026 research pilot, insights from roughly 1% of the network enabled OpenAI to discover and index hundreds of millions of public pages it had missed."
-              },
-              {
-                "lead": "Plan-wide rollout dates",
-                "text": "New Cloudflare sites are included from signup starting December 8, 2026; insight sharing for existing sites on all plans starts January 15, 2027."
-              },
-              {
-                "lead": "One domain-wide opt-out switch",
-                "text": "Disabling 'Share site and page insights' under Agent Readiness → Overview before January 15 prevents any sharing for that domain without blocking crawlers you already allow."
-              }
-            ]
-          },
-          {
-            "type": "catch",
-            "tag": "The Catch",
-            "heading": "Opt-out defaults and near-term crawl dynamics",
-            "limitations": [
-              {
-                "lead": "Enabled by default across all plans",
-                "text": "Existing Cloudflare sites are opted in starting January 15, 2027 unless owners explicitly disable the setting in Agent Readiness → Overview."
-              },
-              {
-                "lead": "Initial crawl traffic can rise before falling",
-                "text": "Sites with many previously undiscovered pages may see more crawler fetches at first while search and AI services index them for the first time."
-              },
-              {
-                "lead": "Repeat-crawl reduction is still being measured",
-                "text": "While >30% of November named crawler hits were redundant, Cloudflare notes that verifying actual reductions in repeat visits is the next phase of measurement."
-              }
-            ],
-            "bestUsedWhen": "Best used when you publish lightly linked public content that AI assistants miss and want discovery hints without relaxing your WAF or AI Crawl Control rules."
-          },
-          {
-            "type": "outro",
-            "tag": "Cloudflare",
-            "heading": "Why it matters",
-            "points": [
-              "Edge traffic metadata unlocks discovery for long-tail local and niche web pages that link-based crawlers overlook — hundreds of millions from just 1% of Cloudflare's network.",
-              "Telling crawlers which pages are unchanged, redirected, or broken provides a direct mechanism to cut >30% redundant crawler load on origin servers.",
-              "Review the shared insight fields, verifier design, and opt-out steps on blog.cloudflare.com below."
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": "hn:50800677",
-      "sourceKind": "hackernews",
-      "sourceName": "Hacker News",
-      "title": "Unprivileged users can hijack TCP ports on Linux kernels since 4.11",
-      "url": "https://www.openwall.com/lists/oss-security/2026/12/07/3",
-      "discussionUrl": "https://news.ycombinator.com/item?id=50800677",
-      "articleDomain": "openwall.com",
-      "authors": [
-        "Linux Kernel CNA"
-      ],
-      "publishedDate": "2026-12-07",
-      "points": 738,
-      "numComments": 167,
-      "tags": [
-        "Hacker News",
-        "Linux",
-        "Kernel",
-        "TCP",
-        "Security"
-      ],
-      "deck": {
-        "arxivId": "hn:50800677",
-        "generatedAt": "2026-12-08T18:30:00Z",
-        "topic": "Systems",
-        "paperTitle": "Unprivileged users can hijack TCP ports on Linux kernels since 4.11",
-        "kind": "system",
-        "gist": "CVE-2026-143532 lets an unprivileged local process bypass Linux TCP bind conflict checks via SO_REUSEPORT's fast-path cache and intercept new connections to another service's port.",
-        "builder": {
-          "code": "PoC & kernel advisory on openwall.com",
-          "scope": "Linux kernels 4.11 through 7.3.x TCP stack",
-          "baseline": "Fixed in 6.1.194, 6.6.164, 6.12.121, 6.18.67, 7.3.8, and 7.4-rc4",
-          "catch": "Requires local unprivileged port-binding access on a shared host"
-        },
-        "slides": [
-          {
-            "type": "cover",
-            "tag": "Hacker News · Kernel Bug",
-            "heading": "How an unprivileged Linux user can steal another service's TCP port",
-            "metric": {
-              "value": "4.11 → 7.3",
-              "label": "Affected Linux kernel range (CVE-2026-143532)",
-              "baseline": "738 pts · 167 comments on Hacker News"
-            }
-          },
-          {
-            "type": "compare",
-            "tag": "The Bug",
-            "heading": "A bind-check shortcut forgot two socket options",
-            "before": {
-              "label": "Expected kernel isolation",
-              "text": "When binding a TCP port, the kernel checks the new socket against every existing socket on that port and rejects conflicting binds."
-            },
-            "after": {
-              "label": "SO_REUSEPORT fast-path flaw",
-              "text": "To speed up binds, Linux caches one socket that already passed and skips checks for similar SO_REUSEPORT sockets — ignoring SO_BINDTODEVICE and IPV6_V6ONLY."
-            },
-            "takeaway": "A benign first socket primes the cache so a conflicting second socket slips straight past conflict validation."
-          },
-          {
-            "type": "steps",
-            "tag": "Exploit Mechanism",
-            "heading": "How a local process hijacks live traffic",
-            "steps": [
-              {
-                "title": "Bind a non-conflicting decoy socket",
-                "text": "The attacker binds an IPV6_V6ONLY socket with SO_REUSEPORT on the victim's port (while the victim listens on 0.0.0.0). Linux accepts and caches it."
-              },
-              {
-                "title": "Slip past the conflict check",
-                "text": "The attacker binds a second socket that conflicts with the victim's 0.0.0.0 address. Linux skips full conflict validation because it resembles the cached socket."
-              },
-              {
-                "title": "Outrank the victim in socket lookup",
-                "text": "By setting SO_BINDTODEVICE and SO_INCOMING_CPU, the attacker's socket scores higher on incoming connection lookups and captures new client traffic."
-              }
-            ]
-          },
-          {
-            "type": "bullets",
-            "tag": "Patch Status",
-            "heading": "What is patched and why workarounds fall short",
-            "bullets": [
-              {
-                "lead": "Upstream commit",
-                "text": "Fixed in mainline v7.4-rc4 (commit f675070191f2) by accounting for device-bound and IPv6-only state during conflict reuse checks."
-              },
-              {
-                "lead": "Stable backports",
-                "text": "Available in stable kernels 6.1.194, 6.6.164, 6.12.121, 6.18.67, and 7.3.8."
-              },
-              {
-                "lead": "No clean sysctl mitigation",
-                "text": "Restricting unprivileged port binding can block the hijack on specific hosts, but risks breaking legitimate services — upgrading the kernel is recommended."
-              }
-            ]
-          },
-          {
-            "type": "catch",
-            "tag": "Scope & Risk",
-            "heading": "Where this matters most in production",
-            "limitations": [
-              {
-                "lead": "Local access required",
-                "text": "Exploitation requires an unprivileged process running in the same network namespace as the target TCP listener."
-              },
-              {
-                "lead": "New connections only",
-                "text": "The hijacked socket intercepts newly accepted TCP handshakes rather than mid-stream connections already established with the victim."
-              }
-            ],
-            "bestUsedWhen": "Prioritize immediate kernel patching on multi-tenant Linux servers, shared dev boxes, or Kubernetes nodes running host-networked workloads."
-          },
-          {
-            "type": "outro",
-            "tag": "Hacker News",
-            "heading": "Why it matters",
-            "points": [
-              "Fast-path kernel caches frequently introduce security bugs when an optimization forgets edge-case attributes like IPV6_V6ONLY or SO_BINDTODEVICE.",
-              "Any host where untrusted users share a network namespace with 0.0.0.0 TCP services should upgrade to patched 6.x/7.x stable kernels.",
-              "Read the full advisory and PoC on openwall.com or follow the 167-comment kernel engineering thread on Hacker News below."
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": "hn:50800830",
-      "sourceKind": "hackernews",
-      "sourceName": "Hacker News",
-      "title": "21-year-old Linux kernel flaw enables firewall bypass via crafted IPv6 packets",
-      "url": "https://orca.security/resources/blog/21-year-old-linux-kernel-flaw-enables-firewall-bypass-via-crafted-ipv6-packets/",
-      "discussionUrl": "https://news.ycombinator.com/item?id=50800830",
-      "articleDomain": "orca.security",
-      "authors": [
-        "Orca Security / ANSSI"
-      ],
-      "publishedDate": "2026-12-07",
-      "points": 348,
-      "numComments": 116,
-      "tags": [
-        "Hacker News",
-        "Linux",
-        "IPv6",
-        "Firewall",
-        "Security"
-      ],
-      "deck": {
-        "arxivId": "hn:50800830",
-        "generatedAt": "2026-12-08T18:30:00Z",
-        "topic": "Systems",
-        "paperTitle": "21-year-old Linux kernel flaw enables firewall bypass via crafted IPv6 packets",
-        "kind": "system",
-        "gist": "CVE-2026-139281 (CVSS 9.1) is a u8 integer wraparound in Linux IPv6 fragment reassembly (nf_conntrack_reasm.c) that lets unauthenticated packets bypass stateful iptables/nftables rules.",
-        "builder": {
-          "code": "Technical breakdown on orca.security (discovered by ANSSI)",
-          "scope": "Linux kernels 2.6.15 through 7.3.x with nf_defrag_ipv6 / IPv6 conntrack",
-          "baseline": "Fixed in 5.10.275, 5.15.226, 6.1.193, 6.6.163, 6.12.119, 6.18.65, 7.3.6, 7.4-rc1",
-          "catch": "Deterministic, unauthenticated bypass whenever IPv6 stateful conntrack is active"
-        },
-        "slides": [
-          {
-            "type": "cover",
-            "tag": "Hacker News · CVSS 9.1",
-            "heading": "One 8-bit integer wraparound hid an IPv6 firewall bypass for 21 years",
-            "metric": {
-              "value": "21 yrs",
-              "label": "Present from Linux 2.6.15 (2006) through 7.3.x (CVE-2026-139281)",
-              "baseline": "348 pts · 116 comments on Hacker News"
-            }
-          },
-          {
-            "type": "compare",
-            "tag": "The Root Cause",
-            "heading": "Conntrack inspects one port while the kernel delivers to another",
-            "before": {
-              "label": "What iptables / nftables expects",
-              "text": "IPv6 fragment reassembly finds the true Next Header offset so connection tracking records the exact destination port delivered to the host."
-            },
-            "after": {
-              "label": "u8 wraparound in find_prev_fhdr()",
-              "text": "nf_conntrack_reasm.c stores the Next Header offset in an 8-bit u8. Chaining extension headers past 255 bytes wraps the offset to 0, mismatching the tracked tuple."
-            },
-            "takeaway": "Conntrack can log a packet as allowed UDP/53 (DNS) while the kernel delivers it to blocked UDP/9999."
-          },
-          {
-            "type": "steps",
-            "tag": "How It Works",
-            "heading": "Why the bypass is deterministic with zero race conditions",
-            "steps": [
-              {
-                "title": "Chain IPv6 extension headers past 255 bytes",
-                "text": "The attacker constructs an IPv6 packet with enough extension headers to overflow the u8 byte offset in find_prev_fhdr()."
-              },
-              {
-                "title": "Desync Netfilter conntrack from delivery",
-                "text": "Because the offset wraps around 255, nf_conntrack_reasm.c parses a forged allowed transport tuple (such as port 53) instead of the real payload header."
-              },
-              {
-                "title": "Reach firewalled internal services",
-                "text": "Stateful iptables or nftables rules accept the packet based on the spoofed conntrack tuple, forwarding traffic to a blocked destination port."
-              }
-            ]
-          },
-          {
-            "type": "bullets",
-            "tag": "Affected Systems",
-            "heading": "Patched kernels and distro rollout status",
-            "bullets": [
-              {
-                "lead": "Upstream stable fixes",
-                "text": "Patched in Linux 5.10.275, 5.15.226, 6.1.193, 6.6.163, 6.12.119, 6.18.65, 7.3.6, and mainline 7.4-rc1."
-              },
-              {
-                "lead": "Auto-loaded module",
-                "text": "Triggers whenever nf_defrag_ipv6 is loaded — which happens automatically on hosts using IPv6 connection tracking or stateful filtering."
-              },
-              {
-                "lead": "Distro status at disclosure",
-                "text": "RHEL 8 fixed via RHSA-2026:107608 and Debian Sid/Forky via 7.3.6-1; RHEL 9/10, Debian 12/13, and Ubuntu backports were rolling out."
-              }
-            ]
-          },
-          {
-            "type": "catch",
-            "tag": "Risk Context",
-            "heading": "What limits and amplifies real-world exposure",
-            "limitations": [
-              {
-                "lead": "No public PoC at disclosure",
-                "text": "ANSSI and Orca reported no public PoC exploit and no in-the-wild exploitation at the time of publication."
-              },
-              {
-                "lead": "Requires active IPv6 conntrack",
-                "text": "IPv4-only environments or stateless edge ACLs without nf_defrag_ipv6 are unaffected."
-              }
-            ],
-            "bestUsedWhen": "Audit any internet-facing Linux servers, VMs, or Kubernetes nodes with IPv6 stateful firewalls and schedule kernel updates immediately."
-          },
-          {
-            "type": "outro",
-            "tag": "Hacker News",
-            "heading": "Why it matters",
-            "points": [
-              "Parser differentials between a security layer (Netfilter conntrack) and the actual packet-delivery stack remain one of the cleanest firewall bypass classes.",
-              "Even decades-old C integer-width assumptions (u8 offsets on variable-length IPv6 header chains) can produce unauthenticated CVSS 9.1 flaws.",
-              "Read the full advisory on orca.security or follow the 116-comment Linux networking discussion on Hacker News below."
             ]
           }
         ]

@@ -1,7 +1,1758 @@
 {
   "version": 2,
-  "updatedAt": "2026-12-13T00:06:12.437Z",
+  "updatedAt": "2026-12-13T06:05:53.736Z",
   "decks": {
+    "2612.16508": {
+      "arxivId": "2612.16508",
+      "generatedAt": "2026-12-13T06:05:00Z",
+      "topic": "AI Research",
+      "paperTitle": "Flow Model Post-Training as Representation Distribution Matching",
+      "kind": "empirical",
+      "authors": [
+        "Lan Feng",
+        "Peter Karkus",
+        "Maximilian Igl",
+        "Yuxiao Chen",
+        "Daniel Dauner",
+        "Alexander Naumann",
+        "Jef Packer",
+        "Wenhao Ding",
+        "Xiangyu Chen",
+        "Alexandre Alahi",
+        "Boris Ivanovic",
+        "Marco Pavone"
+      ],
+      "orgName": "EPFL VITA Lab",
+      "gist": "FlowRDM post-trains flow models with non-differentiable rewards by matching sample groups to reward-weighted distributions in feature space, improving image/video generation, driving, and robotics without reward gradients.",
+      "builder": {
+        "code": "Open on GitHub (vita-epfl/FlowRDM)",
+        "scope": "SD3.5-Medium, FLUX.1-dev, Wan2.2, Cosmos3, 2B driving VLA & robotics",
+        "baseline": "DiffusionART (2.993) & DiffusionNFT (3.110) vs FlowRDM (3.215) on SD3.5-M",
+        "catch": "Task-specific features/kernels; closed-loop needs critic or revisit"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Flow Post-Training",
+          "heading": "Matching sample groups in feature space beats per-sample weights across 4 domains",
+          "metric": {
+            "value": "3.215",
+            "label": "SD3.5-Medium 4-reward total score (+59.7% over 2.014 base)",
+            "baseline": "vs 3.110 for DiffusionNFT & 2.993 for DiffusionART at equal 500-update compute"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "Before & After",
+          "heading": "Isolated sample weights vs kernel-guided group distribution matching",
+          "before": {
+            "label": "Independent / Mean-Only Updates",
+            "text": "Methods like Flow-GRPO and DiffusionNFT weight each sample alone, while DiffusionART pulls all samples toward one global latent mean."
+          },
+          "after": {
+            "label": "FlowRDM Feature Matching",
+            "text": "Forms a Maximum Mean Discrepancy (MMD) witness field in fixed representations so each sample moves toward nearby high-reward peers."
+          },
+          "takeaway": "Local kernel matching in model features lets samples learn from each other without differentiating the reward."
+        },
+        {
+          "type": "visual",
+          "tag": "Author Demo",
+          "heading": "Post-trained visual generation, video, driving, and humanoid control",
+          "mediaUrl": "https://cdn-uploads.huggingface.co/production/uploads/64dcda632c0f53b6826d545f/Bq7DiDxzX9DAH6F3SeVT_.mp4",
+          "mediaKind": "video",
+          "caption": "FlowRDM applies one representation distribution matching (RDM) formulation across text-to-image, video world models, closed-loop driving, and robot tracking.",
+          "lookAt": "Watch how reward-weighted feature matching improves prompt alignment and physical motion across visual and embodied tasks."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 2",
+          "heading": "How FlowRDM turns black-box reward scores into matching directions",
+          "mediaUrl": "https://arxiv.org/html/2612.16508v1/method.svg",
+          "mediaKind": "image",
+          "caption": "One round of FlowRDM: (a) reward-reweighted target mass on six samples; (b) MMD witness function and feature gradients in fixed features.",
+          "lookAt": "Follow panel (b): warm high-reward neighbors pull nearby samples upward while cool low-reward peers push trajectories away."
+        },
+        {
+          "type": "steps",
+          "tag": "How It Works",
+          "heading": "Four operations inside each FlowRDM post-training round",
+          "steps": [
+            {
+              "title": "Form prompt or state groups",
+              "text": "Sample K completions per prompt (visual tasks) or K actions at a visited rollout state (with Generalized Advantage Estimation (GAE) in robotics)."
+            },
+            {
+              "title": "Reweight into target group",
+              "text": "Compute centered first-order importance weights from group rewards and drop uniform-reward groups that carry zero gradient signal."
+            },
+            {
+              "title": "Compute kernel witness direction",
+              "text": "Evaluate the MMD witness gradient in fixed per-task features (e.g., diffusion transformer text+latent features) and pull back via one Jacobian pass."
+            },
+            {
+              "title": "Regress shifted velocity targets",
+              "text": "Fit the velocity network along cached trajectories toward the old velocity shifted against the matching direction, avoiding costly sampler adjoints."
+            }
+          ]
+        },
+        {
+          "type": "equation",
+          "tag": "The Objective",
+          "heading": "MMD witness gradient turns centered rewards into feature directions",
+          "latex": "u_{c}(f)=\\sum_{k}\\alpha_{k}\\,\\kappa(f,f_{k}),\\qquad d_{i}=\\nabla_{f}u_{c}(f_{i})\\propto -\\nabla_{f_{i}}D(\\hat{p}_{c},\\hat{p}^{\\star}_{c})",
+          "meaning": "Centered reward weights and kernel similarity define a differentiable vector field in feature space without differentiating the black-box reward.",
+          "symbols": [
+            {
+              "symbol": "\\alpha_k",
+              "text": "Centered first-order reward weight for sample k in the group"
+            },
+            {
+              "symbol": "\\kappa(f,f_k)",
+              "text": "Kernel measuring similarity between fixed sample representations"
+            },
+            {
+              "symbol": "u_c(f)",
+              "text": "Target-minus-source MMD witness function conditioned on c"
+            },
+            {
+              "symbol": "d_i",
+              "text": "Feature-space descent direction minimizing squared MMD"
+            }
+          ]
+        },
+        {
+          "type": "results",
+          "tag": "FLUX.1-dev & Driving",
+          "heading": "Higher total reward on FLUX (12B flow image model) FLUX.1-dev and safer driving",
+          "columns": [
+            {
+              "label": "FLUX Total ↑",
+              "better": "higher"
+            },
+            {
+              "label": "ImageReward ↑",
+              "better": "higher"
+            },
+            {
+              "label": "GPU Hours ↓",
+              "better": "lower"
+            }
+          ],
+          "rows": [
+            {
+              "method": "FLUX.1-dev (base)",
+              "values": [
+                "2.803",
+                "0.95",
+                "–"
+              ]
+            },
+            {
+              "method": "+ DiffusionNFT",
+              "values": [
+                "2.995",
+                "1.19",
+                "39"
+              ]
+            },
+            {
+              "method": "+ DiffusionART",
+              "values": [
+                "3.106",
+                "1.53",
+                "302"
+              ]
+            },
+            {
+              "method": "+ FlowRDM (ours)",
+              "values": [
+                "3.198",
+                "1.54",
+                "205"
+              ],
+              "highlight": true,
+              "badge": "Best Reward"
+            }
+          ],
+          "footnote": "Table 2 (2,212 GenEval eval images on 24 H100 GPUs). On untrained UnifiedReward, FlowRDM scores 4.44 vs 4.34 (ART) & 4.43 (NFT).",
+          "source": "Table 2"
+        },
+        {
+          "type": "bullets",
+          "tag": "Cross-Domain Gains",
+          "heading": "Video generation, autonomous driving, and humanoid tracking results",
+          "bullets": [
+            {
+              "lead": "Wan2.2 & Cosmos3",
+              "text": "Reaches 0.52 VideoReward vs 0.22 for DiffusionART (~200 GPU h); Cosmos3-Super/Nano hit 67.8/63.7 on Physics-IQ Verified from sim videos alone."
+            },
+            {
+              "lead": "Closed-loop driving",
+              "text": "On 441 scenarios, raises a 2B Vision-Language-Action (VLA) policy from 0.840 to 0.879 score and 1.89 to 2.75 km per at-fault event."
+            },
+            {
+              "lead": "Manipulation & G1",
+              "text": "Hits 0.637 vs 0.550 flow-policy (FPO) baseline FPO++ on Square; beats 295M-step FPO++ and PPO on all 7 G1 motions within 197M steps."
+            }
+          ]
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "What FlowRDM still relies on per domain",
+          "limitations": [
+            {
+              "lead": "Per-task tuning",
+              "text": "Representations and kernels must be selected per domain (e.g., transformer features + Gaussian kernel for images vs Frenet waypoints + linear kernel for driving)."
+            },
+            {
+              "lead": "State-revisit requirement",
+              "text": "Closed-loop grouping needs either a simulator that can revisit states (driving) or a learned critic to estimate advantages (robotics)."
+            },
+            {
+              "lead": "Adjoint trade-off",
+              "text": "Backpropagating matching directions through the full sampler costs 1.5× per update and scored lower (0.803 vs 0.967 GenEval), so cached regression is used."
+            }
+          ],
+          "bestUsedWhen": "Best used when post-training flow generators or continuous-control policies against non-differentiable rewards where a meaningful similarity representation exists."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Unifies DiffusionART and DrPO-style preference fields as special cases of feature-space distribution matching toward the reward-weighted reference.",
+            "Shows that choosing the right representation and local kernel matters more than exact sampler likelihoods or reward gradients.",
+            "Transfers cleanly from text-to-image/video models to 2B closed-loop driving and humanoid tracking from scratch."
+          ]
+        }
+      ]
+    },
+    "2612.11580": {
+      "arxivId": "2612.11580",
+      "generatedAt": "2026-12-13T06:05:00Z",
+      "topic": "AI Research",
+      "paperTitle": "Inference-Time Self-Aligned Drift for Few-Step Flow Matching",
+      "kind": "empirical",
+      "authors": [
+        "Shigui Li",
+        "Jian Xu",
+        "Wei Chen",
+        "Junmei Yang",
+        "Fei Wang",
+        "Daiguo Zhou",
+        "Delu Zeng"
+      ],
+      "gist": "SADrift (Self-Aligned Drift) boosts few-step Flow Matching (FM) without retraining or extra Neural Function Evaluations (NFE) by combining velocity-history drift with response-calibrated stochastic refinement.",
+      "builder": {
+        "code": "Paper only (no repo linked)",
+        "scope": "SiT-XL/2 ImageNet-256 (50K samples) & Wan2.1-1.3B 4-NFE video",
+        "baseline": "10-NFE Euler FID 8.35 → 3.82 (-54.3%); 20-step Heun2 FID 2.20 → 2.00",
+        "catch": "Unguided linear FM theory only; extra memory for history/noise"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Few-Step Sampling",
+          "heading": "Restoring lost distribution spread in coarse Flow Matching steps at zero extra NFE",
+          "metric": {
+            "value": "3.82",
+            "label": "10-NFE Euler FID on ImageNet-256 (SiT-XL/2, 50K samples)",
+            "baseline": "vs 8.35 baseline Euler FID (-54.3%); 20-step Heun2 hits 2.00 vs 2.06 at 250 steps"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "Before & After",
+          "heading": "Isotropic SDE noise vs covariance-aware self-aligned drift",
+          "before": {
+            "label": "Coarse ODE / Isotropic SDE",
+            "text": "Large Ordinary Differential Equation (ODE) steps collapse samples toward the conditional mean; adding isotropic Stochastic Differential Equation (SDE) noise cannot restore anisotropic spread."
+          },
+          "after": {
+            "label": "SADrift (History + Calibrated OU)",
+            "text": "Estimates trajectory acceleration from an Exponential Moving Average (EMA) of past velocities and applies a calibrated local Ornstein–Uhlenbeck (OU) step."
+          },
+          "takeaway": "Trajectory acceleration along curved marginal paths reveals where finite steps drop covariance—at zero extra model calls."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 1",
+          "heading": "Four-step Wan2.1 video frames show reduced flicker with SADrift",
+          "mediaUrl": "https://arxiv.org/html/2612.11580v2/figures/base_0.png",
+          "mediaKind": "image",
+          "caption": "Qualitative comparison at 4 NFE on Wan2.1-1.3B with TurboDiffusion (baseline sample output at 4-NFE coarse integration).",
+          "lookAt": "Compare the neon signage and jacket contours across frames: SADrift reduces frame-to-frame shimmer while keeping global layout intact."
+        },
+        {
+          "type": "steps",
+          "tag": "How It Works",
+          "heading": "Three inference-time steps per integration interval",
+          "steps": [
+            {
+              "title": "Track velocity history",
+              "text": "Compare the current velocity prediction against an EMA of past predictions and normalize by the effective time lag to estimate trajectory acceleration."
+            },
+            {
+              "title": "Calibrate noise scale",
+              "text": "Measure the model's scalar response to previous perturbations to approximate the isotropic trace of the omitted conditional covariance."
+            },
+            {
+              "title": "Apply local OU transition",
+              "text": "Update the state with the history-derived drift correction and calibrated Gaussian fluctuations using an exact local OU transition—no extra NFE."
+            }
+          ]
+        },
+        {
+          "type": "equation",
+          "tag": "Core Proposition",
+          "heading": "Euler updates drop positive-semidefinite conditional covariance at every step",
+          "latex": "\\mathbb{E}\\big[\\mathbf{x}_{t+h}\\mathbf{x}_{t+h}^{\\top}\\big]-\\mathbb{E}\\big[\\mathbf{y}\\mathbf{y}^{\\top}\\big]=h^{2}\\,\\mathbb{E}\\big[\\mathbf{C}(\\mathbf{x}_{t},t)\\big]\\succeq 0",
+          "meaning": "Replacing continuous transport with a finite Euler step leaves the marginal mean unchanged while removing covariance proportional to h² times conditional velocity spread.",
+          "symbols": [
+            {
+              "symbol": "\\mathbf{x}_{t+h}",
+              "text": "True paired linear-interpolation state at step t+h"
+            },
+            {
+              "symbol": "\\mathbf{y}",
+              "text": "Population Euler proposal advancing along conditional mean velocity"
+            },
+            {
+              "symbol": "h",
+              "text": "Integration step size along the flow time grid"
+            },
+            {
+              "symbol": "\\mathbf{C}(\\mathbf{x}_t,t)",
+              "text": "Conditional covariance of paired velocities given state x_t"
+            }
+          ]
+        },
+        {
+          "type": "results",
+          "tag": "ImageNet-256 (SiT-XL/2)",
+          "heading": "Cuts FID across Euler, Heun2, and DPM-Solver++ at equal NFE",
+          "columns": [
+            {
+              "label": "Base FID ↓",
+              "better": "lower"
+            },
+            {
+              "label": "+ SADrift FID ↓",
+              "better": "lower"
+            },
+            {
+              "label": "FID Cut ↑",
+              "better": "higher"
+            }
+          ],
+          "rows": [
+            {
+              "method": "Euler (5 NFE, scale 1.75)",
+              "values": [
+                "52.64",
+                "19.06",
+                "-63.8%"
+              ]
+            },
+            {
+              "method": "Euler (10 NFE, scale 1.75)",
+              "values": [
+                "8.35",
+                "3.82",
+                "-54.3%"
+              ]
+            },
+            {
+              "method": "Heun2 (10 steps / 20 NFE)",
+              "values": [
+                "3.15",
+                "2.36",
+                "-25.1%"
+              ]
+            },
+            {
+              "method": "Heun2 (20 steps / 40 NFE)",
+              "values": [
+                "2.20",
+                "2.00",
+                "-9.1%"
+              ],
+              "highlight": true,
+              "badge": "Beats 250-Step"
+            },
+            {
+              "method": "DPM-Solver++ 2M (10 NFE, 1.50)",
+              "values": [
+                "3.57",
+                "2.73",
+                "-23.3%"
+              ]
+            }
+          ],
+          "footnote": "Tables 1, 2 & 5 (50K samples, Classifier-Free Guidance (CFG) 1.5). 20-step Heun2 + SADrift reaches FID 2.00 vs 2.06 for 250-step SiT-XL/2.",
+          "source": "Tables 1, 2 & 5"
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 2",
+          "heading": "VBench temporal stability gains on 4-NFE Wan2.1-1.3B video",
+          "mediaUrl": "https://arxiv.org/html/2612.11580v2/figures/VBench_Comparison_Marginal.png",
+          "mediaKind": "image",
+          "caption": "VBench evaluation comparing the 4-NFE TurboDiffusion Wan2.1-1.3B baseline against SADrift across consistency and aesthetic axes.",
+          "lookAt": "Check temporal flickering, subject consistency, and background consistency bars, which rise alongside a negligible 0.831 → 0.828 dynamic-degree shift."
+        },
+        {
+          "type": "bullets",
+          "tag": "Ablation Insights",
+          "heading": "History drift drives the main FID drop; scale schedules by step count",
+          "bullets": [
+            {
+              "lead": "Drift vs noise",
+              "text": "At 10-step Heun2 (1.70), removing history drift gives FID 3.24 (vs 3.25 base), whereas drift without noise hits 2.23 and full SADrift hits 2.20."
+            },
+            {
+              "lead": "Step-budget scaling",
+              "text": "On Diffusion Probabilistic Model (DPM) solver DPM-Solver++ (2M), λ drops from 0.75 (5 steps) to 0.50 (10–20 steps) to avoid over-correcting."
+            },
+            {
+              "lead": "EMA decay robustness",
+              "text": "On 10-NFE Euler, FID improves smoothly across EMA decay β from 0.50 (6.94) to 0.90 (6.83) and 0.99 (6.78)."
+            }
+          ]
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Theory assumptions and runtime trade-offs",
+          "limitations": [
+            {
+              "lead": "Unguided Euler theory",
+              "text": "Formal error bounds cover unguided linear flow matching and local Euler steps; formal theory under CFG and higher-order solvers remains open."
+            },
+            {
+              "lead": "Auxiliary state memory",
+              "text": "Inference requires extra buffer memory to store the velocity EMA history and previous perturbation responses."
+            },
+            {
+              "lead": "Field-bound quality",
+              "text": "Because SADrift is training-free, generation fidelity remains bounded by the accuracy of the frozen pretrained velocity network."
+            }
+          ],
+          "bestUsedWhen": "Best used when deploying frozen Flow Matching image or video models under tight 5–20 step NFE budgets without retraining or distillation."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Connects coarse-step FM fidelity loss directly to conditional-mean concentration and trajectory acceleration along curved ODE paths.",
+            "Demonstrates that past velocity evaluations already encode second-order drift and perturbation-sensitivity signals for zero-NFE correction.",
+            "Surpasses 250-step SiT-XL/2 ImageNet FID in 20 Heun2 steps and stabilizes 4-NFE video generation as a drop-in sampler wrapper."
+          ]
+        }
+      ]
+    },
+    "2612.12407": {
+      "arxivId": "2612.12407",
+      "generatedAt": "2026-12-13T06:05:00Z",
+      "topic": "LLMs",
+      "paperTitle": "Argument Strength at Scale: Bayesian Relevance vs. Conditional Probability in Large Language Models",
+      "kind": "empirical",
+      "authors": [
+        "Germans Savcisens",
+        "Branden Fitelson",
+        "Tina Eliassi-Rad"
+      ],
+      "orgName": "Northeastern University",
+      "gist": "Across 27 LLMs (0.13B–72B) on 3,420 PopQA arguments, Bayesian relevance separates sound from unsound completions better than conditional probability in 26 of 27 models; scale raises overlap (absorption 23% → 50%), yet relevance adds gains at every size.",
+      "builder": {
+        "code": "Open on GitHub (carlomarxdk/argument-strength-at-scale)",
+        "scope": "27 instruction-tuned LLMs (6 families, 0.13B–72B), 3,420 PopQA triplets",
+        "baseline": "AP 0.78 (Rel) vs 0.67 (Prob) under 2B; 0.85 vs 0.83 above 13B",
+        "catch": "Tested only on templated single-fact PopQA completion pairs"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Confirmation Theory",
+          "heading": "Conditional probability misses argument relevance—and smaller LLMs pay the steepest price",
+          "metric": {
+            "value": "0.78 vs 0.67",
+            "label": "Average Precision (AP) under 2B params: relevance score vs probability",
+            "baseline": "Relevance beats probability in 26 of 27 LLMs (22 significant after FDR correction)"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "Before & After",
+          "heading": "High continuation probability vs true evidential relevance",
+          "before": {
+            "label": "Conditional Probability P(Y | X)",
+            "text": "Measures how likely Y follows X, conflating evidential support with the prior probability of Y—like praising glue on pizza because 'sticky' matches."
+          },
+          "after": {
+            "label": "Bayesian Relevance Rel(Y, X)",
+            "text": "Contrasts P(X | Y) against P(X | ¬Y) over sampled same-relation alternatives, isolating whether premise X actually favors conclusion Y."
+          },
+          "takeaway": "Even for a coherent Bayesian reasoner, probability alone cannot separate probable-but-irrelevant claims from sound arguments."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 1",
+          "heading": "Contrasting continuation probability and negative-sampled Bayesian relevance",
+          "mediaUrl": "https://arxiv.org/html/2612.12407v1/relevance-flow.svg",
+          "mediaKind": "image",
+          "caption": "Scoring whether 'This author wrote Alice' → 'Judith Hermann' is sound via forward conditional probability (a) versus relevance Rel(Y, X) against 50 sampled authors (b).",
+          "lookAt": "Compare branches (a) and (b): panel (b) flips the conditioning direction and contrasts the target author against sampled alternatives to cancel prior bias."
+        },
+        {
+          "type": "steps",
+          "tag": "How It Works",
+          "heading": "Adapting confirmation-theoretic relevance to autoregressive LLMs",
+          "steps": [
+            {
+              "title": "Build balanced PopQA arguments",
+              "text": "Pair 1,710 true triplets from 16 PopQA relations with 1,710 subject-swapped unsound triplets (3,420 total) formatted as Jeopardy!-style prompts."
+            },
+            {
+              "title": "Compute length-normalized scores",
+              "text": "Evaluate per-token inverse perplexity Prob(Y | X) and reverse conditional Prob(X | Y) so sequence length does not distort argument comparisons."
+            },
+            {
+              "title": "Estimate ¬Y via negative sampling",
+              "text": "Approximate Prob(X | ¬Y) by averaging Prob(X | Y') over k=50 alternative objects drawn uniformly from the same PopQA relation."
+            },
+            {
+              "title": "Decompose overlap via commonality",
+              "text": "Run pseudo-R² commonality analysis across 27 LLMs (Gemma-3, Llama-3.x, OLMo-2, Phi-3/4, Qwen-2.5, SmolLM2) to track shared vs unique variance."
+            }
+          ]
+        },
+        {
+          "type": "equation",
+          "tag": "The Relevance Measure",
+          "heading": "Normalized Bayes factor (Kemeny–Oppenheim) maps refutation to −1 and entailment to +1",
+          "latex": "\\mathrm{Rel}(Y,X)=\\frac{P(X\\mid Y)-P(X\\mid\\neg Y)}{P(X\\mid Y)+P(X\\mid\\neg Y)}\\in[-1,1]",
+          "meaning": "Relevance is positive only when the premise X is more expected under conclusion Y than under competing alternatives ¬Y, independent of Y's prior.",
+          "symbols": [
+            {
+              "symbol": "P(X\\mid Y)",
+              "text": "Length-normalized likelihood of premise X given conclusion Y"
+            },
+            {
+              "symbol": "P(X\\mid\\neg Y)",
+              "text": "Mean likelihood of X across k=50 alternative relation objects"
+            },
+            {
+              "symbol": "\\mathrm{Rel}(Y,X)",
+              "text": "Normalized Bayes factor in [-1, 1] isolating evidential support"
+            }
+          ]
+        },
+        {
+          "type": "results",
+          "tag": "27 LLMs Across 3 Scales",
+          "heading": "Probability catches up with scale, yet adding relevance boosts AP in every tier",
+          "columns": [
+            {
+              "label": "AP (Prob) ↑",
+              "better": "higher"
+            },
+            {
+              "label": "AP (Rel) ↑",
+              "better": "higher"
+            },
+            {
+              "label": "AP (Prob+Rel) ↑",
+              "better": "higher"
+            }
+          ],
+          "rows": [
+            {
+              "method": "Small LLMs (0.10–1.61B, n=9)",
+              "values": [
+                "0.67",
+                "0.78",
+                "0.79"
+              ]
+            },
+            {
+              "method": "Medium LLMs (2.77–10.76B, n=9)",
+              "values": [
+                "0.77",
+                "0.84",
+                "0.86"
+              ]
+            },
+            {
+              "method": "Large LLMs (12.69–70.21B, n=9)",
+              "values": [
+                "0.83",
+                "0.85",
+                "0.89"
+              ],
+              "highlight": true,
+              "badge": "Top Joint AP"
+            }
+          ],
+          "footnote": "Table A13 (language-only parameter terciles). Adding Rel closes 38% of remaining AP headroom on average (22–52% across all 27 models).",
+          "source": "Table A13"
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 4",
+          "heading": "Probability absorbs half of relevance at 13B+, while unique relevance persists",
+          "mediaUrl": "https://arxiv.org/html/2612.12407v1/absorption_row.svg",
+          "mediaKind": "image",
+          "caption": "Scale trends across 27 LLMs: Spearman rank agreement (left), commonality decomposition of pseudo-R² (middle), and absorption ratio (right).",
+          "lookAt": "Follow the unique-relevance band in the middle panel: it stays flat around 0.14–0.16 across parameter decades even as shared variance climbs."
+        },
+        {
+          "type": "bullets",
+          "tag": "Empirical Findings",
+          "heading": "What drives—and does not drive—the probability-relevance gap",
+          "bullets": [
+            {
+              "lead": "Asymmetric absorption",
+              "text": "Probability explains 23% of what relevance explains under 2B params and 50% above 13B (+0.164/decade), while unique relevance stays flat."
+            },
+            {
+              "lead": "Not just reverse scoring",
+              "text": "The raw reverse conditional Prob(X | Y) trails relevance in every LLM; the gain comes from contrasting against sampled alternatives."
+            },
+            {
+              "lead": "Scale beats architecture",
+              "text": "After False Discovery Rate (FDR) checks and clustering within 6 families, neither vocabulary size (p=0.21) nor aspect ratio (p=0.31) explains absorption."
+            }
+          ]
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Scope boundaries of this factual-recall study",
+          "limitations": [
+            {
+              "lead": "Templated factual pairs",
+              "text": "Evidence comes from 3,420 PopQA completion triplets, so behavior on open-ended multi-step reasoning remains untested."
+            },
+            {
+              "lead": "Uniform negative sampling",
+              "text": "Estimating ¬Y by uniformly sampling k=50 same-relation objects can treat another valid answer as negative for multi-valued relations."
+            },
+            {
+              "lead": "Unnormalized proxies",
+              "text": "Both Prob and Rel rely on length-normalized token proxies rather than exact normalized sequence probabilities over all conclusions."
+            }
+          ],
+          "bestUsedWhen": "Best used when calibrating confidence scores or reranking factual completions—especially on smaller (<10B) LLMs where probability alone misfires."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Separates two distinct dimensions of LLM output scoring—continuation likelihood and evidential relevance—rooted in Bayesian confirmation theory.",
+            "Explains why scaling makes next-token probability look better calibrated without erasing the distinct signal captured by contrastive relevance.",
+            "Shows k=20–35 negative samples already retain ≥0.93 rank correlation with k=50, offering a practical verification knob for small-model deployments."
+          ]
+        }
+      ]
+    },
+    "2612.14001": {
+      "arxivId": "2612.14001",
+      "generatedAt": "2026-12-13T06:05:00Z",
+      "topic": "Vision",
+      "paperTitle": "Rare but Sufficient: Extremely Sparse Native Supports in Frozen Vision Representations",
+      "kind": "empirical",
+      "authors": [
+        "Anghong Du",
+        "Junkai Liu",
+        "Le Zhang"
+      ],
+      "orgName": "University of Birmingham",
+      "gist": "Using Patience-Annealed Backward Feature Elimination (BFE), the authors isolate 4 of 384 unmodified DINOv3 feature maps that retain 95.2% of full-decoder Dice on ACDC (cardiac Magnetic Resonance Imaging (MRI) dataset)—outperforming all 512 random 4-channel subsets.",
+      "builder": {
+        "code": "Code announced (not yet released)",
+        "scope": "DINOv3/DINOv2/SAM3 across ACDC, M&Ms, MSD Liver, G1020, COCO & ADE20K",
+        "baseline": "4/384 maps reach 0.772 test Dice vs 0.811 Full (random 4-map mean 0.628)",
+        "catch": "Frozen encoder still computes all channels; sparsity varies by task"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Representation Probing",
+          "heading": "Just 4 of 384 frozen DINOv3 channels retain 95.2% of full cardiac segmentation accuracy",
+          "metric": {
+            "value": "95.2%",
+            "label": "Full-decoder test Dice retained on ACDC with 4/384 native maps",
+            "baseline": "0.772 test Dice vs 0.811 Full; 0 of 512 random 4-map subsets match dev score (0.644 mean)"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "Before & After",
+          "heading": "Average random redundancy vs rare, non-unique native supports",
+          "before": {
+            "label": "Random-Subset Probing",
+            "text": "Samples channels uniformly at random; at 4 channels on ACDC, average test Dice drops to 0.628, suggesting tens of channels are needed."
+          },
+          "after": {
+            "label": "Targeted Native Supports",
+            "text": "Keeps exact unmodified spatial maps via coarse-to-fine pruning and fresh-decoder audits, revealing 4–13 channel subsets matching 95%+ of Full."
+          },
+          "takeaway": "Poor average performance at extreme sparsity hides rare native channel combinations that carry rich spatial structure."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 1",
+          "heading": "How sparse native supports differ from random-subset redundancy",
+          "mediaUrl": "https://arxiv.org/html/2612.14001v1/figures/figure1.png",
+          "mediaKind": "image",
+          "caption": "Overview: (a) frozen encoder feature maps, (b) random-subset performance curve, and (c) physical channel selection with a fresh decoder trained from scratch.",
+          "lookAt": "Compare panels (b) and (c): unlike typical random subsets of width 4, a targeted support preserves spatial fidelity with no basis projection."
+        },
+        {
+          "type": "steps",
+          "tag": "How It Works",
+          "heading": "Four-step discovery with fresh-decoder verification",
+          "steps": [
+            {
+              "title": "Propose compact starts (Dense-STG)",
+              "text": "Optimize per-channel Stochastic Gates (STG) jointly with a temporary decoder on training data, keeping gates ≥ 0.5 as the starting subset."
+            },
+            {
+              "title": "Rank maps by knockout loss",
+              "text": "Measure how zeroing each retained channel increases development segmentation loss; test deleting low-impact channels first."
+            },
+            {
+              "title": "Prune coarse-to-fine (BFE)",
+              "text": "Use Patience-Annealed Backward Feature Elimination (BFE) to attempt halving-width blocks before single-channel pruning."
+            },
+            {
+              "title": "Audit with fresh decoders",
+              "text": "Discard the discovery model at every acceptance step and train a fresh U-Net from scratch, ensuring the native maps carry the signal alone."
+            }
+          ]
+        },
+        {
+          "type": "results",
+          "tag": "6 Segmentation Benchmarks",
+          "heading": "Sparse supports hold 94.5%–98.3% of Full test Dice across medical & natural tasks",
+          "columns": [
+            {
+              "label": "Channels k/D",
+              "better": "lower"
+            },
+            {
+              "label": "Full → Selected",
+              "better": "higher"
+            },
+            {
+              "label": "Retention ↑",
+              "better": "higher"
+            }
+          ],
+          "rows": [
+            {
+              "method": "ACDC primary support (32×32)",
+              "values": [
+                "4 / 384",
+                "0.811 → 0.772",
+                "95.2%"
+              ],
+              "highlight": true,
+              "badge": "1.04% Maps"
+            },
+            {
+              "method": "ACDC disjoint support S^(2)",
+              "values": [
+                "13 / 384",
+                "0.811 → 0.773",
+                "95.3%"
+              ]
+            },
+            {
+              "method": "M&Ms (transferred ACDC maps)",
+              "values": [
+                "4 / 384",
+                "0.822 → 0.797",
+                "97.0%"
+              ]
+            },
+            {
+              "method": "MSD Liver (CT segmentation)",
+              "values": [
+                "11 / 384",
+                "0.764 → 0.745",
+                "97.5%"
+              ]
+            },
+            {
+              "method": "COCO (natural objects)",
+              "values": [
+                "148 / 384",
+                "0.636 → 0.615",
+                "96.7%"
+              ]
+            },
+            {
+              "method": "ADE20K (scene parsing)",
+              "values": [
+                "106 / 384",
+                "0.520 → 0.498",
+                "95.8%"
+              ]
+            }
+          ],
+          "footnote": "Table 1 (frozen DINOv3 + fresh U-Net decoder). Random 4-map ACDC test baseline (n=128) scores 0.628 Dice (Table S2).",
+          "source": "Table 1 & S2"
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 3",
+          "heading": "Supports are irreducible yet non-unique: a disjoint 13-map set matches 95.3%",
+          "mediaUrl": "https://arxiv.org/html/2612.14001v1/figure3_three_columns_interleaved_v14.svg",
+          "mediaKind": "image",
+          "caption": "(a) Individual constituent channels vs full 4-map S^(1) on ACDC dev Dice; (b) single-channel deletions from S^(1) and disjoint 13-map S^(2).",
+          "lookAt": "Inspect panel (b): deleting any single map from either S^(1) or S^(2) drops development Dice below the Full − 0.02 threshold."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 4",
+          "heading": "Predicted masks stay crisp vs same-width random channel failures",
+          "mediaUrl": "https://arxiv.org/html/2612.14001v1/figure4_segmentation2.png",
+          "mediaKind": "image",
+          "caption": "Test segmentation examples on ACDC, MSD (liver CT) Liver, G1020, and COCO comparing ground truth, Full, selected sparse support, and random subsets.",
+          "lookAt": "Compare the rightmost two columns: selected channels preserve fine region boundaries where same-width random subsets lose or misassign regions."
+        },
+        {
+          "type": "bullets",
+          "tag": "Key Properties",
+          "heading": "Transfer, non-uniqueness, and decoder sensitivity",
+          "bullets": [
+            {
+              "lead": "Non-unique supports",
+              "text": "Ten extra searches found distinct 5–8 channel ACDC supports (≥95% test Dice), and excluding all 4 primary maps yielded a disjoint 13-map set."
+            },
+            {
+              "lead": "Cross-dataset reuse",
+              "text": "M&Ms independently selected {26, 30, 78, 257}, sharing 3/4 indices with ACDC {26, 30, 122, 257}; transferring ACDC maps gave 97.0% retention."
+            },
+            {
+              "lead": "Decoder & task width",
+              "text": "Required ACDC width rises from 4 (U-Net) to 21 (Transformer) and 67 (pointwise MLP); diverse natural scenes (COCO) need 148/384 maps."
+            }
+          ]
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Inference compute and setting limits",
+          "limitations": [
+            {
+              "lead": "No encoder speedup",
+              "text": "At inference time, the frozen vision encoder still runs in full to compute all feature maps before slicing out the selected channels for the decoder."
+            },
+            {
+              "lead": "Task-dependent sparsity",
+              "text": "Extreme 1%–3% supports occur on narrow medical tasks, whereas multi-class natural benchmarks like COCO and ADE20K require 27.6%–38.5% of channels."
+            },
+            {
+              "lead": "Decoder-coupled widths",
+              "text": "Weaker spatial aggregation (e.g., pointwise MLP) loses accuracy with the 4-map support (0.316 vs 0.776 Full) and demands wider subsets."
+            }
+          ],
+          "bestUsedWhen": "Best used when analyzing representation organization, compressing cached feature storage, or picking sparse inputs for lightweight downstream decoders."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Demonstrates that dense vision backbones pack nearly full segmentation fidelity into tiny, dataset-fixed sets of unmodified native feature maps.",
+            "Separates average-case diffuse redundancy from the presence of rare, locally irreducible, and non-unique predictive supports.",
+            "Motivates checking native channel selection alongside learned adapters or projections for feature reuse and compact storage."
+          ]
+        }
+      ]
+    },
+    "2612.14050": {
+      "arxivId": "2612.14050",
+      "generatedAt": "2026-12-13T06:05:00Z",
+      "topic": "Vision",
+      "paperTitle": "GroupMedSAM: Lightweight Text-Guided Medical Image Segmentation via Group Fusion",
+      "kind": "empirical",
+      "authors": [
+        "Anghong Du",
+        "Nay Aung",
+        "Theodoros N. Arvanitis",
+        "Colin Watts",
+        "Jonathan N. Townend",
+        "Richard P. Steeds",
+        "Joao A. C. Lima",
+        "Steffen E. Petersen",
+        "Alastair K. Denniston",
+        "Alejandro F. Frangi",
+        "Le Zhang"
+      ],
+      "orgName": "University of Birmingham",
+      "gist": "GroupMedSAM adds text-guided segmentation to frozen LiteMedSAM via a 4.64M-parameter hierarchical grouping adapter and BiomedCLIP embeddings, cutting target confusion in nested anatomy while beating SAM3 and OpenWorldSAM across five medical benchmarks.",
+      "builder": {
+        "code": "Open on GitHub (AnghongDu/GroupMedSAM)",
+        "scope": "5 medical benchmarks (UKBB, ACDC, G1020, MSD Liver, Brain Tumor)",
+        "baseline": "Beats OpenWorldSAM (+3.08–13.14 Dice pts) & SAM3 on all 5 benchmarks",
+        "catch": "Frozen encoder limits boundaries; per-dataset training required"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Medical Segmentation",
+          "heading": "4.64M trainable parameters turn box-prompted LiteMedSAM into a text-guided segmenter",
+          "metric": {
+            "value": "+3.08–13.14",
+            "label": "Mean Dice points over OpenWorldSAM across all 5 benchmarks",
+            "baseline": "Matches 4.48M adapter params of OpenWorldSAM without a large BEiT-3 VL backbone"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "Before & After",
+          "heading": "Ambiguous bounding boxes vs text-queried shared visual memories",
+          "before": {
+            "label": "Box Prompts & Dense Cross-Attention",
+            "text": "Shared boxes confuse nested structures (e.g., left ventricle vs myocardium, reaching 78.8%–89.0% large-box confusion), while dense cross-attention repeats per query."
+          },
+          "after": {
+            "label": "GroupMedSAM Cooperative Memory",
+            "text": "Compresses 4,096 spatial tokens into 5 reusable visual memories once per image, then reads out text-conditioned soft prompts per target query."
+          },
+          "takeaway": "Decoupling visual grouping from text readout eliminates repeated spatial cross-attention and disambiguates nested targets."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 2",
+          "heading": "Hierarchical competitive grouping + text-conditioned soft prompt readout",
+          "mediaUrl": "https://arxiv.org/html/2612.14050v2/figure/pipline.png",
+          "mediaKind": "image",
+          "caption": "GroupMedSAM architecture: (a) frozen LiteMedSAM + BiomedCLIP with 4.64M adapter, (b1) 64→32→16→5 grouping, (b2) positional memory bank, (b3) soft prompts.",
+          "lookAt": "Trace branch (b1) through (b3): 4,096 spatial features are softly grouped into 5 memories before BiomedCLIP text embeddings read out 5 cooperative decoder prompts."
+        },
+        {
+          "type": "steps",
+          "tag": "How It Works",
+          "heading": "Three-part adapter bridging frozen LiteMedSAM and BiomedCLIP",
+          "steps": [
+            {
+              "title": "Group dense features (64→32→16→5)",
+              "text": "Three competitive grouping stages compress 64×64 LiteMedSAM encoder features into 5 structure-aware tokens paired with pooled positional encodings."
+            },
+            {
+              "title": "Read memories via content + cosine",
+              "text": "Score each of the 5 visual memories using learned query-key attention plus a temperature-scaled (τ=0.20) BiomedCLIP cosine-similarity bias."
+            },
+            {
+              "title": "Emit 5 cooperative soft prompts",
+              "text": "Fuse the retrieved target representation with all 5 visual memory vectors to prompt the frozen mask decoder without bounding-box supervision."
+            }
+          ]
+        },
+        {
+          "type": "equation",
+          "tag": "Memory Readout",
+          "heading": "Attention combines learned compatibility with frozen BiomedCLIP cosine bias",
+          "latex": "a_{cj}=\\frac{\\langle\\psi_{Q}(\\mathrm{LN}(q_{c})),\\psi_{K}(\\widetilde{M}_{j})\\rangle}{\\sqrt{d}},\\quad b_{cj}=\\frac{v_{j}^{\\top}t_{c}}{\\tau},\\quad\\alpha_{cj}=\\operatorname{softmax}_{j}(a_{cj}+b_{cj})",
+          "meaning": "Text-conditioned reading weights select which visual memories contribute to target c by mixing learned attention with semantic cosine similarity.",
+          "symbols": [
+            {
+              "symbol": "q_c, t_c",
+              "text": "Projected query and unit-normalized BiomedCLIP text embedding for class c"
+            },
+            {
+              "symbol": "\\widetilde{M}_j, v_j",
+              "text": "Normalized visual memory and unit descriptor for spatial group j"
+            },
+            {
+              "symbol": "\\tau = 0.20",
+              "text": "Temperature scaling the cosine-similarity bias between descriptor and text"
+            },
+            {
+              "symbol": "\\alpha_{cj}",
+              "text": "Normalized readout weight over the K=5 reusable visual memories"
+            }
+          ]
+        },
+        {
+          "type": "results",
+          "tag": "5 Medical Benchmarks",
+          "heading": "Outperforms LiteMedSAM, SAM3, and OpenWorldSAM across Magnetic Resonance Imaging (MRI), CT, and fundus",
+          "columns": [
+            {
+              "label": "UKBB / ACDC ↑",
+              "better": "higher"
+            },
+            {
+              "label": "G1020 / Liver ↑",
+              "better": "higher"
+            },
+            {
+              "label": "BrainTumor ↑",
+              "better": "higher"
+            }
+          ],
+          "rows": [
+            {
+              "method": "LiteMedSAM (box prompt)",
+              "values": [
+                "58.98 / 66.19",
+                "78.26 / 64.49",
+                "57.52"
+              ]
+            },
+            {
+              "method": "SAM3 (text-guided)",
+              "values": [
+                "74.37 / 85.21",
+                "29.35 / 39.37",
+                "65.95"
+              ]
+            },
+            {
+              "method": "OpenWorldSAM (4.48M)",
+              "values": [
+                "78.27 / 79.55",
+                "69.68 / 59.53",
+                "56.97"
+              ]
+            },
+            {
+              "method": "BiomedParse (large FT)",
+              "values": [
+                "86.32 / 91.94",
+                "88.53 / 75.66",
+                "72.35"
+              ]
+            },
+            {
+              "method": "GroupMedSAM (4.64M)",
+              "values": [
+                "81.35 / 86.84",
+                "82.82 / 71.34",
+                "66.72"
+              ],
+              "highlight": true,
+              "badge": "Best Lightweight"
+            }
+          ],
+          "footnote": "Table I mean Dice (%) across UK Biobank (UKBB), ACDC (cardiac MRI), G1020, Medical Segmentation Decathlon (MSD) Liver, and BrainTumor. Trains in 0.35 h on an NVIDIA 4090 GPU vs 4.97 h (BiomedParse).",
+          "source": "Table I & Sec. IV-B"
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 4",
+          "heading": "Text prompts resolve nested anatomy where larger boxes fail",
+          "mediaUrl": "https://arxiv.org/html/2612.14050v2/figure/keshihua.png",
+          "mediaKind": "image",
+          "caption": "Nested targets on cardiac, fundus, liver, and brain tasks: small/large boxes (left) vs text-guided models including GroupMedSAM (right).",
+          "lookAt": "Look at the bottom rows under large boxes: geometric models collapse onto the outer region, whereas GroupMedSAM isolates the queried inner target."
+        },
+        {
+          "type": "bullets",
+          "tag": "Ablations & Efficiency",
+          "heading": "Why competitive hierarchy and 5 cooperative prompts matter",
+          "bullets": [
+            {
+              "lead": "Beats standard CA",
+              "text": "Outperforms parameter-matched standard Cross-Attention (CA) on all 5 datasets and lowers large-box target confusion (e.g., 4.87% vs 78.82% on UKBB)."
+            },
+            {
+              "lead": "Hierarchy & prompts",
+              "text": "On UKBB, 64→32→16→5 grouping (81.35 Dice) beats direct 4096→5 pooling (79.65) and single-prompt prediction (78.33)."
+            },
+            {
+              "lead": "Fast inference",
+              "text": "Achieves lowest latency, Floating-Point Operations (FLOPs), and peak GPU memory among tested text-guided models by reusing visual memories across targets."
+            }
+          ]
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Frozen backbone and dataset-specific constraints",
+          "limitations": [
+            {
+              "lead": "Frozen encoder ceiling",
+              "text": "Keeping the LiteMedSAM image encoder frozen restricts adaptation on complex, low-contrast lesions where BiomedParse still leads."
+            },
+            {
+              "lead": "Dataset-specific adapters",
+              "text": "Each adapter is trained per dataset on canonical class prompts; cross-dataset transfer and unseen classes remain unexplored."
+            },
+            {
+              "lead": "Prompt wording sensitivity",
+              "text": "While handling some synonyms, accuracy still varies with query wording and target confusion is reduced rather than eliminated."
+            }
+          ],
+          "bestUsedWhen": "Best used when adding fast, multi-target text prompting to frozen Segment Anything Model (SAM) medical backbones on a single GPU without training a large VL model."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Shows independently pretrained visual and biomedical text encoders can be bridged cleanly with 4.64M params via structured visual memories.",
+            "Quantifies the 'large-box trap' in nested medical anatomy where explicit text identity cuts directional confusion dramatically.",
+            "Cuts training time from 5–10 hours (BiomedParse/OpenWorldSAM) to 0.35 hours on one NVIDIA 4090 GPU while outperforming SAM3 across all 5 datasets."
+          ]
+        }
+      ]
+    },
+    "2612.09231": {
+      "arxivId": "2612.09231",
+      "generatedAt": "2026-12-13T06:05:00Z",
+      "topic": "Video & 3D",
+      "paperTitle": "OmniDiMM: Bridging 1D, 2D, and 3D with Any-to-Any Multimodal Modeling",
+      "kind": "empirical",
+      "authors": [
+        "Jason Toskov",
+        "Oriol Barbany",
+        "Rishubh Singh",
+        "Jinya Sakurai",
+        "Efe Tarhan",
+        "Oğuzhan Fatih Kar",
+        "Roman Bachmann",
+        "Amir Zadeh",
+        "Jesse Allardice",
+        "Chuan Li",
+        "Carme Torras",
+        "Afshin Dehghan"
+      ],
+      "orgName": "EPFL VILAB",
+      "gist": "OmniDiMM is a 1B-parameter any-to-any model trained on 1T tokens across 20 1D, 2D, and 3D modalities—using seven discrete tokenizers for NeRFs, voxels, Unsigned Distance Fields (UDFs), and 3D Gaussian Splatting (3DGS)—to unify 3D generation and transfer.",
+      "builder": {
+        "code": "Open on GitHub (EPFL-VILAB/omnidimm)",
+        "scope": "1M Objaverse-XL objects, 1T tokens, 20 modalities, GSO & MultiDex evals",
+        "baseline": "Single-view 3D PSNR 17.05 vs 15.55 (Trellis) & 15.17 (SAM3D) on GSO",
+        "catch": "Object-centric Objaverse-XL scale; 3D tokenizer reconstruction bounds"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "1D–2D–3D Foundation Model",
+          "heading": "One 1B masked model natively bridges text, multi-view 2D, and explicit 3D representations",
+          "metric": {
+            "value": "20.97 dB",
+            "label": "Single-image Novel View Synthesis (NVS) PSNR on GSO",
+            "baseline": "vs 15.26 dB (Zero123) & 13.66 dB (Ouroboros); 3D gen 17.05 vs 15.55 (Trellis)"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "Before & After",
+          "heading": "Isolated single-format 3D models vs joint 1D–2D–3D masked modeling",
+          "before": {
+            "label": "Siloed 2D or Single-3D Pipelines",
+            "text": "Prior multimodal models stop at 2D/2.5D projections or adapt a VLM to one 3D format, needing O(n²) separate models and missing cross-3D geometry."
+          },
+          "after": {
+            "label": "OmniDiMM Any-to-Any Token Space",
+            "text": "Discrete VQ-VAE tokenizers unify 20 modalities across 1D text, 2D views, and 9 explicit 3D formats inside one Transformer encoder-decoder."
+          },
+          "takeaway": "Adding explicit 3D modalities to the same 500B-token 2D model lifts NVS PSNR from 22.91 to 23.74 dB—3D structure supervises 2D view consistency."
+        },
+        {
+          "type": "visual",
+          "tag": "Author Demo",
+          "heading": "Any-to-any generation and cross-3D translation from a single model",
+          "mediaUrl": "https://cdn-uploads.huggingface.co/production/uploads/6341284106a304bdc42c5e30/iqw7c_M4OCZxjnI9LeAyE.gif",
+          "mediaKind": "image",
+          "caption": "OmniDiMM generates and translates across RGB, depth, normals, voxels, meshes, Neural Radiance Fields (NeRFs), and 3DGS from arbitrary prompts.",
+          "lookAt": "Observe how conditioning on 1D text or 2D views produces geometrically aligned 3D splats, meshes, and multi-view renders."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 3",
+          "heading": "Casting irregular 3D structures into dense 2D triplanes and 3D grids",
+          "mediaUrl": "https://arxiv.org/html/2612.09231v1/tokenizers_3d_compressed.png",
+          "mediaKind": "image",
+          "caption": "Seven discrete 3D tokenizers convert triplanes (NeRF weights, part features), dense grids (voxels, Unsigned Distance Fields (UDFs), 3DGS SLATs), and meshes into tokens.",
+          "lookAt": "Follow paths A and B: triplane representations use 2D ViT VQ-VAEs while volumetric grids and zero-padded Structured LATents (SLATs) use 3D spatial tokenizers."
+        },
+        {
+          "type": "steps",
+          "tag": "How It Works",
+          "heading": "Unifying 20 heterogeneous modalities in four stages",
+          "steps": [
+            {
+              "title": "Build aligned 1M-object corpus",
+              "text": "Augment 1M Objaverse-XL meshes with rendered multi-view RGB/depth/normals, CLIP/DINOv2 maps, and 9 explicit 3D formats."
+            },
+            {
+              "title": "Tokenize 1D, 2D, and 3D formats",
+              "text": "Compress all modalities into discrete tokens using 7 new 3D VQ-VAE tokenizers alongside 1D/2D tokenizers (4,096 3DGS tokens with occupancy loss)."
+            },
+            {
+              "title": "Encode geometry via positional cues",
+              "text": "Supply Plücker camera rays for multi-view 2D patches and 2D/3D sine-cosine embeddings for triplanes and dense volumetric 3D tokens."
+            },
+            {
+              "title": "Train & chain masked prediction",
+              "text": "Optimize a 1B Transformer (1T tokens) via multimodal masking, then optionally chain intermediate 2D views before predicting 3D output."
+            }
+          ]
+        },
+        {
+          "type": "results",
+          "tag": "NVS & 3D Generation",
+          "heading": "Matches or surpasses specialized NVS and single/multi-view 3D generators",
+          "columns": [
+            {
+              "label": "GSO NVS PSNR ↑",
+              "better": "higher"
+            },
+            {
+              "label": "GSO 3D PSNR ↑",
+              "better": "higher"
+            },
+            {
+              "label": "GSO 3D LPIPS ↓",
+              "better": "lower"
+            }
+          ],
+          "rows": [
+            {
+              "method": "Zero123 (NVS) / Trellis (3D)",
+              "values": [
+                "15.262",
+                "15.552",
+                "0.254"
+              ]
+            },
+            {
+              "method": "SAM3D (single-view 3D)",
+              "values": [
+                "–",
+                "15.167",
+                "0.232"
+              ]
+            },
+            {
+              "method": "Trellis (6-view MV 3D)",
+              "values": [
+                "–",
+                "16.382",
+                "0.224"
+              ]
+            },
+            {
+              "method": "OmniDiMM (direct)",
+              "values": [
+                "20.966",
+                "16.286",
+                "0.230"
+              ]
+            },
+            {
+              "method": "OmniDiMM (chained / MV)",
+              "values": [
+                "20.669",
+                "17.054",
+                "0.203"
+              ],
+              "highlight": true,
+              "badge": "Best Overall"
+            }
+          ],
+          "footnote": "Table 1 on Google Scanned Objects (GSO). Peak Signal-to-Noise Ratio (PSNR) and Learned Perceptual Image Patch Similarity (LPIPS); chained NVS routes via DINOv2 + normals.",
+          "source": "Table 1"
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 6",
+          "heading": "Arbitrary input-to-output queries across 1D, 2D, and 3D formats",
+          "mediaUrl": "https://arxiv.org/html/2612.09231v1/any_to_any_grid_rover_recompressed.png",
+          "mediaKind": "image",
+          "caption": "Any-to-any cross-modal synthesis grid showing OmniDiMM translating between 1D captions, multi-view 2D maps, and explicit 3D outputs.",
+          "lookAt": "Scan across rows and columns: a single model translates NeRF weights into UDFs, predicts 3DGS from text+voxels, or recovers normals from 3D."
+        },
+        {
+          "type": "bullets",
+          "tag": "Downstream Transfer",
+          "heading": "3D pretraining transfers strongly to robotics grasping and pose prediction",
+          "bullets": [
+            {
+              "lead": "Grasp prediction",
+              "text": "Finetuned with LoRA + physics-guided sampling on MultiDex, hits 83.3% Suc.6 / 96.7% Suc.1 vs 54.8% / 90.8% for DexGrasp Anything (DGA)."
+            },
+            {
+              "lead": "3D pose (NOCS)",
+              "text": "On Normalized Object Coordinate Space (NOCS) estimation, cuts Mean Absolute Error (MAE) from 0.107 (OmniNOCS) to 0.018 and lifts PSNR to 27.32 dB."
+            },
+            {
+              "lead": "Unposed robustness",
+              "text": "Using predicted camera poses on GSO drops NVS PSNR only slightly from 21.95 to 21.64 dB, aiding in-the-wild unposed images."
+            }
+          ]
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Data scale, tokenization limits, and object focus",
+          "limitations": [
+            {
+              "lead": "1M-object domain",
+              "text": "Pretraining uses 1M object-level meshes from Objaverse-XL—orders of magnitude smaller than 1D/2D corpora and focused on single objects rather than scenes."
+            },
+            {
+              "lead": "Tokenizer ceiling",
+              "text": "Because discrete 3D tokenizers were built from scratch, reconstruction fidelity (e.g., 4,096-token 3DGS quantization) bounds downstream generation quality."
+            },
+            {
+              "lead": "Unposed scale/roll gap",
+              "text": "Relaxing canonical input assumptions to predicted scale/shift and arbitrary camera roll lowers GSO NVS PSNR from 21.95 to 18.51 dB."
+            }
+          ],
+          "bestUsedWhen": "Best used when building unified 2D–3D foundation representations, cross-3D translation pipelines, or embodied grasping/pose models from RGB inputs."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Shows that 3D representations—NeRFs, UDFs, meshes, voxels, and 3DGS—can be discretized and trained alongside 1D/2D modalities at 1T-token scale.",
+            "Controlled 500B-token ablations show 3D supervision measurably improves pure 2D novel-view synthesis at matched compute.",
+            "Open weights, code, and aligned 1M-object multimodal corpus provide a shared testbed for 3D-aware foundation modeling."
+          ]
+        }
+      ]
+    },
+    "2612.16118": {
+      "arxivId": "2612.16118",
+      "generatedAt": "2026-12-13T06:05:00Z",
+      "topic": "Vision",
+      "paperTitle": "Towards Trustworthy Change Captioning: A Semantic-Guided Framework for Hallucination Suppression in Remote Sensing Images",
+      "kind": "empirical",
+      "authors": [
+        "Zhongxiang Xie",
+        "Shuangxi Miao",
+        "Pinzhou Guan",
+        "Yelu Zeng",
+        "Wei Su",
+        "Jianxi Huang",
+        "Pedram Ghamisi",
+        "Jón Atli Benediktsson",
+        "Jing Yao"
+      ],
+      "gist": "TrustCC pairs zero-shot RemoteCLIP semantic grounding with an asymmetric addition/removal change operator to reduce object hallucination in Remote Sensing Image Change Captioning (RSICC), cutting instance-level CHAIR_i to 8.72% on LEVIR-CC and 10.87% on WHU-CDC.",
+      "builder": {
+        "code": "Code announced (not yet released)",
+        "scope": "LEVIR-CC (1,929 test pairs) & WHU-CDC (744 test pairs) overhead change",
+        "baseline": "S_m* 79.79 / 88.91 & CHAIR_i 8.72% / 10.87% vs KCFI 10.31% / 12.63%",
+        "catch": "Conservative phrasing lowers BLEU-4; closed 40-class AID vocab"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Change Captioning",
+          "heading": "Asymmetric addition/removal perception cuts object hallucinations in satellite change captions",
+          "metric": {
+            "value": "8.72%",
+            "label": "Instance hallucination CHAIR_i on LEVIR-CC (down from 10.31%)",
+            "baseline": "Unified score S_m* reaches 79.79 on LEVIR-CC & 88.91 on WHU-CDC (vs 79.37 & 87.74 for KCFI)"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "Before & After",
+          "heading": "Symmetric visual differencing vs semantic-grounded asymmetric transitions",
+          "before": {
+            "label": "Symmetric Difference Operators",
+            "text": "Concatenation, cosine distance, or |F₂ − F₁| measure change magnitude equally for construction and demolition, inviting object hallucinations."
+          },
+          "after": {
+            "label": "TrustCC Semantic + Asymmetric Streams",
+            "text": "Mines RemoteCLIP scene priors, grounds them via cross-attention, and splits bi-temporal differences into orthogonal addition and removal streams."
+          },
+          "takeaway": "Decomposing changes into directional appearance vs disappearance cues prevents decoders from guessing object transitions."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 2",
+          "heading": "Four-module TrustCC architecture from RemoteCLIP priors to fusion decoding",
+          "mediaUrl": "https://arxiv.org/html/2612.16118v1/framework3.png",
+          "mediaKind": "image",
+          "caption": "TrustCC pipeline: (a) zero-shot RemoteCLIP prior mining, (b) cross-modal semantic grounding, (c) asymmetric addition/removal perception, (d) dynamic decoder.",
+          "lookAt": "Follow branch (c): positive and negative ReLU difference projections separate emerged objects from vanished ones before gating the fusion decoder."
+        },
+        {
+          "type": "steps",
+          "tag": "How It Works",
+          "heading": "Three-stage directional grounding and adapted CHAIR audit",
+          "steps": [
+            {
+              "title": "Ground RemoteCLIP scene priors",
+              "text": "Zero-Shot Semantic Prior Grounding (ZSPG) scores 40 Aerial Image Dataset (AID) classes per image and modulates deep features via cross-attention."
+            },
+            {
+              "title": "Split addition & removal streams",
+              "text": "Semantic-Guided Asymmetric Change Perception (SACP) applies orthogonal projection filtering and semantic weights to isolate emerged vs vanished objects."
+            },
+            {
+              "title": "Regulate decoding & measure CHAIR",
+              "text": "Dynamic Visual-Semantic Fusion Decoder (DVFD) gates priors dynamically, evaluated with Caption Hallucination Assessment with Image Relevance (CHAIR)."
+            }
+          ]
+        },
+        {
+          "type": "equation",
+          "tag": "Directional Rectification",
+          "heading": "Orthogonal projection removes background variance before asymmetric modulation",
+          "latex": "D_{\\text{add}}=\\operatorname{ReLU}\\Big((\\hat{F}_{2}-\\hat{F}_{1})-\\lambda\\cdot\\big(\\mathcal{P}_{\\hat{F}_{1}}(\\hat{F}_{2})-\\hat{F}_{1}\\big)\\Big)",
+          "meaning": "Subtracting the projected component along the pre-change feature suppresses shared illumination or seasonal background noise before isolating added structures.",
+          "symbols": [
+            {
+              "symbol": "\\hat{F}_1, \\hat{F}_2",
+              "text": "Prior-grounded visual feature maps for pre- and post-change images"
+            },
+            {
+              "symbol": "\\mathcal{P}_{\\hat{F}_1}(\\hat{F}_2)",
+              "text": "Pixel-wise geometric projection of post-change feature onto pre-change"
+            },
+            {
+              "symbol": "\\lambda \\in [0,1]",
+              "text": "Learnable scalar balancing directional difference and projection filtering"
+            },
+            {
+              "symbol": "D_{\\text{add}}",
+              "text": "Noise-filtered directional feature stream for newly appeared objects"
+            }
+          ]
+        },
+        {
+          "type": "results",
+          "tag": "LEVIR-CC & WHU-CDC",
+          "heading": "Highest S_m* and lowest hallucination rates across both overhead benchmarks",
+          "columns": [
+            {
+              "label": "LEVIR S_m* ↑",
+              "better": "higher"
+            },
+            {
+              "label": "LEVIR CHAIR_i ↓",
+              "better": "lower"
+            },
+            {
+              "label": "WHU CHAIR_i ↓",
+              "better": "lower"
+            }
+          ],
+          "rows": [
+            {
+              "method": "RSICCFormer (TGRS22)",
+              "values": [
+                "76.96",
+                "14.63%",
+                "25.48%"
+              ]
+            },
+            {
+              "method": "Chg2Cap (TIP23)",
+              "values": [
+                "79.08",
+                "12.51%",
+                "15.60%"
+              ]
+            },
+            {
+              "method": "SparseFocus (JSTARS24)",
+              "values": [
+                "78.63",
+                "13.49%",
+                "18.34%"
+              ]
+            },
+            {
+              "method": "KCFI (TIP25)",
+              "values": [
+                "79.37",
+                "10.31%",
+                "12.63%"
+              ]
+            },
+            {
+              "method": "TrustCC (Ours)",
+              "values": [
+                "79.79",
+                "8.72%",
+                "10.87%"
+              ],
+              "highlight": true,
+              "badge": "Lowest Hallucination"
+            }
+          ],
+          "footnote": "Tables 2 & 3 on LEVIR-CC (LEVIR Change Captioning) and WHU-CDC (Wuhan Change Detection Captioning (CDC)); KCFI (prior change-captioning SOTA).",
+          "source": "Tables II & III"
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 4",
+          "heading": "Qualitative captions cut fabricated objects on LEVIR-CC and WHU-CDC",
+          "mediaUrl": "https://arxiv.org/html/2612.16118v1/cclevir3.1.png",
+          "mediaKind": "image",
+          "caption": "Side-by-side change captions on LEVIR-CC (a–f) and WHU-CDC (g–i). Blue marks accurate fine-grained change details; red highlights hallucinated objects.",
+          "lookAt": "Scan the baseline rows in red vs TrustCC: semantic grounding suppresses non-existent villas or roads when visual contrast is ambiguous."
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Style conservatism and ontology evaluation boundaries",
+          "limitations": [
+            {
+              "lead": "Lower BLEU-4 phrasing",
+              "text": "Prioritizing factual grounding produces more conservative captions, yielding slightly lower BLEU-4 than KCFI (63.66 vs 64.31 on LEVIR-CC; 67.03 vs 67.51 on WHU-CDC)."
+            },
+            {
+              "lead": "Incomplete GT object lists",
+              "text": "Reference captions describe salient changes rather than every visible object, so adapted CHAIR can still flag valid unmentioned background objects."
+            },
+            {
+              "lead": "Fixed 40-class prior bank",
+              "text": "Zero-shot mining pulls categories from a fixed 40-label AID taxonomy rather than open-vocabulary remote-sensing concepts."
+            }
+          ],
+          "bestUsedWhen": "Best used when deploying remote-sensing change captioning in urban monitoring or disaster review where hallucinated structures are costly."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Exposes how high overall CIDEr-D scores can be inflated by easy 'no change' pairs while masking object hallucinations on changed scenes.",
+            "Adapts the CHAIR hallucination protocol with a remote-sensing synonym ontology so future RSICC papers can measure factual reliability directly.",
+            "Demonstrates that directional addition/removal decomposition + lightweight RemoteCLIP ViT-B/32 priors (42.0 GFLOPs vs 429.0 for KCFI) reduces hallucinations efficiently."
+          ]
+        }
+      ]
+    },
+    "2612.08438": {
+      "arxivId": "2612.08438",
+      "generatedAt": "2026-12-13T06:05:00Z",
+      "topic": "Video & 3D",
+      "paperTitle": "GeoFix: Repairing Sparse-View 3DGS Renders with Multi-View Geometric Diffusion",
+      "kind": "empirical",
+      "authors": [
+        "Tanushree Banerjee",
+        "Inbum Park",
+        "Pranav Asthana",
+        "Abhinav Shrivastava",
+        "Matthias Zwicker"
+      ],
+      "orgName": "University of Maryland",
+      "gist": "GeoFix repairs floaters, blur, and holes in sparse-view 3D Gaussian Splatting (3DGS) renders using one-step latent bridge diffusion inside frozen Depth Anything 3 (DA3) features, guided by multi-view depth warps to hit 20.44 dB PSNR on DL3DV.",
+      "builder": {
+        "code": "Link in paper (tanushreebanerjee.github.io/geofix)",
+        "scope": "DL3DV test set + 6 zero-shot benchmarks (Mip-NeRF 360 to nuScenes)",
+        "baseline": "20.44 dB PSNR on DL3DV vs 18.13 dB (SyncFix) & 16.53 dB (3DGS input)",
+        "catch": "Slower (2.28–5.74s/view vs 0.81s SyncFix); uncontradicted depth errors"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Sparse-View 3DGS Repair",
+          "heading": "Geometric latent diffusion + depth-warped training views cure 3DGS hallucinations",
+          "metric": {
+            "value": "20.44 dB",
+            "label": "PSNR on held-out DL3DV sparse-view 3DGS renders (8 refs)",
+            "baseline": "vs 18.13 dB for official SyncFix & 16.53 dB input 3DGS; leads PSNR on all 6 unseen datasets"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "Before & After",
+          "heading": "2D/video autoencoder refiners vs geometric latent space + explicit warps",
+          "before": {
+            "label": "2D / Video Diffusion Refiners",
+            "text": "Methods like Difix3D+ and SyncFix operate in 2D/video autoencoders without explicit 3D correspondences, hallucinating shifted furniture from distant references."
+          },
+          "after": {
+            "label": "GeoFix (DA3 Latents + Depth Warp)",
+            "text": "Bridges renders to clean targets in frozen Depth Anything 3 (DA3) features while projecting all training views via visibility-checked depth warps."
+          },
+          "takeaway": "Pixel-aligned warps tell the refiner exactly where observed surfaces sit, leaving attention only for truly occluded holes."
+        },
+        {
+          "type": "visual",
+          "tag": "Author Demo",
+          "heading": "One-step sparse-view 3DGS restoration across novel camera paths",
+          "mediaUrl": "https://cdn-uploads.huggingface.co/production/uploads/68a7fd094241c35cb3bc1ad9/bleLUbg231Yp-QMrK5HCb.mp4",
+          "mediaKind": "video",
+          "caption": "GeoFix removes 3DGS floaters and missing geometry in one refiner step while maintaining temporal stability along camera trajectories.",
+          "lookAt": "Watch the recovered furniture and wall edges stay locked in 3D space without the frame-to-frame shimmer seen in single-view refiners."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 2",
+          "heading": "Slot-based multi-view diffusion over render, warp, and M references",
+          "mediaUrl": "https://arxiv.org/html/2612.08438v2/overview.png",
+          "mediaKind": "image",
+          "caption": "GeoFix encodes the degraded render R, warp W (with 5 reliability maps), and M nearest references in averaged DA3 blocks 4–7 for 1-step refinement.",
+          "lookAt": "Trace the three input slots feeding the DiT: the render acts as the bridge starting point x₀ while warp and reference slots provide conditioning."
+        },
+        {
+          "type": "steps",
+          "tag": "How It Works",
+          "heading": "Four-step visibility-checked warp and one-step latent bridge",
+          "steps": [
+            {
+              "title": "Predict & optimize training depths",
+              "text": "Run DA3 once across all K training images, optimizing a shared scale so re-projected colors align across views."
+            },
+            {
+              "title": "Filter occlusions via empty space",
+              "text": "Z-buffer forward-projected candidates and pick the nearest depth that no other view sees through, followed by a 7×7 median filter."
+            },
+            {
+              "title": "Blend visible views + reliability",
+              "text": "Softmax-blend visible view colors using a learned chooser and attach 5 per-pixel reliability maps (holes, stretch, color spread)."
+            },
+            {
+              "title": "Refine in one bridge step",
+              "text": "Run a single t=0 residual step in normalized DA3 blocks 4–7 and decode directly to pixels using an adapted RGB decoder."
+            }
+          ]
+        },
+        {
+          "type": "equation",
+          "tag": "Latent Bridge",
+          "heading": "One-step residual transport from degraded render latent to clean target",
+          "latex": "\\hat{\\mathbf{x}}_{1}=\\mathbf{x}_{0}+v_{\\theta}(\\mathbf{x}_{0},0,\\mathcal{C}),\\qquad\\hat{Y}=\\mathcal{D}_{\\psi}(\\hat{\\mathbf{x}}_{1})",
+          "meaning": "Because latent bridge matching learns a path-constant displacement x₁ − x₀, evaluating once at t=0 predicts the clean target latent directly.",
+          "symbols": [
+            {
+              "symbol": "\\mathbf{x}_0",
+              "text": "Normalized average of DA3 blocks 4–7 for degraded render R"
+            },
+            {
+              "symbol": "\\mathcal{C}",
+              "text": "Conditioning slots for depth warp W, reliability maps, and M references"
+            },
+            {
+              "symbol": "v_\\theta",
+              "text": "Multi-view diffusion transformer predicting the latent residual"
+            },
+            {
+              "symbol": "\\mathcal{D}_\\psi",
+              "text": "Fine-tuned direct RGB decoder mapping refined latents to pixels"
+            }
+          ]
+        },
+        {
+          "type": "results",
+          "tag": "DL3DV & Zero-Shot",
+          "heading": "Top fidelity on DL3DV and zero-shot RealEstate10K & nuScenes",
+          "columns": [
+            {
+              "label": "DL3DV PSNR ↑",
+              "better": "higher"
+            },
+            {
+              "label": "DL3DV FID ↓",
+              "better": "lower"
+            },
+            {
+              "label": "nuScenes / RE10K ↑",
+              "better": "higher"
+            }
+          ],
+          "rows": [
+            {
+              "method": "3DGS render (input)",
+              "values": [
+                "16.53",
+                "83.33",
+                "15.63 / 20.23"
+              ]
+            },
+            {
+              "method": "Difix3D+ (1 ref)",
+              "values": [
+                "16.76",
+                "12.94",
+                "16.24 / 21.05"
+              ]
+            },
+            {
+              "method": "SyncFix (official ckpt.)",
+              "values": [
+                "18.13",
+                "12.83",
+                "17.54 / 21.17"
+              ]
+            },
+            {
+              "method": "GeoFix (4 refs, 2.28s)",
+              "values": [
+                "20.34",
+                "9.66",
+                "–"
+              ]
+            },
+            {
+              "method": "GeoFix (8 refs, final)",
+              "values": [
+                "20.44",
+                "9.56",
+                "19.89 / 23.36"
+              ],
+              "highlight": true,
+              "badge": "Best Overall"
+            }
+          ],
+          "footnote": "Tables 1 & 2 (960×540). Peak Signal-to-Noise Ratio (PSNR) and FID. Geometry AbsRel improves from 0.12 (SyncFix) to 0.10; mIoU rises 0.74 → 0.80.",
+          "source": "Tables 1 & 2"
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 4",
+          "heading": "Warp evidence prevents hallucinated geometry on severely degraded views",
+          "mediaUrl": "https://arxiv.org/html/2612.08438v2/fig/qual_best.jpg",
+          "mediaKind": "image",
+          "caption": "DL3DV (top two rows), nuScenes, and RealEstate10K comparisons showing Difix3D+, SyncFix, and GeoFix (8 refs) against ground truth.",
+          "lookAt": "Check the top row chair: where the input render is nearly empty, baselines hallucinate distorted geometry while GeoFix places it accurately from the warp."
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Runtime cost, unobserved blur, and camera assumptions",
+          "limitations": [
+            {
+              "lead": "Slower inference",
+              "text": "Takes 2.28s per view with 4 references (5.74s with 8) vs 0.81s for SyncFix on one NVIDIA A5000 GPU, though 4 refs already reach 20.34 dB."
+            },
+            {
+              "lead": "Unobserved-region blur",
+              "text": "On zero-shot Mip-NeRF 360 and Nerfbusters, GeoFix scores worse Learned Perceptual Image Patch Similarity (LPIPS) than SyncFix (0.349/0.465 vs 0.339/0.458) by painting flatter textures in unseen holes."
+            },
+            {
+              "lead": "Grid & focal-length artifacts",
+              "text": "Outputs can show a 14-pixel latent token grid, default camera encoding fails on long/varying focal lengths, and uncontradicted depth errors persist."
+            }
+          ],
+          "bestUsedWhen": "Best used when repairing sparse-view 3DGS scenes that demand strict geometric consistency and high PSNR rather than sub-second latency."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Shows frozen geometric foundation features (DA3 blocks 4–7) provide a stronger latent space for 3D render repair than 2D image/video autoencoders.",
+            "Combines classical visibility-checked depth warps with multi-view attention, eliminating cross-pass consistency drops (5.23 px reprojection error vs 5.70–8.09 px).",
+            "Establishes zero-shot PSNR leadership across six unseen driving, indoor, and outdoor benchmarks in a single bridge step."
+          ]
+        }
+      ]
+    },
     "2612.07307": {
       "arxivId": "2612.07307",
       "generatedAt": "2026-12-13T00:04:00Z",
