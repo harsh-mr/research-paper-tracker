@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-13T06:08:30.474Z",
+  "updatedAt": "2026-12-13T12:04:04.829Z",
   "items": [
     {
       "id": "hn:50870672",
@@ -1019,6 +1019,191 @@
               "Sniffing existing I²C transactions passively gives full PM1–PM10, CO₂, humidity, and temperature telemetry over Wi-Fi without extra bus load.",
               "Writing Sensirion's additive slot-2 offset register fixes readings upstream inside the sensor itself, correcting IKEA's display and Matter output at once.",
               "Provides a reusable ESPHome multi-master bus-arbitration pattern (plus a Saleae Logic 2 SEN6x CRC decoder) for sealed consumer hardware."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "hn:50868786",
+      "sourceKind": "hackernews",
+      "sourceName": "Show HN",
+      "title": "Lightweight glTF Exports of Microsoft's Rocketbox Avatars for Three.js",
+      "url": "https://github.com/ch-bas/rocketbox-threejs",
+      "discussionUrl": "https://news.ycombinator.com/item?id=50868786",
+      "articleDomain": "github.com",
+      "authors": [
+        "amigo7"
+      ],
+      "publishedDate": "2026-12-12",
+      "points": 41,
+      "numComments": 7,
+      "tags": [
+        "Show HN",
+        "Open Source"
+      ],
+      "githubRepo": "https://github.com/ch-bas/rocketbox-threejs",
+      "deck": {
+        "arxivId": "hn:50868786",
+        "generatedAt": "2026-12-13T12:03:00Z",
+        "topic": "Video & 3D",
+        "paperTitle": "Rocketbox Three.js: Converting 10 GB of legacy FBX avatars into sub-megabyte glTF bundles",
+        "kind": "system",
+        "gist": "rocketbox-threejs converts all 115 MIT-licensed Microsoft Rocketbox rigged human avatars from ~10 GB of FBX and TGA files into meshopt-compressed WebP .glb bundles with 4 LOD (level of detail) tiers, 67–175 blendshapes, 25 shared animations, and a TypeScript Three.js loader.",
+        "builder": {
+          "code": "Open on GitHub (ch-bas/rocketbox-threejs)",
+          "scope": "115 MIT human avatars across 4 LOD tiers + 25 shared clips",
+          "baseline": "0.51–1.12 MB/avatar (low/mid .glb) vs 37–230 MB raw FBX + TGA",
+          "catch": "Needs GLTFLoader + MeshoptDecoder; .glb files ship in releases, not git"
+        },
+        "slides": [
+          {
+            "type": "cover",
+            "tag": "Show HN · 3D Web",
+            "heading": "Shrinking 10 GB of rigged human avatars to 1.12 MB each for Three.js",
+            "metric": {
+              "value": "48× smaller",
+              "label": "Shared animation clips (1.32–1.46 MB vs 133.8 MB FBX)",
+              "baseline": "0.51–1.12 MB per .glb avatar vs 37–230 MB raw FBX + TGA"
+            }
+          },
+          {
+            "type": "compare",
+            "tag": "Before & After",
+            "heading": "Raw 10 GB research FBX archive vs web-ready meshopt glTF bundles",
+            "before": {
+              "label": "Upstream Rocketbox FBX",
+              "text": "37–230 MB per avatar with uncompressed TGA textures, duplicate clips per model, tinted color maps, glossy hair cards, and transparent head shaders."
+            },
+            "after": {
+              "label": "rocketbox-threejs .glb",
+              "text": "EXT_meshopt_compression + EXT_texture_webp shrink avatars to 0.51–3.12 MB, repair material roughness and alpha bugs, and decouple 25 shared clips."
+            },
+            "takeaway": "Decoupling skeletons from animations and compressing geometry plus textures turns heavy research assets into instant browser downloads."
+          },
+          {
+            "type": "visual",
+            "tag": "Avatar Showcase",
+            "heading": "Eight professions from the 115 converted Rocketbox avatars",
+            "mediaKind": "image",
+            "mediaUrl": "https://repository-images.githubusercontent.com/1493844645/7cd714b9-c159-47da-b6ea-3245a69749b9",
+            "caption": "Converted Rocketbox avatars (MIT license) aligned at y = 0 facing +Z with repaired diffuse/roughness maps and pose previews.",
+            "lookAt": "Scan across the eight figures from left to right: hair cards, matte clothing folds, and boots render cleanly without alpha halos or plastic specular glare."
+          },
+          {
+            "type": "steps",
+            "tag": "Asset Pipeline",
+            "heading": "How the converter normalizes rigs, shaders, blendshapes, and clips",
+            "steps": [
+              {
+                "title": "Normalize rigs and fix material flags",
+                "text": "Aligns all 115 avatars to meters, feet on y = 0, +Z forward, removes color-map tinting, fixes transparent body/hair flags, and derives roughness from specular maps."
+              },
+              {
+                "title": "Compress geometry and WebP textures into 4 LODs",
+                "text": "Applies EXT_meshopt_compression and EXT_texture_webp; low LOD keeps 62% of triangles for crowds at 0.51 MB average (37.9 MB gzipped for all 115)."
+              },
+              {
+                "title": "Split blendshapes and share skeleton clips",
+                "text": "Default tiers keep 67 facial shapes (52 ARKit + 15 Oculus visemes), while full keeps all 175; 25 shared clips live in two 1.32 MB female / 1.46 MB male files."
+              }
+            ]
+          },
+          {
+            "type": "results",
+            "tag": "Bundle Footprint",
+            "heading": "Converted .glb sizes across all 115 avatars by level of detail",
+            "columns": [
+              {
+                "label": "Total (115)",
+                "better": "lower"
+              },
+              {
+                "label": "Gzipped",
+                "better": "lower"
+              },
+              {
+                "label": "Per Avatar",
+                "better": "lower"
+              }
+            ],
+            "rows": [
+              {
+                "method": "Source FBX + TGA (upstream)",
+                "values": [
+                  "~10,000 MB",
+                  "—",
+                  "37–230 MB"
+                ]
+              },
+              {
+                "method": "high (max fidelity, 67 morphs)",
+                "values": [
+                  "358.5 MB",
+                  "331.2 MB",
+                  "3.12 MB"
+                ]
+              },
+              {
+                "method": "full (all 175 blendshapes)",
+                "values": [
+                  "185.3 MB",
+                  "117.6 MB",
+                  "1.61 MB"
+                ]
+              },
+              {
+                "method": "mid (default Three.js tier)",
+                "values": [
+                  "129.1 MB",
+                  "102.4 MB",
+                  "1.12 MB"
+                ],
+                "highlight": true,
+                "badge": "Default"
+              },
+              {
+                "method": "low (crowds & mobile, 62% tris)",
+                "values": [
+                  "59.0 MB",
+                  "37.9 MB",
+                  "0.51 MB"
+                ],
+                "highlight": true,
+                "badge": "Smallest"
+              }
+            ],
+            "footnote": "Sizes reported in MiB (2^20 bytes) from out/report.json; gzip HTTP transfer trims another 21% at mid and 36% at low.",
+            "source": "rocketbox-threejs README"
+          },
+          {
+            "type": "catch",
+            "tag": "The Catch",
+            "heading": "Runtime decoder requirements and packaging constraints",
+            "limitations": [
+              {
+                "lead": "Meshopt & WebP support",
+                "text": "Apps must wire MeshoptDecoder into Three.js GLTFLoader and target viewers supporting EXT_meshopt_compression and EXT_texture_webp."
+              },
+              {
+                "lead": "Duplicate three.js risk",
+                "text": "Linking src/ locally instead of installing via npm can pull two copies of three.js, breaking instanceof checks unless deduped in Vite."
+              },
+              {
+                "lead": "Binaries hosted externally",
+                "text": "Converted .glb files are not checked into git; developers must serve release zips (38–331 MB per tier) or run the build pipeline."
+              }
+            ],
+            "bestUsedWhen": "Best used when adding rigged, MIT-licensed, face-tracked human crowds or interactive characters to Three.js or React Three Fiber apps."
+          },
+          {
+            "type": "outro",
+            "tag": "Takeaways",
+            "heading": "Why it matters",
+            "points": [
+              "Shows how legacy 10 GB research character libraries can drop to 0.51–1.12 MB per character without breaking 3ds Max Biped bone compatibility.",
+              "Separating 25 shared animations into skeleton-only .glb files cuts clip payload 48× (1.32–1.46 MB vs 133.8 MB) and scales hip root motion automatically for child avatars.",
+              "Ships practical loader ergonomics—distance-based LOD switching, ARKit/viseme setMorph helpers, and safe GPU disposal—with zero dependencies beyond three.js."
             ]
           }
         ]
@@ -3980,6 +4165,331 @@
       }
     },
     {
+      "id": "blog-huggingface:huggingface-co-blog-nvidia-open-data-behind-nemo",
+      "sourceKind": "lab_blog",
+      "sourceName": "Hugging Face",
+      "title": "The Open Data Behind Nemotron Models",
+      "url": "https://huggingface.co/blog/nvidia/open-data-behind-nemotron-models",
+      "articleDomain": "huggingface.co",
+      "authors": [
+        "Hugging Face"
+      ],
+      "publishedDate": "2026-12-10",
+      "points": 0,
+      "numComments": 0,
+      "tags": [
+        "Hugging Face"
+      ],
+      "deck": {
+        "arxivId": "blog-huggingface:huggingface-co-blog-nvidia-open-data-behind-nemo",
+        "generatedAt": "2026-12-13T12:03:00Z",
+        "topic": "LLMs",
+        "paperTitle": "The Open Data Behind Nemotron Models: Inside NVIDIA's 72 Public Training Datasets",
+        "kind": "empirical",
+        "gist": "NVIDIA documents 72 public Hugging Face datasets powering Nemotron 3 (20–25T pretraining tokens) and Nemotron 3.5 (including 338,000 NeMo Gym RL prompts), scoring 83/100 on the Artificial Analysis Openness Index alongside a 3-stage synthetic filter.",
+        "builder": {
+          "code": "72 Hugging Face datasets + NeMo Data Designer & NeMo Gym",
+          "scope": "7 Nemotron 3 & 3.5 models (Nano, Super, Ultra, Super VL, Lightning, Bolt E4B)",
+          "baseline": "83/100 Openness Index; only family releasing training data in Mozilla 16-model audit",
+          "catch": "Public subset only; synthetic outputs inherit opaque teacher-model origins"
+        },
+        "slides": [
+          {
+            "type": "cover",
+            "tag": "Hugging Face · Open Data",
+            "heading": "Inside the 72 public datasets and 338K RL prompts behind Nemotron 3 & 3.5",
+            "metric": {
+              "value": "83 / 100",
+              "label": "Artificial Analysis Openness Index (Nano, Super, Ultra, 3.5 Super VL)",
+              "baseline": "Only model family releasing training data across 16 models in Mozilla Sept 2026 audit"
+            }
+          },
+          {
+            "type": "compare",
+            "tag": "Before & After",
+            "heading": "Weights-only 'open' releases vs documented multi-stage training corpora",
+            "before": {
+              "label": "Typical Open-Weight Model",
+              "text": "Publishes weights without pretraining mixes, synthetic prompts, or dataset cards—leaving teams unable to audit data provenance or replicate RL blends."
+            },
+            "after": {
+              "label": "Nemotron Open Data",
+              "text": "Maps 72 Hugging Face datasets across pretraining, SFT (supervised fine-tuning), and RL (reinforcement learning) to specific models and filter stages."
+            },
+            "takeaway": "Publishing training recipes alongside weights turns openness from checkpoint downloads into inspectable, reusable data pipelines."
+          },
+          {
+            "type": "steps",
+            "tag": "3-Stage Verification",
+            "heading": "How NVIDIA generates and filters synthetic training data at scale",
+            "steps": [
+              {
+                "title": "Synthesize via open teacher models",
+                "text": "Generates step-by-step math, code, and multi-turn tool traces using DeepSeek, GLM, gpt-oss, Kimi, Mistral, phi-4, Qwen, and Nemotron via NeMo Data Designer."
+              },
+              {
+                "title": "Drop malformed and repetitive traces",
+                "text": "Structural checks prune broken schemas and filter out repetitive reasoning loops before expensive verification runs."
+              },
+              {
+                "title": "Run programmatic and policy checks",
+                "text": "Compilers, numerical checkers, and language ID catch wrong outputs, while targeted filters drop samples aligned with political entities or nationalistic narratives."
+              }
+            ]
+          },
+          {
+            "type": "bullets",
+            "tag": "Corpus Breakdown",
+            "heading": "Scale across pretraining, SFT, and NeMo Gym RL blends",
+            "bullets": [
+              {
+                "lead": "20T–25T token pretraining",
+                "text": "Nemotron 3 Nano and Super trained on ~25T tokens; 3 Ultra on ~20T tokens, with 9.1T from Common-Crawl-filtered Nemotron-CC."
+              },
+              {
+                "lead": "Specialized STEM & code",
+                "text": "Releases Nemotron-Pretraining-Code (curated GitHub + synthetic code), Nemotron-CC-Math, scientific coding, and legal text corpora."
+              },
+              {
+                "lead": "Post-training SFT sets",
+                "text": "Nemotron-Post-Training bundles instruction following, math, science, software engineering, agentic tool use, safety, and multilingual traces."
+              },
+              {
+                "lead": "338K NeMo Gym RL prompts",
+                "text": "Seven public RL blends for 3 Ultra hold ~338,000 unit-test and schema-verified prompts (~25% instruction following; rest tool use, SWE, math, code)."
+              }
+            ]
+          },
+          {
+            "type": "results",
+            "tag": "Openness Audit",
+            "heading": "Public dataset footprint and openness benchmarks across Nemotron 3 & 3.5",
+            "columns": [
+              {
+                "label": "Training Data Scope"
+              },
+              {
+                "label": "Benchmark / Audit Signal"
+              }
+            ],
+            "rows": [
+              {
+                "method": "15 other models (Mozilla Sept 2026 audit)",
+                "values": [
+                  "Training data undisclosed",
+                  "Zero public training corpora"
+                ]
+              },
+              {
+                "method": "Nemotron 3 Nano & 3 Super",
+                "values": [
+                  "~25T tokens (subset public)",
+                  "83/100 Openness Index"
+                ]
+              },
+              {
+                "method": "Nemotron 3 Ultra",
+                "values": [
+                  "~20T tokens (9.1T CC) + 338K RL",
+                  "83/100 Openness Index"
+                ],
+                "highlight": true,
+                "badge": "72 Datasets"
+              },
+              {
+                "method": "Nemotron 3.5 Super VL",
+                "values": [
+                  "Annotations + source image pointers",
+                  "83/100 Openness Index"
+                ]
+              }
+            ],
+            "footnote": "Nemotron 3.5 Bolt E4B builds on Google Gemma; no Nemotron model initializes from the synthetic generating models' weights.",
+            "source": "NVIDIA Hugging Face Blog & Mozilla Sept 2026 Report"
+          },
+          {
+            "type": "catch",
+            "tag": "The Catch",
+            "heading": "Subset disclosure and upstream teacher-data provenance gaps",
+            "limitations": [
+              {
+                "lead": "Partial dataset release",
+                "text": "The 72 public datasets are a subset of total training data; multimodal image sets release annotations and source pointers rather than raw image bytes."
+              },
+              {
+                "lead": "Derivative teacher lineage",
+                "text": "Community critics point out that generating synthetic traces from DeepSeek, Qwen, Mistral, and phi-4 inherits undisclosed upstream pretraining sources."
+              },
+              {
+                "lead": "Missing copyright clearance",
+                "text": "The post omits legal review details while NVIDIA faces pending litigation (Nazemian v. NVIDIA) over earlier NeMo Books3 usage."
+              }
+            ],
+            "bestUsedWhen": "Best used when studying production synthetic-data filtering or adapting verified math, code, and NeMo Gym RL blends for custom post-training."
+          },
+          {
+            "type": "outro",
+            "tag": "Takeaways",
+            "heading": "Why it matters",
+            "points": [
+              "Sets the high-water mark for open-model transparency in 2026: 72 documented datasets mapped per model, plus 338K verifiable RL prompts across tool use and SWE.",
+              "Shows how frontier teams scale post-training safely using open teacher generation paired with compilers, numerical checks, and deduplication filters.",
+              "Highlights the next open-data debate: documenting synthetic generators helps reproducibility, but true provenance requires tracing upstream pretraining data."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "blog-deepmind:deepmind-google-blog-accurate-robust-transcripti",
+      "sourceKind": "lab_blog",
+      "sourceName": "Google DeepMind",
+      "title": "Accurate, robust transcription for real-world audio",
+      "url": "https://deepmind.google/blog/accurate-robust-transcription-for-real-world-audio/",
+      "articleDomain": "deepmind.google",
+      "authors": [
+        "Google DeepMind"
+      ],
+      "publishedDate": "2026-12-10",
+      "points": 0,
+      "numComments": 0,
+      "tags": [
+        "Google DeepMind"
+      ],
+      "deck": {
+        "arxivId": "blog-deepmind:deepmind-google-blog-accurate-robust-transcripti",
+        "generatedAt": "2026-12-13T12:03:00Z",
+        "topic": "AI Research",
+        "paperTitle": "Gemini Transcribe Live 1 & Transcribe 1: Streaming and 8-hour speech recognition",
+        "kind": "empirical",
+        "gist": "Google DeepMind launches Gemini Transcribe Live 1 for 88-language real-time voice agents and noisy 8 kHz phone calls, alongside Gemini Transcribe 1 for 8-hour batch audio with word timestamps, 8-speaker separation, and 1,000 custom vocabulary terms.",
+        "builder": {
+          "code": "Available via Google AI Studio & Gemini API",
+          "scope": "Streaming (88 languages, 8 kHz telephony) & Batch (up to 8h, 8 speakers <15 min)",
+          "baseline": "2.6% streaming WER (#1 Voice Arena) & 2.2% batch WER vs 2.6% on Gemini 3.5 Transcribe",
+          "catch": "8-speaker separation scoped to clips under 15 minutes; 1,000-term biasing cap"
+        },
+        "slides": [
+          {
+            "type": "cover",
+            "tag": "Google DeepMind · Audio",
+            "heading": "Streaming 88-language transcription at 2.6% WER and 8-hour batch audio at 2.2%",
+            "metric": {
+              "value": "2.2% WER",
+              "label": "Gemini Transcribe 1 non-streaming Word Error Rate",
+              "baseline": "Down from 2.6% on Gemini 3.5 Transcribe; Live 1 ranks #1 on Voice Arena"
+            }
+          },
+          {
+            "type": "compare",
+            "tag": "Two Workflows",
+            "heading": "Real-time cascaded voice agents vs long-form multi-speaker batch jobs",
+            "before": {
+              "label": "Gemini Transcribe Live 1",
+              "text": "Built for live streaming across 88 languages, tuned for cascaded voice agents, noisy 8 kHz telephony, short spoken replies, and alphanumeric strings."
+            },
+            "after": {
+              "label": "Gemini Transcribe 1",
+              "text": "Built for pre-recorded files up to 8 hours long, returning word-level timestamps and separating up to 8 speakers on clips under 15 minutes."
+            },
+            "takeaway": "Splitting Gemini Audio into dedicated streaming and batch models avoids forcing phone-agent latency limits onto multi-hour media pipelines."
+          },
+          {
+            "type": "steps",
+            "tag": "Core Capabilities",
+            "heading": "How Gemini Audio handles specialized vocabulary and noisy channels",
+            "steps": [
+              {
+                "title": "Bias decoding with 1,000 custom terms",
+                "text": "Both models accept up to 1,000 specialized terms—such as pharmaceutical drug names or account numbers—to spell domain vocabulary accurately."
+              },
+              {
+                "title": "Hold accuracy on noisy 8 kHz telephony",
+                "text": "Live 1 targets background chatter on live phone calls and leads competitors on the 12-locale SVQ (Simple Voice Queries) streaming benchmark."
+              },
+              {
+                "title": "Timestamp and diarize long audio files",
+                "text": "Transcribe 1 scales to 8-hour batch recordings with word-level timestamps and powers captioning updates rolling out across YouTube and Gemini."
+              }
+            ]
+          },
+          {
+            "type": "results",
+            "tag": "Benchmarks",
+            "heading": "Word error rate (WER) and rankings across Voice Arena and Artificial Analysis",
+            "columns": [
+              {
+                "label": "Artificial Analysis WER",
+                "better": "lower"
+              },
+              {
+                "label": "Voice Arena Rank"
+              }
+            ],
+            "rows": [
+              {
+                "method": "Gemini 3.5 Transcribe (non-streaming)",
+                "values": [
+                  "2.6%",
+                  "Prior generation"
+                ]
+              },
+              {
+                "method": "Gemini Transcribe Live 1 (streaming)",
+                "values": [
+                  "2.6% (#3 overall)",
+                  "#1 WER & Entity Acc."
+                ],
+                "highlight": true,
+                "badge": "#1 Streaming"
+              },
+              {
+                "method": "Gemini Transcribe 1 (batch)",
+                "values": [
+                  "2.2%",
+                  "#3 Pre-recorded"
+                ],
+                "highlight": true,
+                "badge": "-0.4 pts WER"
+              }
+            ],
+            "footnote": "On SVQ across 12 locales, Gemini Transcribe Live 1 stays close to its clean-speech accuracy under everyday background noise.",
+            "source": "Google DeepMind Audio Launch Benchmarks"
+          },
+          {
+            "type": "catch",
+            "tag": "The Catch",
+            "heading": "Scope limits on speaker separation, biasing, and leaderboard splits",
+            "limitations": [
+              {
+                "lead": "15-minute diarization limit",
+                "text": "Batch audio reaches 8 hours, but recognition of up to 8 speakers applies to recordings under 15 minutes."
+              },
+              {
+                "lead": "1,000-term biasing cap",
+                "text": "Custom vocabulary lists max out at 1,000 terms per call, constraining workloads with massive enterprise product catalogs."
+              },
+              {
+                "lead": "Benchmark split across suites",
+                "text": "While Live 1 ranks #1 on Voice Arena streaming WER and entity accuracy, it places #3 overall on Artificial Analysis streaming WER (2.6%)."
+              }
+            ],
+            "bestUsedWhen": "Best used when building cascaded 8 kHz phone voice agents requiring accurate entity spelling or transcribing multi-hour recordings via the Gemini API."
+          },
+          {
+            "type": "outro",
+            "tag": "Takeaways",
+            "heading": "Why it matters",
+            "points": [
+              "Introduces DeepMind's new Gemini Audio naming scheme, cleanly separating 88-language telephony streaming from 8-hour timestamped batch transcription.",
+              "Pairs sub-3% WER with 1,000-term custom biasing—directly addressing rare drug names and alphanumeric sequences where generic speech recognizers stumble.",
+              "Immediate access in Google AI Studio and the Gemini API gives voice-agent teams a #1 Voice Arena streaming option alongside YouTube rollout."
+            ]
+          }
+        ]
+      }
+    },
+    {
       "id": "hn:50818064",
       "sourceKind": "hackernews",
       "sourceName": "Hacker News",
@@ -5004,6 +5514,170 @@
       }
     },
     {
+      "id": "blog-openai:openai-com-index-mazda-openai-automotive-design-",
+      "sourceKind": "lab_blog",
+      "sourceName": "OpenAI",
+      "title": "How Mazda and OpenAI are rethinking automotive design with Astra",
+      "url": "https://openai.com/index/mazda-openai-automotive-design-astra",
+      "articleDomain": "openai.com",
+      "authors": [
+        "OpenAI"
+      ],
+      "publishedDate": "2026-12-09",
+      "points": 0,
+      "numComments": 0,
+      "tags": [
+        "OpenAI",
+        "AI Adoption"
+      ],
+      "deck": {
+        "arxivId": "blog-openai:openai-com-index-mazda-openai-automotive-design-",
+        "generatedAt": "2026-12-13T12:03:00Z",
+        "topic": "Agents",
+        "paperTitle": "Mazda & OpenAI Astra: Multi-agent CFD optimization and physics surrogates in car design",
+        "kind": "empirical",
+        "gist": "OpenAI and Mazda pair Astra simulation agents with Siemens NX, HyperMesh, and OpenFOAM to nearly double crash-can energy absorption, cut CX-5 drag 9.3% via 4×4 agent teams, and train DrivAerML CFD (computational fluid dynamics) surrogates down to 0.95% drag error.",
+        "builder": {
+          "code": "Internal OpenAI Astra + Codex skills with Siemens NX, HyperMesh, OpenFOAM",
+          "scope": "Crash-can impact, 2017 Mazda CX-5 aero, and 500-car DrivAerML CFD benchmark",
+          "baseline": "0.95% surrogate drag error (400 cars) beats NVIDIA DoMINO; 9.3% CX-5 drag cut",
+          "catch": "Surrogate optimization risks exploiting approximation errors"
+        },
+        "slides": [
+          {
+            "type": "cover",
+            "tag": "OpenAI × Mazda · Agents",
+            "heading": "Multi-agent CFD teams cut CX-5 drag 9.3% and build 0.95%-error physics surrogates",
+            "metric": {
+              "value": "9.3% lower",
+              "label": "Estimated whole-car drag on 2017 Mazda CX-5 (OpenFOAM)",
+              "baseline": "Plus ~2× crash-can energy absorption and 0.95% DrivAerML surrogate error"
+            }
+          },
+          {
+            "type": "compare",
+            "tag": "Key Pitfall",
+            "heading": "Why optimizing one car panel locally increased total vehicle drag",
+            "before": {
+              "label": "Single-Panel Optimization",
+              "text": "Astra cut front nose-panel pressure deficit 12.8% in 24h on OpenFOAM—but full-car STAR-CCM+ simulation showed total vehicle drag rose."
+            },
+            "after": {
+              "label": "4×4 Multi-Agent Teams",
+              "text": "Higher-energy nose airflow curled around the sides and disrupted the rear wake. Four 4-agent teams sharing a message board coordinated full-car changes for 9.3% drag reduction."
+            },
+            "takeaway": "Physical engineering demands system-level agent coordination because local fluid gains frequently shift aerodynamic losses downstream."
+          },
+          {
+            "type": "visual",
+            "tag": "Agent Workflow",
+            "heading": "How parallel Astra teams share aerodynamic discoveries",
+            "mediaKind": "image",
+            "mediaUrl": "https://images.ctfassets.net/kftzwdyauwt9/4Wec3v9DYaFOTV5L22dR3z/2fb339a114e5c0052d009a32e00d029c/mazda-04-agent-team-workflow-textured-2026-12-01.png?w=3840&q=90&fm=webp",
+            "caption": "OpenAI × Mazda multi-agent CX-5 optimization loop: parallel design teams simulate geometry changes in CFD and publish results to shared memory.",
+            "lookAt": "Follow steps 1 → 2 → 3: Team 1 rakes the nose, Team 2 raises the rear floor (0.354 drag vs 0.410 original), and Team 3 tapers the roof, posting notes to shared memory to seed the next pass."
+          },
+          {
+            "type": "steps",
+            "tag": "Engineering Loop",
+            "heading": "Closing the CAD (computer-aided design)-to-CFD loop with Codex skills and surrogates",
+            "steps": [
+              {
+                "title": "Encode CAD & meshing rules as Codex skills",
+                "text": "Astra reshapes crash cans and panels in Siemens NX, meshes elements in HyperMesh, and iterates on crash/OpenFOAM sims—nearly doubling crash-can energy absorption at lower weight."
+              },
+              {
+                "title": "Coordinate 4×4 teams via shared message board",
+                "text": "Four teams of four agents (lead + 3 region specialists) share spoiler, rear-corner, nose, and wheel configurations so teams combine each other's best edits."
+              },
+              {
+                "title": "Train learned surrogates to break CFD bottlenecks",
+                "text": "To bypass multi-day physics runs, Astra fits surface pressure and shear-stress surrogates on past sims—searching 1,200+ car shapes in 4 hours (8% predicted drag cut)."
+              }
+            ]
+          },
+          {
+            "type": "results",
+            "tag": "DrivAerML & Tasks",
+            "heading": "Surrogate drag prediction error and held-out engineering task scores",
+            "columns": [
+              {
+                "label": "Drag Pred. Error",
+                "better": "lower"
+              },
+              {
+                "label": "Outcome / Notes"
+              }
+            ],
+            "rows": [
+              {
+                "method": "Astra zero-shot (no training cars)",
+                "values": [
+                  "5.7%",
+                  "Direct surface pressure & shear prediction"
+                ]
+              },
+              {
+                "method": "Astra surrogate (67 DrivAerML cars)",
+                "values": [
+                  "1.14%",
+                  "Rapid few-shot CFD surrogate fit"
+                ]
+              },
+              {
+                "method": "Astra surrogate (400 DrivAerML cars)",
+                "values": [
+                  "0.95%",
+                  "Beats NVIDIA DoMINO; 8% drag cut in 4h search"
+                ],
+                "highlight": true,
+                "badge": "Best Surrogate"
+              },
+              {
+                "method": "Internal model on held-out sim tasks",
+                "values": [
+                  "—",
+                  "0.26 → 0.52 score w/ more reasoning (Astra: 0.21–0.25)"
+                ]
+              }
+            ],
+            "footnote": "DrivAerML contains 500 geometrically varied CFD simulations; held-out tasks span car drag, bike frames, and robotic manipulation.",
+            "source": "OpenAI × Mazda Engineering Report"
+          },
+          {
+            "type": "catch",
+            "tag": "The Catch",
+            "heading": "Surrogate exploitation, local optima, and simulation-only validation",
+            "limitations": [
+              {
+                "lead": "Surrogate error hacking",
+                "text": "Optimizing rapidly against a learned surrogate lets agents find shapes that exploit approximation flaws rather than improving real aerodynamics."
+              },
+              {
+                "lead": "Simulation-only results",
+                "text": "The ~2× crash-can absorption gain, 9.3% CX-5 drag cut, and 8% surrogate search are simulation estimates not yet validated in physical wind tunnels."
+              },
+              {
+                "lead": "Downstream wake surprises",
+                "text": "Single-region gains required slower full-vehicle STAR-CCM+ audits to catch unintended rear-wake drag increases."
+              }
+            ],
+            "bestUsedWhen": "Best used when building agentic CAE (computer-aided engineering) pipelines that pair automated CAD/meshing tools with surrogate-screened high-fidelity solvers."
+          },
+          {
+            "type": "outro",
+            "tag": "Takeaways",
+            "heading": "Why it matters",
+            "points": [
+              "Shows how packaging engineering rules as Codex skills lets agents operate industrial toolchains (Siemens NX, HyperMesh, OpenFOAM) across crash and fluid design.",
+              "Provides a concrete multi-agent engineering lesson: local part optimization worsened whole-car drag, whereas shared-memory teams captured cross-body wake coupling.",
+              "Frames the next bottleneck in physical AI—teaching agents when to trust fast 0.95%-error surrogates vs paying for multi-day high-fidelity CFD verification."
+            ]
+          }
+        ]
+      }
+    },
+    {
       "id": "hn:50809071",
       "sourceKind": "hackernews",
       "sourceName": "Hacker News",
@@ -5815,665 +6489,6 @@
               "Treating image synthesis as one parallel decision conditioned on a shared random state breaks the usual speed ceiling of autoregressive VLMs.",
               "Keeping the Qwen3.5-4B backbone frozen with shared LoRA lets one checkpoint serve text-to-image, editing, and dense vision tasks with minimal quality drop.",
               "Explore the interactive comparisons on the project page or join the Hacker News discussion below."
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": "hn:50806994",
-      "sourceKind": "hackernews",
-      "sourceName": "Hacker News",
-      "title": "Local LLM Development is here?",
-      "url": "https://blog.klabbet.com/2026/12/07/local-llm-development-is-here/",
-      "discussionUrl": "https://news.ycombinator.com/item?id=50806994",
-      "articleDomain": "blog.klabbet.com",
-      "authors": [
-        "mpweiher"
-      ],
-      "publishedDate": "2026-12-08",
-      "points": 130,
-      "numComments": 168,
-      "tags": [
-        "Hacker News",
-        "Local LLMs",
-        "Qwen4",
-        "Coding"
-      ],
-      "deck": {
-        "arxivId": "hn:50806994",
-        "generatedAt": "2026-12-08T20:50:00Z",
-        "topic": "LLMs",
-        "paperTitle": "Local LLM Development is here?",
-        "kind": "empirical",
-        "gist": "A developer pitted local Qwen4 35B A3B against cloud GPT Terra 6.1 on a real full-stack feature: Qwen4 planned faster (4m30s vs 5m) but took 89 min and 10 corrections vs 58 min and 4, suggesting a cloud-plan plus local-build hybrid workflow.",
-        "builder": {
-          "code": "VS Code + Copilot 'auto' vs local Qwen4 35B A3B trial on blog.klabbet.com",
-          "scope": "One real full-stack frontend + backend work task (estimated 6–8 h manually)",
-          "baseline": "Qwen4: 89 min & 10 corrections (2 security issues) vs GPT Terra 6.1: 58 min & 4 (~$2)",
-          "catch": "Single-task test on a $6,000 laptop; Copilot Review itself runs on GPT"
-        },
-        "slides": [
-          {
-            "type": "cover",
-            "tag": "Hacker News · Local LLMs",
-            "heading": "Head-to-head: local Qwen4 35B A3B vs. cloud GPT Terra 6.1 on a real feature",
-            "metric": {
-              "value": "89 vs 58 m",
-              "label": "Implementation time (10 vs 4 human corrections on the same task)",
-              "baseline": "130 pts · 168 comments on Hacker News"
-            }
-          },
-          {
-            "type": "compare",
-            "tag": "Root Cause",
-            "heading": "Qwen4 was not slower at writing code — it was weaker at filling prompt gaps",
-            "before": {
-              "label": "Cloud GPT Terra 6.1 (Copilot auto)",
-              "text": "Planned in 5 min and implemented in 58 min with 4 corrections (202 credits, ~$2). Inferred unstated edge cases and security checks missing from the prompt, scoring 0 issues in Copilot Review."
-            },
-            "after": {
-              "label": "Local Qwen4 35B A3B (3B active params)",
-              "text": "Planned faster (4m30s) at comparable generation speed, but took 89 min and 10 corrections and left 2 security issues because it omitted unstated security checks from its initial plan."
-            },
-            "takeaway": "The gap between a 35B-A3B local MoE and a cloud model appeared in implicit requirement inference rather than raw code generation."
-          },
-          {
-            "type": "steps",
-            "tag": "Test Protocol",
-            "heading": "How the author ran an end-to-end full-stack comparison",
-            "steps": [
-              {
-                "title": "Select a real 6–8 hour manual feature",
-                "text": "The author benchmarked an actual work feature spanning frontend and backend code — estimated at 1–2 hours with AI tools versus 6–8 hours without GenAI."
-              },
-              {
-                "title": "Send the same planning prompt to both models",
-                "text": "Both local Qwen4 35B A3B (released Dec 4, 2026) and VS Code Copilot 'auto' (which routed to GPT Terra 6.1) started from identical requirements."
-              },
-              {
-                "title": "Measure wall-clock time and correction rounds",
-                "text": "Each human review cycle that required re-prompting the model to fix missed behavior counted as one correction across the implementation run."
-              },
-              {
-                "title": "Audit both solutions with Copilot Review",
-                "text": "Automated code review returned 0 issues on GPT's output and 2 security issues on Qwen4's output — both traced directly to security checks missing from Qwen4's plan."
-              }
-            ]
-          },
-          {
-            "type": "results",
-            "tag": "Benchmark Results",
-            "heading": "Local Qwen4 35B A3B vs. cloud GPT Terra 6.1 on a full-stack task",
-            "columns": [
-              {
-                "label": "Planning",
-                "better": "lower"
-              },
-              {
-                "label": "Build time",
-                "better": "lower"
-              },
-              {
-                "label": "Corrections",
-                "better": "lower"
-              }
-            ],
-            "rows": [
-              {
-                "method": "Qwen4 35B A3B (local)",
-                "values": [
-                  "4m 30s",
-                  "89 min",
-                  "10"
-                ],
-                "highlight": true,
-                "badge": "2 sec issues"
-              },
-              {
-                "method": "GPT Terra 6.1 (cloud ~$2)",
-                "values": [
-                  "5m 00s",
-                  "58 min",
-                  "4"
-                ],
-                "badge": "0 issues"
-              }
-            ],
-            "footnote": "Measured on one frontend+backend work task in VS Code. GPT used 202 credits (~$2); Qwen4 ran locally on a $6,000 laptop at $0 marginal token cost. Both Qwen4 security findings originated in unstated planning assumptions.",
-            "source": "blog.klabbet.com (Dec 7, 2026)"
-          },
-          {
-            "type": "bullets",
-            "tag": "Hybrid Workflow",
-            "heading": "Why the author landed on 'yes, but!' — split planning from coding",
-            "bullets": [
-              {
-                "lead": "Let cloud models close spec holes",
-                "text": "Because cloud frontier models excel at inferring implicit edge cases and security checks, using them during the 5-minute planning phase prevents downstream debugging loops."
-              },
-              {
-                "lead": "Run bulk implementation locally",
-                "text": "Once the plan specifies security and edge cases explicitly, local Qwen4 35B A3B's fast token generation can execute implementation with far fewer correction rounds."
-              },
-              {
-                "lead": "Hedge against future API price hikes",
-                "text": "Compared with the author's ~$200/month Copilot 'auto' spend (or ~$500 solo Claude), combining cloud planning with local builds could cut token spend by ~80% if subsidized API prices climb."
-              }
-            ]
-          },
-          {
-            "type": "catch",
-            "tag": "The Catch",
-            "heading": "Limits of this single-developer comparison",
-            "limitations": [
-              {
-                "lead": "Single-task sample size",
-                "text": "All timings and correction counts come from one full-stack feature rather than a broad multi-repository benchmark."
-              },
-              {
-                "lead": "Possible reviewer self-bias",
-                "text": "The author explicitly notes Copilot Review runs on GPT under the hood, which may bias its 0-issue verdict on GPT Terra 6.1's code."
-              },
-              {
-                "lead": "Capital cost of 'free' local hardware",
-                "text": "Saving ~$2 per task on API tokens comes with a $6,000 local laptop and an extra 31 minutes of developer implementation time unless specifications are tightened upfront."
-              }
-            ],
-            "bestUsedWhen": "Best used when deciding whether local 35B-class MoE models fit daily software engineering — or testing a hybrid cloud-planning plus local-implementation split."
-          },
-          {
-            "type": "outro",
-            "tag": "Hacker News",
-            "heading": "Why it matters",
-            "points": [
-              "Local 35B-A3B coding models now match cloud models on raw coding speed, shifting the decisive gap from syntax generation to anticipating unstated requirements and security checks.",
-              "Pairing a frontier cloud planner with a local implementer offers a realistic path to trim API spend (~80% estimated) without paying a 30-minute rework tax on every feature.",
-              "Read the full experiment on blog.klabbet.com or weigh the hardware-vs-cloud debate across 168 comments on Hacker News below."
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": "hn:50811663",
-      "sourceKind": "hackernews",
-      "sourceName": "Hacker News",
-      "title": "Copilot Fusion: #1 among coding agents, at one-third the cost",
-      "url": "https://blog.github.com/ai-and-ml/copilot-fusion-1-among-coding-agents-at-one-third-the-cost/",
-      "discussionUrl": "https://news.ycombinator.com/item?id=50811663",
-      "articleDomain": "blog.github.com",
-      "authors": [
-        "gmays"
-      ],
-      "publishedDate": "2026-12-08",
-      "points": 84,
-      "numComments": 51,
-      "tags": [
-        "Hacker News",
-        "Agents",
-        "Coding",
-        "Routing"
-      ],
-      "deck": {
-        "arxivId": "hn:50811663",
-        "generatedAt": "2026-12-08T20:50:00Z",
-        "topic": "Agents",
-        "paperTitle": "Copilot Fusion: #1 among coding agents, at one-third the cost",
-        "kind": "system",
-        "gist": "GitHub Copilot Fusion routes every agentic coding turn across Single, Cascade, and Critique multi-model workflows while holding a 95% prompt cache hit rate, ranking #1 (60) on the Artificial Analysis Coding Agent Index at $4.13 per task.",
-        "builder": {
-          "code": "GA on all GitHub Copilot plans (Standard, High, and Max effort levels)",
-          "scope": "Turn-by-turn model, workflow pattern, and reasoning-effort routing",
-          "baseline": "Index 60 at $4.13/task vs Claude Opus 5.5 (max) at 58 & $12.61/task (67% less)",
-          "catch": "Multi-model workflows win on long verifiable tasks, not short chat turns"
-        },
-        "slides": [
-          {
-            "type": "cover",
-            "tag": "Hacker News · Coding Agents",
-            "heading": "Turn-by-turn multi-model routing ranks #1 at one-third the cost",
-            "metric": {
-              "value": "$4.13",
-              "label": "Cost per task at #1 Index score 60 (vs $12.61 for Opus 5.5 max)",
-              "baseline": "84 pts · 51 comments on Hacker News"
-            }
-          },
-          {
-            "type": "compare",
-            "tag": "Before & After",
-            "heading": "Why naive multi-model routing destroys prompt cache economics",
-            "before": {
-              "label": "Naive turn-by-turn model switching",
-              "text": "Providers bill cached reads at ~1/10 of fresh input prices. Shifting a long session across models altered prefixes and dropped full cache hits from ~9 in 10 turns down to ~1 in 10."
-            },
-            "after": {
-              "label": "Root-anchored Copilot Fusion routing",
-              "text": "One root model owns the conversation while read-only judges and critics return feedback. Keeping the root by default cut switches from 52% to 37% and held a 95% cache hit rate."
-            },
-            "takeaway": "Prompt cache warmth is a first-class design constraint: re-routing only pays when the task genuinely shifts from routine edits to hard reasoning."
-          },
-          {
-            "type": "visual",
-            "tag": "System Architecture",
-            "heading": "How Copilot Fusion picks a plan on every coding turn",
-            "mediaUrl": "https://blog.github.com/media/blog/copilot-fusion-1-among-coding-agents-at-one-third-the-cost/diagram.png",
-            "mediaKind": "image",
-            "caption": "An intent classifier and effort-level decision table select Single, Cascade (draft → score 1–5 → repair if <3), or Critique (draft → up to 3 cross-family critics → revise).",
-            "lookAt": "Most turns finish in Single; Cascade and Critique fire selectively on multi-step verifiable tasks where an extra review pass changes outcomes."
-          },
-          {
-            "type": "steps",
-            "tag": "How It Works",
-            "heading": "Four production choices behind Copilot Fusion's router",
-            "steps": [
-              {
-                "title": "Constrain the search space with effort levels",
-                "text": "Standard allows a handful of efficient plans, High balances cost and depth, and Max opens 150+ plans — stored as versioned decision-table data files shipped without code changes."
-              },
-              {
-                "title": "Route on recent conversation context",
-                "text": "In an online Copilot CLI experiment, re-checking recent user messages mid-session cut user churn by 10.5% versus routing once per session, at 7% higher cost."
-              },
-              {
-                "title": "Preserve the root model's warm cache",
-                "text": "Keeping the current root model and workflow shape by default dropped root switches from 52% to 37% of turns, tying the top-five high of 95% cache hit rate on Artificial Analysis."
-              },
-              {
-                "title": "Degrade cleanly on unhealthy endpoints",
-                "text": "Before issuing a plan, Fusion checks user entitlements, admin allowlists, and live error/capacity health, falling back to a ranked healthy single model with full telemetry."
-              }
-            ]
-          },
-          {
-            "type": "results",
-            "tag": "Independent Benchmarks",
-            "heading": "#1 on Artificial Analysis Coding Agent Index v2.1 at lowest top-5 cost",
-            "columns": [
-              {
-                "label": "Index",
-                "better": "higher"
-              },
-              {
-                "label": "Cost / task",
-                "better": "lower"
-              },
-              {
-                "label": "Time / task",
-                "better": "lower"
-              }
-            ],
-            "rows": [
-              {
-                "method": "Copilot Fusion Max",
-                "values": [
-                  "60",
-                  "$4.13",
-                  "30 min"
-                ],
-                "highlight": true,
-                "badge": "7.7M tok"
-              },
-              {
-                "method": "Antigravity CLI (Gemini 4 Neon)",
-                "values": [
-                  "59",
-                  "$6.86",
-                  "31 min"
-                ]
-              },
-              {
-                "method": "Claude Code (Fable 5.2)",
-                "values": [
-                  "58",
-                  "$15.47",
-                  "53 min"
-                ]
-              },
-              {
-                "method": "Devin Fusion (Opus 5.5 + GPT-6 Luna)",
-                "values": [
-                  "58",
-                  "$8.75",
-                  "55 min"
-                ]
-              },
-              {
-                "method": "Claude Code (Opus 5.5 max)",
-                "values": [
-                  "58",
-                  "$12.61",
-                  "66 min"
-                ]
-              }
-            ],
-            "footnote": "Artificial Analysis Coding Agent Index v2.1 (Dec 4, 2026; 17 agents) equally weighting Terminal-Bench 4.1, FrontierCode-AA 2.0, and SWE-Atlas-QnA-AA. On Terminal-Bench 4.1, Fusion Max reached 71.2% (+5.4 pts vs Opus 5.5 / Fable 5.2) for USD 2.0k total eval cost vs USD 4.7k and USD 16.5k.",
-            "source": "Artificial Analysis & Terminal-Bench 4.1 (Dec 4, 2026)"
-          },
-          {
-            "type": "visual",
-            "tag": "Pareto Frontier",
-            "heading": "Index score vs. cost per task across all 17 evaluated agents",
-            "mediaUrl": "https://blog.github.com/media/blog/copilot-fusion-1-among-coding-agents-at-one-third-the-cost/AA.png",
-            "mediaKind": "image",
-            "caption": "Copilot Fusion Max tops the 17-agent Artificial Analysis leaderboard while anchoring the cost-performance Pareto frontier.",
-            "lookAt": "Compare Copilot Fusion Max ($4.13, 7.7M tokens, 30 min) against Claude Code with Opus 5.5 max ($12.61, 15.9M tokens, 66 min)."
-          },
-          {
-            "type": "catch",
-            "tag": "The Catch",
-            "heading": "Where multi-model routing helps — and where it stays flat",
-            "limitations": [
-              {
-                "lead": "No gain on short conversational coding",
-                "text": "GitHub's replays showed multi-model workflows won on long, verifiable terminal tasks, whereas no workflow beat the best single model on multi-turn chat tasks."
-              },
-              {
-                "lead": "Offline router rewards can misfire online",
-                "text": "One learned router that scored strongly in offline evals lost live engagement because its reward ignored user quota effects, forcing online validation for every policy."
-              },
-              {
-                "lead": "Per-model billing & list-price benchmarks",
-                "text": "Benchmark costs reflect list API pricing excluding subscriptions, and Copilot bills each invoked model at its standard rate (with a 30% paid-plan discount through Dec 31, 2026)."
-              }
-            ],
-            "bestUsedWhen": "Best used when running long, verifiable multi-step engineering work (refactors, migrations, terminal debugging) where delegating routine turns cuts both spend and wall-clock time."
-          },
-          {
-            "type": "outro",
-            "tag": "Hacker News",
-            "heading": "Why it matters",
-            "points": [
-              "Anchoring one root model to preserve a 95% prompt cache hit rate while running read-only judges and critics addresses the hidden cost trap of multi-model orchestration.",
-              "Independent benchmarks demonstrate that routing workflow, model, and effort per turn can beat monolithic frontier agents on both accuracy (71.2% Terminal-Bench 4.1) and cost (67% less).",
-              "Read the engineering post on blog.github.com or follow the developer discussion on Hacker News below."
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": "hn:50803342",
-      "sourceKind": "hackernews",
-      "sourceName": "Show HN",
-      "title": "Postbird – Lightweight Postgres GUI for Mac, Linux and Windows",
-      "url": "https://postbirdapp.com/",
-      "discussionUrl": "https://news.ycombinator.com/item?id=50803342",
-      "articleDomain": "postbirdapp.com",
-      "authors": [
-        "pavelevst"
-      ],
-      "publishedDate": "2026-12-08",
-      "points": 75,
-      "numComments": 19,
-      "tags": [
-        "Show HN",
-        "Open Source",
-        "PostgreSQL",
-        "Developer Tools"
-      ],
-      "deck": {
-        "arxivId": "hn:50803342",
-        "generatedAt": "2026-12-08T20:50:00Z",
-        "topic": "Systems",
-        "paperTitle": "Postbird – Lightweight Postgres GUI for Mac, Linux and Windows",
-        "kind": "system",
-        "gist": "Postbird v0.9.3 pairs Electrobun, Bun, and native OS webviews to ship an open-source PostgreSQL GUI running at ~45 MB idle RAM and sub-80 ms cold startup across macOS, Windows, and Linux.",
-        "builder": {
-          "code": "Open-source Electrobun + Bun desktop app on postbirdapp.com (v0.9.3)",
-          "scope": "PostgreSQL 10–18.2+ client for macOS (arm64/x64), Windows, and Linux",
-          "baseline": "~45 MB idle RAM & <80 ms cold startup via native OS webviews (187k+ downloads)",
-          "catch": "Nightly CI builds are unsigned and require GitHub login to download"
-        },
-        "slides": [
-          {
-            "type": "cover",
-            "tag": "Show HN · PostgreSQL GUI",
-            "heading": "A ~45 MB PostgreSQL desktop client built on Electrobun and Bun",
-            "metric": {
-              "value": "<80 ms",
-              "label": "Cold startup at ~45 MB idle RAM across macOS, Windows & Linux",
-              "baseline": "v0.9.3 · 187k+ downloads · 75 pts on Show HN"
-            }
-          },
-          {
-            "type": "compare",
-            "tag": "Before & After",
-            "heading": "Native OS webviews replace heavy bundled browser runtimes",
-            "before": {
-              "label": "Bundled-browser database GUIs",
-              "text": "Packaging a full Chromium engine inside every desktop database client inflates idle RAM usage and slows cold launches during daily query work."
-            },
-            "after": {
-              "label": "Postbird (Electrobun + Bun)",
-              "text": "Renders through the host OS webview (WebKit, WebView2, or WebKitGTK) with a Bun runtime, reaching ~45 MB idle RAM and sub-80 ms cold startup."
-            },
-            "takeaway": "Delegating rendering to the OS webview keeps cross-platform TypeScript portability while cutting runtime memory overhead."
-          },
-          {
-            "type": "visual",
-            "tag": "Interface Preview",
-            "heading": "Multi-buffer SQL editor and inline results workspace",
-            "mediaUrl": "https://postbirdapp.com/assets/screenshots/light/query.webp",
-            "mediaKind": "image",
-            "caption": "Postbird's multi-buffer SQL editor provides syntax highlighting, query history, EXPLAIN query plans, and one-click export as CSV, JSON, Markdown, or SQL IN clauses.",
-            "lookAt": "Schema navigation, multi-tab SQL editing, and tabular result inspection fit into one compact native window."
-          },
-          {
-            "type": "steps",
-            "tag": "How It Works",
-            "heading": "From production SSH tunnels to schema-only local AI SQL",
-            "steps": [
-              {
-                "title": "Connect securely with bundled dump tools",
-                "text": "Supports SSH jump hosts via ~/.ssh/config, custom SSL certificates, read-only session mode, and bundled pg_dump / pg_restore so no separate Postgres CLI install is needed."
-              },
-              {
-                "title": "Browse schemas, JSONB, and live database health",
-                "text": "Inspect and edit tables, views, materialized views, sequences, functions, extensions, and constraints across PostgreSQL 10–18.2+, edit JSON/JSONB in tree or code views, and monitor slow queries, locks, index health, and buffer cache fit."
-              },
-              {
-                "title": "Draft or fix SQL with privacy-first local AI",
-                "text": "Press Cmd+K / Ctrl+K to auto-discover local tools (Claude Code, Ollama, Apple Foundation Models), sharing only schema metadata unless row data is explicitly enabled."
-              }
-            ]
-          },
-          {
-            "type": "bullets",
-            "tag": "v0.9.3 Release",
-            "heading": "What shipped in the December 8, 2026 update",
-            "bullets": [
-              {
-                "lead": "Built-in delta auto-updater",
-                "text": "Electrobun updater backed by GitHub Releases supports Install & Restart with delta patch/bundle updates and native macOS alert typography."
-              },
-              {
-                "lead": "Intel Mac (x64) builds restored",
-                "text": "Updated Electrobun (2.0.6) and Hutch (0.29.0) pins restore signed and notarized macOS releases for both Apple Silicon (arm64) and Intel (x64)."
-              },
-              {
-                "lead": "Broad desktop packaging",
-                "text": "Ships signed macOS (.dmg plus Mac App Store support), Windows 64-bit (.zip), and Linux x86_64/ARM64 (.AppImage, .deb, .rpm, .snap) installers."
-              },
-              {
-                "lead": "Zero-tracking local architecture",
-                "text": "Requires no accounts, analytics, or default crash reporting; v0.9.3 adds an opt-in error report dialog and a Developer Tools toggle."
-              }
-            ]
-          },
-          {
-            "type": "catch",
-            "tag": "The Catch",
-            "heading": "Scope limits and trade-offs to weigh",
-            "limitations": [
-              {
-                "lead": "PostgreSQL-only scope",
-                "text": "Built exclusively for PostgreSQL 10–18.2+ rather than serving as a multi-engine client for MySQL, SQLite, or NoSQL stores."
-              },
-              {
-                "lead": "Pre-1.0 release & unsigned nightlies",
-                "text": "Currently at v0.9.3; nightly CI builds from master are unsigned, intended for testing, and require a GitHub login to download Actions artifacts."
-              },
-              {
-                "lead": "Author-reported footprint figures",
-                "text": "The ~45 MB idle RAM and sub-80 ms cold startup numbers are stated by the project without a published comparative benchmark suite."
-              }
-            ],
-            "bestUsedWhen": "Best used when you work primarily in PostgreSQL across macOS, Windows, or Linux and want fast cold starts, bundled pg_dump/pg_restore, and zero telemetry."
-          },
-          {
-            "type": "outro",
-            "tag": "Show HN",
-            "heading": "Why it matters",
-            "points": [
-              "Electrobun + Bun + native OS webviews demonstrate that TypeScript desktop tools can target ~45 MB idle RAM and sub-80 ms startup across all three major OSes.",
-              "Auto-discovering local AI backends (Ollama, Claude Code, Apple Foundation Models) while restricting context to schema metadata by default offers a pragmatic template for database privacy.",
-              "Download the v0.9.3 packages on postbirdapp.com or browse the Show HN discussion below."
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": "blog-deepmind:deepmind-google-blog-nano-banana-3-brings-precis",
-      "sourceKind": "lab_blog",
-      "sourceName": "Google DeepMind",
-      "title": "Nano Banana 3 brings precise creative control to your images",
-      "url": "https://deepmind.google/blog/nano-banana-3-brings-precise-creative-control-to-your-images/",
-      "articleDomain": "deepmind.google",
-      "authors": [
-        "Google DeepMind"
-      ],
-      "publishedDate": "2026-12-08",
-      "points": 0,
-      "numComments": 0,
-      "tags": [
-        "Google DeepMind",
-        "Vision",
-        "Image Editing",
-        "Multimodal"
-      ],
-      "deck": {
-        "arxivId": "blog-deepmind:deepmind-google-blog-nano-banana-3-brings-precis",
-        "generatedAt": "2026-12-08T20:50:00Z",
-        "topic": "Vision",
-        "paperTitle": "Nano Banana 3 brings precise creative control to your images",
-        "kind": "system",
-        "gist": "Google DeepMind's Nano Banana 3 introduces spatial object isolation, editable image layers, transparent backgrounds, exact hex recoloring, and up to 8K upscaling while keeping characters and lighting consistent across multi-turn edits.",
-        "builder": {
-          "code": "Gemini API, Google AI Studio, Gemini app, Google Flow, Adobe & Figma",
-          "scope": "Object-level image editing, layer splitting, alpha transparency & 8K upscaling",
-          "baseline": "Pixel-isolated layer edits vs full-image regeneration across multi-turn prompts",
-          "catch": "Feature set varies by host product; no benchmarks or pricing shared"
-        },
-        "slides": [
-          {
-            "type": "cover",
-            "tag": "Google DeepMind · Image Model",
-            "heading": "Nano Banana 3: pixel-boundary object isolation and editable layers",
-            "metric": {
-              "value": "Up to 8K",
-              "label": "Image upscaling with editable layers & transparent backgrounds",
-              "baseline": "Live in Gemini API, AI Studio, Flow, Gemini app, Adobe & Figma"
-            }
-          },
-          {
-            "type": "compare",
-            "tag": "Before & After",
-            "heading": "Editing one object instead of regenerating the whole image",
-            "before": {
-              "label": "Whole-image generative edits",
-              "text": "Changing a single headline, color, or product position risked altering surrounding layout, lighting, or character identity — forcing creators to restart across turns."
-            },
-            "after": {
-              "label": "Nano Banana 3 (spatial object separation)",
-              "text": "Identifies exact pixel boundaries of individual objects from a tap, doodle, or prompt, splits scenes into editable layers, and edits one element while keeping the rest of the scene intact."
-            },
-            "takeaway": "Spatial object awareness turns generative imaging into a step-by-step layered editing workflow rather than full-frame dice rolls."
-          },
-          {
-            "type": "visual",
-            "tag": "Google DeepMind",
-            "heading": "Nano Banana 3 isolates scene elements for targeted edits",
-            "mediaUrl": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/nano-banana__blog-header__light__16-9.width-1300.png",
-            "mediaKind": "image",
-            "caption": "Object-level spatial understanding lets creators isolate specific textures, subjects, and props inside a scene while preserving lighting and layout.",
-            "lookAt": "Isolated pattern tiles on the left correspond directly to distinct visual objects inside the composed outdoor scene on the right."
-          },
-          {
-            "type": "steps",
-            "tag": "How It Works",
-            "heading": "Four precision controls in the Nano Banana 3 workflow",
-            "steps": [
-              {
-                "title": "Isolate any object via tap, doodle, or prompt",
-                "text": "Spatial understanding detects pixel boundaries so you can select and modify a single subject or prop while leaving the surrounding scene untouched."
-              },
-              {
-                "title": "Split scenes into editable layers & alpha cutouts",
-                "text": "Separate foreground subjects, backgrounds, and typography to swap poster headlines without breaking layout or export clean logos on transparent backgrounds."
-              },
-              {
-                "title": "Apply exact hex colors & adaptive lighting",
-                "text": "Recolor assets using exact hex codes and move products within a frame while lighting adjusts automatically to fit the updated scene."
-              },
-              {
-                "title": "Refine across turns and upscale up to 8K",
-                "text": "Maintain character consistency, lighting, and layout across multi-turn prompts, then upscale finished assets up to 8K resolution."
-              }
-            ]
-          },
-          {
-            "type": "bullets",
-            "tag": "Capabilities & Rollout",
-            "heading": "What ships across the API and creative suites today",
-            "bullets": [
-              {
-                "lead": "Transparent background exports:",
-                "text": "Generates clean isolated assets such as logos and product cutouts on alpha-transparent backgrounds without manual masking."
-              },
-              {
-                "lead": "Exact hex recoloring & text swaps:",
-                "text": "Supports precise hex-code color adjustments and headline text replacement while keeping surrounding graphic layout intact."
-              },
-              {
-                "lead": "Multi-turn subject consistency:",
-                "text": "Preserves characters, lighting, and framing across sequential edits so users can polish visuals step by step."
-              },
-              {
-                "lead": "Broad creative distribution:",
-                "text": "Rolling out in the Gemini app, Google AI Studio, Google Flow, the Gemini API, and partner tools including Adobe and Figma."
-              }
-            ]
-          },
-          {
-            "type": "catch",
-            "tag": "The Catch",
-            "heading": "What to verify before adopting Nano Banana 3",
-            "limitations": [
-              {
-                "lead": "Product-by-product feature variance",
-                "text": "Google DeepMind notes that while all new capabilities ship in the Nano Banana 3 API, specific exposed features vary across consumer and partner applications."
-              },
-              {
-                "lead": "No quantitative benchmarks or pricing in post",
-                "text": "The launch overview focuses on editing capabilities and integrations without disclosing API pricing, latency, or quantitative image-editing benchmarks."
-              },
-              {
-                "lead": "Iterative isolation still matters in dense scenes",
-                "text": "Even with stronger multi-turn consistency, complex layout changes work best when isolating one object or layer per step rather than combining conflicting edits."
-              }
-            ],
-            "bestUsedWhen": "Best used when design teams or creative apps need layer-aware edits, exact hex recoloring, transparent cutouts, and multi-turn consistency inside Adobe, Figma, or the Gemini API."
-          },
-          {
-            "type": "outro",
-            "tag": "Google DeepMind",
-            "heading": "Why it matters",
-            "points": [
-              "Pixel-boundary isolation, editable layers, exact hex recoloring, and transparent backgrounds address the exact precision gaps that kept image generators out of production design work.",
-              "Launching simultaneously in the Gemini API alongside Adobe and Figma signals image models maturing into layer-native editing engines.",
-              "Read the full Nano Banana 3 overview and capability details on deepmind.google below."
             ]
           }
         ]
