@@ -1224,6 +1224,9 @@ export function App() {
                   setFocusedFeedSlideIndex(null);
                 }}
                 onSharePost={setShareTarget}
+                feedPagination={store.feedPagination}
+                onLoadMoreFeed={store.loadMoreFeed}
+                onEnsureArchiveMatches={store.ensureArchiveMatches}
                 onNotify={(message) => store.pushToast({ tone: 'info', message })}
               />
             )}
@@ -1258,6 +1261,9 @@ export function App() {
                 }}
                 onOpenPaper={handleOpenPaper}
                 onOpenImportWithInput={handleOpenImportWithInput}
+                feedPagination={store.feedPagination}
+                onLoadMoreFeed={store.loadMoreFeed}
+                onEnsureArchiveMatches={store.ensureArchiveMatches}
                 onSharePost={(item, slideIdx, slideCount) =>
                   setShareTarget(
                     trendingItemToShareablePost(
@@ -1291,6 +1297,10 @@ export function App() {
                 onTasteSignal={store.recordTasteSignal}
                 onMarkFeedSeen={store.markFeedPaperSeen}
                 onOpenPaper={handleOpenPaper}
+                hasMoreFeed={store.feedPagination.hasMore}
+                loadingMoreFeed={store.feedPagination.loadingMore}
+                onLoadMoreFeed={store.loadMoreFeed}
+                onEnsureArchiveMatches={store.ensureArchiveMatches}
                 onSharePost={(item, slideIdx, slideCount) =>
                   setShareTarget(trendingItemToShareablePost(item, undefined, slideIdx, slideCount))
                 }

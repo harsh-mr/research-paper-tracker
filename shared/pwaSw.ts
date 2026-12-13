@@ -158,6 +158,7 @@ const PRECACHE_URLS = ${precacheJson};
 const OFFLINE_FALLBACK_HTML = ${offlineHtmlJson};
 
 const MAX_ASSET_ENTRIES = 140;
+const MAX_API_ENTRIES = 48;
 const MAX_MEDIA_ENTRIES = 45;
 
 const BYPASS_PATHS = new Set([
@@ -293,7 +294,12 @@ async function handleCacheableApi(event, request, url) {
       const meaningful = await isMeaningfulApiPayload(url.pathname, response);
       if (meaningful) {
         const copy = response.clone();
-        event.waitUntil(cache.put(request, copy).catch(() => {}));
+        event.waitUntil(
+          cache
+            .put(request, copy)
+            .then(() => trimCache(API_CACHE, MAX_API_ENTRIES))
+            .catch(() => {}),
+        );
         return response;
       }
       const cached = await cache.match(request);

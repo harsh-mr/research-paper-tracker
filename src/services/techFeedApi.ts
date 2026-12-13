@@ -166,22 +166,128 @@ export function normalizeTechFeedItems(rawItems: RawTechFeedItem[]): TrendingPap
   return results;
 }
 
-export async function fetchTechFeedItems(): Promise<TrendingPaper[]> {
+export interface TechFeedPageOptions {
+  limit?: number;
+  offset?: number;
+  id?: string;
+  ids?: readonly string[];
+  topic?: string;
+  q?: string;
+}
+
+export interface TechFeedPage {
+  items: TrendingPaper[];
+  total: number;
+  totalAll: number;
+  offset: number;
+  limit: number;
+  hasMore: boolean;
+  nextOffset: number | null;
+}
+
+const TECH_FEED_CACHE_MAX_ITEMS = 24;
+
+export async function fetchTechFeedPage(
+  options: TechFeedPageOptions = {},
+): Promise<TechFeedPage> {
+  const isUnfilteredFirstPage =
+    (!options.offset || options.offset === 0) &&
+    !options.id &&
+    (!options.ids || options.ids.length === 0) &&
+    (!options.topic || options.topic.trim().toLowerCase() === 'all') &&
+    !options.q?.trim();
+
+  const fallbackCached = (): TechFeedPage => {
+    const cached = isUnfilteredFirstPage ? readCachedTechFeedItems() : [];
+    return {
+      items: cached,
+      total: cached.length,
+      totalAll: cached.length,
+      offset: options.offset ?? 0,
+      limit: options.limit ?? cached.length,
+      hasMore: false,
+      nextOffset: null,
+    };
+  };
+
   try {
-    const res = await fetch('/api/tech-feed', {
+    const params = new URLSearchParams();
+    if (typeof options.limit === 'number' && Number.isFinite(options.limit) && options.limit > 0) {
+      params.set('limit', String(Math.floor(options.limit)));
+    }
+    if (typeof options.offset === 'number' && Number.isFinite(options.offset) && options.offset >= 0) {
+      params.set('offset', String(Math.floor(options.offset)));
+    }
+    if (options.id?.trim()) {
+      params.set('id', options.id.trim());
+    }
+    if (options.ids && options.ids.length > 0) {
+      const cleaned = Array.from(
+        new Set(options.ids.map((id) => id.trim()).filter(Boolean)),
+      ).slice(0, 100);
+      if (cleaned.length > 0) {
+        params.set('ids', cleaned.join(','));
+      }
+    }
+    if (options.topic?.trim() && options.topic.trim().toLowerCase() !== 'all') {
+      params.set('topic', options.topic.trim());
+    }
+    if (options.q?.trim()) {
+      params.set('q', options.q.trim());
+    }
+    const qs = params.toString();
+    const res = await fetch(qs ? `/api/tech-feed?${qs}` : '/api/tech-feed', {
       headers: { Accept: 'application/json' },
     });
-    if (!res.ok) return readCachedTechFeedItems();
-    const data = (await res.json()) as { items?: RawTechFeedItem[] };
-    const normalized = normalizeTechFeedItems(Array.isArray(data.items) ? data.items : []);
-    if (normalized.length > 0) {
+    if (!res.ok) return fallbackCached();
+    const raw: unknown = await res.json();
+    const rec = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+    const normalized = normalizeTechFeedItems(
+      Array.isArray(rec.items) ? (rec.items as RawTechFeedItem[]) : [],
+    );
+    if (normalized.length > 0 && isUnfilteredFirstPage) {
       writeCachedTechFeedItems(normalized);
-      return normalized;
     }
-    return readCachedTechFeedItems();
+    if (normalized.length === 0 && isUnfilteredFirstPage) {
+      return fallbackCached();
+    }
+    const count = normalized.length;
+    const total = typeof rec.total === 'number' && Number.isFinite(rec.total) ? rec.total : count;
+    const totalAll =
+      typeof rec.totalAll === 'number' && Number.isFinite(rec.totalAll) ? rec.totalAll : total;
+    const offset =
+      typeof rec.offset === 'number' && Number.isFinite(rec.offset)
+        ? rec.offset
+        : options.offset ?? 0;
+    const limit =
+      typeof rec.limit === 'number' && Number.isFinite(rec.limit)
+        ? rec.limit
+        : options.limit ?? count;
+    const hasMore = typeof rec.hasMore === 'boolean' ? rec.hasMore : false;
+    const nextOffset =
+      typeof rec.nextOffset === 'number' && Number.isFinite(rec.nextOffset)
+        ? rec.nextOffset
+        : hasMore
+          ? offset + count
+          : null;
+
+    return {
+      items: normalized,
+      total,
+      totalAll,
+      offset,
+      limit,
+      hasMore,
+      nextOffset,
+    };
   } catch {
-    return readCachedTechFeedItems();
+    return fallbackCached();
   }
+}
+
+export async function fetchTechFeedItems(): Promise<TrendingPaper[]> {
+  const page = await fetchTechFeedPage();
+  return page.items;
 }
 
 export function readCachedTechFeedItems(): TrendingPaper[] {
@@ -199,7 +305,10 @@ export function readCachedTechFeedItems(): TrendingPaper[] {
 export function writeCachedTechFeedItems(items: TrendingPaper[]): void {
   try {
     if (typeof window === 'undefined' || !window.localStorage || items.length === 0) return;
-    window.localStorage.setItem(TECH_FEED_CACHE_KEY, JSON.stringify(items));
+    window.localStorage.setItem(
+      TECH_FEED_CACHE_KEY,
+      JSON.stringify(items.slice(0, TECH_FEED_CACHE_MAX_ITEMS)),
+    );
   } catch {
     // ignore storage errors
   }

@@ -10,7 +10,11 @@ import {
 } from './paperApis';
 import { stripLatex } from './paperSummary';
 import { isTechFeedItem, normalizeTechFeedItems } from './techFeedApi';
-import { buildFallbackTrendingFromDecks } from './trendingApi';
+import {
+  buildFallbackTrendingFromDecks,
+  fetchCuratedDecksPage,
+  normalizeArxivId,
+} from './trendingApi';
 
 export interface ShareablePost {
   /** Canonical Quanta Feed post ID (arXiv ID, hn:<id>, blog-..., doi:..., or empty if URL-only). */
@@ -687,10 +691,12 @@ export async function resolveSharedPostById(
   if (!postId) return null;
   const lowerId = postId.toLowerCase();
 
-  // 1. Check all curated decks (including older authored decks that rotated off today's top 60)
+  // 1. Check already-loaded curated decks in memory (matching canonical arXiv IDs too)
+  const normId = normalizeArxivId(postId);
   for (const [key, deck] of Object.entries(curatedDecks)) {
-    if ((deck.arxivId || key).trim().toLowerCase() === lowerId) {
-      const built = buildFallbackTrendingFromDecks({ [deck.arxivId || key]: deck });
+    const deckId = (deck.arxivId || key).trim();
+    if (deckId.toLowerCase() === lowerId || normalizeArxivId(deckId) === normId) {
+      const built = buildFallbackTrendingFromDecks({ [deckId]: deck });
       if (built[0]) return built[0];
     }
   }
@@ -731,8 +737,18 @@ export async function resolveSharedPostById(
     }
   }
 
-  // 4. Any arXiv paper (past trending, Radar, Saved Library, or any arXiv ID ever published)
+  // 4. Lookup older curated paper decks directly from backend archive (`/api/decks?id=...`)
+  // before falling back to raw arXiv metadata so deep links always get their authored v2 deck.
   const bareArxiv = postId.replace(/^arxiv:/i, '');
+  try {
+    const page = await fetchCuratedDecksPage({ id: bareArxiv });
+    const built = buildFallbackTrendingFromDecks(page.decks);
+    if (built[0]) return built[0];
+  } catch {
+    // Fall through to arXiv API lookup
+  }
+
+  // 5. Any arXiv paper (past trending, Radar, Saved Library, or any arXiv ID ever published)
   if (ARXIV_ID_RE.test(bareArxiv)) {
     try {
       const draft = await fetchArxivById(bareArxiv);

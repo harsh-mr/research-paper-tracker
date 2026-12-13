@@ -32,7 +32,7 @@ import {
   X,
 } from 'lucide-react';
 import type { Paper, RadarWatch, TasteProfile, TrendingPaper } from '../types/paper';
-import type { AddPaperOptions } from '../state/useTrackerStore';
+import type { AddPaperOptions, FeedPaginationState } from '../state/useTrackerStore';
 import { isTechFeedItem } from '../services/techFeedApi';
 import {
   buildCarouselSlides,
@@ -82,6 +82,9 @@ export interface ExploreViewProps {
   searchQuery: string;
   activeRoom?: BriefsFilter | null;
   desktopSearchInputRef?: React.RefObject<HTMLInputElement | null>;
+  feedPagination?: FeedPaginationState;
+  onLoadMoreFeed?: () => void | Promise<void>;
+  onEnsureArchiveMatches?: (filter: { topic?: string; q?: string }) => void | Promise<void>;
   onRoomChange?: (room: BriefsFilter | null) => void;
   onSearchChange: (value: string) => void;
   onSaveItem: (
@@ -99,6 +102,8 @@ export interface ExploreViewProps {
 }
 
 type RoomSubFilter = 'all' | 'code' | 'benchmarks';
+const INITIAL_ROOM_RENDER_COUNT = 30;
+const ROOM_RENDER_STEP = 30;
 
 function LensIcon({ id }: { id: SmartLensId }) {
   switch (id) {
@@ -131,6 +136,9 @@ export function ExploreView({
   searchQuery,
   activeRoom: controlledRoom,
   desktopSearchInputRef,
+  feedPagination,
+  onLoadMoreFeed,
+  onEnsureArchiveMatches,
   onRoomChange,
   onSearchChange,
   onSaveItem,
@@ -145,6 +153,7 @@ export function ExploreView({
   const [internalRoom, setInternalRoom] = useState<BriefsFilter | null>(controlledRoom ?? null);
   const activeRoom = controlledRoom !== undefined ? controlledRoom : internalRoom;
   const [roomSubFilter, setRoomSubFilter] = useState<RoomSubFilter>('all');
+  const [roomRenderCount, setRoomRenderCount] = useState<number>(INITIAL_ROOM_RENDER_COUNT);
   const [brokenImages, setBrokenImages] = useState<Set<string>>(() => new Set());
   const [modalItemId, setModalItemId] = useState<string | null>(null);
   const [modalSlideIdx, setModalSlideIdx] = useState<number>(0);
@@ -288,6 +297,44 @@ export function ExploreView({
       hasMeasuredBenchmark(it, briefingsById.get(it.arxivId)),
     );
   }, [roomBaseItems, roomSubFilter, briefingsById]);
+
+  const renderedRoomItems = useMemo(
+    () => roomItems.slice(0, roomRenderCount),
+    [roomItems, roomRenderCount],
+  );
+
+  // Reset room render slice when switching rooms, subfilters, or search query
+  useEffect(() => {
+    setRoomRenderCount(INITIAL_ROOM_RENDER_COUNT);
+  }, [effectiveFilter?.kind, effectiveFilter?.value, roomSubFilter]);
+
+  // Pull older matching briefings from the backend archive when inspecting a topic, lab, or search
+  useEffect(() => {
+    if (!onEnsureArchiveMatches || !feedPagination?.hasMore || !effectiveFilter) return;
+    if (effectiveFilter.kind === 'topic') {
+      onEnsureArchiveMatches({ topic: effectiveFilter.value });
+      return;
+    }
+    if (effectiveFilter.kind === 'org' && effectiveFilter.value.trim().length >= 2) {
+      onEnsureArchiveMatches({ q: effectiveFilter.value.trim() });
+      return;
+    }
+    if (effectiveFilter.kind === 'search' && effectiveFilter.value.trim().length >= 2) {
+      const timer = window.setTimeout(() => {
+        onEnsureArchiveMatches({ q: effectiveFilter.value.trim() });
+      }, 250);
+      return () => window.clearTimeout(timer);
+    }
+  }, [effectiveFilter, feedPagination?.hasMore, onEnsureArchiveMatches]);
+
+  const archiveDeckTotal = Math.max(
+    catalogCounts.fullDeckCount,
+    (feedPagination?.totalPaperDecks ?? 0) + (feedPagination?.totalTechDecks ?? 0),
+  );
+  const archiveCatalogTotal = Math.max(
+    catalogCounts.totalFeedItems,
+    archiveDeckTotal + catalogCounts.otherStoriesCount,
+  );
 
   const roomCodeCount = useMemo(
     () => roomBaseItems.filter((it) => hasImplementationCode(it)).length,
@@ -480,12 +527,12 @@ export function ExploreView({
           <div>
             <h1 className="topics-title">Topics</h1>
             <p className="topics-subtitle">
-              {frontierHubs.length} frontiers · {catalogCounts.fullDeckCount}{' '}
-              {catalogCounts.fullDeckCount === 1 ? 'deck' : 'decks'} ·{' '}
+              {frontierHubs.length} frontiers · {archiveDeckTotal}{' '}
+              {archiveDeckTotal === 1 ? 'deck' : 'decks'} ·{' '}
               {catalogCounts.otherStoriesCount}{' '}
               {catalogCounts.otherStoriesCount === 1 ? 'other story' : 'other stories'} (
-              {catalogCounts.totalFeedItems}{' '}
-              {catalogCounts.totalFeedItems === 1 ? 'briefing' : 'briefings'})
+              {archiveCatalogTotal}{' '}
+              {archiveCatalogTotal === 1 ? 'briefing' : 'briefings'})
               {followedTopicsCount > 0
                 ? ` · ${followedTopicsCount} followed`
                 : ' · Follow any topic to tune For You'}
@@ -1058,7 +1105,7 @@ export function ExploreView({
             })()
           ) : (
             <div className="room-list" role="list" aria-label="Topic briefings">
-              {roomItems.map((item) => {
+              {renderedRoomItems.map((item) => {
                 const briefing = briefingsById.get(item.arxivId) ?? extractPaperBriefing(item);
                 const pal = getDeckPalette(item.topic, item.arxivId);
                 const rowStyle = getDeckStyleVars(pal) as CSSProperties;
@@ -1193,6 +1240,35 @@ export function ExploreView({
                   </article>
                 );
               })}
+              {(roomRenderCount < roomItems.length || feedPagination?.hasMore) && (
+                <div className="explore-load-more-wrap">
+                  <button
+                    type="button"
+                    className="feed-load-more-btn"
+                    disabled={feedPagination?.loadingMore && roomRenderCount >= roomItems.length}
+                    onClick={() => {
+                      if (roomRenderCount < roomItems.length) {
+                        setRoomRenderCount((c) => c + ROOM_RENDER_STEP);
+                        if (
+                          roomRenderCount + ROOM_RENDER_STEP >= roomItems.length &&
+                          feedPagination?.hasMore &&
+                          !feedPagination.loadingMore
+                        ) {
+                          onLoadMoreFeed?.();
+                        }
+                      } else if (feedPagination?.hasMore && !feedPagination.loadingMore) {
+                        onLoadMoreFeed?.();
+                      }
+                    }}
+                  >
+                    {feedPagination?.loadingMore && roomRenderCount >= roomItems.length
+                      ? 'Loading older briefings…'
+                      : roomRenderCount < roomItems.length
+                        ? `Show more (${roomItems.length - roomRenderCount} more loaded${feedPagination?.hasMore ? '+' : ''})`
+                        : 'Load older briefings from archive'}
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>

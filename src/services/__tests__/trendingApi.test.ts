@@ -145,10 +145,10 @@ describe('trendingApi', () => {
     expect(merged[0].deck?.arxivId).toBe('2612.04464');
   });
 
-  it('always includes the curated deck of a linked paper once 6+ newer decks match trending', () => {
-    const deckFor = (arxivId: string): PaperDeck => ({
+  it('appends loaded archive decks after 6+ matched trending papers and promotes pinned links first', () => {
+    const deckFor = (arxivId: string, generatedAt = '2026-12-07T18:30:00Z'): PaperDeck => ({
       arxivId,
-      generatedAt: '2026-12-07T18:30:00Z',
+      generatedAt,
       topic: 'Agents',
       gist: `Gist for ${arxivId}.`,
       slides: [{ type: 'cover', tag: 'Agents', heading: `Heading ${arxivId}` }],
@@ -160,12 +160,16 @@ describe('trendingApi', () => {
       })),
     );
     const decks: Record<string, PaperDeck> = {};
-    for (const item of live) decks[item.arxivId] = deckFor(item.arxivId);
-    decks['2611.31397'] = deckFor('2611.31397');
+    for (const item of live) decks[item.arxivId] = deckFor(item.arxivId, '2026-12-08T18:30:00Z');
+    decks['2611.31397'] = deckFor('2611.31397', '2026-12-05T10:00:00Z');
 
-    // 6 matches: older unmatched decks stay out of the feed...
-    expect(mergeCuratedDecks(live, decks).map((m) => m.arxivId)).not.toContain('2611.31397');
-    // ...unless the reader arrived on one, in any id spelling.
+    // Loaded older curated decks stay browsable after live trending papers instead of being dropped.
+    const unpinned = mergeCuratedDecks(live, decks);
+    expect(unpinned).toHaveLength(7);
+    expect(unpinned[6].arxivId).toBe('2611.31397');
+    expect(unpinned[6].deck?.arxivId).toBe('2611.31397');
+
+    // When the reader arrived on a linked older paper, promote it to index 0 (in any id spelling).
     const pinned = mergeCuratedDecks(live, decks, ['arXiv:2611.31397v2']);
     expect(pinned[0].arxivId).toBe('2611.31397');
     expect(pinned[0].deck?.arxivId).toBe('2611.31397');

@@ -194,17 +194,107 @@ export async function fetchTrendingPapers(limit = 40): Promise<TrendingPaper[]> 
 
 const VALID_TOPICS = new Set<string>(ALLOWED_DECK_TOPICS);
 
-export async function fetchCuratedDecks(): Promise<Record<string, PaperDeck>> {
+export interface CuratedDecksPageOptions {
+  limit?: number;
+  offset?: number;
+  id?: string;
+  ids?: readonly string[];
+  topic?: string;
+  q?: string;
+}
+
+export interface CuratedDecksPage {
+  decks: Record<string, PaperDeck>;
+  total: number;
+  totalAll: number;
+  offset: number;
+  limit: number;
+  hasMore: boolean;
+  nextOffset: number | null;
+}
+
+export async function fetchCuratedDecksPage(
+  options: CuratedDecksPageOptions = {},
+): Promise<CuratedDecksPage> {
+  const empty: CuratedDecksPage = {
+    decks: {},
+    total: 0,
+    totalAll: 0,
+    offset: options.offset ?? 0,
+    limit: options.limit ?? 0,
+    hasMore: false,
+    nextOffset: null,
+  };
   try {
-    const res = await fetch('/api/decks', {
+    const params = new URLSearchParams();
+    if (typeof options.limit === 'number' && Number.isFinite(options.limit) && options.limit > 0) {
+      params.set('limit', String(Math.floor(options.limit)));
+    }
+    if (typeof options.offset === 'number' && Number.isFinite(options.offset) && options.offset >= 0) {
+      params.set('offset', String(Math.floor(options.offset)));
+    }
+    if (options.id?.trim()) {
+      params.set('id', options.id.trim());
+    }
+    if (options.ids && options.ids.length > 0) {
+      const cleaned = Array.from(
+        new Set(options.ids.map((id) => id.trim()).filter(Boolean)),
+      ).slice(0, 100);
+      if (cleaned.length > 0) {
+        params.set('ids', cleaned.join(','));
+      }
+    }
+    if (options.topic?.trim() && options.topic.trim().toLowerCase() !== 'all') {
+      params.set('topic', options.topic.trim());
+    }
+    if (options.q?.trim()) {
+      params.set('q', options.q.trim());
+    }
+    const qs = params.toString();
+    const res = await fetch(qs ? `/api/decks?${qs}` : '/api/decks', {
       headers: { Accept: 'application/json' },
     });
-    if (!res.ok) return {};
+    if (!res.ok) return empty;
     const raw: unknown = await res.json();
-    return parseDailyDecksResponse(raw);
+    const decks = parseDailyDecksResponse(raw);
+    const count = Object.keys(decks).length;
+    const rec = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+    const total = typeof rec.total === 'number' && Number.isFinite(rec.total) ? rec.total : count;
+    const totalAll =
+      typeof rec.totalAll === 'number' && Number.isFinite(rec.totalAll) ? rec.totalAll : total;
+    const offset =
+      typeof rec.offset === 'number' && Number.isFinite(rec.offset)
+        ? rec.offset
+        : options.offset ?? 0;
+    const limit =
+      typeof rec.limit === 'number' && Number.isFinite(rec.limit)
+        ? rec.limit
+        : options.limit ?? count;
+    const hasMore = typeof rec.hasMore === 'boolean' ? rec.hasMore : false;
+    const nextOffset =
+      typeof rec.nextOffset === 'number' && Number.isFinite(rec.nextOffset)
+        ? rec.nextOffset
+        : hasMore
+          ? offset + count
+          : null;
+
+    return {
+      decks,
+      total,
+      totalAll,
+      offset,
+      limit,
+      hasMore,
+      nextOffset,
+    };
   } catch {
-    return {};
+    return empty;
   }
+}
+
+export async function fetchCuratedDecks(): Promise<Record<string, PaperDeck>> {
+  const page = await fetchCuratedDecksPage();
+  return page.decks;
 }
 
 /** Match key for arXiv ids: case-insensitive, without an `arXiv:` prefix or `v<N>` version. */
@@ -213,26 +303,31 @@ export function normalizeArxivId(id: string): string {
 }
 
 /**
- * Attach curated decks to trending items. `pinnedIds` are papers the reader arrived on
- * (a shared or indexed `/?paper=<id>` link): their curated deck is always included,
- * even after today's feed has moved on to newer papers.
+ * Attach curated decks to trending items and append any additional loaded curated archive
+ * decks (sorted newest-first) so authored briefings remain browsable after Hugging Face Daily
+ * Papers rotates. `pinnedIds` are papers the reader arrived on (a shared or indexed
+ * `/?paper=<id>` link): their curated deck is placed first if not already in `items`.
  */
 export function mergeCuratedDecks(
   items: TrendingPaper[],
   decks: Record<string, PaperDeck>,
   pinnedIds: readonly string[] = [],
 ): TrendingPaper[] {
-  const deckByLowerId = new Map<string, PaperDeck>();
+  const deckByNormId = new Map<string, PaperDeck>();
   for (const [key, deck] of Object.entries(decks)) {
-    deckByLowerId.set((deck.arxivId || key).trim().toLowerCase(), deck);
+    const rawId = (deck.arxivId || key).trim();
+    const norm = normalizeArxivId(rawId);
+    if (norm && !deckByNormId.has(norm)) {
+      deckByNormId.set(norm, deck);
+    }
   }
 
-  const matchedIds = new Set<string>();
+  const matchedNormIds = new Set<string>();
   const merged = items.map((item) => {
-    const lowerId = item.arxivId.trim().toLowerCase();
-    const match = deckByLowerId.get(lowerId);
+    const normId = normalizeArxivId(item.arxivId);
+    const match = deckByNormId.get(normId);
     if (!match) return item;
-    matchedIds.add(lowerId);
+    matchedNormIds.add(normId);
     const deckAuthors = Array.isArray(match.authors)
       ? match.authors.map((a) => a.trim()).filter(Boolean)
       : [];
@@ -245,39 +340,47 @@ export function mergeCuratedDecks(
     };
   });
 
-  // When Hugging Face Daily Papers rotates before today's curation runs, keep recent
-  // authored visual decks visible alongside the new papers so the visual feed never goes text-only.
-  if (matchedIds.size < 6 && deckByLowerId.size > matchedIds.size) {
-    const unmatchedDecks: Record<string, PaperDeck> = {};
-    for (const [lowerId, deck] of deckByLowerId.entries()) {
-      if (!matchedIds.has(lowerId)) {
-        unmatchedDecks[deck.arxivId || lowerId] = deck;
-      }
-    }
-    const extraCurated = buildFallbackTrendingFromDecks(unmatchedDecks);
-    if (extraCurated.length > 0) {
-      return [...extraCurated, ...merged];
-    }
-  }
-
   const pinned = new Set(pinnedIds.map(normalizeArxivId).filter(Boolean));
-  if (pinned.size > 0) {
-    const pinnedDecks: Record<string, PaperDeck> = {};
-    for (const [lowerId, deck] of deckByLowerId.entries()) {
-      if (!matchedIds.has(lowerId) && pinned.has(normalizeArxivId(lowerId))) {
-        pinnedDecks[deck.arxivId || lowerId] = deck;
-      }
-    }
-    const pinnedItems = buildFallbackTrendingFromDecks(pinnedDecks);
-    if (pinnedItems.length > 0) {
-      return [...pinnedItems, ...merged];
+  const pinnedDecks: Record<string, PaperDeck> = {};
+  const archiveEntries: Array<[string, PaperDeck]> = [];
+
+  for (const [normId, deck] of deckByNormId.entries()) {
+    if (matchedNormIds.has(normId)) continue;
+    const deckKey = deck.arxivId || normId;
+    if (pinned.has(normId)) {
+      pinnedDecks[deckKey] = deck;
+    } else {
+      archiveEntries.push([deckKey, deck]);
     }
   }
 
-  return merged;
+  archiveEntries.sort((a, b) =>
+    String(b[1].generatedAt || '').localeCompare(String(a[1].generatedAt || '')) ||
+    String(b[0]).localeCompare(String(a[0])),
+  );
+
+  const pinnedItems =
+    Object.keys(pinnedDecks).length > 0 ? buildFallbackTrendingFromDecks(pinnedDecks) : [];
+  const archiveItems =
+    archiveEntries.length > 0
+      ? buildFallbackTrendingFromDecks(Object.fromEntries(archiveEntries))
+      : [];
+
+  if (pinnedItems.length === 0 && archiveItems.length === 0) {
+    return merged;
+  }
+
+  // If fewer than 6 live HF items matched curated decks (e.g., right after HF daily rotation),
+  // surface recent curated decks ahead of uncurated text-only papers so the feed stays visual.
+  if (matchedNormIds.size < 6 && archiveItems.length > 0) {
+    return [...pinnedItems, ...archiveItems, ...merged];
+  }
+
+  return [...pinnedItems, ...merged, ...archiveItems];
 }
 
 const TRENDING_CACHE_KEY = 'offprint_trending_cache_v1';
+const TRENDING_CACHE_MAX_ITEMS = 48;
 const DECK_CODE_TARGET_RE = /\(([^()\s]+\/[^()\s]*)\)/;
 const GITHUB_REPO_RE = /^[A-Za-z0-9-]+\/[A-Za-z0-9_.-]+$/;
 const HOST_PATH_RE = /^[a-z0-9-]+(\.[a-z0-9-]+)+(\/[^\s]*)?$/i;
@@ -397,7 +500,10 @@ export function writeCachedTrendingPapers(items: TrendingPaper[]): void {
     ) {
       return;
     }
-    window.localStorage.setItem(TRENDING_CACHE_KEY, JSON.stringify(items));
+    window.localStorage.setItem(
+      TRENDING_CACHE_KEY,
+      JSON.stringify(items.slice(0, TRENDING_CACHE_MAX_ITEMS)),
+    );
   } catch {
     // ignore storage quota errors
   }

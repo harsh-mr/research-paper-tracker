@@ -1474,6 +1474,7 @@ export function renderHomeBody(decks: PaperDeck[], techItems: CuratedTechItem[] 
     '<a href="/weekly">Weekly Roundup</a>',
   ].join(' · ');
   const paperList = decks
+    .slice(0, 80)
     .map(
       (deck) =>
         `<li><h3><a href="${escapeHtml(paperPath(deck.arxivId))}">${t(deckTitle(deck))}</a></h3><p>${t(
@@ -1482,6 +1483,7 @@ export function renderHomeBody(decks: PaperDeck[], techItems: CuratedTechItem[] 
     )
     .join('');
   const techList = techItems
+    .slice(0, 40)
     .map((item) => {
       const topic = plain(item.deck?.topic) || plain(item.articleDomain);
       const meta = [item.sourceName, topic].filter(Boolean).map((p) => t(p)).join(' · ');

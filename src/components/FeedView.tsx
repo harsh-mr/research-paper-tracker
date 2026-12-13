@@ -39,7 +39,7 @@ import {
   type TasteSignalKind,
   type TrendingPaper,
 } from '../types/paper';
-import type { AddPaperOptions } from '../state/useTrackerStore';
+import type { AddPaperOptions, FeedPaginationState } from '../state/useTrackerStore';
 import {
   normalizeCanonicalArxivId,
   type PaperCommunityCounts,
@@ -256,6 +256,9 @@ export interface FeedViewProps {
   onSetTastePreset?: (preset: TastePreset) => void;
   onResetTaste?: () => void;
   onUnmuteArxiv?: (arxivId: string) => void;
+  feedPagination?: FeedPaginationState;
+  onLoadMoreFeed?: () => void | Promise<void>;
+  onEnsureArchiveMatches?: (filter: { topic?: string; q?: string }) => void | Promise<void>;
   onNotify: (message: string) => void;
 }
 
@@ -270,6 +273,13 @@ type DeeperTab = 'builder' | 'visuals' | 'source';
  * exhausted iOS WebKit memory ("Can't open this page" in mobile Chrome).
  */
 const FEED_RENDER_WINDOW = 2;
+
+/**
+ * Scroll mode mounts cards progressively in small batches so even a 1,000+ post
+ * archive keeps initial DOM size light and auto-loads older pages as you scroll.
+ */
+const INITIAL_SCROLL_RENDER_COUNT = 20;
+const SCROLL_RENDER_STEP = 20;
 
 const TRACK_ORDER = [
   'All',
@@ -327,12 +337,18 @@ export function FeedView({
   onSetTastePreset,
   onResetTaste,
   onUnmuteArxiv,
+  feedPagination,
+  onLoadMoreFeed,
+  onEnsureArchiveMatches,
   onNotify,
 }: FeedViewProps) {
   const [activeTrack, setActiveTrack] = useState<string>('All');
   const [feedMode, setFeedMode] = useState<FeedMode>('trending');
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all');
   const [focusedIndex, setFocusedIndex] = useState<number>(0);
+  const [scrollRenderCount, setScrollRenderCount] = useState<number>(INITIAL_SCROLL_RENDER_COUNT);
+  const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
+  const stableOrderRef = useRef<{ scopeKey: string; ids: string[] }>({ scopeKey: '', ids: [] });
   const [rankingPolicy, setRankingPolicy] = useState<FeedRankingPolicy>(() =>
     loadFeedRankingPolicy(),
   );
@@ -1001,6 +1017,12 @@ export function FeedView({
     viewMode !== 'swipe' && !keepTriagedInPlace && !focusedArxivId
       ? swipeDecisions.map((d) => d.arxivId).join(',')
       : '';
+  const scrollScopeKey = `${feedMode}|${sourceFilter}|${activeTrack}|${searchQuery}|${focusedArxivId ?? ''}|${triagedKey}|${rankingPolicy}|${rerankedAt}`;
+  const userScrolledBeyondTopRef = useRef<boolean>(false);
+  if (scrollRenderCount > INITIAL_SCROLL_RENDER_COUNT || focusedIndex > 1) {
+    userScrolledBeyondTopRef.current = true;
+  }
+
   const visibleItems = useMemo(() => {
     let base = rankedVisibleItems;
     if (triagedKey) {
@@ -1026,10 +1048,140 @@ export function FeedView({
         }
       }
     }
+
+    // When paginating older archive pages while already scrolled down, lock previously ordered
+    // items in place and append newly loaded items strictly below so scroll position never jumps.
+    const prevOrder = stableOrderRef.current;
+    if (
+      !focusedArxivId &&
+      viewMode !== 'swipe' &&
+      userScrolledBeyondTopRef.current &&
+      prevOrder.scopeKey === scrollScopeKey &&
+      prevOrder.ids.length > 0
+    ) {
+      const byId = new Map(base.map((it) => [it.arxivId, it] as const));
+      const stabilized: TrendingPaper[] = [];
+      const placed = new Set<string>();
+      for (const id of prevOrder.ids) {
+        const found = byId.get(id);
+        if (found) {
+          stabilized.push(found);
+          placed.add(id);
+        }
+      }
+      for (const item of base) {
+        if (!placed.has(item.arxivId)) {
+          stabilized.push(item);
+        }
+      }
+      base = stabilized;
+    }
+
+    stableOrderRef.current = { scopeKey: scrollScopeKey, ids: base.map((it) => it.arxivId) };
     return base;
-  }, [rankedVisibleItems, triagedKey, refreshAnchor, focusedArxivId, viewMode]);
+  }, [rankedVisibleItems, triagedKey, refreshAnchor, focusedArxivId, viewMode, scrollScopeKey]);
   visibleItemsRef.current = visibleItems;
   const demotedCount = triagedKey ? swipeDecisions.length : 0;
+
+  // Reset progressive render window when the user changes feed tab, topic, or search query
+  useEffect(() => {
+    userScrolledBeyondTopRef.current = false;
+    setScrollRenderCount(INITIAL_SCROLL_RENDER_COUNT);
+  }, [feedMode, sourceFilter, activeTrack, searchQuery, focusedArxivId]);
+
+  // Expand render window automatically if keyboard navigation or focus targets a deeper item
+  useEffect(() => {
+    if (focusedIndex + 4 > scrollRenderCount && scrollRenderCount < visibleItems.length) {
+      setScrollRenderCount((prev) =>
+        Math.min(visibleItems.length, Math.max(prev + SCROLL_RENDER_STEP, focusedIndex + 6)),
+      );
+    }
+  }, [focusedIndex, scrollRenderCount, visibleItems.length]);
+
+  const renderedScrollItems = useMemo(
+    () => (focusedArxivId ? visibleItems : visibleItems.slice(0, scrollRenderCount)),
+    [visibleItems, focusedArxivId, scrollRenderCount],
+  );
+
+  const hasMoreLocalScroll = !focusedArxivId && scrollRenderCount < visibleItems.length;
+  const hasMoreBackendForScope = Boolean(
+    !focusedArxivId &&
+      feedPagination &&
+      ((sourceFilter === 'papers' && feedPagination.hasMorePapers) ||
+        (sourceFilter === 'tech' && feedPagination.hasMoreTech) ||
+        (sourceFilter === 'all' && feedPagination.hasMore)),
+  );
+  const hasMoreScrollItems = hasMoreLocalScroll || hasMoreBackendForScope;
+
+  const handleLoadMoreScroll = useCallback(() => {
+    if (scrollRenderCount < visibleItems.length) {
+      const nextCount = Math.min(visibleItems.length, scrollRenderCount + SCROLL_RENDER_STEP);
+      setScrollRenderCount(nextCount);
+      if (
+        nextCount + SCROLL_RENDER_STEP >= visibleItems.length &&
+        hasMoreBackendForScope &&
+        !feedPagination?.loadingMore
+      ) {
+        onLoadMoreFeed?.();
+      }
+      return;
+    }
+    if (hasMoreBackendForScope && !feedPagination?.loadingMore) {
+      onLoadMoreFeed?.();
+    }
+  }, [
+    scrollRenderCount,
+    visibleItems.length,
+    hasMoreBackendForScope,
+    feedPagination?.loadingMore,
+    onLoadMoreFeed,
+  ]);
+
+  // Infinite scroll sentinel: reveals the next local batch and prefetches the next backend page
+  useEffect(() => {
+    if (
+      focusedArxivId ||
+      viewMode === 'swipe' ||
+      !hasMoreScrollItems ||
+      typeof IntersectionObserver === 'undefined'
+    ) {
+      return;
+    }
+    const sentinel = loadMoreSentinelRef.current;
+    if (!sentinel) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          handleLoadMoreScroll();
+        }
+      },
+      { rootMargin: '900px 0px' },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [
+    focusedArxivId,
+    viewMode,
+    hasMoreScrollItems,
+    handleLoadMoreScroll,
+    renderedScrollItems.length,
+    visibleItems.length,
+    feedPagination?.loadingMore,
+  ]);
+
+  // Pull matching older briefings from the backend archive when filtering by topic or search
+  useEffect(() => {
+    if (!onEnsureArchiveMatches || !feedPagination?.hasMore) return;
+    const cleanQ = searchQuery.trim();
+    const cleanTopic = activeTrack !== 'All' ? activeTrack : undefined;
+    if (!cleanTopic && cleanQ.length < 2) return;
+    const delay = cleanQ.length >= 2 ? 250 : 0;
+    const timer = window.setTimeout(() => {
+      onEnsureArchiveMatches({ topic: cleanTopic, q: cleanQ || undefined });
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [activeTrack, searchQuery, feedPagination?.hasMore, onEnsureArchiveMatches]);
 
   useEffect(() => {
     if (refreshAnchor && !focusedArxivId && viewMode !== 'swipe') {
@@ -1091,6 +1243,26 @@ export function FeedView({
       isOnline,
     ],
   );
+
+  const archiveDeckTotal = Math.max(
+    catalogCounts.fullDeckCount,
+    (feedPagination?.totalPaperDecks ?? 0) + (feedPagination?.totalTechDecks ?? 0),
+  );
+  const archiveCatalogTotal = Math.max(
+    catalogCounts.totalFeedItems,
+    archiveDeckTotal + catalogCounts.otherStoriesCount,
+  );
+  const remainingArchiveDecks = Math.max(0, archiveDeckTotal - catalogCounts.fullDeckCount);
+  const remainingLocalScroll = Math.max(0, visibleItems.length - renderedScrollItems.length);
+  const isUnfilteredAllFeed =
+    activeTrack === 'All' &&
+    sourceFilter === 'all' &&
+    feedMode !== 'code' &&
+    feedMode !== 'demos' &&
+    searchQuery.trim().length === 0;
+  const remainingScrollDisplay = isUnfilteredAllFeed
+    ? remainingLocalScroll + remainingArchiveDecks
+    : remainingLocalScroll;
 
   const dailyPicksResult = useMemo(() => {
     if (focusedArxivId || !dailyPicksEnabled) return null;
@@ -1360,7 +1532,7 @@ export function FeedView({
       },
     );
 
-    for (const item of visibleItems) {
+    for (const item of renderedScrollItems) {
       const el = cardRefs.current.get(item.arxivId);
       if (el) observer.observe(el);
     }
@@ -1373,7 +1545,7 @@ export function FeedView({
       dwellTimerMapRef.current.clear();
       dwellEnterMapRef.current.clear();
     };
-  }, [visibleItems, effectiveViewMode]);
+  }, [renderedScrollItems, effectiveViewMode]);
 
   // ── Swipe triage: decisions are explicit taste signals on the same ranked list ──
   const swipeExcluded = useMemo(() => {
@@ -1414,6 +1586,24 @@ export function FeedView({
   );
   const swipeMoreAvailable = swipeDeckAll.length - swipeDeckItems.length;
   batchLeftRef.current = swipeDeckItems.length;
+
+  // Prefetch next backend page in Swipe mode before the unswiped stack runs dry
+  useEffect(() => {
+    if (
+      effectiveViewMode === 'swipe' &&
+      hasMoreBackendForScope &&
+      !feedPagination?.loadingMore &&
+      swipeDeckAll.length < SWIPE_BATCH_SIZE + 6
+    ) {
+      onLoadMoreFeed?.();
+    }
+  }, [
+    effectiveViewMode,
+    hasMoreBackendForScope,
+    feedPagination?.loadingMore,
+    swipeDeckAll.length,
+    onLoadMoreFeed,
+  ]);
 
   const swipeStats = useMemo<SwipeSessionStats>(() => {
     const stats: SwipeSessionStats = { save: 0, must_read: 0, pass: 0 };
@@ -1936,6 +2126,13 @@ export function FeedView({
         keyboardScrollUntilRef.current = Date.now() + 450;
         setRefreshAnchor(null);
         setFocusedIndex(nextIdx);
+        if (
+          nextIdx >= visibleItems.length - 3 &&
+          hasMoreBackendForScope &&
+          !feedPagination?.loadingMore
+        ) {
+          onLoadMoreFeed?.();
+        }
         const nextItem = visibleItems[nextIdx];
         if (nextItem) {
           cardRefs.current
@@ -2031,6 +2228,9 @@ export function FeedView({
     onOpenPaper,
     saveItemAndTrack,
     onToggleLike,
+    hasMoreBackendForScope,
+    feedPagination?.loadingMore,
+    onLoadMoreFeed,
   ]);
 
   const lightboxItem = lightboxState ? itemById.get(lightboxState.arxivId) ?? null : null;
@@ -2510,16 +2710,16 @@ export function FeedView({
                 <details className="feed-mobile-stats">
                   <summary className="feed-mobile-stats-summary">
                     <span>
-                      Today · {catalogCounts.fullDeckCount} decks · {catalogCounts.otherStoriesCount}{' '}
+                      Today · {archiveDeckTotal} decks · {catalogCounts.otherStoriesCount}{' '}
                       stories
-                      {catalogCounts.visibleFeedCount !== catalogCounts.totalFeedItems
+                      {hasFeedScopeFilters || hasSearchQuery
                         ? ` · ${catalogCounts.visibleFeedCount} shown`
                         : ''}
                     </span>
                   </summary>
                   <div className="feed-mobile-stats-body">
                     <div className="feed-mobile-stats-counts">
-                      <span>Full decks: {catalogCounts.fullDeckCount}</span>
+                      <span>Full decks: {archiveDeckTotal}</span>
                       <span>Other stories: {catalogCounts.otherStoriesCount}</span>
                       <button
                         type="button"
@@ -3029,7 +3229,7 @@ export function FeedView({
             </div>
           )}
 
-          {effectiveViewMode === 'scroll' && visibleItems.map((item, idx) => {
+          {effectiveViewMode === 'scroll' && renderedScrollItems.map((item, idx) => {
             const briefing = briefingsById.get(item.arxivId) ?? extractPaperBriefing(item);
             const topicSlug = getTopicSlug(item.topic);
             const savedPaper = savedPaperByArxiv.get(item.arxivId.toLowerCase());
@@ -3731,6 +3931,93 @@ export function FeedView({
           })}
 
           {effectiveViewMode === 'scroll' &&
+            !focusedArxivId &&
+            renderedScrollItems.length > 0 && (
+              <footer className="feed-pagination-footer" aria-live="polite">
+                {hasMoreScrollItems && (
+                  <div
+                    ref={loadMoreSentinelRef}
+                    className="feed-scroll-sentinel"
+                    aria-hidden="true"
+                  />
+                )}
+                {feedPagination?.loadingMore && !hasMoreLocalScroll ? (
+                  <div className="feed-loading-more" role="status">
+                    <RefreshCw size={14} className="spin" aria-hidden="true" />
+                    <span>Loading older briefings…</span>
+                  </div>
+                ) : hasMoreScrollItems ? (
+                  <div className="feed-load-more-block">
+                    {feedPagination?.error && (
+                      <p className="feed-load-more-error">{feedPagination.error}</p>
+                    )}
+                    <button
+                      type="button"
+                      className="feed-load-more-btn"
+                      onClick={handleLoadMoreScroll}
+                    >
+                      <span>
+                        Load more briefings
+                        {remainingScrollDisplay > 0
+                          ? ` (${remainingScrollDisplay} more)`
+                          : ''}
+                      </span>
+                    </button>
+                  </div>
+                ) : (
+                  <div className="feed-end-card">
+                    <span className="feed-end-kicker">Archive end</span>
+                    <h3 className="feed-end-title">You&apos;re caught up</h3>
+                    <p className="feed-end-copy">
+                      Browsed all {visibleItems.length}{' '}
+                      {visibleItems.length === 1 ? 'briefing' : 'briefings'}
+                      {hasFeedScopeFilters || hasSearchQuery
+                        ? ' matching this view.'
+                        : ' in the feed.'}
+                    </p>
+                    <div className="feed-end-actions">
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => {
+                          if (typeof window !== 'undefined') {
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                          }
+                          setFocusedIndex(0);
+                        }}
+                      >
+                        <ArrowUp size={13} />
+                        <span>Back to top</span>
+                      </button>
+                      {hasFeedScopeFilters || hasSearchQuery ? (
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => {
+                            if (hasSearchQuery) onSearchChange('');
+                            setActiveTrack('All');
+                            setSourceFilter('all');
+                            setFeedMode('trending');
+                          }}
+                        >
+                          <span>Show full archive</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={onOpenRadar}
+                        >
+                          <span>Open arXiv Radar</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </footer>
+            )}
+
+          {effectiveViewMode === 'scroll' &&
             focusedArxivId &&
             focusedItem &&
             relatedFocusedItems.length > 0 && (
@@ -3840,18 +4127,20 @@ export function FeedView({
                 <div className="ig-stat-grid">
                   <div className="ig-stat-card">
                     <span className="ig-stat-label">Full decks</span>
-                    <strong className="ig-stat-value">{catalogCounts.fullDeckCount}</strong>
+                    <strong className="ig-stat-value">{archiveDeckTotal}</strong>
                   </div>
                   <div className="ig-stat-card">
                     <span className="ig-stat-label">Other stories</span>
                     <strong className="ig-stat-value">{catalogCounts.otherStoriesCount}</strong>
                   </div>
                 </div>
-                {(catalogCounts.visibleFeedCount !== catalogCounts.totalFeedItems ||
-                  hasFeedScopeFilters ||
-                  hasSearchQuery) && (
+                {(hasFeedScopeFilters ||
+                  hasSearchQuery ||
+                  renderedScrollItems.length < archiveCatalogTotal) && (
                   <span className="ig-rail-count">
-                    Showing {catalogCounts.visibleFeedCount} of {catalogCounts.totalFeedItems} in Feed
+                    {hasFeedScopeFilters || hasSearchQuery
+                      ? `Showing ${catalogCounts.visibleFeedCount} matching (${archiveCatalogTotal} in archive)`
+                      : `Showing ${renderedScrollItems.length} of ${archiveCatalogTotal} in Feed`}
                   </span>
                 )}
                 <button type="button" className="feed-radar-row" onClick={onOpenRadar}>

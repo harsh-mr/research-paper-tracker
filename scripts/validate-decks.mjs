@@ -757,9 +757,10 @@ async function main() {
       merged[deck.arxivId || id] = deck;
     }
 
+    // Keep up to 2,000 curated paper decks sorted newest-first; the API paginates them to clients.
     const sortedEntries = Object.entries(merged)
       .sort((a, b) => String(b[1].generatedAt).localeCompare(String(a[1].generatedAt)))
-      .slice(0, 250);
+      .slice(0, 2000);
 
     const anyV2 = sortedEntries.some(([, d]) => isV2Deck(d));
     const nextPayload = {

@@ -16,6 +16,8 @@ export interface EdgeJsonOptions {
   emptyPayload: string;
   /** True when the parsed payload has real content worth serving and snapshotting. */
   isUsable: (data: unknown) => boolean;
+  /** Optional edge transform (e.g. pagination/filtering) applied after snapshotting the full payload. */
+  transform?: (data: unknown) => unknown;
   timeoutMs?: number;
   waitUntil?: (promise: Promise<unknown>) => void;
 }
@@ -83,11 +85,13 @@ export async function serveGithubJson(options: EdgeJsonOptions): Promise<Respons
     const upstream = await fetch(options.rawUrl, init);
     if (upstream.ok) {
       const body = await upstream.text();
-      if (options.isUsable(JSON.parse(body))) {
+      const parsed: unknown = JSON.parse(body);
+      if (options.isUsable(parsed)) {
         const save = writeSnapshot(options.snapshotName, body);
         if (options.waitUntil) options.waitUntil(save);
         else await save;
-        return new Response(body, {
+        const outBody = options.transform ? JSON.stringify(options.transform(parsed)) : body;
+        return new Response(outBody, {
           status: 200,
           headers: jsonHeaders(`public, max-age=${FRESH_TTL_SECONDS}`),
         });
@@ -101,7 +105,15 @@ export async function serveGithubJson(options: EdgeJsonOptions): Promise<Respons
 
   const snapshot = await readSnapshot(options.snapshotName);
   if (snapshot) {
-    return new Response(snapshot, {
+    let outBody = snapshot;
+    if (options.transform) {
+      try {
+        outBody = JSON.stringify(options.transform(JSON.parse(snapshot)));
+      } catch {
+        outBody = snapshot;
+      }
+    }
+    return new Response(outBody, {
       status: 200,
       headers: jsonHeaders('public, max-age=60', { 'x-quanta-stale': '1' }),
     });

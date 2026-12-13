@@ -28,6 +28,11 @@ import {
 import type { DailyDecksFile } from './src/types/paper.ts';
 import { resolveTechPostById } from './functions/api/post.ts';
 import {
+  hasPaginationOrFilterParams,
+  paginateDailyDecksPayload,
+  paginateTechDecksPayload,
+} from './shared/feedPagination.ts';
+import {
   computeBuildCacheVersion,
   renderServiceWorkerSource,
   selectPrecacheUrls,
@@ -63,13 +68,19 @@ function devTechFeedPlugin(): Plugin {
   return {
     name: 'quanta-feed-dev-tech-feed',
     configureServer(server) {
-      server.middlewares.use('/api/tech-feed', (_req, res) => {
+      server.middlewares.use('/api/tech-feed', (req, res) => {
         res.statusCode = 200;
         res.setHeader('Content-Type', 'application/json; charset=utf-8');
         try {
           const techPath = path.resolve(process.cwd(), 'data/tech-decks.json');
           if (fs.existsSync(techPath)) {
-            res.end(fs.readFileSync(techPath, 'utf8'));
+            const raw = fs.readFileSync(techPath, 'utf8');
+            const reqUrl = new URL(req.url ?? '', 'http://localhost');
+            if (hasPaginationOrFilterParams(reqUrl)) {
+              res.end(JSON.stringify(paginateTechDecksPayload(JSON.parse(raw), reqUrl)));
+              return;
+            }
+            res.end(raw);
             return;
           }
         } catch {
@@ -132,19 +143,25 @@ function devDecksPlugin(): Plugin {
   return {
     name: 'quanta-feed-dev-decks',
     configureServer(server) {
-      server.middlewares.use('/api/decks', (_req, res) => {
+      server.middlewares.use('/api/decks', (req, res) => {
         res.statusCode = 200;
         res.setHeader('Content-Type', 'application/json; charset=utf-8');
         try {
           const decksPath = path.resolve(process.cwd(), 'data/daily-decks.json');
           if (fs.existsSync(decksPath)) {
-            res.end(fs.readFileSync(decksPath, 'utf8'));
+            const raw = fs.readFileSync(decksPath, 'utf8');
+            const reqUrl = new URL(req.url ?? '', 'http://localhost');
+            if (hasPaginationOrFilterParams(reqUrl)) {
+              res.end(JSON.stringify(paginateDailyDecksPayload(JSON.parse(raw), reqUrl)));
+              return;
+            }
+            res.end(raw);
             return;
           }
         } catch {
           // fall through to empty payload
         }
-        res.end(JSON.stringify({ version: 1, updatedAt: '', decks: {} }));
+        res.end(JSON.stringify({ version: 2, updatedAt: '', decks: {} }));
       });
     },
   };

@@ -75,6 +75,10 @@ export interface FlowViewProps {
   onOpenPaper: (paperId: string) => void;
   onSharePost?: (item: TrendingPaper, slideIndex: number, slideCount: number) => void;
   onBackToFeed?: () => void;
+  hasMoreFeed?: boolean;
+  loadingMoreFeed?: boolean;
+  onLoadMoreFeed?: () => void | Promise<void>;
+  onEnsureArchiveMatches?: (filter: { topic?: string; q?: string }) => void | Promise<void>;
 }
 
 interface BriefCardProps {
@@ -506,6 +510,10 @@ export function FlowView({
   onMarkFeedSeen,
   onOpenPaper,
   onSharePost,
+  hasMoreFeed = false,
+  loadingMoreFeed = false,
+  onLoadMoreFeed,
+  onEnsureArchiveMatches,
 }: FlowViewProps) {
   const [internalChannel, setInternalChannel] = useState<BriefsChannel>(
     controlledChannel ?? 'for-you',
@@ -735,6 +743,27 @@ export function FlowView({
     }, 1400);
     return () => window.clearTimeout(timer);
   }, [currentItem, onMarkFeedSeen]);
+
+  // Prefetch next backend page before the reader hits the last loaded briefing
+  useEffect(() => {
+    if (!hasMoreFeed || loadingMoreFeed || !onLoadMoreFeed) return;
+    if (activeEntries.length > 0 && safeIdx >= activeEntries.length - 5) {
+      onLoadMoreFeed();
+    }
+  }, [hasMoreFeed, loadingMoreFeed, onLoadMoreFeed, safeIdx, activeEntries.length]);
+
+  // Pull matching older briefings when launching FlowView on a topic, lab, or search query
+  useEffect(() => {
+    if (!hasMoreFeed || !onEnsureArchiveMatches || !filter) return;
+    if (filter.kind === 'topic') {
+      onEnsureArchiveMatches({ topic: filter.value });
+    } else if (
+      (filter.kind === 'search' || filter.kind === 'org') &&
+      filter.value.trim().length >= 2
+    ) {
+      onEnsureArchiveMatches({ q: filter.value.trim() });
+    }
+  }, [hasMoreFeed, onEnsureArchiveMatches, filter]);
 
   const handleSwitchChannel = useCallback(
     (nextChannel: BriefsChannel) => {
