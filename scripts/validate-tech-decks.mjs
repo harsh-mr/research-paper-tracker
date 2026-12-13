@@ -136,8 +136,8 @@ async function validateEntry(entry, opts, errors, warnings) {
   }
 
   const slides = Array.isArray(deck.slides) ? deck.slides : [];
-  if (slides.length < 4 || slides.length > 9) {
-    errors.push(`${ctx}: curated tech deck must have 4–9 slides (found ${slides.length})`);
+  if (slides.length < 4 || slides.length > 10) {
+    errors.push(`${ctx}: curated tech deck must have 4–10 slides (found ${slides.length})`);
   }
   if (slides[0]?.type !== 'cover') {
     errors.push(`${ctx}: slide 0 must be "cover"`);

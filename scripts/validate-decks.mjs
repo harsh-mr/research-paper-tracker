@@ -262,7 +262,7 @@ function validateDeck(deck, idHint) {
   }
 
   const minSlides = v2 ? 5 : 2;
-  const maxSlides = v2 ? 12 : 14;
+  const maxSlides = v2 ? 14 : 14;
   if (deck.slides.length < minSlides || deck.slides.length > maxSlides) {
     errors.push(
       `${label}: slides count ${deck.slides.length} outside allowed range ${minSlides}..${maxSlides}`,

@@ -1,18 +1,38 @@
 ---
 name: update-paper-decks
-description: Fetches today's uncached trending AI research papers from Hugging Face Daily Papers + full arXiv HTML (sections, result tables, equations, figures), authors plain-English "Understand First, Proof Second" v2 editorial decks with flexible slide counts (5-11 slides based on what each paper needs), validates strictly and merges into data/daily-decks.json, and pushes to main so papers.quantafeed.com refreshes automatically.
+description: Fetches today's uncached trending AI research papers from Hugging Face Daily Papers + full arXiv HTML (sections, result tables, equations, figures), authors true zero-background plain-English "Understand First, Proof Second" v2 editorial decks with flexible slide counts (5-14 slides based on what each paper needs), validates strictly and merges into data/daily-decks.json, and pushes to main so papers.quantafeed.com refreshes automatically.
 ---
 # Update Daily Paper Decks (`papers.quantafeed.com`)
 
-Automatically author and publish clear, plain-English **Schema v2** editorial briefing decks served on **Quanta Feed** (`https://papers.quantafeed.com/api/decks`) directly inside `/home/antigravity/harsh-mr/research-paper-tracker` — with zero external API keys.
+Automatically author and publish clear, **zero-background plain-English Schema v2** editorial briefing decks served on **Quanta Feed** (`https://papers.quantafeed.com/api/decks`) directly inside `/home/antigravity/harsh-mr/research-paper-tracker` — with zero external API keys.
 
-## Editorial Philosophy: Understand First, Proof Second
+## Editorial Philosophy: Zero Background Assumed — Understand First, Proof Second
 
-- **Assume zero background knowledge.** Write as if explaining the paper over coffee to a smart, curious reader who has *never* heard of this subfield before. Never write like a compressed arXiv abstract.
-- **Target at least 40–60% genuine understanding by the middle of the deck.** After reading the first few slides (before seeing raw tables, videos, or formulas), any reader should easily be able to explain: **(1) what problem the paper tackles, (2) how the idea works, and (3) what happened.**
-- **Simple language first, paper proof second — not vice versa.** Explain the idea, steps, and human-level outcome *first*; then show the paper's demo video, figures, benchmark statistics, caveats, and source links.
-- **Flexible slide count (5–11 slides; never pad).** Give each paper only the slides it genuinely needs. A focused survey or straightforward idea may only need **5–6 slides**; a paper with a great demo video, readable figure, and rich benchmarks might need **7–10 slides**. Never invent filler slides to hit a target count.
-- **Concrete examples beat insider jargon.** Replace niche acronyms with plain everyday words (*"robot arm move"* instead of `EEF`, *"vision-language robot models"* instead of `VLAs`). Keep domain acronyms to a minimum (0–3 per deck), define any essential term in plain English, and ground abstract ideas in a concrete everyday example from the paper.
+- **Write for a smart reader who has ZERO background in AI/ML.** Imagine explaining the paper to a curious friend who has never trained a neural network, never read an arXiv paper, and has no idea what `GRPO`, `SFT`, `FP8`, `latent space`, `gradient projection`, `backward pass`, `speculative decoding`, `VLA`, `WAM`, `EEF`, `KV cache`, `perplexity`, or `ablation` mean.
+- **Target 40–60% genuine understanding by Slide 4.** Before showing figures, demo videos, or raw benchmark tables, any reader must easily understand:
+  1. **What this topic even is** (defined from scratch in 1 simple sentence — never jump straight into `"Questioner/Solver"` or `"flow matching"` without explaining what it is!).
+  2. **What problem is broken today** (grounded in a concrete everyday example or analogy).
+  3. **How the new idea works** (simple everyday steps — zero ML jargon!).
+  4. **What happened** (plain-English human-scale outcome).
+- **Simple language first, paper proof second — never vice versa.** Explain the concept, problem, steps, and real-world outcome *first*; then present the paper's Author Demo video, clean figures, exact benchmark table, honest caveats, and source links.
+- **Flexible slide count (5–14 slides; never pad, never cramp).** Use exactly as many slides as the paper genuinely needs:
+  - A straightforward paper may only need **5–6 slides**.
+  - A typical empirical paper with a demo video/figure + table shines at **7–9 slides**.
+  - A dense, unfamiliar concept can take an extra plain-English setup slide (**9–12+ slides**) rather than cramming jargon into one card.
+
+### Strict Zero-Jargon Translation Rule (Phase 1 & Caveats)
+In **Slide 1 (`cover`)**, **Phase 1 (`compare`, `steps`, plain-English `bullets`)**, **`catch`**, and **`outro`**, NEVER leave ML/systems insider terms untranslated. Translate them into everyday English:
+- `SFT` / `fine-tune` → *"teach the AI using ~2,000 good examples"*
+- `RL` / `GRPO` / `PPO` / `DPO` → *"let the AI practice by trial and error, rewarded when it succeeds"*
+- `gradient update` / `gradient projection` / `backward pass` → *"a training adjustment"* / *"steer the training update in a safer direction"* / *"training math"*
+- `latent space` / `feature space` / `embeddings` → *"the AI's internal number map of images/text"*
+- `speculative decoding` / `multi-token draft head` → *"guessing several words ahead at once to run faster"*
+- `FP8` / `BF16` / `quantization` → *"shrinking the AI's numbers to run faster on smaller hardware"*
+- `zero-shot` → *"on brand-new tasks it never practiced"*
+- `ablation` → *"removing one piece to test if it really helped"*
+- `autoregressive` / `tokens` → *"writing one word/piece at a time"* / *"words"*
+- `VLA` / `WAM` / `EEF` / `RCR` / `MMD` / `KV cache` → describe what it actually does in plain words (*"vision-language robot models"*, *"robot hand position"*, *"short inline notes"*, *"short-term memory cache"*).
+- **Keep exact benchmark/model names (`API-Bank`, `ZebraLogic`, `RoboTwin 2.0`, `Qwen3-4B`, `FLUX.1-dev`) in the `results` rows/footnote and `builder` metadata** so researchers retain 100% precision without blocking newcomers in Slides 1–4!
 
 ## Workflow
 
@@ -34,7 +54,7 @@ Automatically author and publish clear, plain-English **Schema v2** editorial br
    Inspect each paper's `arxivId`, `paperTitle` (exact current arXiv title), `categories`, `sections` (`abstract`, `introContributions`, `method`, `results`, `limitations`, `conclusion`), `tables` (parsed result tables with captions/headers/rows), `equations` (LaTeX), `authorMediaUrls`, and `verifiedFigures` (HTTP 200 verified URLs + captions).
 
 4. **Author bespoke Schema v2 `PaperDeck` entries (`/tmp/new-decks.json`)**
-   Write a JSON array of `PaperDeck` objects to `/tmp/new-decks.json`. Every deck renders on a **4:5 portrait editorial canvas** — choose **5–11 slides** naturally based on what the paper needs (5–12 allowed by the validator). Never pad slides; only include slides backed by real paper content.
+   Write a JSON array of `PaperDeck` objects to `/tmp/new-decks.json`. Every deck renders on a **4:5 portrait editorial canvas** — choose **5–14 slides** naturally based on what the paper genuinely needs.
 
    ### Deck-Level Fields
    - `arxivId`: exact arXiv ID from `pending-papers.json`
@@ -42,42 +62,41 @@ Automatically author and publish clear, plain-English **Schema v2** editorial br
    - `topic`: strictly `"Agents" | "Video & 3D" | "LLMs" | "Vision" | "Systems" | "Robotics" | "AI Research"`
    - `paperTitle`: **exact current arXiv title** (verbatim from `pending-papers.json`)
    - `kind`: `"empirical" | "benchmark" | "system" | "vision" | "survey" | "theory"`
-   - `gist`: 1 plain-English summary sentence (`<= 280` chars) naming the method by its paper name, understandable without domain jargon
+   - `gist`: 1 plain-English summary sentence (`<= 280` chars) understandable with zero AI background, naming the method by its paper name
    - `builder` *(required)*: `{ "code": "Open on GitHub (owner/repo)" | "Code announced (not yet released)" | "Paper only (no repo linked)" | "Link in paper (...)", "scope": "Eval suite, dataset scale & regime", "baseline": "Named prior baseline + delta", "catch": "Crisp plain-English primary constraint (<= 70 chars)" }`
 
-   ### Slide Grammar — Understand First, Proof Second (adapt slide count to each paper)
+   ### Slide Grammar — Start From Zero, Understand First, Proof Second
 
-   **Phase 1: Plain-English Understanding (zero assumed knowledge)**
-   1. `cover` *(required)*: `{ "type": "cover", "tag": "Short Label", "heading": "Intriguing plain-English hook question or insight (<= 90 chars)", "metric"?: { "value": "57.1%", "label": "Human-readable outcome & what it tests", "baseline": "vs 15.0% for Dream-1 (3.8× higher)" } }`
-      - Keep Slide 1 sharp and curiosity-driven so readers want to swipe!
-      - **Required for `empirical`/`benchmark`/`system`**: `metric` must be a **human-understandable outcome** (success rate, speedup, accuracy, cost cut) with a clear comparison — never a cryptic raw score with no scale or insider-only acronyms.
-      - For `vision`/`survey`/`theory` papers with no quantitative evaluation, omit `metric` and label `tag` honestly (e.g. `"Survey Paper"` or `"Vision Paper"`).
-   2. `compare` *(recommended Slide 2)*: `{ "type": "compare", "tag": "The Problem" | "Before & After", "heading": "Simple plain-English contrast", "before": { "label": "Old Way ...", "text": "Plain-English problem with a concrete everyday example (<= 175 chars)" }, "after": { "label": "New Way ...", "text": "Plain-English idea with a concrete example (<= 175 chars)" }, "takeaway": "One simple sentence summarizing the core shift" }`
-   3. `steps` *(How It Works)*: `{ "type": "steps", "tag": "How It Works", "heading": "Simple plain-English heading", "steps": [{ "title": "Short plain-English title", "text": "1 crisp sentence in everyday words (<= 145 chars)" }] }`
-      - 2–4 numbered steps explaining *how they actually did it* in everyday English. Avoid packing 3 technical sub-clauses or acronym chains into one step.
-   4. `bullets` *(optional — "What Happened" / "The Outcome")*: `{ "type": "bullets", "tag": "What Happened", "heading": "Plain-English outcome summary", "bullets": [{ "lead": "2-4 plain words", "text": "Simple human-scale result (<= 140 chars)" }] }`
-      - Summarize the main real-world outcome in simple terms **before** showing raw benchmark tables or figures. Omit on short 5–6 slide decks where the results table or visual immediately tells the story clearly.
+   **Phase 1: Zero-Background Plain-English Understanding**
+   1. `cover` *(required)*: `{ "type": "cover", "tag": "Short Plain Label", "heading": "Intriguing everyday-English hook (<= 90 chars)", "metric"?: { "value": "57.1%", "label": "Plain-English outcome (what was tested, zero mystery acronyms)", "baseline": "vs 15.0% for prior best Dream-1 (3.8× higher)" } }`
+      - Keep Slide 1 sharp and curiosity-driven so readers swipe!
+      - **Required for `empirical`/`benchmark`/`system`**: `metric` must be a **human-readable outcome** (success rate, speedup, accuracy, cost cut) that makes sense immediately without knowing niche benchmark names.
+      - For `vision`/`survey`/`theory` papers without quantitative evaluation, omit `metric` and label `tag` honestly.
+   2. `compare` *(recommended Slide 2 — Start From Zero + The Problem)*:
+      - `{ "type": "compare", "tag": "The Problem", "heading": "Simple everyday contrast", "before": { "label": "Old Way ...", "text": "Briefly define the basic setup from scratch + concrete problem (<= 180 chars)" }, "after": { "label": "New Way ...", "text": "Plain-English core idea with zero ML jargon (<= 180 chars)" }, "takeaway": "One simple everyday takeaway or analogy" }`
+      - **Critical Slide 2 rule:** Never assume the reader already knows what the topic is! If the paper is about self-play, flow models, 3D Gaussian splats, or robot policies, open `before.text` with a 6-word plain explanation of how it works today before stating what goes wrong.
+   3. `steps` *(How It Works)*: `{ "type": "steps", "tag": "How It Works", "heading": "Plain-English heading", "steps": [{ "title": "Short everyday title", "text": "1 simple sentence in everyday English, zero ML jargon (<= 145 chars)" }] }`
+      - 2–4 numbered steps explaining *how they actually did it* so a non-specialist genuinely gets the mechanism.
+   4. `bullets` *(optional — "What Happened")*: `{ "type": "bullets", "tag": "What Happened", "heading": "Plain-English outcome summary", "bullets": [{ "lead": "2-4 plain words", "text": "Clear real-world result without insider terms (<= 140 chars)" }] }`
+      - Bridge the reader into the numbers with 2–3 clear outcomes before showing figures/tables. Omit on compact 5–6 slide decks where the visual + results table immediately tell the story.
 
    **Phase 2: Paper Evidence & Proof (videos, readable figures, stats, caveats)**
    5. `visual` *(optional — Author Demo video or clean Figure)*: `{ "type": "visual", "tag": "Author Demo" | "Figure 1", "heading": "Plain-English takeaway of what you're seeing", "mediaUrl": "https://...", "mediaKind": "image" | "video", "caption": "...", "lookAt": "Simple 1-sentence guide telling the reader where to look" }`
-      - Place **after** the plain-English explanation so the reader already understands the concept!
-      - Prefer author demo videos and clean, readable charts/diagrams. Skip overcrowded multi-panel figures with microscopic text unless they are genuinely legible or clearly explained.
-   6. `results` *(required for `empirical`/`benchmark`/`system`)*: `{ "type": "results", "tag": "The Numbers" | "Results", "heading": "Plain-English headline naming what was tested", "columns": [{ "label": "Success (%)", "better": "higher" }], "rows": [{ "method": "Named baseline", "values": ["15.0%"] }, { "method": "This paper", "values": ["57.1%"], "highlight": true, "badge": "3.8× higher" }], "footnote": "Plain-English setup & dataset context", "source": "Table 5" }`
-      - 2–6 rows, 1–3 value columns, **at least 1 highlighted row and 1 named baseline row**. Numbers copied verbatim from the paper's tables/text.
-      - Spell out acronyms in the heading/footnote so the table makes sense on its own. Omit arrows (`↑`/`↓`) from `col.label` when `better` is set (the UI renders them).
-      - For benchmark papers, **name the actual top evaluated models**.
-   7. `equation` *(rare, strictly optional)*: `{ "type": "equation", "tag": "The Formula", "heading": "...", "latex": "KaTeX-valid display LaTeX", "meaning": "1-sentence plain-English meaning", "symbols": [{ "symbol": "LaTeX", "text": "Plain-English meaning" }] }` (2–5 symbols)
-      - Include **only** when one compact equation genuinely *is* the paper's core insight. Never add ceremonial equations that merely restate prose in math notation.
-   8. `catch` *(required)*: `{ "type": "catch", "tag": "The Catch", "heading": "Plain-English caveats", "limitations": [{ "lead": "2-4 plain words", "text": "Grounded limitation in everyday English" }], "bestUsedWhen": "Best used when ..." }`
-      - 1–3 grounded limitations drawn from the paper's Limitations/Conclusion; never list an advertised feature as a limitation.
-   9. `outro` *(required)*: `{ "type": "outro", "tag": "Takeaways", "heading": "Why it matters", "points": ["...", "..."] }` (2–3 crisp, plain-English points situating why the paper matters)
+      - Place **after** the plain-English explanation so the reader already knows what they're looking at.
+      - Prefer author demo videos and clean, readable charts/diagrams; skip overcrowded wall-of-text figures.
+   6. `results` *(required for `empirical`/`benchmark`/`system`)*: `{ "type": "results", "tag": "The Numbers" | "Results", "heading": "Plain-English headline explaining what was tested", "columns": [{ "label": "Tool Use (%)", "better": "higher" }], "rows": [{ "method": "Named baseline", "values": ["56.6%"] }, { "method": "This paper", "values": ["61.2%"], "highlight": true, "badge": "+4.6 pts" }], "footnote": "Exact benchmark names (e.g., API-Bank, ZebraLogic), setup & table source", "source": "Table 2" }`
+      - Use **plain-English column headers** (`Tool Use (%)`, `Logic Puzzles (%)`, `Success (%)`) instead of cryptic benchmark codes, and keep cell values clean (avoid noisy `±` intervals in tight cells — note sampling variance and exact benchmark names in `footnote`).
+      - Omit arrows (`↑`/`↓`) from `col.label` when `better` is set. 2–6 rows, 1–3 columns, ≥1 highlighted row and ≥1 named baseline. Numbers copied accurately from the paper.
+   7. `equation` *(rare, strictly optional)*: Include **only** when one compact equation genuinely *is* the paper's core insight. Skip ceremonial math.
+   8. `catch` *(required)*: `{ "type": "catch", "tag": "The Catch", "heading": "Honest limits in plain English", "limitations": [{ "lead": "2-4 plain words", "text": "Grounded limitation in everyday English" }], "bestUsedWhen": "Best used when ..." }`
+   9. `outro` *(required)*: `{ "type": "outro", "tag": "Takeaways", "heading": "Why it matters", "points": ["...", "..."] }` (2–3 crisp, plain-English points anyone can repeat back)
 
    ### Hard Accuracy & Quality Rules
-   - **Plain English never means guessing:** **Never invent** numbers, baselines, repos, examples, or limitations. Every number and factual claim must come verbatim from `pending-papers.json` (tables/sections/abstract).
-   - **Preserve hedges & exact units:** `"can correspond"` ≠ `"reliably forecasts"`; `"sparse-attention kernel TFLOP/s"` ≠ `"end-to-end decode speedup"`; always state what a speedup or memory cut is measured against.
+   - **Plain English never means guessing:** **Never invent** numbers, baselines, repos, examples, or limitations. Every number and factual claim must come verbatim from `pending-papers.json`.
+   - **Preserve hedges & exact units:** `"can correspond"` ≠ `"reliably forecasts"`; always state what a speedup or memory cut is measured against.
    - **No overclaim words:** avoid `proves`, `proved`, `proof`, `guarantees`, `guaranteed`, `solves`, `solved`, `revolutionary`, `breakthrough`, `game-changing`, `reliably`, `always`, `never`.
-   - **Avoid acronym overload:** Prefer plain words over acronyms. Whenever a non-standard acronym must appear, expand it on first use (`"JEPA (Joint-Embedding Predictive Architecture)"`).
-   - **Match heading counts to items:** if a heading says `"3-Step Method"`, the slide must have 3 items corresponding to those 3 steps.
+   - **Expand any remaining non-standard acronym** on first use (`"JEPA (Joint-Embedding Predictive Architecture)"`) — and better yet, replace it with plain words!
+   - **Match heading counts to items:** if a heading says `"3-Step Method"`, the slide must have 3 items.
    - **Verified visuals only:** `mediaUrl` MUST come verbatim from `verifiedFigures[].url` or `authorMediaUrls[]`. Never use `cdn-thumbnails.huggingface.co`.
    - **Zero raw LaTeX outside `equation` slides:** use Unicode (`×`, `→`, `≤`, `↑`, `↓`).
 
