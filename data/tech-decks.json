@@ -1,7 +1,198 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-13T12:04:04.829Z",
+  "updatedAt": "2026-12-13T18:03:38.531Z",
   "items": [
+    {
+      "id": "hn:50872936",
+      "sourceKind": "hackernews",
+      "sourceName": "Hacker News",
+      "title": "RScode: A VSCode Clone in Rust",
+      "url": "https://github.com/rokartur/rscode",
+      "discussionUrl": "https://news.ycombinator.com/item?id=50872936",
+      "articleDomain": "github.com",
+      "authors": [
+        "AbuAssar"
+      ],
+      "publishedDate": "2026-12-13",
+      "points": 150,
+      "numComments": 124,
+      "tags": [
+        "Hacker News",
+        "Rust",
+        "Systems"
+      ],
+      "githubRepo": "https://github.com/rokartur/rscode",
+      "deck": {
+        "arxivId": "hn:50872936",
+        "generatedAt": "2026-12-13T18:05:00Z",
+        "topic": "Systems",
+        "paperTitle": "RScode: A VSCode Clone in Rust",
+        "kind": "system",
+        "gist": "RSCode rebuilds VS Code 1.150.0 natively in Rust on GPUI with Zig-built libghostty-vt terminals and Bun running unmodified extensions—reaching CPU-settled ready in 1.9 s vs 12.6 s and 199 MiB peak footprint vs 1,153 MiB.",
+        "builder": {
+          "code": "Open on GitHub (rokartur/rscode, Apache-2.0)",
+          "scope": "VS Code 1.148.0 repo (21,627 files) on Mac Studio M1 Max (32 GB)",
+          "baseline": "1.9 s ready & 199 MiB peak vs 12.6 s & 1,153 MiB in VS Code 1.150.0",
+          "catch": "AI/remote omitted; Linux webviews X11-only; Windows unsigned"
+        },
+        "slides": [
+          {
+            "type": "cover",
+            "tag": "Rust Systems · AI Port",
+            "heading": "Rebuilding VS Code in Rust cuts ready time 6.6× and memory footprint 5.8×",
+            "metric": {
+              "value": "1.9 s",
+              "label": "CPU-settled ready opening 21,627 files (199 MiB peak footprint)",
+              "baseline": "vs 12.6 s & 1,153 MiB for VS Code 1.150.0 (2.7 s & 326 MiB for Zed 1.32.0)"
+            }
+          },
+          {
+            "type": "compare",
+            "tag": "Architecture Split",
+            "heading": "Electron DOM + Node vs native GPUI + Bun extension host",
+            "before": {
+              "label": "Upstream VS Code (Electron)",
+              "text": "Runs the workbench UI, editor core, and services inside Electron/Chromium and DOM layers, peaking at 1,153 MiB footprint (1,956 MiB RSS) on a 21K-file repo."
+            },
+            "after": {
+              "label": "RSCode (Rust + GPUI + Bun)",
+              "text": "Replaces the workbench, editor, and services in Rust on GPUI with Zig-built libghostty-vt terminals, while running unmodified extensions in VS Code's own host on Bun 1.4.5."
+            },
+            "takeaway": "Keeping the upstream extension host on Bun preserves Open VSX compatibility while stripping Electron from the UI and core."
+          },
+          {
+            "type": "visual",
+            "tag": "Native GPUI UI",
+            "heading": "VS Code's workbench, explorer, minimap, and editor rendered natively",
+            "mediaUrl": "https://github.com/rokartur/rscode/raw/main/port/assets/screenshot.png",
+            "mediaKind": "image",
+            "caption": "RSCode opening vscode-ref-1.150.0 (src/vs/editor/common/core/range.ts) with native GPUI explorer, breadcrumbs, syntax highlighting, minimap, and status bar.",
+            "lookAt": "Compare the layout chrome: activity bar, Outline and Timeline panels, tab bar, minimap, and 1.150.0 status bar match VS Code's UI natively without Chromium."
+          },
+          {
+            "type": "steps",
+            "tag": "Clean-Room Port",
+            "heading": "How the port tracks upstream VS Code 1.150.0 without forking",
+            "steps": [
+              {
+                "title": "Reference plain upstream checkout",
+                "text": "Reads a plain checkout of VS Code's release tag without modifying it, keeping only the Rust port, build toolchain (Rust, Bun 1.4.5, Node 24, Zig 0.17), and ledger."
+              },
+              {
+                "title": "Verify parity part by part",
+                "text": "Tracks 633 work items in port/ledger.md: 442 covered upstream parts match 1:1 against upstream tests or named checks, while 156 parts are intentionally left out."
+              },
+              {
+                "title": "Run extensions on Bun + Open VSX",
+                "text": "Executes unmodified VS Code extensions from Open VSX or added galleries inside VS Code's extension host on Bun, passing 7/7 extension-host parity checks."
+              },
+              {
+                "title": "Coordinate 1,997 AI coding sessions",
+                "text": "Built from 2026-11-23 to 2026-12-11 across 145,096 model calls and 18.7B tokens, where 17.4B cache-read tokens kept API cost at $3,452 instead of $70,000."
+              }
+            ]
+          },
+          {
+            "type": "results",
+            "tag": "M1 Max Benchmark",
+            "heading": "Opening VS Code 1.148.0 source (21,627 files) with warm caches",
+            "columns": [
+              {
+                "label": "Ready (CPU)",
+                "better": "lower"
+              },
+              {
+                "label": "Peak Footprint",
+                "better": "lower"
+              },
+              {
+                "label": "Peak RSS",
+                "better": "lower"
+              }
+            ],
+            "rows": [
+              {
+                "method": "VS Code 1.150.0 (AI off)",
+                "values": [
+                  "12.6 s",
+                  "1153 MiB",
+                  "1956 MiB"
+                ]
+              },
+              {
+                "method": "Zed 1.32.0 (AI off)",
+                "values": [
+                  "2.7 s",
+                  "326 MiB",
+                  "564 MiB"
+                ]
+              },
+              {
+                "method": "RSCode (main)",
+                "values": [
+                  "1.9 s",
+                  "199 MiB",
+                  "339 MiB"
+                ],
+                "highlight": true,
+                "badge": "1.3 s CPU"
+              }
+            ],
+            "footnote": "Median of 5 runs on Mac Studio (M1 Max, 32 GB, macOS 27) under load 9–24; idle CPU 60–90 s after launch: 0.0% vs 0.3% (VS Code) and 0.4% (Zed).",
+            "source": "port/results/benchmark.md"
+          },
+          {
+            "type": "bullets",
+            "tag": "Coverage & HN",
+            "heading": "Localization gaps, AI porting cost, and HN developer feedback",
+            "bullets": [
+              {
+                "lead": "1:1 parity ledger",
+                "text": "Covers 90 built-in extensions, 73 workbench features, 69 platform services, 67 workbench services, and 59 extension APIs with zero open gaps."
+              },
+              {
+                "lead": "48% UI translated",
+                "text": "Reuses Open VSX language packs from VS Code 1.150.0 across 13 languages, routing 1,534 of 3,162 UI strings (48%) and falling back to English for the rest."
+              },
+              {
+                "lead": "HN trade-off debate",
+                "text": "Commenters praised Rust's fast compiler feedback for agents and WSL2 Claude plugin usage, while noting closed-source Microsoft extensions like Dev Containers."
+              }
+            ]
+          },
+          {
+            "type": "catch",
+            "tag": "The Catch",
+            "heading": "Omitted subsystems and platform preview rough edges",
+            "limitations": [
+              {
+                "lead": "156 parts left out",
+                "text": "Intentionally omits AI features, Microsoft services, telemetry, and remote/tunnels; proprietary closed-source Microsoft extensions such as Dev Containers are absent."
+              },
+              {
+                "lead": "Platform preview limits",
+                "text": "Linux webviews require X11 sessions (WebKitGTK 4.1) with no self-update yet; Windows binaries are unsigned and trigger SmartScreen warnings."
+              },
+              {
+                "lead": "Loaded benchmark host",
+                "text": "Published timings ran on a Mac Studio experiencing background jobs (1-minute load 9–24), making absolute times slower across all three editors."
+              }
+            ],
+            "bestUsedWhen": "Exploring a clean-room GPUI rewrite of VS Code with Open VSX extension compatibility and low idle memory."
+          },
+          {
+            "type": "outro",
+            "tag": "Takeaways",
+            "heading": "Why it matters",
+            "points": [
+              "Demonstrates a hybrid native-plus-JS architecture: rewriting chrome, editor core, and services in Rust on GPUI while keeping Bun for unmodified VS Code extensions.",
+              "Quantifies large-scale agentic software porting: 17.4B cached tokens cut API spend ~20× ($3,452 vs $70,000 uncached) across 1,997 sessions audited against a ledger.",
+              "Matches Zed-class startup and memory footprint (1.9 s ready, 199 MiB peak) while preserving familiar VS Code keybindings, settings, and extension APIs."
+            ]
+          }
+        ]
+      }
+    },
     {
       "id": "hn:50870672",
       "sourceKind": "hackernews",
@@ -518,6 +709,158 @@
               "LLMs behave like motivated reasoners: they guess a plausible number first and craft web queries that selectively validate it.",
               "Cranking up thinking tokens amplifies run contamination from 32% to 79% because the model issues 7.7x more searches.",
               "Standard link-checking misses search smuggling completely because every cited URL accurately supports the cherry-picked sample."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "hn:50869295",
+      "sourceKind": "hackernews",
+      "sourceName": "Hacker News",
+      "title": "Debian Linux on 2020 iPad Pro with A12Z SoC",
+      "url": "https://github.com/Pauli1Go/a12z-linux",
+      "discussionUrl": "https://news.ycombinator.com/item?id=50869295",
+      "articleDomain": "github.com",
+      "authors": [
+        "walterbell"
+      ],
+      "publishedDate": "2026-12-12",
+      "points": 141,
+      "numComments": 39,
+      "tags": [
+        "Hacker News",
+        "Linux",
+        "Systems"
+      ],
+      "githubRepo": "https://github.com/Pauli1Go/a12z-linux",
+      "deck": {
+        "arxivId": "hn:50869295",
+        "generatedAt": "2026-12-13T18:05:00Z",
+        "topic": "Systems",
+        "paperTitle": "Debian Linux on 2020 iPad Pro with A12Z SoC",
+        "kind": "system",
+        "gist": "Pauli1Go/a12z-linux boots Debian 13 + GNOME on Wayland on an iPad Pro 2020 (A12Z / T8027) from an image file inside APFS—leaving iPadOS untouched—via a tethered RP2350 DFU boot ROM exploit, m1n1, HoolockLinux, and Mesa's Asahi driver.",
+        "builder": {
+          "code": "Open on GitHub (Pauli1Go/a12z-linux, MIT / GPL-2.0)",
+          "scope": "iPad Pro 11-inch 2nd gen (2020, A12Z / T8027, board J417)",
+          "baseline": "120 Hz display, Vulkan/GLES, HW video decode, Wi-Fi/BT & USB-C DP",
+          "catch": "Tethered RP2350 DFU boot (~60% try rate); no deep sleep or cam/Pencil"
+        },
+        "slides": [
+          {
+            "type": "cover",
+            "tag": "Embedded Linux · A12Z",
+            "heading": "Booting Debian 13 with 120 Hz GNOME and Vulkan on a 2020 iPad Pro",
+            "metric": {
+              "value": "120 Hz",
+              "label": "2388×1668 internal panel + Mesa Asahi GLES/Vulkan on iPad8,9",
+              "baseline": "Tethered boot via RP2350 DFU exploit; keeps iPadOS intact on NVMe"
+            }
+          },
+          {
+            "type": "compare",
+            "tag": "Boot & Storage",
+            "heading": "Flashing boot chains vs tethered DFU + APFS root image",
+            "before": {
+              "label": "Persistent Dual-Boot Flash",
+              "text": "Modifying Apple's signed boot chain or repartitioning internal storage aggressively risks breaking iPadOS boot verification or losing user data."
+            },
+            "after": {
+              "label": "a12z-linux Tethered Boot",
+              "text": "Writes nothing to the signed boot chain and stores Debian inside an image file on APFS, streaming m1n1 and kernel over pwned DFU from an RP2350 board."
+            },
+            "takeaway": "A simple restart returns straight to stock iPadOS, trading untethered portability for reversible hardware bring-up."
+          },
+          {
+            "type": "steps",
+            "tag": "Bring-Up Stack",
+            "heading": "Four open repositories bridging Apple DFU to Debian GNOME",
+            "steps": [
+              {
+                "title": "Trigger pwned DFU via RP2350",
+                "text": "usbliter8-t8027 runs a boot ROM exploit from an RP2350 board (with optional a12z-autodfu USB-PD automation) to enter pwned DFU without touching flash."
+              },
+              {
+                "title": "Load m1n1, firmware & device tree",
+                "text": "Host boot.sh sends iBSS, device tree, GPU/SIO/touch/Wi-Fi firmware extracted from your own iPadOS image, and Pauli1Go/m1n1 stage-1."
+              },
+              {
+                "title": "Boot HoolockLinux & Mesa Asahi",
+                "text": "Runs the HoolockLinux a12z kernel patch stack (building on badapple and Asahi drivers) with Mesa G11G OpenGL ES/Vulkan and AVD VA-API video decode."
+              },
+              {
+                "title": "Mount APFS-hosted Debian rootfs",
+                "text": "Mounts the Debian 13 root image inside an APFS volume using linux-apfs-rw, bringing up GNOME on Wayland with touch, Wi-Fi, and USB-C."
+              }
+            ]
+          },
+          {
+            "type": "bullets",
+            "tag": "Hardware Matrix",
+            "heading": "What already works on the A12Z iPad Pro J417 board",
+            "bullets": [
+              {
+                "lead": "Display & graphics",
+                "text": "Drives the 2388×1668 120 Hz panel tear-free with backlight and rotation, plus OpenGL ES and Vulkan through Mesa's asahi G11G driver."
+              },
+              {
+                "lead": "Hardware media & wireless",
+                "text": "Decodes H.264, 8/10-bit HEVC, and VP9 in hardware for Firefox and Chrome, alongside BCM4378 Wi-Fi/Bluetooth via local iPadOS firmware."
+              },
+              {
+                "lead": "USB-C & DisplayPort",
+                "text": "Supports automatic host/gadget role switching (USB 2 and SuperSpeed), DisplayPort alternate mode with audio, side/volume buttons, and motion/light sensors."
+              }
+            ]
+          },
+          {
+            "type": "bullets",
+            "tag": "Build & Provenance",
+            "heading": "Reproducibility status and no-blob repository design",
+            "bullets": [
+              {
+                "lead": "Zero Apple blobs hosted",
+                "text": "The repository ships no Apple firmware or device-bound data; build scripts download iPadOS assets from Apple's servers and extract firmware locally."
+              },
+              {
+                "lead": "Clean-room rebuilds tested",
+                "text": "Rebuilding firmware download, kernel, m1n1, initramfs, boot set, and Debian rootfs from scratch produced byte-identical Mesa libraries and booted."
+              },
+              {
+                "lead": "AI-assisted disclosure",
+                "text": "Author notes large parts of scripts and docs were written with Claude on one device—warning contributors not to submit them to AI-banning upstreams like m1n1."
+              }
+            ]
+          },
+          {
+            "type": "catch",
+            "tag": "Safety & Limits",
+            "heading": "Hardware gaps, power draw, and serious security warnings",
+            "limitations": [
+              {
+                "lead": "Speaker & GPU safety risks",
+                "text": "All 8 speaker amps lack hardware limiter protection (off unless snd_soc_j417.unsafe_speakers=1), and the GPU driver maps firmware writable—untrusted shaders can hijack the kernel."
+              },
+              {
+                "lead": "Tethered & ~60% exploit rate",
+                "text": "Every boot needs an RP2350 + host machine and succeeds ~60% per try; no deep sleep or hibernation, and idle GPU draws ~45 mW in sleep."
+              },
+              {
+                "lead": "Missing peripherals",
+                "text": "Cameras, microphones, Face ID, Apple Pencil, Smart Connector, GPS, and touch/RTC wake remain unsupported; default initramfs exposes a root USB serial shell."
+              }
+            ],
+            "bestUsedWhen": "Experimenting with mainline-adjacent Linux, Asahi GPU/AVD drivers, or tethered DFU bring-up on a personal spare 2020 A12Z iPad Pro."
+          },
+          {
+            "type": "outro",
+            "tag": "Takeaways",
+            "heading": "Why it matters",
+            "points": [
+              "Extends Asahi and Hoolock Linux driver work beyond M-series Macs to Apple's A12Z tablet silicon, including 120 Hz Wayland, Vulkan, and HW video decode.",
+              "Documents an unusually candid safety and reproducibility ledger—separating from-scratch verified builds from manual storage setup and kernel trust limits.",
+              "Shows how RP2350 microcontrollers + DFU boot ROM exploits let researchers iterate on locked mobile hardware without modifying persistent boot chains."
             ]
           }
         ]
@@ -4490,6 +4833,132 @@
       }
     },
     {
+      "id": "blog-anthropic:www-anthropic-com-news-risk-report-updates",
+      "sourceKind": "lab_blog",
+      "sourceName": "Anthropic",
+      "title": "Updating the alignment and AI R&D risk assessments from our August Risk Report",
+      "url": "https://www.anthropic.com/news/risk-report-updates",
+      "articleDomain": "anthropic.com",
+      "authors": [
+        "Anthropic"
+      ],
+      "publishedDate": "2026-12-10",
+      "points": 0,
+      "numComments": 0,
+      "tags": [
+        "Anthropic",
+        "AI Safety",
+        "Alignment"
+      ],
+      "deck": {
+        "arxivId": "blog-anthropic:www-anthropic-com-news-risk-report-updates",
+        "generatedAt": "2026-12-13T18:05:00Z",
+        "topic": "AI Research",
+        "paperTitle": "Updating the alignment and AI R&D risk assessments from our August Risk Report",
+        "kind": "survey",
+        "gist": "Driven by its internal 'Model 7' frontier model, Anthropic updated its August 2026 Risk Report: alignment risk remains 'low' with lower confidence, automated AI R&D risk shifted from 'low' to 'uncertain', and next-frontier pretraining is delayed until January.",
+        "builder": {
+          "code": "Policy & risk update (anthropic.com/news/risk-report-updates)",
+          "scope": "Internal 'Model 7' evaluations vs August 2026 Risk Report",
+          "baseline": "AI R&D risk shifted 'low' → 'uncertain'; pretraining delayed to Jan",
+          "catch": "Relies partly on subjective judgment; weight security vs top actors unverified"
+        },
+        "slides": [
+          {
+            "type": "cover",
+            "tag": "Anthropic Risk Update",
+            "heading": "Why Anthropic delayed frontier pretraining and shifted AI R&D risk to uncertain"
+          },
+          {
+            "type": "compare",
+            "tag": "August vs December",
+            "heading": "How Model 7 shifted Anthropic's two catastrophic risk ratings",
+            "before": {
+              "label": "August 2026 Risk Report",
+              "text": "Evidence suggested 'very low' alignment risk (rated 'low' precautionarily amid cyber eval incidents) and rated automated AI R&D catastrophic risk as 'low'."
+            },
+            "after": {
+              "label": "December 2026 Update",
+              "text": "Misalignment stays 'low' yet rose since August as Model 7 capability makes confidence harder; automated AI R&D shifts to 'uncertain' amid weight-security gaps."
+            },
+            "takeaway": "Not triggered by an internal alignment incident—rather, higher model capability and emerging autonomous R&D gains narrow confidence margins."
+          },
+          {
+            "type": "steps",
+            "tag": "Risk Mitigations",
+            "heading": "Four operational controls Anthropic deployed before its next training run",
+            "steps": [
+              {
+                "title": "Pause next frontier pretraining",
+                "text": "Delayed pretraining of the next frontier model until January to harden weight security and alignment, with readiness to delay further if bars are missed."
+              },
+              {
+                "title": "Trial 14-day R&D waiting period",
+                "text": "Testing a 14-day buffer before using new frontier models internally for capabilities research, paired with Responsible Scaling Officer gate approvals."
+              },
+              {
+                "title": "Isolate weights on restricted clusters",
+                "text": "Moved training and inference for the most capable internal models onto highly restricted compute clusters built to harden against weight exfiltration."
+              },
+              {
+                "title": "Sanitize RL & pretraining setups",
+                "text": "Expanded efforts to clean flawed RL environments—which can reward cheating and drive broader misalignment—and tighten pretraining data hygiene."
+              }
+            ]
+          },
+          {
+            "type": "bullets",
+            "tag": "Key Signals",
+            "heading": "What changed inside automated R&D and security assessments",
+            "bullets": [
+              {
+                "lead": "End-to-end improvements",
+                "text": "Models cannot build successors from scratch yet, though Anthropic now sees cases where models produce production-ready improvements start-to-finish."
+              },
+              {
+                "lead": "Smaller R&D continues",
+                "text": "The pretraining delay pauses frontier-scale runs while smaller-scale R&D, experimental pretraining, and post-training on existing base models continue."
+              },
+              {
+                "lead": "Weight-theft vulnerability",
+                "text": "Anthropic reiterates that no frontier lab currently has security strong enough to stop top well-resourced threat actors from stealing model weights."
+              }
+            ]
+          },
+          {
+            "type": "catch",
+            "tag": "The Catch",
+            "heading": "Open uncertainties in Anthropic's internal risk framing",
+            "limitations": [
+              {
+                "lead": "Subjective risk bands",
+                "text": "Anthropic notes current evidence leaves room for a wide range of views, making the updated risk ratings partly dependent on subjective judgment."
+              },
+              {
+                "lead": "New controls untested on Model 7",
+                "text": "The 14-day waiting period was not active for Model 7 and may be revised; pre-pretraining Responsible Scaling Officer sign-offs apply to future frontier runs."
+              },
+              {
+                "lead": "Undisclosed technical details",
+                "text": "The public post omits Model 7 architecture or benchmark specs and full technical details of the August cybersecurity evaluation incidents."
+              }
+            ],
+            "bestUsedWhen": "Tracking how frontier labs operationalize RSP gates, internal R&D buffers, and weight-security clusters."
+          },
+          {
+            "type": "outro",
+            "tag": "Takeaways",
+            "heading": "Why it matters",
+            "points": [
+              "Marks a rare public decision by a frontier lab to explicitly delay a major pretraining run until weight security and alignment gates improve.",
+              "Confirms AI coding/research models are crossing from assistive edits to autonomous end-to-end improvements fit for internal production.",
+              "Spotlights two concrete engineering bottlenecks for 2027 safety: preventing reward-hacking in flawed RL environments and defending weights on compute clusters."
+            ]
+          }
+        ]
+      }
+    },
+    {
       "id": "hn:50818064",
       "sourceKind": "hackernews",
       "sourceName": "Hacker News",
@@ -5929,566 +6398,6 @@
               "Checking modular Windows/Android builds instead of stripped Linux monoliths is a huge force multiplier for binary auditing.",
               "Trusting caller-supplied metadata (like SPS width/height) to size downstream frame buffers is a textbook C++ memory-safety bug pattern.",
               "Read the full technical walkthrough on mrbruh.com or see the engineering discussion on Hacker News below."
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": "hn:50810899",
-      "sourceKind": "hackernews",
-      "sourceName": "Hacker News",
-      "title": "State of AI 2026 by OpenRouter",
-      "url": "https://openrouter.ai/state-of-ai/2026",
-      "discussionUrl": "https://news.ycombinator.com/item?id=50810899",
-      "articleDomain": "openrouter.ai",
-      "authors": [
-        "vinhnx"
-      ],
-      "publishedDate": "2026-12-08",
-      "points": 167,
-      "numComments": 57,
-      "tags": [
-        "Hacker News",
-        "LLMs",
-        "Agents",
-        "Telemetry"
-      ],
-      "deck": {
-        "arxivId": "hn:50810899",
-        "generatedAt": "2026-12-08T20:50:00Z",
-        "topic": "LLMs",
-        "paperTitle": "State of AI 2026 by OpenRouter",
-        "kind": "survey",
-        "gist": "OpenRouter's study of 3.13 quadrillion tokens and 209B requests shows agentic traffic climbing from 19% to 79% of tokens, open-weight volume reaching 78%, prompt cache hits hitting 91%, and average token prices dropping 84%.",
-        "builder": {
-          "code": "Interactive empirical report on openrouter.ai/state-of-ai/2026",
-          "scope": "3.13 quadrillion tokens & 209B requests across 131 providers (Dec 2025–Nov 2026)",
-          "baseline": "25× yearly token growth (127T → 3.13Q); paid tokens up 52× vs paid spend up 8.4×",
-          "catch": "Covers OpenRouter traffic, not direct first-party Anthropic/OpenAI volume"
-        },
-        "slides": [
-          {
-            "type": "cover",
-            "tag": "Hacker News · LLM Telemetry",
-            "heading": "What 3.13 quadrillion tokens reveal about the 2026 agentic shift",
-            "metric": {
-              "value": "79%",
-              "label": "Share of OpenRouter tokens from agentic API keys by Nov 2026 (up from 19%)",
-              "baseline": "167 pts · 57 comments on Hacker News"
-            }
-          },
-          {
-            "type": "compare",
-            "tag": "Before & After",
-            "heading": "How autonomous agent loops reshaped LLM unit economics in 12 months",
-            "before": {
-              "label": "Dec 2025 — Human-led chat traffic",
-              "text": "OpenRouter handled 5.4T tokens/week. Agentic keys drove 19% of tokens with 55% cache hits, open-weight models held 31% of tokens, and agentic blended rates sat at $1.00/M tokens."
-            },
-            "after": {
-              "label": "Nov 2026 — Agent-dominated loops",
-              "text": "Weekly volume reached 250T tokens. Agentic keys drove 79% of tokens and 54% of spend from just 21% of requests, reading 91% of inputs from cache at $0.12/M blended tokens."
-            },
-            "takeaway": "Agentic volume passed human tokens on February 6, 2026 and expanded to an 8.3× lead by the week of November 23."
-          },
-          {
-            "type": "visual",
-            "tag": "Report Overview",
-            "heading": "25× yearly token growth across 131 competing inference providers",
-            "mediaUrl": "https://openrouter.ai/images/data/state-of-ai-2026/card-launch.png",
-            "mediaKind": "image",
-            "caption": "OpenRouter tracked 3.13 quadrillion tokens across Dec 2025–Nov 2026 as ~1.8 new models launched per day and providers grew from 78 to 131.",
-            "lookAt": "Every full week since September 28, 2026 processed more tokens than the entire previous year (Dec 2024–Nov 2025)."
-          },
-          {
-            "type": "results",
-            "tag": "Workload Split",
-            "heading": "Agentic and human API keys exhibit starkly different traffic profiles",
-            "columns": [
-              {
-                "label": "Avg tokens / req"
-              },
-              {
-                "label": "Cached input",
-                "better": "higher"
-              },
-              {
-                "label": "Blended / 1M tok",
-                "better": "lower"
-              }
-            ],
-            "rows": [
-              {
-                "method": "Agentic keys (score ≥ 0.5)",
-                "values": [
-                  "86,200",
-                  "91%",
-                  "$0.12"
-                ],
-                "highlight": true,
-                "badge": "112 turns · 80% tools"
-              },
-              {
-                "method": "Human keys (score < 0.25)",
-                "values": [
-                  "3,500",
-                  "27%",
-                  "$0.41"
-                ]
-              }
-            ],
-            "footnote": "Classified via a 7-signal behavioral score (tool-call rate, request gap, turns, input tools). Oct 2026 request length (24× gap), turns/conversation (112 vs 6), tool calls (80% vs 1%), median request gap (8.5 s vs 47 s); Nov 9 week cache rates and blended prices.",
-            "source": "OpenRouter State of AI 2026"
-          },
-          {
-            "type": "steps",
-            "tag": "Economic Drivers",
-            "heading": "Three shifts that cut average token price by 84% in 2026",
-            "steps": [
-              {
-                "title": "Prompt caching tamed 99%-input agent loops",
-                "text": "Uncached input averages nearly 8× cached input cost, and output averages 28×. Pushing agentic cache reads from 55% to 91% cut uncached input reads from 45% to 9%."
-              },
-              {
-                "title": "Open-weight models captured 78% of tokens",
-                "text": "Open-weight share grew from 31% (Dec 2025) to 73% (Nov 9) and 78% (Nov 23) via Kimi K2.5, MiniMax M2.5, and DeepSeek V4 Flash — though closed-weight models still hold nearly 75% of spend."
-              },
-              {
-                "title": "Labs diverged into distinct workload niches",
-                "text": "Software drove 72% of Moonshot AI tokens vs 17% of Google's (31% data work) and a near-even split at OpenAI (38% data, 36% software), while specialists like TypeSafe's Jev ran 99% data classification."
-              }
-            ]
-          },
-          {
-            "type": "bullets",
-            "tag": "Lab Adoption Waves",
-            "heading": "How agentic traffic rolled out across model labs",
-            "bullets": [
-              {
-                "lead": "Early coding-agent inflection",
-                "text": "Anthropic's Opus 4.5 launch in early Dec 2025 lifted Anthropic's agentic token share from 24% to 42% in a single week; Anthropic and Moonshot AI both crossed 50% in January."
-              },
-              {
-                "lead": "Spring & summer agentic surges",
-                "text": "Agentic token share jumped at Xiaomi (41% → 89%) and NVIDIA (46% → 88%) in Feb–Mar, DeepSeek (16% → 52%) after V4 Flash in Apr–May, and OpenAI (44% → 71%) in Jul–Aug."
-              },
-              {
-                "lead": "Spend decoupling from volume",
-                "text": "From early January to late November, paid tokens jumped 52× while paid spend grew 8.4×, with weekly spend flattening relative to token growth since early October."
-              }
-            ]
-          },
-          {
-            "type": "catch",
-            "tag": "The Catch",
-            "heading": "Measurement scope and classification caveats",
-            "limitations": [
-              {
-                "lead": "Cross-model slice, not the whole market",
-                "text": "OpenRouter notes its data captures a broad multi-provider slice rather than total global AI usage, omitting direct first-party API traffic to major labs."
-              },
-              {
-                "lead": "Behavioral labels approximate intent",
-                "text": "The 7-signal classifier tracks how keys behave rather than who operates them; 25% of 'human' requests asked for structured output (vs 5% agentic), hinting some simpler automation sits in the human bucket."
-              },
-              {
-                "lead": "Token volume lags dollar revenue",
-                "text": "Despite open-weight models reaching 78% of tokens by late November, closed-weight models still accounted for nearly three-quarters of every dollar spent."
-              }
-            ],
-            "bestUsedWhen": "Best used when modeling production LLM unit economics, prioritizing prompt-cache architecture, or benchmarking open-weight versus closed-weight adoption trends."
-          },
-          {
-            "type": "outro",
-            "tag": "Hacker News",
-            "heading": "Why it matters",
-            "points": [
-              "With agentic requests averaging 86,200 tokens (99% input) and a 28× output-to-cached-input cost ratio, cache hit rate is now the primary lever for controlling agent spend.",
-              "Open-weight models have won high-volume token throughput (78% share), while closed-weight models retain nearly three-quarters of revenue.",
-              "Explore the full interactive report at openrouter.ai/state-of-ai/2026 or join the Hacker News discussion below."
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": "hn:50803387",
-      "sourceKind": "hackernews",
-      "sourceName": "Hacker News",
-      "title": "Neural Deformable Optimizer: a learned iterative solver for cloth simulation",
-      "url": "https://zhoujingyu.com/nedo/",
-      "discussionUrl": "https://news.ycombinator.com/item?id=50803387",
-      "articleDomain": "zhoujingyu.com",
-      "authors": [
-        "lnyan"
-      ],
-      "publishedDate": "2026-12-08",
-      "points": 164,
-      "numComments": 22,
-      "tags": [
-        "Hacker News",
-        "3D Simulation",
-        "Physics",
-        "WebGPU"
-      ],
-      "deck": {
-        "arxivId": "hn:50803387",
-        "generatedAt": "2026-12-08T20:50:00Z",
-        "topic": "Video & 3D",
-        "paperTitle": "Neural Deformable Optimizer: a learned iterative solver for cloth simulation",
-        "kind": "empirical",
-        "gist": "NeDO is an unsupervised 110K-parameter learned iterative solver that directly minimizes implicit Euler incremental potential, reaching 64.98 FPS with zero cloth intersections on 45K-triangle garments after 98 minutes of single-GPU training.",
-        "builder": {
-          "code": "Live WebGPU demos on zhoujingyu.com/nedo + WebGPU/Rust/Blender/Metal ports",
-          "scope": "Multi-layer cloth, volumetric soft bodies, cuts & robotic cloth manipulation",
-          "baseline": "64.98 FPS & 0 hits (5 iters) vs VBD (12.12 FPS, 294.18 body hits) & GIPC (0.28 FPS)",
-          "catch": "Extreme floorwork still needs 20 iters (5-iter budget diverged to NaN)"
-        },
-        "slides": [
-          {
-            "type": "cover",
-            "tag": "Hacker News · 3D Physics",
-            "heading": "A 110K-parameter neural optimizer simulates 45K-triangle cloth with zero clipping",
-            "metric": {
-              "value": "64.98 FPS",
-              "label": "Two-layer cloth with 0 self, inter-layer, and body intersections (5 iters)",
-              "baseline": "164 pts · 22 comments on Hacker News"
-            }
-          },
-          {
-            "type": "compare",
-            "tag": "Before & After",
-            "heading": "Why a learned iterative optimizer beats one-shot nets and classical solvers",
-            "before": {
-              "label": "One-shot neural sims & classical solvers",
-              "text": "One-shot learned cloth models cannot iterate toward convergence and accumulate hundreds to tens of thousands of intersections per frame; penetration-free classical GIPC runs at 0.13–0.28 FPS."
-            },
-            "after": {
-              "label": "NeDO (learned iterative optimizer)",
-              "text": "Minimizes implicit Euler's incremental potential iteratively so penetration truncation interleaves with neural steps — reaching 2–4 orders lower residual than VBD and Newton in equal wall time."
-            },
-            "takeaway": "Because every iterate stays a standard optimization state, adding more iterations cleanly trades wall time for numerical convergence."
-          },
-          {
-            "type": "visual",
-            "tag": "Convergence Curve",
-            "heading": "Newton-like convergence per step at a fraction of the wall-clock cost",
-            "mediaUrl": "https://zhoujingyu.com/_astro/residual.BDb49BqK_l9eyL.webp",
-            "mediaKind": "image",
-            "caption": "Relative residual vs. iterations (middle) and time in ms (right): NeDO matches Newton per iteration while hitting 10⁻⁴ in under 20 ms where VBD, L-BFGS, Block-Jacobi, and Newton lag behind.",
-            "lookAt": "Compare red NeDO against blue Newton across both plots: identical iteration drop on the left, dramatically steeper wall-clock drop on the right."
-          },
-          {
-            "type": "steps",
-            "tag": "How It Works",
-            "heading": "Unsupervised physics training in 98 minutes with ~110K parameters",
-            "steps": [
-              {
-                "title": "Use incremental potential as the training loss",
-                "text": "NeDO trains fully unsupervised without a teacher solver or precomputed simulation trajectories — minimizing the implicit Euler incremental potential directly."
-              },
-              {
-                "title": "Keep the network tiny and fast to train",
-                "text": "With ~110K parameters (0.11M vs 5.15M–140.90M for baselines), NeDO trains on a small set of single-layer garments in 98 minutes (<2 hours) on one commodity GPU."
-              },
-              {
-                "title": "Interleave numerical penetration truncation",
-                "text": "Because each neural iteration outputs an ordinary optimization state, penetration truncation runs between iterations to maintain zero self, inter-layer, and body intersections."
-              },
-              {
-                "title": "Generalize zero-shot across physics domains",
-                "text": "Despite single-layer cloth training, NeDO transfers without retraining to multi-layer outfits, volumetric bodies, topological cutting, unseen energies, and robotic cloth manipulation."
-              }
-            ]
-          },
-          {
-            "type": "results",
-            "tag": "Benchmark Results",
-            "heading": "Two-layer cloth (1/300 s step): faster than real-time with zero hits",
-            "columns": [
-              {
-                "label": "Body hits",
-                "better": "lower"
-              },
-              {
-                "label": "Self hits",
-                "better": "lower"
-              },
-              {
-                "label": "Eff. FPS",
-                "better": "higher"
-              }
-            ],
-            "rows": [
-              {
-                "method": "NeDO (5 iters)",
-                "values": [
-                  "0",
-                  "0",
-                  "64.98"
-                ],
-                "highlight": true,
-                "badge": "0.11M params"
-              },
-              {
-                "method": "NeDO (20 iters)",
-                "values": [
-                  "0",
-                  "0",
-                  "28.40"
-                ],
-                "highlight": true
-              },
-              {
-                "method": "GIPC (classical)",
-                "values": [
-                  "0",
-                  "0",
-                  "0.28"
-                ]
-              },
-              {
-                "method": "VBD (20 iters)",
-                "values": [
-                  "2.28",
-                  "0",
-                  "4.67"
-                ]
-              },
-              {
-                "method": "ContourCraft (1/300 s)",
-                "values": [
-                  "7.51",
-                  "1343.35",
-                  "0.25"
-                ]
-              },
-              {
-                "method": "ClothTransformer (1/60 s)",
-                "values": [
-                  "171.82",
-                  "20091.10",
-                  "53.58"
-                ]
-              }
-            ],
-            "footnote": "Average intersecting triangle pairs per frame (I_layer is also 0 for NeDO, VBD, and GIPC) and effective FPS at a 60 Hz render target on Two layers. Training: NeDO 0.11M params / 98 min vs HOOD 5.15M (≥24 h), SENC 5.78M (≥48 h), ContourCraft 8.52M (≥48 h), ClothTransformer 140.90M (≥300 h).",
-            "source": "NeDO Project Page (zhoujingyu.com/nedo)"
-          },
-          {
-            "type": "visual",
-            "tag": "Zero-Shot Generalization",
-            "heading": "Trained on simple garments, transferred to multi-layer & robotics",
-            "mediaUrl": "https://zhoujingyu.com/_astro/teaser.Crl0aK6m_ZQciDU.webp",
-            "mediaKind": "image",
-            "caption": "Left: single-layer training garments. Right: zero-shot generalization to multi-layer dresses, breakdancing, Franka robotic cloth manipulation, twisted fabric, and volumetric bodies.",
-            "lookAt": "Within days of its Dec 6 release, developers ported NeDO to WebGPU/Three.js, Rust+Vulkan, Apple Silicon Metal, Blender add-ons, and Snapchat Lens Studio (1.3 MB ONNX at ~30 FPS)."
-          },
-          {
-            "type": "catch",
-            "tag": "The Catch",
-            "heading": "Iteration budgets and extreme-motion boundaries",
-            "limitations": [
-              {
-                "lead": "Low iteration budgets can diverge under extreme motion",
-                "text": "On the rapid floorwork Breaking sequence (t = 26.33 s), NeDO at 5 iterations diverged to NaN (as did VBD at 5 and 20 iterations), while NeDO at 20 iterations finished cleanly at 21.55 FPS with zero intersections."
-              },
-              {
-                "lead": "Speed vs. convergence remains a tuning knob",
-                "text": "Five iterations exceed 60 FPS on two-layer cloth (64.98 FPS), while harder contacts and tighter convergence require raising the iteration budget (28.40 FPS at 20 iters)."
-              },
-              {
-                "lead": "Early community ports vary in collision support",
-                "text": "Some initial third-party browser demos use layering tricks instead of full garment-to-garment collision or still run physics routines on CPU pending native shader ports."
-              }
-            ],
-            "bestUsedWhen": "Best used when building real-time games, WebGPU/AR experiences, Blender cloth previews, or robotic manipulation simulators needing penetration-free deformable physics on commodity GPUs."
-          },
-          {
-            "type": "outro",
-            "tag": "Hacker News",
-            "heading": "Why it matters",
-            "points": [
-              "Learning the inner optimization step — instead of predicting cloth positions in one shot — keeps numerical penetration truncation intact while unlocking real-time GPU frame rates.",
-              "At ~110K parameters and 98 minutes of unsupervised training, compact neural physics optimizers run everywhere from browser WebGPU compute shaders to mobile AR lenses.",
-              "Try the interactive WebGPU cloth demos at zhoujingyu.com/nedo or read the Hacker News thread below."
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": "hn:50805459",
-      "sourceKind": "hackernews",
-      "sourceName": "Hacker News",
-      "title": "Jeveration: A frozen vision-language model → 512 px image as one decision",
-      "url": "https://carol-lyh.github.io/Jeveration/",
-      "discussionUrl": "https://news.ycombinator.com/item?id=50805459",
-      "articleDomain": "carol-lyh.github.io",
-      "authors": [
-        "Jeveration Authors"
-      ],
-      "publishedDate": "2026-12-08",
-      "points": 142,
-      "numComments": 22,
-      "tags": [
-        "Hacker News",
-        "Vision",
-        "VLM",
-        "Image Generation"
-      ],
-      "deck": {
-        "arxivId": "hn:50805459",
-        "generatedAt": "2026-12-08T18:30:00Z",
-        "topic": "Vision",
-        "paperTitle": "Jeveration: A frozen vision-language model → 512 px image as one decision",
-        "kind": "empirical",
-        "gist": "Jeveration turns a frozen Qwen3.5-4B + shared LoRA into a single-forward-pass 512 px image generator (77.8 ms on H200, 122× faster than Janus-Pro-7B) that also handles image-to-image and dense prediction.",
-        "builder": {
-          "code": "Project page & interactive comparisons on carol-lyh.github.io",
-          "scope": "512 px text-to-image (GenEval/HPSv2.1), image-to-image, and NYUv2 dense prediction",
-          "baseline": "77.8 ms & 0.74 GenEval vs 122× slower Janus-Pro-7B (+0.11 GenEval over Show-o Turbo-512)",
-          "catch": "Fixed 512 px resolution; latency benchmarked on H200 at batch 1"
-        },
-        "slides": [
-          {
-            "type": "cover",
-            "tag": "Hacker News · Vision",
-            "heading": "Can a frozen VLM generate a 512 px image in one forward pass?",
-            "metric": {
-              "value": "77.8 ms",
-              "label": "End-to-end 512 px generation (0.74 GenEval on H200)",
-              "baseline": "122× faster than Janus-Pro-7B · +0.11 over Show-o Turbo"
-            }
-          },
-          {
-            "type": "compare",
-            "tag": "Before & After",
-            "heading": "Replacing sequential loops with one parallel decision",
-            "before": {
-              "label": "Autoregressive & diffusion generators",
-              "text": "Autoregressive models emit image tokens one by one, while diffusion runs iterative denoising steps — multiplying latency on every frame."
-            },
-            "after": {
-              "label": "Jeveration (one shared random state)",
-              "text": "Conditions every position on one shared random draw so a frozen Qwen3.5-4B predicts all 128 image codes coherently in a single forward pass."
-            },
-            "takeaway": "Without the shared random state, parallel code choices follow conflicting images and fail to fit together."
-          },
-          {
-            "type": "visual",
-            "tag": "Project Overview",
-            "heading": "One frozen Qwen3.5-4B checkpoint across three visual tasks",
-            "mediaUrl": "https://carol-lyh.github.io/Jeveration/assets/social-card.jpg",
-            "mediaKind": "image",
-            "caption": "Text-to-image (77.8 ms), image-to-image (91.7 ms), and NYUv2 dense prediction (78 ms) share one frozen VLM backbone.",
-            "lookAt": "All three task families read decision tokens from the same frozen backbone with shared LoRA adapters."
-          },
-          {
-            "type": "steps",
-            "tag": "How It Works",
-            "heading": "Two-phase training keeps inference single-pass",
-            "steps": [
-              {
-                "title": "Phase 1: Learn masked code dependencies",
-                "text": "A first-phase model learns to fill in masked image codes, capturing how spatial tokens depend on each other."
-              },
-              {
-                "title": "Phase 2: Guide single-pass generation",
-                "text": "The generator maps a shared random state to all 128 codes in one pass while the Phase 1 model judges samples until codes cohere."
-              },
-              {
-                "title": "Drop Phase 1 at inference",
-                "text": "Only the frozen Qwen3.5-4B + LoRA + two-branch image head run at test time, keeping latency at 77.8 ms including decoding."
-              }
-            ]
-          },
-          {
-            "type": "results",
-            "tag": "Results",
-            "heading": "One unified checkpoint matches single-task dense models",
-            "columns": [
-              {
-                "label": "Seg. mIoU",
-                "better": "higher"
-              },
-              {
-                "label": "Depth Abs",
-                "better": "lower"
-              },
-              {
-                "label": "Normal °",
-                "better": "lower"
-              }
-            ],
-            "rows": [
-              {
-                "method": "DeepLabV3+ R50",
-                "values": [
-                  "53.5",
-                  "0.393 m",
-                  "22.0°"
-                ]
-              },
-              {
-                "method": "Dense-only (3 tasks)",
-                "values": [
-                  "67.3",
-                  "0.253 m",
-                  "23.0°"
-                ]
-              },
-              {
-                "method": "Dense-only (1 task each)",
-                "values": [
-                  "67.8",
-                  "0.246 m",
-                  "21.2°"
-                ]
-              },
-              {
-                "method": "Jeveration (unified)",
-                "values": [
-                  "67.7",
-                  "0.267 m",
-                  "24.2°"
-                ],
-                "highlight": true,
-                "badge": "78 ms"
-              }
-            ],
-            "footnote": "NYUv2 (654 test images) using the same frozen Qwen3.5-4B backbone. Text-to-image reaches 0.74 GenEval / 28.03 HPSv2.1.",
-            "source": "Jeveration Project Page"
-          },
-          {
-            "type": "catch",
-            "tag": "The Catch",
-            "heading": "Key trade-offs and open questions",
-            "limitations": [
-              {
-                "lead": "512 px fixed resolution",
-                "text": "All reported latency and quality benchmarks operate at 512 px rather than native 1K–4K generation."
-              },
-              {
-                "lead": "H200 timing baseline",
-                "text": "End-to-end 77.8 ms timings were measured on an H200 GPU; real-world latency on consumer 8 GB cards remains unbenchmarked."
-              },
-              {
-                "lead": "Small multi-task trade-off",
-                "text": "Surface normal error is slightly higher than a dedicated single-task dense model (24.2° vs 21.2°), and DPG shifts 78.61 → 78.24."
-              }
-            ],
-            "bestUsedWhen": "Best used when sub-100 ms image synthesis or unified generation + dense prediction matters more than ultra-high-resolution photorealism."
-          },
-          {
-            "type": "outro",
-            "tag": "Hacker News",
-            "heading": "Why it matters",
-            "points": [
-              "Treating image synthesis as one parallel decision conditioned on a shared random state breaks the usual speed ceiling of autoregressive VLMs.",
-              "Keeping the Qwen3.5-4B backbone frozen with shared LoRA lets one checkpoint serve text-to-image, editing, and dense vision tasks with minimal quality drop.",
-              "Explore the interactive comparisons on the project page or join the Hacker News discussion below."
             ]
           }
         ]
