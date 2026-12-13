@@ -1,7 +1,1659 @@
 {
   "version": 2,
-  "updatedAt": "2026-12-12T18:05:11.159Z",
+  "updatedAt": "2026-12-13T00:06:12.437Z",
   "decks": {
+    "2612.07307": {
+      "arxivId": "2612.07307",
+      "generatedAt": "2026-12-13T00:04:00Z",
+      "topic": "Agents",
+      "paperTitle": "GoodCodeBench: Evaluating Repository-Level Maintainability Agents from Real Code Reviews",
+      "kind": "benchmark",
+      "authors": [
+        "Peiyang Liu",
+        "Liang Wang",
+        "Nan Yang",
+        "Furu Wei",
+        "Xi Wang",
+        "Wei Ye"
+      ],
+      "orgName": "Peking University",
+      "gist": "Across 100 real PR review tasks in 91 repos, 90.2% of coding-agent patches compile and keep tests green, yet 51.4% of those green builds fail unanimous 3-family maintainability review due to partial migrations, thin wrappers, or missed paths.",
+      "builder": {
+        "code": "Open on GitHub (PeiYangLiu/GoodCodeBench)",
+        "scope": "100 Pass-to-Pass PR reviews, 91 repos, 13 languages, 7 offline Docker lanes",
+        "baseline": "Claude Fable 5.2 (72%) & GPT-6.1 Terra (71%) vs Kimi-K3 (38%)",
+        "catch": "Single-PR refactors only; relies on LLM judge panel & existing tests"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Coding Agents Benchmark",
+          "heading": "90.2% of coding-agent patches keep tests green—yet half fail maintainability review",
+          "metric": {
+            "value": "43.8%",
+            "label": "Unanimous 3-judge approval across 1,300 runs (13 models × 100 PR tasks)",
+            "baseline": "vs 90.2% Gate 1 build-and-test pass rate; top Claude Fable 5.2 hits 72%"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "Before & After",
+          "heading": "Fail-to-Pass bug fixes vs Pass-to-Pass structural code review",
+          "before": {
+            "label": "Test-Only Pass Suites",
+            "text": "Score patches solely by turning failing tests green, missing half-finished migrations, wrapper shells, and untested code paths when tests already pass."
+          },
+          "after": {
+            "label": "GoodCodeBench 3-Stage Audit",
+            "text": "Pairs offline builds (Gate 1) with static complexity/clone checks and a 3-family LLM judge panel seeing downstream callers and the human fix."
+          },
+          "takeaway": "Keeping existing tests green is much easier than refactoring every caller and edge path cleanly."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 2",
+          "heading": "How the Green-Test Trap breaks untested paths on MariaDB#3600",
+          "mediaUrl": "https://arxiv.org/html/2612.07307v4/GoodCodeBench_Figure1_real_case.png",
+          "mediaKind": "image",
+          "caption": "Workflow on MariaDB#3600: splitting stop-GTID (Global Transaction ID) checking out of report while preserving remote-stream behavior.",
+          "lookAt": "Compare panel (b): three flagship models pass local-log tests yet drop remote-stream warnings at EOF (end-of-file) that GPT-6.1 Terra preserves."
+        },
+        {
+          "type": "steps",
+          "tag": "3-Stage Evaluation",
+          "heading": "How GoodCodeBench isolates and grades structural refactors",
+          "steps": [
+            {
+              "title": "Run offline in pinned containers",
+              "text": "Agents get pre-review code (later Git history stripped), the review comment (median 322.5 chars), and up to 200 steps with network=none."
+            },
+            {
+              "title": "Verify build and existing tests (Gate 1)",
+              "text": "Requires non-empty in-scope diffs, offline compilation, and minimum executed test counts so skipped suites cannot pass."
+            },
+            {
+              "title": "Judge with 3 model families + static metrics",
+              "text": "GPT-6 Astra, Claude Fable 5.2, and Gemini 4 Carbon inspect callers and the human commit (3/3 unanimity required), alongside Lizard static telemetry."
+            }
+          ]
+        },
+        {
+          "type": "results",
+          "tag": "13-Model Leaderboard",
+          "heading": "High Gate 1 test passes hide wide gaps in unanimous review approval",
+          "columns": [
+            {
+              "label": "Gate 1 (%) ↑",
+              "better": "higher"
+            },
+            {
+              "label": "Resolved (%) ↑",
+              "better": "higher"
+            },
+            {
+              "label": "Res. / Gate 1 ↑",
+              "better": "higher"
+            }
+          ],
+          "rows": [
+            {
+              "method": "Claude Fable 5.2",
+              "values": [
+                "98",
+                "72",
+                "73.5%"
+              ],
+              "highlight": true,
+              "badge": "#1 Overall"
+            },
+            {
+              "method": "GPT-6.1 Terra",
+              "values": [
+                "98",
+                "71",
+                "72.4%"
+              ]
+            },
+            {
+              "method": "GPT-6 Astra",
+              "values": [
+                "97",
+                "70",
+                "72.2%"
+              ]
+            },
+            {
+              "method": "Grok-4.7",
+              "values": [
+                "94",
+                "49",
+                "52.1%"
+              ]
+            },
+            {
+              "method": "Kimi-K3 (open-weight)",
+              "values": [
+                "93",
+                "38",
+                "40.9%"
+              ]
+            },
+            {
+              "method": "Gemini 3.8 Flash",
+              "values": [
+                "97",
+                "26",
+                "26.8%"
+              ]
+            }
+          ],
+          "footnote": "N=100 tasks across 7 offline Docker lanes; all agents run in mini-swe-agent at highest reasoning effort. LOFO (leave-one-family-out) removes same-vendor judges.",
+          "source": "Table 2, arXiv:2612.07307"
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 3",
+          "heading": "Four recurring failure modes inside the 602 green-test traps",
+          "mediaUrl": "https://arxiv.org/html/2612.07307v4/failure_anatomy.svg",
+          "mediaKind": "image",
+          "caption": "(a) Rubric failure shares across 602 unapproved green patches; (b) Lizard and Pygments static complexity/clone deltas on 1,137 green builds.",
+          "lookAt": "Compare the green resolved bars against red trap bars in (b): resolved patches cut max cyclomatic complexity and clone rate nearly twice as much."
+        },
+        {
+          "type": "bullets",
+          "tag": "Category & Judge Signals",
+          "heading": "Where cross-file coordination breaks and why single judges skew",
+          "bullets": [
+            {
+              "lead": "Cross-file bottleneck",
+              "text": "Average resolution drops from 53.1% on Duplication (n=20) to 42.4% on Modularity (n=33) and 36.6% on API Design (n=25)."
+            },
+            {
+              "lead": "Open-weight API gap",
+              "text": "On API Design, top-3 proprietary models average 62.7% vs 22.7% for top-3 open-weight models—a 40-point coordination gap."
+            },
+            {
+              "lead": "Self-preference bias",
+              "text": "Claude Fable 5.2 approves 100.0% of its own green patches (GPT-6 Astra 76.3%), so 3/3 cross-family unanimity blocks lone self-passes."
+            }
+          ]
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Bounded PR scope and reliance on existing test suites",
+          "limitations": [
+            {
+              "lead": "Single-PR scope",
+              "text": "Tests cohesive pull-request review rounds (86% statically typed across 13 languages) rather than multi-quarter architectural migrations."
+            },
+            {
+              "lead": "Test-suite blind spots",
+              "text": "Some legacy repos run focused micro-tests at Gate 1; static inspection cannot catch subtle concurrency races or tail-latency regressions."
+            },
+            {
+              "lead": "LLM-panel calibration",
+              "text": "Even with AST (Abstract Syntax Tree) callers and human reference commits, judges disagree on 33.1% of green builds (Astra alone vetoes 19.9%)."
+            }
+          ],
+          "bestUsedWhen": "Best used when evaluating coding agents on structural refactoring, API cleanup, and multi-file code review resolution beyond unit-test pass rates."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Exposes the Green-Test Trap: models scoring 96–98% on existing test suites can resolve as few as 26.8% of actual maintainability reviews.",
+            "Provides 100 network-isolated Docker tasks across C/C++, Rust, Java/Scala/Kotlin, C#, Go, TypeScript/JS, and scripted languages.",
+            "Shows that reference-guided multi-family panels curb single-judge self-preference while still crediting valid alternative refactors."
+          ]
+        }
+      ]
+    },
+    "2612.14093": {
+      "arxivId": "2612.14093",
+      "generatedAt": "2026-12-13T00:04:00Z",
+      "topic": "Agents",
+      "paperTitle": "Living, Governed Agent Memory in PostgreSQL (post-graph-rag) - Continuous-Time Decaying Signals, Concept Overlays, and Self-Auditing Ontologies",
+      "kind": "system",
+      "authors": [
+        "Chandan Rajah"
+      ],
+      "orgName": "",
+      "gist": "post-graph-rag adds continuous-time decaying signals, a 3-layer concept DAG overlay, risk-tiered self-auditing ontologies, and UPDATE (SQL row-update) tombstoning inside one PostgreSQL 18 database without SQL DELETE (row-deletion) calls.",
+      "builder": {
+        "code": "Open on GitHub (crajah/post-graph-rag, Apache-2.0)",
+        "scope": "7 paired PostgreSQL 18 suites (LongMemEval 78, Boeing 10-K, LoCoMo 1,157)",
+        "baseline": "Naive retraction poisons 63.9% hubs vs 0/36 with hub-safe tombstoning",
+        "catch": "Unfiltered entity vertices still leak 32.5% post-cutoff slots in as_of audits"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Agent Memory Systems",
+          "heading": "Non-destructive agent memory lifecycle inside one PostgreSQL 18 database",
+          "metric": {
+            "value": "100%",
+            "label": "Unanimous FY2024 Boeing 10-K accuracy with zero SQL DELETEs and 0/36 poisoned hubs",
+            "baseline": "vs 63.9% poisoned hubs & −91.0% relations from naive source retraction"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "Before & After",
+          "heading": "Destructive memory overwrites vs reversible query-time governance",
+          "before": {
+            "label": "Overwrites & Naive Retraction",
+            "text": "SQL DELETE breaks audit trails; hard chunk filtering collapses LongMemEval historical/comparative recall from 100.0% to 28.6%, while naive ripples poison shared cross-era hubs."
+          },
+          "after": {
+            "label": "Additive PostgreSQL Lifecycle",
+            "text": "Stores lazy SQL half-life signals in JSONB (binary JSON), guards shared hubs, suppresses future concept dossiers under as_of, and uses pre-top-k UPDATE-only tombstones."
+          },
+          "takeaway": "Separating immutable relational storage from query-time governance preserves audit history without contaminating current answers."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 1",
+          "heading": "Four additive layers stacked in one realm-partitioned PostgreSQL store",
+          "mediaUrl": "https://arxiv.org/html/2612.14093v1/living_memory_architecture.svg",
+          "mediaKind": "image",
+          "caption": "Layer 1 bi-temporal base graph extended by Layer 2 continuous-time signals, Layer 3 concept DAG overlay, and Layer 4 ontology + governance.",
+          "lookAt": "Trace the vertical dashed boundary: disabling Layers 2–4 leaves Layer 1 intact with exact 100% retrieval rank neutrality."
+        },
+        {
+          "type": "steps",
+          "tag": "3-Layer Lifecycle",
+          "heading": "How Signals, Concepts, and Tombstones govern memory after indexing",
+          "steps": [
+            {
+              "title": "Decay signals lazily in SQL",
+              "text": "Store direct and propagated accumulators in JSONB; compute exact half-life decay on read/write with zero cron sweeps and 0.000000 retraction residual."
+            },
+            {
+              "title": "Isolate eras and shared hubs",
+              "text": "Gate ripples on bi-temporal validity, invert sign on negated edges, and skip cross-era shared hubs (exclude_shared_hubs=True) during retraction."
+            },
+            {
+              "title": "Overlay concepts and audit schemas",
+              "text": "Maintain a 3-layer concept DAG (directed acyclic graph) that suppresses future dossiers under as_of, promotes low-risk ontology rules, and tombstones via UPDATE only."
+            }
+          ]
+        },
+        {
+          "type": "equation",
+          "tag": "Signal Accumulation",
+          "heading": "Lazy continuous-time exponential decay and bounded readout in SQL",
+          "latex": "z_{d}(t)=z_{d}(t_{0})\\cdot 2^{-(t-t_{0})/H}+\\Delta_{d},\\qquad s(t)=\\tanh\\!\\big(z_{d}(t)+z_{p}(t)\\big)",
+          "meaning": "Because exponential decay distributes over addition, decaying latent accumulators at read or write time matches continuous background decay identically.",
+          "symbols": [
+            {
+              "symbol": "z_{d}(t), z_{p}(t)",
+              "text": "Unbounded latent direct and ripple-propagated accumulators at time t"
+            },
+            {
+              "symbol": "H",
+              "text": "Self-describing exponential half-life (or infinite when unset)"
+            },
+            {
+              "symbol": "\\Delta_{d}",
+              "text": "Additive signal impulse applied at timestamp t"
+            },
+            {
+              "symbol": "s(t)",
+              "text": "Bounded readout in [-1, 1] modulating positive retrieval scores"
+            }
+          ]
+        },
+        {
+          "type": "results",
+          "tag": "Suite 3 (Boeing 10-K)",
+          "heading": "Hub-safe protection and UPDATE-only tombstoning prevent graph collapse",
+          "columns": [
+            {
+              "label": "Accuracy ↑",
+              "better": "higher"
+            },
+            {
+              "label": "Rels / Query",
+              "better": "higher"
+            },
+            {
+              "label": "Poisoned Hubs ↓",
+              "better": "lower"
+            }
+          ],
+          "rows": [
+            {
+              "method": "Arm 1: Baseline (contaminated)",
+              "values": [
+                "19/20 (95%)",
+                "280.3",
+                "0 / 36 (0%)"
+              ]
+            },
+            {
+              "method": "Arm 2: Naive ripple (hub bleed)",
+              "values": [
+                "18/20 (90%)",
+                "25.3",
+                "23 / 36 (63.9%)"
+              ]
+            },
+            {
+              "method": "Arm 3: Hub-safe (exclude_hubs)",
+              "values": [
+                "19/20 (95%)",
+                "197.0",
+                "0 / 36 (0%)"
+              ]
+            },
+            {
+              "method": "Arm 4: Tombstoned (zero DELETE)",
+              "values": [
+                "20/20 (100%)",
+                "98.0",
+                "0 / 36 (0%)"
+              ],
+              "highlight": true,
+              "badge": "0% Stale"
+            }
+          ],
+          "footnote": "Five Boeing SEC (Securities and Exchange Commission) 10-K filings, 20 FY2024 questions with gemini-3.6-flash + 3-judge panel; Arm 4 boosts live FY2024 chunks 2.64× (3.85 → 10.15).",
+          "source": "Table 5, arXiv:2612.14093"
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 3",
+          "heading": "Why naive negative ripples collapse cross-era graphs while tombstoning recovers recall",
+          "mediaUrl": "https://arxiv.org/html/2612.14093v1/boeing_4arm_ablation.svg",
+          "mediaKind": "image",
+          "caption": "4-arm ablation on Boeing 10-K filings comparing accuracy, stale chunk contamination, live FY2024 chunk recall, and surviving relations.",
+          "lookAt": "Compare Arm 2 vs Arm 4 in panels (b) and (c): naive ripples cut surviving relations by 91%, while pre-top-k tombstoning restores 100% accuracy and 0% stale chunks."
+        },
+        {
+          "type": "bullets",
+          "tag": "Suites 2, 4, 6 & 7",
+          "heading": "Measured wins—and negative results—across paired benchmarks",
+          "bullets": [
+            {
+              "lead": "LongMemEval & overwrite cliff",
+              "text": "Relation signals hit 97.44% accuracy (76/78) with 100% rank neutrality, while hard filtering drops historical/comparative accuracy 100% → 28.6%."
+            },
+            {
+              "lead": "Concepts & ontology audit",
+              "text": "Concept overlays lift Boeing thematic accuracy +12.5 pts (75.0% → 87.5%, 64.9% pair win) with 77/77 dossier suppression; audit flags 12/18 violations."
+            },
+            {
+              "lead": "Passive salience trade-off",
+              "text": "Auto-salience lifts local Qwen3-8B on LoCoMo +4.5 pts (72.7% → 77.3%), yet trims frontier gemini-3.6-flash −0.5 pts (86.5% → 86.0%)."
+            },
+            {
+              "lead": "Multi-tenant stress",
+              "text": "Six-partition PostgreSQL 18 retrieval sustains 14.62 QPS (queries per second) with 0.0% cross-tenant leakage and 1.0000 provenance accuracy."
+            }
+          ]
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Residual entity-channel leakage and single-run corpus limits",
+          "limitations": [
+            {
+              "lead": "Entity-vertex temporal leak",
+              "text": "While dossiers (77/77), relations (0/200), and chunks (0/36) block future leaks, unfiltered entity vertices still exposed 32.5% (52/160) post-cutoff slots."
+            },
+            {
+              "lead": "Small Boeing probe counts",
+              "text": "Suite 3 (20 Qs), Suite 7 synthesis (16 Qs), and historical probes (10 Qs) run on a single indexed corpus, calling for broader regulatory corpora."
+            },
+            {
+              "lead": "Unscoped auto-salience",
+              "text": "Unconstrained passive access-salience slightly hurts topic-shuffled frontier benchmarks (−0.5 pts on LoCoMo) when not scoped to session windows."
+            }
+          ],
+          "bestUsedWhen": "Best used when building long-lived, auditable RAG (Retrieval-Augmented Generation) agent memory inside PostgreSQL with pgvector HNSW (Hierarchical Navigable Small World) and MCP (Model Context Protocol) tools."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Demonstrates that a single PostgreSQL 18 database can host continuous-time decay, DAG concept overlays, and zero-DELETE tombstoning cleanly.",
+            "Quantifies the destructive-overwrite cliff (p=0.0020) and cross-era hub bleed (63.9% poisoned hubs) so memory builders avoid brittle pruning.",
+            "Publishes reproducible paired harnesses and negative findings openly alongside Apache-2.0 post-graph and post-graph-rag packages."
+          ]
+        }
+      ]
+    },
+    "2612.08451": {
+      "arxivId": "2612.08451",
+      "generatedAt": "2026-12-13T00:04:00Z",
+      "topic": "Agents",
+      "paperTitle": "EffiMem: Efficient Multimodal Agent Memory through Joint Fidelity and Cache Optimization",
+      "kind": "system",
+      "authors": [
+        "Hongjun Liu",
+        "Shuyu Chen",
+        "Kaiser Sun",
+        "Ruohao Li",
+        "Chen Zhao"
+      ],
+      "orgName": "New York University",
+      "gist": "EffiMem pairs variable-fidelity visual memory with a loss-guided controller and prefix-preserving in-place execution, cutting execution time by 61–87% on GUI and document agents while matching or beating full history.",
+      "builder": {
+        "code": "Open on GitHub (HolaYan/EffiMem_Code)",
+        "scope": "AndroTMem-Bench + 3 doc QA suites (200 dev items each, 5 VLM readers)",
+        "baseline": "0.13× runtime & 9.0% TCR vs 7.5% full history on AndroTMem-Bench",
+        "catch": "Replay-only GUI evals (9.0% TCR); adapted visual loss fails to lift TCR"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Multimodal Agent Memory",
+          "heading": "Cutting multimodal agent runtime by 61–87% without dropping accuracy",
+          "metric": {
+            "value": "0.13×",
+            "label": "End-to-end execution time on AndroTMem-Bench (Qwen3-VL-8B, 8K text ladder)",
+            "baseline": "9.0% first-finish TCR (task completion rate) vs 7.5% for full visual history"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "Before & After",
+          "heading": "Heuristic visual eviction vs cache-aware joint fidelity planning",
+          "before": {
+            "label": "Full History or Blind Eviction",
+            "text": "Keeping every screenshot bloats KV cache (16,810 memory tokens on AndroTMem-Bench), while naive history rewrites invalidate cached prefixes and spike prefill latency."
+          },
+          "after": {
+            "label": "EffiMem Joint Controller",
+            "text": "Assigns each past step across full image, compact pooled features, text, or placeholder, jointly choosing the earliest rewrite boundary b to share suffix recomputation."
+          },
+          "takeaway": "Accounting for KV-cache prefix invalidation turns loss-guided compression into real serving speedups."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 2",
+          "heading": "Offline calibration meets online joint fidelity and rewrite control",
+          "mediaUrl": "https://arxiv.org/html/2612.08451v1/overview.svg",
+          "mediaKind": "image",
+          "caption": "EffiMem workflow: offline compression-conditioned LoRA adaptation + replacement-loss/cost calibration, followed by online joint planning and in-place execution.",
+          "lookAt": "Notice panel (b): the controller selects both per-slot fidelity and earliest edit index b so everything before b stays hot in KV cache."
+        },
+        {
+          "type": "steps",
+          "tag": "3-Part Architecture",
+          "heading": "How EffiMem balances visual fidelity against KV-cache rewrites",
+          "steps": [
+            {
+              "title": "Adapt vision for mixed compression",
+              "text": "Train rank-16 vision LoRA across 4K/8K/16K mixed histories (full image, pooled visual grid, source text, placeholder) while keeping current screen full."
+            },
+            {
+              "title": "Predict replacement loss and serving cost",
+              "text": "Calibrate per-slot decision-loss change d_ψ and complete-plan serving cost C_t(P) combining uncached prefill and decode reads."
+            },
+            {
+              "title": "Plan and execute in-place suffix rewrites",
+              "text": "Jointly pick fidelities and earliest rewrite boundary b within budgets, preserving cached prefixes and updating the suffix once."
+            }
+          ]
+        },
+        {
+          "type": "equation",
+          "tag": "Replacement Loss",
+          "heading": "Offline intervention loss measuring how much a past observation matters",
+          "latex": "d_{i,r,t}^{v}=\\sum_{u\\in\\mathcal{U}_{t}}w_{t,u}\\big[\\ell_{v}(y_{u}^{\\ast};H_{u}^{S_{t},i\\to r})-\\ell_{v}(y_{u}^{\\ast};H_{u}^{S_{t}})\\big]",
+          "meaning": "Measures how replacing historical slot i with lower-fidelity representation r shifts reference-action cross-entropy across the current and future steps.",
+          "symbols": [
+            {
+              "symbol": "d_{i,r,t}^{v}",
+              "text": "Signed decision-loss delta on fixed VLM reader v for replacing slot i with r"
+            },
+            {
+              "symbol": "\\ell_{v}(y_{u}^{\\ast}; H_{u})",
+              "text": "Token-normalized reference NLL (negative log-likelihood) at step u"
+            },
+            {
+              "symbol": "w_{t,u}",
+              "text": "Non-negative weights summing to 1 over affected future steps"
+            }
+          ]
+        },
+        {
+          "type": "results",
+          "tag": "Quality vs Memory",
+          "heading": "EffiMem-FB cuts memory 30–71% while beating aggressive compression baselines",
+          "columns": [
+            {
+              "label": "AndroTMem (%) ↑",
+              "better": "higher"
+            },
+            {
+              "label": "MMLongBench (%) ↑",
+              "better": "higher"
+            },
+            {
+              "label": "Avg Mem Tokens ↓",
+              "better": "lower"
+            }
+          ],
+          "rows": [
+            {
+              "method": "Full history (Qwen3-VL-8B)",
+              "values": [
+                "7.5 ± 1.9",
+                "39.0 ± 3.4",
+                "16,810 / 5,944"
+              ]
+            },
+            {
+              "method": "TRACE",
+              "values": [
+                "3.0 ± 1.2",
+                "33.0 ± 3.3",
+                "1,522 / 970"
+              ]
+            },
+            {
+              "method": "CADOC",
+              "values": [
+                "4.5 ± 1.5",
+                "40.6 ± 3.4",
+                "17,667 / 6,095"
+              ]
+            },
+            {
+              "method": "Self-GC",
+              "values": [
+                "7.5 ± 1.9",
+                "39.0 ± 3.5",
+                "16,870 / 6,074"
+              ]
+            },
+            {
+              "method": "EffiMem-FB (8K ladder)",
+              "values": [
+                "9.0 ± 2.0",
+                "39.5 ± 3.5",
+                "4,795 / 2,989"
+              ],
+              "highlight": true,
+              "badge": "0.13×–0.39× Time"
+            }
+          ],
+          "footnote": "200 dev items per benchmark on Qwen3-VL-8B (one L40S GPU). Memory column lists AndroTMem-Bench / MMLongBench-Doc historical tokens per call.",
+          "source": "Tables 2 & 3, arXiv:2612.08451"
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 1",
+          "heading": "48-step GUI trajectories show why full visual retention stalls inference",
+          "mediaUrl": "https://arxiv.org/html/2612.08451v1/fig1.png",
+          "mediaKind": "image",
+          "caption": "Top: 48-step hotel-search and WeChat-sharing workflow on AndroTMem-Bench. Bottom: first-finish completion vs historical token savings.",
+          "lookAt": "Compare the bottom-right curve: EffiMem saves ~71.5% of historical tokens on AndroTMem-Bench without the accuracy collapse of aggressive token pruning."
+        },
+        {
+          "type": "bullets",
+          "tag": "Ablation Insights",
+          "heading": "Joint planning halves tokens vs serial control, while caveats remain",
+          "bullets": [
+            {
+              "lead": "Joint beats serial planning",
+              "text": "On AndroTMem-Bench, Learned Joint cuts history 4,740 → 2,387 tokens/call and uncached tokens 57.2K → 37.8K/task at the same 8.5% TCR."
+            },
+            {
+              "lead": "Cross-reader KV savings",
+              "text": "On Qwen3-VL-32B, EffiMem-FB doubles AndroTMem-Bench first-finish TCR (4.5% → 9.0%) at 0.43× peak KV cache and 0.52× runtime."
+            },
+            {
+              "lead": "Proxy loss vs task win",
+              "text": "Mixed-history LoRA lowers action NLL from 0.437 to 0.277, yet does not improve downstream GUI completion; pooled levels slow runtime 0.13× → 0.30×."
+            }
+          ]
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Offline replay limits, low absolute GUI scores, and heuristic parity",
+          "limitations": [
+            {
+              "lead": "Recorded replay, not live closed-loop",
+              "text": "AndroTMem-Bench replays fixed screens with low absolute TCR (9.0% first-finish; replay-to-end drops 17.5% → 14.0% under 8K ladder)."
+            },
+            {
+              "lead": "Simple heuristics compete closely",
+              "text": "On Qwen3-VL-8B AndroTMem-Bench, FIFO (first-in first-out) hits 10.0% TCR (5,020 tokens) vs 9.0% for EffiMem-FB (4,795 tokens)."
+            },
+            {
+              "lead": "Separate adaptation & planning runs",
+              "text": "Visual LoRA adaptation and learned joint planning are evaluated in separate configurations and still require matched end-to-end validation."
+            }
+          ],
+          "bestUsedWhen": "Best used when serving long-horizon GUI or multi-page document VLMs under tight KV-cache and prefill latency budgets."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Shows that naive history rewrites destroy prefix cache reuse, whereas joint boundary planning cuts uncached work by 34% over serial control.",
+            "Separates offline compression-loss calibration from runtime serving cost, achieving 0.13×–0.39× execution times on GUI and document suites.",
+            "Candidly reports where simple heuristics like FIFO or pooled visual levels win or trade latency for KV capacity."
+          ]
+        }
+      ]
+    },
+    "2612.14114": {
+      "arxivId": "2612.14114",
+      "generatedAt": "2026-12-13T00:04:00Z",
+      "topic": "LLMs",
+      "paperTitle": "Preserving Task Principles in Recursive Self-Play",
+      "kind": "empirical",
+      "authors": [
+        "Runsheng Yu",
+        "Shuxin Zhuang",
+        "Zhuoyang Song",
+        "Yanchen Deng",
+        "Tao Li"
+      ],
+      "orgName": "HKUST",
+      "gist": "RGSP (Retention-Guided Self-Play) combats principle forgetting during recursive self-play by refreshing a Questioner-validated reference bank and projecting conflicting Solver gradients, lifting Qwen API-Bank +4.61 pts and BFCL protocol adherence +8.12 pts.",
+      "builder": {
+        "code": "Open on GitHub (yurunsheng1/RGSP)",
+        "scope": "API-Bank, ZebraLogic, MATH, DeepMath & BFCL on Qwen3-4B & Gemma",
+        "baseline": "Skill Self-Play (61.16% vs 56.55% on Qwen API-Bank; 96.25% vs 88.13% BFCL)",
+        "catch": "No formal Limitations section; requires extra reference gradient pass per update"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Recursive Self-Play",
+          "heading": "Self-play boosts accuracy while quietly breaking rules the model once followed",
+          "metric": {
+            "value": "+4.61 pts",
+            "label": "Qwen3-4B accuracy gain on API-Bank (61.16% vs 56.55% Skill Self-Play)",
+            "baseline": "Plus +8.12 pts call-stage protocol pass rate on external BFCL (96.25% vs 88.13%)"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "Before & After",
+          "heading": "Unconstrained curriculum optimization vs retention-projected self-play",
+          "before": {
+            "label": "Skill Self-Play",
+            "text": "Optimizes solely on evolving Questioner tasks; rules outside the active curriculum drift, causing principle forgetting (e.g. ZebraLogic puzzle 4x6-6 drops 5/8 → 0/8)."
+          },
+          "after": {
+            "label": "Retention-Guided Self-Play (RGSP)",
+            "text": "Refreshes a verified bank of Solver-solvable reference tasks across Protocol, Grounding, and Representation, projecting conflicting GRPO updates via A-GEM."
+          },
+          "takeaway": "Preserving prior behavioral constraints requires dynamically refreshed references rather than a static replay buffer."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 1",
+          "heading": "Adding a dynamic reference bank and gradient projection branch to self-play",
+          "mediaUrl": "https://arxiv.org/html/2612.14114v1/rgsp_overview.svg",
+          "mediaKind": "image",
+          "caption": "Skill Self-Play loop (blue) compared against the RGSP retention branch (teal): Questioner reference generation, Solver admission, bank refresh, and gradient projection.",
+          "lookAt": "Follow the teal branch at bottom right: conflicting learning gradients g_t are projected onto the half-space defined by reference NLL gradient h_t."
+        },
+        {
+          "type": "steps",
+          "tag": "3-Part Mechanism",
+          "heading": "How RGSP prevents principle forgetting as curricula evolve",
+          "steps": [
+            {
+              "title": "Define checkable Constraint Fidelity",
+              "text": "Break principles into Protocol (rule compliance), Grounding (entity binding), and Representation (exact output format)."
+            },
+            {
+              "title": "Refresh a Solver-solvable reference bank",
+              "text": "Questioner creates candidate tasks, checks task-response validity, and admits only tasks the current Solver can solve into bank B_r."
+            },
+            {
+              "title": "Project conflicting update gradients",
+              "text": "Compute token-level retention NLL (negative log-likelihood) gradient h_t; pass compatible updates unchanged and project conflicting ones via A-GEM."
+            }
+          ]
+        },
+        {
+          "type": "equation",
+          "tag": "Gradient Projection",
+          "heading": "Adaptive half-space projection keeping reference NLL non-increasing",
+          "latex": "d_{t}^{\\ast}=g_{t}+\\max\\!\\left\\{0,-\\frac{g_{t}^{\\top}h_{t}}{\\|h_{t}\\|_{2}^{2}}\\right\\}h_{t}",
+          "meaning": "When learning gradient g_t opposes retention gradient h_t (negative inner product), it adds the minimal correction along h_t to reach the feasible half-space boundary.",
+          "symbols": [
+            {
+              "symbol": "g_{t}",
+              "text": "Self-play GRPO learning gradient on current round curriculum D_r"
+            },
+            {
+              "symbol": "h_{t}",
+              "text": "Retention NLL gradient on dynamically refreshed reference bank B_r"
+            },
+            {
+              "symbol": "d_{t}^{\\ast}",
+              "text": "Projected Solver update applied at step t"
+            }
+          ]
+        },
+        {
+          "type": "results",
+          "tag": "Benchmarks & BFCL",
+          "heading": "RGSP improves both task accuracy and external tool-call protocol compliance",
+          "columns": [
+            {
+              "label": "API-Bank (%) ↑",
+              "better": "higher"
+            },
+            {
+              "label": "ZebraLogic (%) ↑",
+              "better": "higher"
+            },
+            {
+              "label": "X-Large Logic (%) ↑",
+              "better": "higher"
+            }
+          ],
+          "rows": [
+            {
+              "method": "Qwen Base (Qwen3-4B-Instruct)",
+              "values": [
+                "51.42 ± 0.88",
+                "73.53 ± 1.13",
+                "22.31 ± 3.31"
+              ]
+            },
+            {
+              "method": "Qwen Skill Self-Play",
+              "values": [
+                "56.55 ± 0.65",
+                "76.91 ± 0.84",
+                "27.00 ± 2.70"
+              ]
+            },
+            {
+              "method": "Qwen RGSP (Ours)",
+              "values": [
+                "61.16 ± 1.22",
+                "79.76 ± 0.61",
+                "35.38 ± 0.95"
+              ],
+              "highlight": true,
+              "badge": "+4.61 / +8.38 pts"
+            },
+            {
+              "method": "Gemma Base",
+              "values": [
+                "63.78 ± 0.66",
+                "46.86 ± 1.10",
+                "2.13 ± 0.79"
+              ]
+            },
+            {
+              "method": "Gemma Skill Self-Play",
+              "values": [
+                "64.91 ± 0.46",
+                "62.66 ± 0.79",
+                "8.94 ± 1.50"
+              ]
+            },
+            {
+              "method": "Gemma RGSP (Ours)",
+              "values": [
+                "65.41 ± 0.51",
+                "63.78 ± 0.88",
+                "10.31 ± 1.71"
+              ],
+              "highlight": true
+            }
+          ],
+          "footnote": "Avg@8 mean ± sampling SD. On external BFCL (Berkeley Function Calling Leaderboard), Qwen RGSP raises call-stage protocol pass from 88.13% to 96.25% and cuts extra <response> tags 190 → 60.",
+          "source": "Tables 2, 3 & 6, arXiv:2612.14114"
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 3",
+          "heading": "Why stale fixed banks underperform dynamic bank refresh + projection",
+          "mediaUrl": "https://arxiv.org/html/2612.14114v1/ablation_curves.svg",
+          "mediaKind": "image",
+          "caption": "Gemma ZebraLogic trajectories over 5 rounds: Skill Self-Play, NLL addition, fixed-bank projection, and RGSP dynamic-bank projection.",
+          "lookAt": "Compare the right panel curves: fixed-bank projection stalls at 52.29%, below Skill Self-Play (62.66%), whereas dynamic refresh reaches 65.29%."
+        },
+        {
+          "type": "bullets",
+          "tag": "Ablations & Fidelity",
+          "heading": "Constraint violations fall and projection beats plain loss addition",
+          "bullets": [
+            {
+              "lead": "Fewer rule & clue errors",
+              "text": "On Qwen ZebraLogic, RGSP cuts Protocol errors 8.26% → 5.99% and Grounding errors 8.23% → 6.19%, while Representation barely moves (14.31% → 14.15%)."
+            },
+            {
+              "lead": "Projection vs NLL addition",
+              "text": "On Gemma ZebraLogic (Round 1), naive loss addition drops accuracy to 22.63% while RGSP holds 53.38% (ending at 65.29% vs 54.53%)."
+            },
+            {
+              "lead": "Math & conflict rate",
+              "text": "On MATH (Hendrycks Mathematics benchmark) & DeepMath, Gemma reaches 96.78% & 84.08%; projection triggers in 16/50 Qwen math updates."
+            }
+          ]
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Extra gradient overhead, modest math gains, and missing self-critique",
+          "limitations": [
+            {
+              "lead": "Double gradient computation",
+              "text": "Every Solver step computes both learning gradient g_t and retention reference gradient h_t, adding backward-pass overhead over Skill Self-Play."
+            },
+            {
+              "lead": "Uneven gains across domains",
+              "text": "On Qwen MATH/DeepMath (97.66%/84.86% vs 97.58%/84.47%) and Gemma API-Bank (+0.50 pts), gains over Skill Self-Play are small and within SD."
+            },
+            {
+              "lead": "No dedicated Limitations section",
+              "text": "Evaluated only on checkable tool/logic/math formats; Representation violations on Qwen ZebraLogic stayed virtually flat (14.31% → 14.15%)."
+            }
+          ],
+          "bestUsedWhen": "Best used when running recursive self-play on tool-use or constraint-heavy reasoning where models drift on formatting, grounding, or protocol rules."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Names and measures principle forgetting in self-play: overall benchmark scores can climb even while previously mastered constraints regress to 0/8.",
+            "Shows that GEM (Gradient Episodic Memory) / A-GEM style gradient projection needs a refreshed reference bank—a frozen bank harms learning (−10.37 pts on ZebraLogic).",
+            "Delivers +8.12 pts out-of-distribution BFCL protocol adherence without degrading tool selection accuracy."
+          ]
+        }
+      ]
+    },
+    "2612.15931": {
+      "arxivId": "2612.15931",
+      "generatedAt": "2026-12-13T00:04:00Z",
+      "topic": "LLMs",
+      "paperTitle": "How to Train a Frontier LLM-based ASR Model",
+      "kind": "empirical",
+      "authors": [
+        "Shiladitya Dutta",
+        "Zakaria Aldeneh",
+        "Shaoen Qin",
+        "Loren Lugosch",
+        "Zijin Gu",
+        "Tatiana Likhomanenko"
+      ],
+      "orgName": "Apple",
+      "gist": "Apple engineers ablate every stage of a ~1B-parameter LLM-based ASR (Automatic Speech Recognition) model—48M-hour CTC pre-training, 1M-hour SFT, and 6k-hour GRPO RL—reaching 7.67% test-avg WER across nine English benchmarks.",
+      "builder": {
+        "code": "Paper only (no repo linked)",
+        "scope": "9 English ASR benchmarks (read, talks, meetings, telephony) at ~1B params",
+        "baseline": "7.67% test-avg WER vs 7.89% Qwen3-ASR-0.6B, 8.22% Parakeet-TDT (Token-and-Duration Transducer) v2, 10.28% Whisper large-v3",
+        "catch": "English-only; single training runs on 64 H100s; ablations at smaller scale"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Speech & LLM Training",
+          "heading": "A complete recipe and ablation guide for a 1B-parameter LLM-based ASR model",
+          "metric": {
+            "value": "7.67%",
+            "label": "9-benchmark test-avg WER (word error rate) at 974M parameters (RL Custom)",
+            "baseline": "Beats Qwen3-ASR-0.6B (7.89%), Parakeet-TDT v2 (8.22%) & Whisper large-v3 (10.28%)"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "Before & After",
+          "heading": "Opaque technical reports vs stage-by-stage ablations at 1B scale",
+          "before": {
+            "label": "Prior ASR Reports",
+            "text": "Frontier releases omit which down-sampler, adapter attention window, decoder initialization, or RL regularization choices drove WER gains, while academic ablations stop at 1k–90k hours."
+          },
+          "after": {
+            "label": "Ablated 3-Stage Pipeline",
+            "text": "Tracks WER across 48M hours of CTC pre-training (375M encoder), 1M hours of SFT (24M adapter + LM), and 6k hours of GRPO RL across nine diverse English domains."
+          },
+          "takeaway": "Each training stage compounds cleanly: CTC encoder (9.76%) → SFT (8.10%) → GRPO RL (7.67% test-avg WER)."
+        },
+        {
+          "type": "steps",
+          "tag": "3-Stage Recipe",
+          "heading": "How the 974M/995M ASR model scales from 98% pseudo-labels to pure human RL",
+          "steps": [
+            {
+              "title": "CTC pre-train a 375M acoustic encoder",
+              "text": "Train 36 transformer layers (Conv-5 to 12.5 Hz, 2× hidden upsample, SwiGLU, ALiBi, 200-frame window) on 48M audio hours (98/2 pseudo/human)."
+            },
+            {
+              "title": "SFT adapter and decoder on 1M hours",
+              "text": "Use a 24M non-causal 25-frame windowed adapter with SwiGLU projection + 8 prompt embeddings; full-finetune encoder + LM at 70/30 pseudo/human."
+            },
+            {
+              "title": "Post-train decoder via GRPO RL on 6k hours",
+              "text": "Run GRPO on 100% human-labeled audio with SpecAug, temperature 0.8, KL 0.01 against SFT, and zero SFT auxiliary loss."
+            }
+          ]
+        },
+        {
+          "type": "results",
+          "tag": "9-Benchmark Suite",
+          "heading": "RL Custom (974M) leads sub-1B English ASR across nine evaluation sets",
+          "columns": [
+            {
+              "label": "Params",
+              "better": "lower"
+            },
+            {
+              "label": "LS test-other ↓",
+              "better": "lower"
+            },
+            {
+              "label": "test-avg WER ↓",
+              "better": "lower"
+            }
+          ],
+          "rows": [
+            {
+              "method": "Whisper large-v3",
+              "values": [
+                "1.55B",
+                "3.92%",
+                "10.28%"
+              ]
+            },
+            {
+              "method": "Parakeet-TDT v2 (Token-and-Duration Transducer)",
+              "values": [
+                "0.6B",
+                "3.19%",
+                "8.22%"
+              ]
+            },
+            {
+              "method": "Qwen3-ASR-0.6B",
+              "values": [
+                "0.9B",
+                "3.39%",
+                "7.89%"
+              ]
+            },
+            {
+              "method": "Ours: CTC Encoder only",
+              "values": [
+                "375M",
+                "5.09%",
+                "9.76%"
+              ]
+            },
+            {
+              "method": "Ours: SFT Custom",
+              "values": [
+                "974M",
+                "3.29%",
+                "8.10%"
+              ]
+            },
+            {
+              "method": "Ours: RL Custom (GRPO)",
+              "values": [
+                "974M",
+                "2.97%",
+                "7.67%"
+              ],
+              "highlight": true,
+              "badge": "Best ≤1B"
+            }
+          ],
+          "footnote": "Greedy decoding with Whisper normalizer across 9 test sets (LibriSpeech, Wall Street Journal (WSJ) Nov'92, VoxPopuli, CommonVoice, FLEURS (multilingual speech eval), CHiME-6, CallHome, Switchboard). Qwen3-ASR-1.7B (2.0B params) scores 6.81%.",
+          "source": "Table 8, arXiv:2612.15931"
+        },
+        {
+          "type": "bullets",
+          "tag": "Stage 1 & 2 Ablations",
+          "heading": "Architecture choices that drove encoder and adapter accuracy",
+          "bullets": [
+            {
+              "lead": "Convs beat frame stacking",
+              "text": "Conv-5 down-sampling achieves 11.89% dev-avg WER vs 14.37% for frame stacking; causal streaming degrades dev-avg by +4.92 pts (10.47% → 15.39%)."
+            },
+            {
+              "lead": "Modernized blocks + ALiBi",
+              "text": "SwiGLU, RMSNorm, QK-Norm, ALiBi, and 200-frame attention lower encoder dev-avg from 10.91% to 10.47% while enabling arbitrary audio lengths."
+            },
+            {
+              "lead": "Local non-causal adapter",
+              "text": "25-frame windowed non-causal attention + SwiGLU projection + 8 prompts hits 8.77% dev-avg; matching output norm to LM embeddings prevents early blowups."
+            },
+            {
+              "lead": "Unfreeze encoder & LM",
+              "text": "Full SFT with a trainable encoder (8.23%) outperforms LoRA with frozen encoder (8.90%) and full FT with frozen encoder (8.62%)."
+            }
+          ]
+        },
+        {
+          "type": "bullets",
+          "tag": "Scale & RL Insights",
+          "heading": "Why GRPO RL generalizes while continued SFT overfits",
+          "bullets": [
+            {
+              "lead": "RL vs continued SFT",
+              "text": "On the 6k-hour RL mix, continued SFT improves LibriSpeech dev-clean (1.77% → 1.45%) yet worsens 9-set dev-avg (8.43% → 9.39%), whereas RL drops it to 8.08%."
+            },
+            {
+              "lead": "SpecAug + drop SFT aux loss",
+              "text": "Adding SpecAug in RL cuts dev-avg from 8.02% to 7.67%, while keeping an SFT auxiliary loss degrades dev-avg to 7.88%."
+            },
+            {
+              "lead": "Scale flips custom LM win",
+              "text": "At smaller scale, pre-trained Qwen3-0.6B beat random-init custom LM (8.23% vs 8.55%); on 64 H100s, 36-layer 8k-vocab Custom beats Qwen3-0.6B (7.67% vs 7.78%)."
+            }
+          ]
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "English-only scope, non-streaming design, and single-seed runs",
+          "limitations": [
+            {
+              "lead": "English ASR only",
+              "text": "Does not test multilingual balancing or speech translation; external baselines like Whisper and Qwen3-ASR support multiple languages."
+            },
+            {
+              "lead": "Ablation vs full scale mismatch",
+              "text": "Component sweeps ran at smaller compute (8–16 H100s) before scaling two final models on 64 H100s, and the custom LM ranking inverted at full scale."
+            },
+            {
+              "lead": "Single runs & WER-only focus",
+              "text": "No run-to-run variance reported, and evaluation omits inference latency, streaming (causal cuts WER sharply), and named-entity accuracy."
+            }
+          ],
+          "bestUsedWhen": "Best used as an engineering blueprint for training ~1B-parameter English offline ASR systems combining CTC encoders with LLM decoders."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Fills a wide transparency gap by publishing concrete encoder, adapter, and GRPO RL ablations behind frontier ~1B LLM-ASR performance.",
+            "Shows a 375M CTC (Connectionist Temporal Classification) encoder alone beats Whisper large-v3 (9.76% vs 10.28%), and SFT + RL trim another 2.09 pts.",
+            "Shows that data-scale interactions matter: random-init custom decoders lose at ablation scale yet edge out pre-trained Qwen3-0.6B when scaled on 64 H100s."
+          ]
+        }
+      ]
+    },
+    "2609.38492": {
+      "arxivId": "2609.38492",
+      "generatedAt": "2026-12-13T00:04:00Z",
+      "topic": "AI Research",
+      "paperTitle": "Machine-Checked Computational Group Theory in Lean 4: Operational Schreier-Sims Stabilizer Chains, BSGS Sifting, and Backtrack Ordered Partitions",
+      "kind": "theory",
+      "authors": [
+        "Volkan Dagli",
+        "Zerrin Dagli",
+        "Daghan Dagli",
+        "Volkan Dağlı"
+      ],
+      "orgName": "WERR Lab",
+      "gist": "gap-lean4-port (v0.2.0) formalizes six executable GAP (Groups, Algorithms, Programming) permutation-group and modular-ring modules in Lean 4 and Mathlib, certifying 100 kernel-checked theorems with zero sorry holes.",
+      "builder": {
+        "code": "Open on GitHub (pCwOrM/gap-lean4-port, v0.2.0)",
+        "scope": "6 GAP modules in Lean v4.28.0 & Mathlib v4.28.0 (100 theorems, 0 sorry)",
+        "baseline": "Untyped C/GAP library code vs machine-checked Lean 4 definitions",
+        "catch": "Certifies sifting & cell splitting, not full Schreier-Sims heuristics"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Formal Methods",
+          "heading": "Porting core GAP permutation-group algorithms into machine-checked Lean 4"
+        },
+        {
+          "type": "compare",
+          "tag": "Before & After",
+          "heading": "Untyped GAP/C routines vs executable Lean 4 structures linked to Mathlib",
+          "before": {
+            "label": "Untyped GAP & Abstract Mathlib",
+            "text": "GAP's C kernel and untyped library rely on tests and expert review, while Mathlib holds abstract algebraic hierarchies without executable stabilizer chains or partition cells."
+          },
+          "after": {
+            "label": "gap-lean4-port (v0.2.0)",
+            "text": "Mirrors GAP's array permutations, inverse transversal tables, and cell splitting concretely in Lean 4, linking them to Mathlib across 100 zero-sorry theorems."
+          },
+          "takeaway": "Concrete data representations let executable computer-algebra routines carry kernel-checked invariants."
+        },
+        {
+          "type": "steps",
+          "tag": "4 Core Components",
+          "heading": "How GAP's computational algebra modules map into Lean 4",
+          "steps": [
+            {
+              "title": "Model variable-degree permutations",
+              "text": "GapPerm mirrors src/permutat.cc via image arrays fixing tail indices, bridged to Mathlib's Equiv.Perm Nat via toEquiv_mul."
+            },
+            {
+              "title": "Certify stabilizer chains and sifting",
+              "text": "StabLevel stores explicit invTransversal maps; extendSchreierPoint_invariant and siftFull verify coset reduction and BSGS membership."
+            },
+            {
+              "title": "Verify ordered partition cell splitting",
+              "text": "splitCellByPred certifies length sum, pairwise disjointness, and membership exactness for Jeffrey Leon's partition-backtrack framework."
+            },
+            {
+              "title": "Formalize modular rings and group Atlas",
+              "text": "ZModnZObj uses constructive Bezout inverses (Nat.gcdA); ZmodnZepsObj verifies cardinality n^m; Atlas.lean factors all 26 sporadic groups."
+            }
+          ]
+        },
+        {
+          "type": "equation",
+          "tag": "BSGS Completeness",
+          "heading": "Sound and complete membership testing along a verified stabilizer chain",
+          "latex": "\\texttt{membershipTestKnownBase}\\;S\\;g=\\texttt{true}\\iff g\\in H",
+          "meaning": "An element g passes iterative sifting through stabilizer chain S if and only if g belongs to the subgroup H represented by S.",
+          "symbols": [
+            {
+              "symbol": "S",
+              "text": "List of StabLevel structures satisfying chain and base invariants for H"
+            },
+            {
+              "symbol": "g",
+              "text": "Candidate permutation on finite domain α"
+            },
+            {
+              "symbol": "H",
+              "text": "Target subgroup represented by the BSGS stabilizer chain"
+            }
+          ]
+        },
+        {
+          "type": "bullets",
+          "tag": "100-Theorem Audit",
+          "heading": "Six audited Lean 4 modules using only standard foundations",
+          "bullets": [
+            {
+              "lead": "GAP library core (41 theorems)",
+              "text": "Stbc.lean (17), Zmodnz.lean (17), Partitio.lean (6), and Zmodnze.lean (1) formalize sifting, Bezout inverses, cell splitting, and cyclotomic size."
+            },
+            {
+              "lead": "Permutation kernel (21 theorems)",
+              "text": "Permutation.lean certifies array-backed bounds (app_lt), injectivity, inverses, and homomorphic mapping onto Mathlib permutations."
+            },
+            {
+              "lead": "Finite simple group Atlas (38 theorems)",
+              "text": "Atlas.lean verifies classical/exceptional order formulas, small isomorphisms (such as A_5 and A_6), and prime factorizations of all 26 sporadic groups."
+            },
+            {
+              "lead": "Standard axiom hygiene",
+              "text": "Verify.lean executes #print axioms across 13 core theorems, confirming dependence solely on propext, Classical.choice, and Quot.sound."
+            }
+          ]
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Operational invariants verified rather than full GAP heuristics or C runtime",
+          "limitations": [
+            {
+              "lead": "Valid chain assumed in Stbc.lean",
+              "text": "Certifies sifting and BSGS membership given a valid chain invariant; randomized Schreier-Sims heuristics and complexity bounds remain outside v0.2.0."
+            },
+            {
+              "lead": "Search-tree pruning deferred",
+              "text": "Partitio.lean certifies single-cell split invariants rather than full backtrack tree pruning strategies (R-base selection and P-refiners)."
+            },
+            {
+              "lead": "Partial ring laws in Zmodnze.lean",
+              "text": "Establishes additive group structure, convolution multiplication, and cardinality n^m, leaving full associative ring laws for mulOp to later releases."
+            }
+          ],
+          "bestUsedWhen": "Best used as verified building blocks for computer algebra algorithms in Lean 4 or audited group-theoretic computations."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Bridges a long-standing gap between abstract Mathlib algebra and executable permutation-group algorithms derived from GAP.",
+            "Establishes 100 zero-sorry theorems across 8 Lean 4 files under exact v4.28.0 toolchain parity without custom axioms.",
+            "Documents explicit scope boundaries per module and bridges cleanly into Phase 3 (v0.3.0) orbit-stabilizer machinery."
+          ]
+        }
+      ]
+    },
+    "2612.13611": {
+      "arxivId": "2612.13611",
+      "generatedAt": "2026-12-13T00:04:00Z",
+      "topic": "Robotics",
+      "paperTitle": "VAGA: Towards Scalable Subtask Supervision for Robot Foundation Models",
+      "kind": "empirical",
+      "authors": [
+        "Zijing Hu",
+        "Fengda Zhang",
+        "Kesen Zhao",
+        "Jiachun Pan",
+        "Mingze Zhou",
+        "Weijia Wu",
+        "Kun Kuang"
+      ],
+      "orgName": "",
+      "gist": "VAGA (Visual Action-Grounded subtask Annotation) segments robot videos by tracking body, arm, and finger motion transitions first, then feeds boundary keyframes and motion cues to a VLM—lifting VAGA-Bench mIoU to 64.51% and RoboTwin VLA success to 39.0%.",
+      "builder": {
+        "code": "Open on GitHub (hu-zijing/VAGA)",
+        "scope": "VAGA-Bench (150 episodes, 13 datasets) + 50 RoboTwin VLA & world-model tasks",
+        "baseline": "64.51% mIoU vs 54.27% Flora; 39.0% RoboTwin VLA success vs 37.0% Refiner",
+        "catch": "Requires head + wrist cameras for full tracker; evaluated in RoboTwin sim"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Robotics Supervision",
+          "heading": "Tracking robot motion transitions unlocks sharper subtask labels for VLAs",
+          "metric": {
+            "value": "64.51%",
+            "label": "Subtask temporal mIoU on human-annotated VAGA-Bench (150 multi-embodiment episodes)",
+            "baseline": "vs 54.27% Flora & 48.85% RoboAtom; lifts RoboTwin VLA success to 39.0% (vs 35.4% episode)"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "Before & After",
+          "heading": "Uniformly sampled contact sheets vs motion-grounded event aggregation",
+          "before": {
+            "label": "Uniform Frame VLM Prompting",
+            "text": "Sampling every 0.2–0.5 s misses brief gripper closures or object contact transitions, causing VLMs to merge distinct subtasks or misplace boundaries."
+          },
+          "after": {
+            "label": "VAGA Two-Stage Pipeline",
+            "text": "Detects motion-pattern changes across body, arms, and fingers without robot action logs, then hands boundary keyframes (±0.1 s) and motion labels to the VLM."
+          },
+          "takeaway": "Separating geometric boundary detection from semantic labeling keeps critical manipulation events inside the VLM window."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 1",
+          "heading": "VAGA aligns predicted subtask boundaries closely with human ground truth",
+          "mediaUrl": "https://arxiv.org/html/2612.13611v1/cover_v2.png",
+          "mediaKind": "image",
+          "caption": "Top: body-part motion signals from head and wrist cameras segment action events; Bottom: subtask timeline comparisons against GT, Refiner, RoboAtom, and Flora.",
+          "lookAt": "Compare the colored bars at bottom: VAGA matches human (GT) transition timestamps closely while prior VLM annotators drift across phases."
+        },
+        {
+          "type": "steps",
+          "tag": "3-Step Pipeline",
+          "heading": "How VAGA turns multi-view robot videos into subtask supervision",
+          "steps": [
+            {
+              "title": "Track body, arm, and finger motion",
+              "text": "Use Depth Anything V2 + Lucas-Kanade optical flow on head/wrist views for body and arm shifts, plus CoTracker3 on wrist-view finger keypoints."
+            },
+            {
+              "title": "Extract boundary-aware keyframes",
+              "text": "Union all body-part transitions into event segments; sample start, end, ±0.1 s delayed-effect frames, and uniform interior frames into contact sheets."
+            },
+            {
+              "title": "Aggregate events and train fast detector",
+              "text": "Prompt Gemini 3.8 Flash with motion labels to compose subtasks; optionally train ResNet50 VAGA-ABD (Action Boundary Detector) to predict peaks directly."
+            }
+          ]
+        },
+        {
+          "type": "results",
+          "tag": "Annotation & Policy",
+          "heading": "Sharper temporal boundaries improve VAGA-Bench overlap and downstream policies",
+          "columns": [
+            {
+              "label": "VAGA-Bench F1@0.5 ↑",
+              "better": "higher"
+            },
+            {
+              "label": "VAGA-Bench mIoU ↑",
+              "better": "higher"
+            },
+            {
+              "label": "RoboTwin VLA (%) ↑",
+              "better": "higher"
+            }
+          ],
+          "rows": [
+            {
+              "method": "Direct VLM (Gemini 3.8 Flash)",
+              "values": [
+                "51.23%",
+                "36.50%",
+                "–"
+              ]
+            },
+            {
+              "method": "Refiner",
+              "values": [
+                "48.86%",
+                "38.11%",
+                "37.0%"
+              ]
+            },
+            {
+              "method": "RoboAtom-Anno-27B",
+              "values": [
+                "59.71%",
+                "48.85%",
+                "35.6%"
+              ]
+            },
+            {
+              "method": "Flora",
+              "values": [
+                "58.92%",
+                "54.27%",
+                "–"
+              ]
+            },
+            {
+              "method": "VAGA (Ours)",
+              "values": [
+                "65.57%",
+                "64.51%",
+                "39.0%"
+              ],
+              "highlight": true,
+              "badge": "+10.24 mIoU"
+            }
+          ],
+          "footnote": "VAGA-Bench covers 150 human-annotated episodes from 13 datasets. Downstream VLA fine-tunes π_0.5 + Gemma 3 4B across 27,000 RoboTwin 2.0 demos (500 eval episodes); Episode-instruction baseline gets 35.4%.",
+          "source": "Tables 1 & 2, arXiv:2612.13611"
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 2",
+          "heading": "Multi-dataset VAGA-Bench coverage and part-level visual tracking",
+          "mediaUrl": "https://arxiv.org/html/2612.13611v1/overview.png",
+          "mediaKind": "image",
+          "caption": "(a) Robot body parts; (b) 150-episode VAGA-Bench task distribution, video durations, and subtasks/episode; (c) Body/arm vs finger tracking flows.",
+          "lookAt": "Check panel (b): VAGA-Bench spans 13 public robot corpora (RH20T, RoboCOIN, AgiBotWorld, OpenXE, etc.) in both 2-view and 3-view setups."
+        },
+        {
+          "type": "bullets",
+          "tag": "World Models & ABD",
+          "heading": "Downstream world-model gains and learned lightweight boundary detection",
+          "bullets": [
+            {
+              "lead": "World model state prediction",
+              "text": "Fine-tuning FLUX.2-klein-base-4B (FLUX = image model) on 71,451 VAGA subtasks hits 90.62% VLM-judged completion vs 88.69% Refiner & 88.36% RoboAtom."
+            },
+            {
+              "lead": "Fast ResNet50 VAGA-ABD",
+              "text": "Replacing depth/optical-flow/CoTracker3 estimators with learned multi-view VAGA-ABD reaches 75.49% F1@0.3 and 50.46% mIoU (vs 77.02% / 64.51%)."
+            },
+            {
+              "lead": "Failure recovery in RoboTwin",
+              "text": "Qualitative rollouts show VAGA-trained Gemma 3 4B high-level policies re-attempting dropped bottles or skipped cans instead of stalling."
+            }
+          ]
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Multi-estimator pipeline cost, sim-only policies, and VLM judging limits",
+          "limitations": [
+            {
+              "lead": "Heavy offline annotation stack",
+              "text": "Full VAGA runs Depth Anything V2, Lucas-Kanade optical flow, CoTracker3, and Gemini 3.8 Flash; learned VAGA-ABD trades −14.05 mIoU for speed."
+            },
+            {
+              "lead": "Simulation-only downstream eval",
+              "text": "VLA policy (39.0% overall success) and FLUX world model are evaluated in RoboTwin simulation and scored via Qwen3.8-27B rather than real robots."
+            },
+            {
+              "lead": "Flora omitted from policy test",
+              "text": "Flora's overlapping subtask intervals prevented direct policy/world-model comparison, and VAGA assumes non-overlapping sequential subtasks."
+            }
+          ],
+          "bestUsedWhen": "Best used when automatically segmenting unannotated head+wrist robot manipulation videos to supervise hierarchical VLA planners and world models."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Shows that grounding VLM video labeling in low-level body-part motion signals lifts temporal subtask mIoU by +10.24 points without robot action trajectories.",
+            "Introduces VAGA-Bench (150 episodes across 13 open datasets) as a common benchmark for multi-embodiment subtask segmentation.",
+            "Demonstrates measurable downstream wins in both closed-loop hierarchical VLA success (39.0% vs 35.4% episode-only) and world-model prediction (90.62%)."
+          ]
+        }
+      ]
+    },
+    "2611.36977": {
+      "arxivId": "2611.36977",
+      "generatedAt": "2026-12-13T00:04:00Z",
+      "topic": "Vision",
+      "paperTitle": "Fingerprints Run in the Family: Open-World Lineage Attribution of Generative Models",
+      "kind": "empirical",
+      "authors": [
+        "Tianle Chen",
+        "Yuwen Tan",
+        "Wenqi Wang",
+        "Lingxiao Li",
+        "Jike Zhong",
+        "Jean Huang",
+        "Pushkar Singh"
+      ],
+      "orgName": "",
+      "gist": "LineagePrint projects frozen forensic embeddings into an LDA (Linear Discriminant Analysis) generator subspace and averages sets of images into fingerprints—separating 29 unseen generators from 12 registered ones at 0.89 AUROC and tracing light model relatives at 0.92 AUROC.",
+      "builder": {
+        "code": "Paper only (no repo linked)",
+        "scope": "29 unseen generators across 11 families & 10 image pipelines (k=8 or 16 sets)",
+        "baseline": "0.89 discovery AUROC vs 0.82 best set-mean OOD baseline (0.69 per-image)",
+        "catch": "Needs pure single-model sets & generated pool (real photos drop to 0.37)"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Generative Forensics",
+          "heading": "Averaging 8 images in a forensic subspace exposes unseen generators and model families",
+          "metric": {
+            "value": "0.89",
+            "label": "Open-world discovery AUROC (Area Under the Receiver Operating Characteristic) on 29 unseen models",
+            "baseline": "vs 0.82 best centered set-mean OOD (out-of-distribution) baseline & 0.69 per-image"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "Before & After",
+          "heading": "Single-image real/fake detection vs set-level lineage fingerprinting",
+          "before": {
+            "label": "Per-Image & Weight-Based Methods",
+            "text": "Single-image scores collapse under unseen crops/codecs (0.69 AUROC), while prior lineage tools need model weights or active prompt queries."
+          },
+          "after": {
+            "label": "LineagePrint Set Fingerprints",
+            "text": "Projects frozen forensic features onto an LDA generator subspace, averages k outputs, centers via a test-pipeline pool, and flags unseen models via conformal thresholds."
+          },
+          "takeaway": "Generators differ along a low-rank (~2.3 effective directions) subspace that stays aligned across captions and codecs."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 1",
+          "heading": "How LineagePrint turns k image outputs into a calibrated family fingerprint",
+          "mediaUrl": "https://arxiv.org/html/2611.36977v1/pipeline.png",
+          "mediaKind": "image",
+          "caption": "(a) Sets of k images enter a frozen forensic encoder; (b) LDA subspace keeps generator-separating directions, averages the set, and compares against gallery anchors.",
+          "lookAt": "Follow step (b): pool centering removes shared dataset/codec shifts while split-conformal anchors calibrate the false-alarm rate α=0.05."
+        },
+        {
+          "type": "steps",
+          "tag": "4-Step Method",
+          "heading": "How LineagePrint attributes families and detects unseen models",
+          "steps": [
+            {
+              "title": "Fit an LDA generator subspace",
+              "text": "Extract frozen Community Forensics features from registered models and keep top M−1 LDA (or probabilistic PLDA) directions separating generator means."
+            },
+            {
+              "title": "Center each k-image set fingerprint",
+              "text": "Average k projected embeddings and subtract the mean of an unlabeled pool passed through the same processing pipeline."
+            },
+            {
+              "title": "Calibrate discovery with conformal anchors",
+              "text": "Score sets by squared distance (or PLDA ratio) to nearest gallery fingerprint; pick threshold τ from identically processed anchor sets at α=0.05."
+            },
+            {
+              "title": "Project merges onto parent segments",
+              "text": "Locate weight merges between parent fingerprints u and v via normalized inner-product projection t(q), matching mixing weight order."
+            }
+          ]
+        },
+        {
+          "type": "equation",
+          "tag": "Set Fingerprint",
+          "heading": "Subspace projection and pool centering cancel content and pipeline shifts",
+          "latex": "f(S)=\\frac{1}{k}\\sum_{x\\in S}W^{\\top}\\phi(x)-m_{P},\\qquad s(S)=\\min_{g}\\|f(S)-c_{g}\\|^{2}",
+          "meaning": "Averaging k projected embeddings in generator subspace W reduces per-image noise, while subtracting pool mean m_P removes shared dataset or codec drift.",
+          "symbols": [
+            {
+              "symbol": "W^{\\top}\\phi(x)",
+              "text": "Frozen encoder embedding projected onto LDA generator subspace W"
+            },
+            {
+              "symbol": "m_{P}",
+              "text": "Mean projected feature of an unlabeled generated pool under the same pipeline"
+            },
+            {
+              "symbol": "c_{g}",
+              "text": "Gallery fingerprint of registered generator g; min distance s(S) flags unseen models"
+            }
+          ]
+        },
+        {
+          "type": "results",
+          "tag": "Open-World Discovery",
+          "heading": "LineagePrint (PLDA) leads OOD baselines on unseen models across 10 pipelines",
+          "columns": [
+            {
+              "label": "29 Models All ↑",
+              "better": "higher"
+            },
+            {
+              "label": "12 Flickr New ↑",
+              "better": "higher"
+            },
+            {
+              "label": "12 Flickr All ↑",
+              "better": "higher"
+            }
+          ],
+          "rows": [
+            {
+              "method": "Energy (per-image avg)",
+              "values": [
+                "0.69",
+                "0.73",
+                "0.77"
+              ]
+            },
+            {
+              "method": "MSP (centered set mean)",
+              "values": [
+                "0.82",
+                "0.89",
+                "0.90"
+              ]
+            },
+            {
+              "method": "Energy (centered set mean)",
+              "values": [
+                "0.81",
+                "0.89",
+                "0.90"
+              ]
+            },
+            {
+              "method": "LineagePrint (LDA)",
+              "values": [
+                "0.86",
+                "0.88",
+                "0.88"
+              ]
+            },
+            {
+              "method": "LineagePrint (PLDA)",
+              "values": [
+                "0.89",
+                "0.93",
+                "0.94"
+              ],
+              "highlight": true,
+              "badge": "+0.07 AUROC"
+            }
+          ],
+          "footnote": "Sets of k=8 images using Community Forensics (CF ViT-S/16) features; New averages across 6 processing pipelines unseen during fitting (PLDA = Probabilistic LDA).",
+          "source": "Table 1, arXiv:2611.36977"
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 4",
+          "heading": "Family inheritance stops at heavy style fine-tunes and from-scratch clones",
+          "mediaUrl": "https://arxiv.org/html/2611.36977v1/family_tree.svg",
+          "mediaKind": "image",
+          "caption": "18-model family tree distances: light descendants cluster near bases (mean 3.30 vs 6.62 across families), while Playground v2 (gold) sits far from SDXL (Stable Diffusion XL).",
+          "lookAt": "Check panel (c): Playground v2 shares SDXL's architecture and autoencoder yet sits 6.85 away—as distant as SD1 (7.02) and SD2 (6.46)."
+        },
+        {
+          "type": "bullets",
+          "tag": "What Carries Lineage",
+          "heading": "Decoders, fine-tuning depth, and cross-family autoencoders",
+          "bullets": [
+            {
+              "lead": "Light vs heavy fine-tunes",
+              "text": "Attributes 551/576 sets of light descendants and merges to their base model (0.92 verification AUROC), vs just 1/360 sets for heavy style fine-tunes."
+            },
+            {
+              "lead": "Decoder swaps flip SD1 → SD2",
+              "text": "Swapping only the VAE decoder flips attribution from SD1.5 to SD2.1 in 24/24 sets, whereas SDXL, FLUX.1, and SD3.5 keep family identity across VAEs."
+            },
+            {
+              "lead": "FLUX (Black Forest Labs) & SD3.5",
+              "text": "Traces FLUX.1-lite-8B (0.96), FLUX.1-schnell (0.96), and SD3.5-medium (0.96) to their bases, while distilled SD3.5-large-turbo drifts (0.01)."
+            }
+          ]
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Pure-set, generated-pool, and forensic-encoder dependencies",
+          "limitations": [
+            {
+              "lead": "Pool must contain generated images",
+              "text": "Centering with real photographs drops discovery AUROC to 0.37; pool and anchor sets must match the test processing pipeline and resolution."
+            },
+            {
+              "lead": "Breaks on mixed-generator sets",
+              "text": "Assumes all k images share one generator; mixing 2 foreign images into an 8-image set pushes PLDA false-alarm rate from ~0.05 to ~0.26."
+            },
+            {
+              "lead": "Forensic features required",
+              "text": "Discovery lead relies on frozen Community Forensics encoders and shrinks or reverses when swapping to CLIP or DINOv2 backbones."
+            }
+          ],
+          "bestUsedWhen": "Best used when attributing batches of 8–16 platform images or speech clips to model families without requiring weights or API access."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Shifts synthetic-media forensics from binary real/fake checks toward open-world provenance and newly emerging generator discovery.",
+            "Reveals that shared architectures (Playground v2 vs SDXL) do not share fingerprints—weights and decoders leave distinct forensic signatures.",
+            "Enables lightweight gallery enrollment: flagged unseen clusters can be registered directly as new branches without retraining the encoder."
+          ]
+        }
+      ]
+    },
     "2612.15170": {
       "arxivId": "2612.15170",
       "generatedAt": "2026-12-12T18:06:10Z",
