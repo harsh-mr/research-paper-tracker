@@ -21,6 +21,7 @@ import {
   ExternalLink,
   FileText,
   Share2,
+  X,
 } from 'lucide-react';
 import type {
   Paper,
@@ -89,6 +90,7 @@ interface BriefCardProps {
   isLiked: boolean;
   brokenImages: Set<string>;
   onMarkImageBroken: (url: string) => void;
+  onZoomFigure?: (arxivId: string, mediaUrl: string) => void;
   onSlideIndexChange: (arxivId: string, slideIdx: number) => void;
   onRegisterSlideScroller: (arxivId: string, fn: ((idx: number) => void) | null) => void;
   onToggleLike: (item: TrendingPaper, briefing: PaperBriefing) => void;
@@ -115,6 +117,7 @@ const BriefCard = memo(function BriefCard({
   isLiked,
   brokenImages,
   onMarkImageBroken,
+  onZoomFigure,
   onSlideIndexChange,
   onRegisterSlideScroller,
   onToggleLike,
@@ -242,7 +245,13 @@ const BriefCard = memo(function BriefCard({
 
   const handleViewportTap = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
-      if ((e.target as HTMLElement | null)?.closest('button, a')) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('button, a')) return;
+      const zoomUrl = target?.closest<HTMLElement>('[data-zoom-figure]')?.dataset.zoomFigure;
+      if (zoomUrl && onZoomFigure) {
+        onZoomFigure(item.arxivId, zoomUrl);
+        return;
+      }
       if (slides.length <= 1) return;
       const rect = e.currentTarget.getBoundingClientRect();
       if (rect.width <= 0) return;
@@ -253,7 +262,7 @@ const BriefCard = memo(function BriefCard({
         scrollToSlide(clampedSlide + 1);
       }
     },
-    [clampedSlide, scrollToSlide, slides.length],
+    [clampedSlide, item.arxivId, onZoomFigure, scrollToSlide, slides.length],
   );
 
   return (
@@ -338,6 +347,9 @@ const BriefCard = memo(function BriefCard({
                 readTime={readTime}
                 coverMotif={palette.motif}
                 sourceLinks={sl.kind === 'outro' ? sourceLinks : undefined}
+                onZoomFigure={
+                  onZoomFigure ? (mediaUrl) => onZoomFigure(item.arxivId, mediaUrl) : undefined
+                }
                 onBrokenImage={onMarkImageBroken}
                 outroActions={
                   <>
@@ -514,6 +526,10 @@ export function FlowView({
   const [activeIdx, setActiveIdx] = useState(0);
   const [slideById, setSlideById] = useState<Record<string, number>>({});
   const [brokenImages, setBrokenImages] = useState<Set<string>>(() => new Set());
+  const [lightboxState, setLightboxState] = useState<{
+    arxivId: string;
+    visualIndex: number;
+  } | null>(null);
 
   const [rankingSnapshot, setRankingSnapshot] = useState<{
     tasteProfile: TasteProfile;
@@ -582,6 +598,38 @@ export function FlowView({
     }
     return map;
   }, [items]);
+
+  const openFigureLightbox = useCallback(
+    (arxivId: string, mediaUrl: string) => {
+      const briefing = briefingsById.get(arxivId);
+      if (!briefing) return;
+      const imageVisuals = briefing.visuals.filter(
+        (v) => v.mediaKind === 'image' && !brokenImages.has(v.mediaUrl),
+      );
+      if (imageVisuals.length === 0) return;
+      const foundIdx = imageVisuals.findIndex((v) => v.mediaUrl === mediaUrl);
+      setLightboxState({
+        arxivId,
+        visualIndex: foundIdx >= 0 ? foundIdx : 0,
+      });
+    },
+    [briefingsById, brokenImages],
+  );
+
+  const lightboxBriefing = lightboxState ? briefingsById.get(lightboxState.arxivId) ?? null : null;
+  const lightboxVisuals = useMemo(
+    () =>
+      lightboxBriefing
+        ? lightboxBriefing.visuals.filter(
+            (v) => v.mediaKind === 'image' && !brokenImages.has(v.mediaUrl),
+          )
+        : [],
+    [lightboxBriefing, brokenImages],
+  );
+  const activeLightboxVisual =
+    lightboxState && lightboxVisuals[lightboxState.visualIndex]
+      ? lightboxVisuals[lightboxState.visualIndex]
+      : null;
 
   const savedPaperByArxiv = useMemo(() => {
     const map = new Map<string, Paper>();
@@ -862,7 +910,7 @@ export function FlowView({
     [items, briefingsById, onTasteSignal],
   );
 
-  // Keyboard navigation: ↑/↓ or j/k for briefs, ←/→ for horizontal slides
+  // Keyboard navigation: Escape closes figure zoom; ↑/↓ or j/k for briefs, ←/→ for horizontal slides
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -874,6 +922,29 @@ export function FlowView({
         e.ctrlKey ||
         e.altKey
       ) {
+        return;
+      }
+      if (lightboxState) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          setLightboxState(null);
+        } else if (e.key === 'ArrowRight' && lightboxVisuals.length > 1) {
+          e.preventDefault();
+          setLightboxState((prev) =>
+            prev ? { ...prev, visualIndex: (prev.visualIndex + 1) % lightboxVisuals.length } : null,
+          );
+        } else if (e.key === 'ArrowLeft' && lightboxVisuals.length > 1) {
+          e.preventDefault();
+          setLightboxState((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  visualIndex:
+                    (prev.visualIndex - 1 + lightboxVisuals.length) % lightboxVisuals.length,
+                }
+              : null,
+          );
+        }
         return;
       }
       if (e.key === 'ArrowDown' || e.key === 'j') {
@@ -892,11 +963,12 @@ export function FlowView({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [stepPaper, currentItem, activeSlide]);
+  }, [stepPaper, currentItem, activeSlide, lightboxState, lightboxVisuals.length]);
 
   // Allow desktop mousewheel on the outer ambient margin (outside the native scroller) to step cleanly
   const handleOuterWheel = useCallback(
     (e: React.WheelEvent<HTMLDivElement>) => {
+      if (lightboxState) return;
       if ((e.target as HTMLElement | null)?.closest('.briefs-v-scroller')) return;
       const now = Date.now();
       if (now < wheelLockUntilRef.current) return;
@@ -905,7 +977,7 @@ export function FlowView({
         stepPaper(e.deltaY > 0 ? 1 : -1);
       }
     },
-    [stepPaper],
+    [lightboxState, stepPaper],
   );
 
   const handleCardToggleLike = useCallback(
@@ -1090,6 +1162,7 @@ export function FlowView({
                     isLiked={likedSet.has(item.arxivId)}
                     brokenImages={brokenImages}
                     onMarkImageBroken={markImageBroken}
+                    onZoomFigure={openFigureLightbox}
                     onSlideIndexChange={handleSlideIndexChange}
                     onRegisterSlideScroller={handleRegisterSlideScroller}
                     onToggleLike={handleCardToggleLike}
@@ -1187,6 +1260,87 @@ export function FlowView({
           </aside>
         )}
       </div>
+
+      {/* Full Figure Lightbox */}
+      {lightboxState && activeLightboxVisual && (
+        <div
+          className="figure-lightbox-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Inspect figure"
+          onClick={() => setLightboxState(null)}
+        >
+          <div className="figure-lightbox" onClick={(e) => e.stopPropagation()}>
+            <div className="figure-lightbox-bar">
+              <span>{activeLightboxVisual.heading}</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                {lightboxVisuals.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      className="btn-icon"
+                      aria-label="Previous visual"
+                      onClick={() =>
+                        setLightboxState((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                visualIndex:
+                                  (prev.visualIndex - 1 + lightboxVisuals.length) %
+                                  lightboxVisuals.length,
+                              }
+                            : null,
+                        )
+                      }
+                    >
+                      <ChevronLeft size={16} />
+                    </button>
+                    <span className="figure-lightbox-count">
+                      {lightboxState.visualIndex + 1} / {lightboxVisuals.length}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn-icon"
+                      aria-label="Next visual"
+                      onClick={() =>
+                        setLightboxState((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                visualIndex: (prev.visualIndex + 1) % lightboxVisuals.length,
+                              }
+                            : null,
+                        )
+                      }
+                    >
+                      <ChevronRight size={16} />
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  className="btn-icon"
+                  aria-label="Close figure zoom"
+                  onClick={() => setLightboxState(null)}
+                >
+                  <X size={17} />
+                </button>
+              </div>
+            </div>
+
+            <div className="figure-lightbox-stage">
+              <img
+                src={activeLightboxVisual.mediaUrl}
+                alt={activeLightboxVisual.caption || activeLightboxVisual.heading}
+              />
+            </div>
+
+            {activeLightboxVisual.caption && (
+              <p className="figure-lightbox-caption">{activeLightboxVisual.caption}</p>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
