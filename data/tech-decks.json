@@ -1,7 +1,352 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-13T19:42:36.454Z",
+  "updatedAt": "2026-12-14T06:37:12.915Z",
   "items": [
+    {
+      "id": "hn:50880229",
+      "sourceKind": "hackernews",
+      "sourceName": "Hacker News",
+      "title": "Linux for M4 Macs with Vulkan 1.4; M5 Launch Imminent; Gravity Linux Release",
+      "url": "https://gravitylinux.org/blog/m4-release/",
+      "discussionUrl": "https://news.ycombinator.com/item?id=50880229",
+      "articleDomain": "gravitylinux.org",
+      "authors": [
+        "ADevWithAnIdea"
+      ],
+      "publishedDate": "2026-12-13",
+      "points": 454,
+      "numComments": 204,
+      "tags": [
+        "Hacker News",
+        "Linux",
+        "Apple Silicon"
+      ],
+      "deck": {
+        "arxivId": "hn:50880229",
+        "generatedAt": "2026-12-14T06:36:00Z",
+        "topic": "Systems",
+        "paperTitle": "Linux for M4 Macs with Vulkan 1.4; M5 Launch Imminent; Gravity Linux Release",
+        "kind": "system",
+        "gist": "Gravity Linux launches an Alpha release for M4-class Macs and MacBook Neo featuring a rewritten GPU driver with Vulkan 1.4, a 4-layer Windows gaming stack hitting 40–45 fps in Elden Ring, and a reverse-engineered audio daemon.",
+        "builder": {
+          "code": "Open source (Gravity Linux, GPL; installer via gravitylinux.org)",
+          "scope": "M4-class Macs & MacBook Neo; KDE, GNOME, Sway; USB-C display out",
+          "baseline": "Rewritten GPU kernel driver >2× faster than prior build; 40–45 fps Elden Ring",
+          "catch": "Alpha: no Touch ID, flaky 6 GHz Wi-Fi on Neo, untested models gated"
+        },
+        "slides": [
+          {
+            "type": "cover",
+            "tag": "Linux on Apple Silicon",
+            "heading": "Gravity Linux brings Vulkan 1.4 gaming and reverse-engineered audio to M4 Macs",
+            "metric": {
+              "value": "40–45 fps",
+              "label": "Elden Ring at 1080p on an M4 Mac mini running Windows-to-Linux translation",
+              "baseline": "Powered by a rewritten GPU kernel driver delivering over 2× prior driver performance"
+            }
+          },
+          {
+            "type": "compare",
+            "tag": "The Problem",
+            "heading": "Why running Linux—and Windows games—on new Apple chips is so hard",
+            "before": {
+              "label": "The Hardware Wall",
+              "text": "Apple does not publish Linux drivers for its custom M4/M5 chips, and Windows PC games expect a different OS, graphics system, CPU language, and memory page size."
+            },
+            "after": {
+              "label": "Gravity Linux M4 Alpha",
+              "text": "Combines a rewritten GPU kernel driver (Vulkan 1.4 + Direct3D 12), a 4-layer translation stack adapted from Asahi Linux, a reverse-engineered speaker daemon, and a Swift installer."
+            },
+            "takeaway": "Like translating a live play through four simultaneous interpreters—yet making the underlying stage hardware fast enough to keep the action smooth."
+          },
+          {
+            "type": "steps",
+            "tag": "How It Works",
+            "heading": "Three engineering pillars in the M4 Alpha release",
+            "steps": [
+              {
+                "title": "Rewrite the GPU kernel driver",
+                "text": "Profiled Apple Silicon hardware closely—assisted by modern LLMs—to remove bottlenecks, delivering over 2× the performance of their original driver plus Vulkan 1.4."
+              },
+              {
+                "title": "Stack four live translation layers",
+                "text": "Chain Wine (OS calls), DXVK/vkd3d-proton (graphics), FEX (x86-to-ARM CPU), and P3S (4 KB-to-16 KB memory pages) so Steam games run right after install."
+              },
+              {
+                "title": "Rebuild macOS audio with speaker safety",
+                "text": "Ship beatdropd, a black-box reverse-engineered audio service using per-unit calibration, digital signal processing, and fail-closed limits to protect laptop speakers."
+              }
+            ]
+          },
+          {
+            "type": "results",
+            "tag": "Translation Stack",
+            "heading": "Four translation layers needed to run Windows PC games on M4 Linux",
+            "columns": [
+              {
+                "label": "What Gets Translated"
+              },
+              {
+                "label": "Tool Used"
+              }
+            ],
+            "rows": [
+              {
+                "method": "Operating System",
+                "values": [
+                  "Windows → Linux",
+                  "Wine"
+                ]
+              },
+              {
+                "method": "Graphics Calls",
+                "values": [
+                  "DirectX → Vulkan",
+                  "DXVK & vkd3d-proton"
+                ]
+              },
+              {
+                "method": "CPU Instructions",
+                "values": [
+                  "x86-64 → ARM64",
+                  "FEX"
+                ],
+                "highlight": true
+              },
+              {
+                "method": "Memory Page Size",
+                "values": [
+                  "4 KB → 16 KB",
+                  "P3S"
+                ]
+              }
+            ],
+            "footnote": "Adapted from Asahi Linux's M1/M2 stack. Apple disabled the hardware register for x86-style memory ordering (TSO) on newer silicon, making FEX load/store emulation costlier—offset by M4 speed and GPU driver tuning.",
+            "source": "Gravity Linux M4 Release Post"
+          },
+          {
+            "type": "catch",
+            "tag": "The Catch",
+            "heading": "Alpha caveats and hardware gaps to expect",
+            "limitations": [
+              {
+                "lead": "Hardware gaps remain",
+                "text": "Fingerprint readers do not work yet, HDR is unreliable, battery draw is slightly higher than macOS, and MacBook Neo has flaky 6 GHz Wi-Fi and noisy webcam output."
+              },
+              {
+                "lead": "Untested models gated",
+                "text": "Devices the core team does not own (including iMacs and 14-inch MacBook Pros) are locked behind a Developer Mode flag, and M5 Pro/Max support waits on hardware access."
+              },
+              {
+                "lead": "Not upstreamed yet",
+                "text": "Kernel drivers and Thunderbolt 4 USB/PCIe tunneling (base M4 only) still live outside mainline Linux, though upstreaming is a stated next goal."
+              }
+            ],
+            "bestUsedWhen": "Best used by Linux enthusiasts on tested M4 Macs or MacBook Neo who want USB-C display out, KDE/GNOME/Sway, and experimental Steam gaming—not mission-critical daily drivers."
+          },
+          {
+            "type": "outro",
+            "tag": "Takeaways",
+            "heading": "Why it matters",
+            "points": [
+              "Open-source Linux support for Apple Silicon is accelerating rapidly—reaching Vulkan 1.4 gaming on M4 and near-ready M5 reverse engineering in months rather than years.",
+              "Modern four-layer emulation (Wine + DXVK/vkd3d-proton + FEX + P3S) makes playable 1080p AAA gaming possible even after Apple disabled x86 memory-ordering hardware aids.",
+              "Reaching beta quality still depends less on writing code than on physical hardware access, safety-critical audio calibration, and upstreaming drivers into mainline Linux."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "hn:50879862",
+      "sourceKind": "hackernews",
+      "sourceName": "Hacker News",
+      "title": "AI is writing the equivalent of the public internet every 15 days",
+      "url": "https://www.sid.ai/research/llm-output-vs-human-text",
+      "discussionUrl": "https://news.ycombinator.com/item?id=50879862",
+      "articleDomain": "sid.ai",
+      "authors": [
+        "theanonymousone"
+      ],
+      "publishedDate": "2026-12-13",
+      "points": 398,
+      "numComments": 254,
+      "tags": [
+        "Hacker News",
+        "AI Research",
+        "Data"
+      ],
+      "deck": {
+        "arxivId": "hn:50879862",
+        "generatedAt": "2026-12-14T06:36:00Z",
+        "topic": "AI Research",
+        "paperTitle": "AI is writing the equivalent of the public internet every 15 days",
+        "kind": "empirical",
+        "gist": "SID Research triangulates financial filings, 10 major AI providers, and GPU capacity to estimate LLMs wrote ~14.65 quadrillion output tokens in 2026—1.7× all human digital text ever written, yet mostly invisible to the public web.",
+        "builder": {
+          "code": "Research report & methodology (sid.ai/research/llm-output-vs-human-text)",
+          "scope": "Global 2021–2026 LLM volume vs indexed web (602T) & private text (8.1Q)",
+          "baseline": "14.65Q AI output in 2026 vs 0.60Q public web & 8.7Q total human digital text",
+          "catch": "Relies on blended price assumptions & unverifiable China usage reports"
+        },
+        "slides": [
+          {
+            "type": "cover",
+            "tag": "Global AI Scale",
+            "heading": "AI models now write the equivalent of the entire public web every 15 days",
+            "metric": {
+              "value": "14.65Q",
+              "label": "Estimated AI output tokens written in 2026 (~1.7× all human digital text ever)",
+              "baseline": "vs 0.60Q tokens on the indexed public web and 8.7Q across all public + private human text"
+            }
+          },
+          {
+            "type": "compare",
+            "tag": "The Problem",
+            "heading": "Viral guesses vs triangulating real AI output volume",
+            "before": {
+              "label": "Viral Claims (Unsourced Charts)",
+              "text": "Viral posts claimed AI writing will dwarf all human text, but offered no data sources and mixed up prompt inputs (reading) with fresh AI outputs (writing)."
+            },
+            "after": {
+              "label": "SID Research Triangulation",
+              "text": "Separates new output tokens (~6.5%–7% of total) from inputs/caches and cross-checks three independent sources: financial filings, 10 provider disclosures, and GPU fleet math."
+            },
+            "takeaway": "Like counting books actually printed instead of pages photocopied—and checking paper sales, printing presses, and publisher reports to make sure they agree."
+          },
+          {
+            "type": "steps",
+            "tag": "How It Works",
+            "heading": "Three independent cross-checks that land within 10% of each other",
+            "steps": [
+              {
+                "title": "Top-down from revenue filings",
+                "text": "Project Anthropic's S-1 revenue (~$55 billion in 2026) and Ramp's 61% share to ~$90 billion global spend, then divide by OpenRouter's $0.40 per million blended price → ~226Q total tokens."
+              },
+              {
+                "title": "Bottom-up from 10 AI providers",
+                "text": "Annualize published run rates across ByteDance (65.7Q), DeepSeek (56.6Q), Google (38.4Q), Fireworks (14.6Q), Anthropic (11.6Q), and five peers → 205.9Q lower bound."
+              },
+              {
+                "title": "Sanity-check China's 500T/day claim",
+                "text": "Convert 500 trillion daily tokens into compute: ~70,000 Blackwell-class GPUs, or ~700,000 slower domestic chips—under 25% of China's estimated GPU fleet, so technically plausible."
+              }
+            ]
+          },
+          {
+            "type": "bullets",
+            "tag": "What Happened",
+            "heading": "Most AI writing vanishes instead of flooding public web pages",
+            "bullets": [
+              {
+                "lead": "Passed the web by February",
+                "text": "2026 AI output alone exceeded the entire indexed public web (602 trillion tokens) by early February and all private human digital text (8.1Q) by late summer."
+              },
+              {
+                "lead": "Public web growth is slowing",
+                "text": "Even as AI output jumped 391% in 2026, indexed public web URL growth slowed to 7%—its lowest rate in a decade—suggesting most AI text stays transient in chats, code, and agents."
+              },
+              {
+                "lead": "Output share is shrinking",
+                "text": "Output dropped from 15% of total tokens in 2021 to ~7% in 2026 because coding agents and long-context apps read far more cached input than they write."
+              }
+            ]
+          },
+          {
+            "type": "results",
+            "tag": "The Numbers",
+            "heading": "Annualized 2026 token volume across the largest disclosed AI providers",
+            "columns": [
+              {
+                "label": "Reported Rate"
+              },
+              {
+                "label": "Annualized (Q)",
+                "better": "higher"
+              }
+            ],
+            "rows": [
+              {
+                "method": "ByteDance (Jun 2026)",
+                "values": [
+                  "180T / day",
+                  "65.70"
+                ]
+              },
+              {
+                "method": "DeepSeek (Oct 2026)",
+                "values": [
+                  "155T / day",
+                  "56.58"
+                ]
+              },
+              {
+                "method": "Google (May 2026)",
+                "values": [
+                  "3.2Q / month",
+                  "38.40"
+                ]
+              },
+              {
+                "method": "Fireworks AI (Jul 2026)",
+                "values": [
+                  "40T / day",
+                  "14.60"
+                ]
+              },
+              {
+                "method": "Anthropic (Jul 2026)",
+                "values": [
+                  "31.9T / day",
+                  "11.64"
+                ]
+              },
+              {
+                "method": "10-Provider Total (Lower Bound)",
+                "values": [
+                  "Incl. OpenAI API, Together, etc.",
+                  "205.92"
+                ],
+                "highlight": true,
+                "badge": "~14.65Q output"
+              }
+            ],
+            "footnote": "Table 4 (Q = quadrillion tokens, T = trillion). Excludes ChatGPT.com consumer web traffic and uncounted providers; blended global estimate is 225.36Q total (~6.5%–7% output = 14.65Q).",
+            "source": "SID Research Table 1 & Table 4"
+          },
+          {
+            "type": "catch",
+            "tag": "The Catch",
+            "heading": "Major uncertainties in global token accounting",
+            "limitations": [
+              {
+                "lead": "Opaque China numbers",
+                "text": "Official Chinese disclosures represent roughly two-thirds of the global total; while GPU math shows 500T/day is feasible, the authors note it is nearly impossible to independently verify."
+              },
+              {
+                "lead": "Blended price & share guesses",
+                "text": "The top-down estimate depends on extrapolating H2 2026 revenue growth, OpenRouter's $0.40/M blended price, and a 12-month lagged 6.5%–7% output-token ratio."
+              },
+              {
+                "lead": "Missing research & local runs",
+                "text": "As commenters noted, massive transient token generation inside internal AI lab training/RL runs and local self-hosted models is largely omitted."
+              }
+            ],
+            "bestUsedWhen": "Best used as an order-of-magnitude benchmark showing that AI has crossed from summarizing human text to generating vastly more ephemeral machine-to-machine text than humans publish."
+          },
+          {
+            "type": "outro",
+            "tag": "Takeaways",
+            "heading": "Why it matters",
+            "points": [
+              "Three independent methods converge around 206–226 quadrillion total LLM tokens in 2026 (~15Q newly written output tokens), exceeding all human digital text ever recorded.",
+              "Almost all of this text is ephemeral—powering coding agents, reasoning loops, and private chats—rather than permanently published onto the searchable web.",
+              "Because reading and prompt caching now make up ~93% of all LLM tokens, inference economics are increasingly dominated by context length and cache reuse."
+            ]
+          }
+        ]
+      }
+    },
     {
       "id": "hn:50872936",
       "sourceKind": "hackernews",
@@ -169,6 +514,134 @@
               "Shows a practical middle ground: rewrite the sluggish window and core in fast native Rust, yet keep a JavaScript runner so existing add-ons still work.",
               "Puts real dollar numbers on AI-assisted porting: reusing cached prompt memory cut a 1,997-session rebuild roughly 20×, from $70,000 down to $3,452.",
               "Reaches Zed-class startup and memory (1.9 seconds ready, 199 MB peak) while keeping familiar VS Code shortcuts, settings, and open-store plugins."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "hn:50869724",
+      "sourceKind": "hackernews",
+      "sourceName": "Hacker News",
+      "title": "AI agent cracks HDMI's HDCP 2.x encryption with keys from 303 monitors",
+      "url": "https://mlq.ai/news/ai-agent-cracks-hdcp-2x-hdmi-encryption-using-private-keys-from-303-monitor-models/",
+      "discussionUrl": "https://news.ycombinator.com/item?id=50869724",
+      "articleDomain": "mlq.ai",
+      "authors": [
+        "xnx"
+      ],
+      "publishedDate": "2026-12-12",
+      "points": 527,
+      "numComments": 180,
+      "tags": [
+        "Hacker News",
+        "Security",
+        "Hardware"
+      ],
+      "deck": {
+        "arxivId": "hn:50869724",
+        "generatedAt": "2026-12-14T06:36:00Z",
+        "topic": "Systems",
+        "paperTitle": "AI agent cracks HDMI's HDCP 2.x encryption with keys from 303 monitors",
+        "kind": "empirical",
+        "gist": "A researcher used an AI agent to scan 814 public monitor firmware files across 303 models, pulling 12 shared HDCP 2.x private keys and building a programmable-chip receiver that decrypts protected 4K HDMI video.",
+        "builder": {
+          "code": "Research report (raw keys withheld by Vector 35)",
+          "scope": "814 public monitor firmware images across 303 models + ZCU104 FPGA test",
+          "baseline": "0 keys currently on DCP's HDCP 2.x revocation list vs 12 exposed keys",
+          "catch": "Leaked shared keys—not broken encryption math—drive the bypass"
+        },
+        "slides": [
+          {
+            "type": "cover",
+            "tag": "Hardware Security",
+            "heading": "An AI agent scanned 814 monitor downloads and unlocked 4K HDMI copy protection",
+            "metric": {
+              "value": "303 models",
+              "label": "Retail desktop monitors sharing 12 exposed HDCP 2.x private keys in public firmware",
+              "baseline": "DCP's HDCP 2.x revocation list currently has 0 entries—blocking them could break 4K playback"
+            }
+          },
+          {
+            "type": "compare",
+            "tag": "The Problem",
+            "heading": "Unique per-device secrets vs reusing keys in public firmware files",
+            "before": {
+              "label": "How HDMI Copy Protection Should Work",
+              "text": "HDCP 2.x scrambles 4K video over HDMI cables so only approved screens can decode it. Each display is meant to guard a private key inside hardware so leaked keys can be revoked."
+            },
+            "after": {
+              "label": "What the AI Agent Found",
+              "text": "Dozens of monitor makers shipped shared private keys—and the global 16-byte LC128 secret—inside ordinary downloadable firmware updates covering up to 303 models."
+            },
+            "takeaway": "Like discovering the same master house key taped under the welcome mat of 303 apartment buildings—changing the lock now locks out everyone."
+          },
+          {
+            "type": "steps",
+            "tag": "How It Works",
+            "heading": "Three stages from routine monitor inspection to live 4K decryption",
+            "steps": [
+              {
+                "title": "Scan 814 public firmware images",
+                "text": "Researcher Xusheng Li (Vector 35) pointed an AI agent at public firmware updates from Samsung, LG, Asus, Gigabyte, and others—recovering 12 private keys and finding the global secret in 627 files."
+              },
+              {
+                "title": "Recover the shared global secret",
+                "text": "Before spotting it in firmware, the agent spent ~5.5 hours rooting a used OnePlus 7 Pro via a known bug to guess the 16-byte LC128 secret one byte at a time."
+              },
+              {
+                "title": "Build a live receiver on a programmable chip",
+                "text": "The agent spent over 24 hours writing a full HDCP 2.x receiver onto an AMD/Xilinx ZCU104 FPGA board, authenticating all 12 keys and decrypting 4K Netflix in Safari."
+              }
+            ]
+          },
+          {
+            "type": "bullets",
+            "tag": "What Happened",
+            "heading": "Verified on retail screens—leaving licensors in a bind",
+            "bullets": [
+              {
+                "lead": "Confirmed on store-bought units",
+                "text": "Live MacBook handshake tests verified that retail Samsung U32J590 and Pixio PX278 Wave monitors actively use the exposed firmware keys."
+              },
+              {
+                "lead": "Key revocation dilemma",
+                "text": "Digital Content Protection (DCP) can fine key leaks up to $1 million, yet its HDCP 2.x blocklist sits at zero because banning shared keys risks breaking 4K playback on 303 models."
+              },
+              {
+                "lead": "Responsible disclosure",
+                "text": "Pixio confirmed the issue and pulled affected firmware downloads, while Li reported the leaks to display makers and withheld the raw keys."
+              }
+            ]
+          },
+          {
+            "type": "catch",
+            "tag": "The Catch",
+            "heading": "Important nuance behind the headline",
+            "limitations": [
+              {
+                "lead": "Not a math break",
+                "text": "As security readers noted, the underlying HDCP 2.x cipher was not mathematically broken—the bypass comes from manufacturers leaking shared private keys."
+              },
+              {
+                "lead": "Keys could still be revoked",
+                "text": "DCP retains the technical ability to add compromised IDs to future revocation lists, even if doing so causes collateral disruption for monitor owners."
+              },
+              {
+                "lead": "Custom hardware needed",
+                "text": "Reproducing live HDMI decryption required a specialized FPGA development board and more than a day of custom receiver implementation."
+              }
+            ],
+            "bestUsedWhen": "Best used as a case study in why AI-assisted firmware auditing turns sloppy hardware key reuse into an ecosystem-wide revocation headache."
+          },
+          {
+            "type": "outro",
+            "tag": "Takeaways",
+            "heading": "Why it matters",
+            "points": [
+              "AI agents lower the time and labor needed to audit hundreds of binary firmware images and stitch together multi-step hardware exploits.",
+              "Copy-protection systems collapse in practice when device makers reuse the same private keys across hundreds of retail models, making revocation politically painful.",
+              "Shipping unencrypted secrets in public firmware updates is effectively identical to publishing them—even if they sit buried inside binary blobs."
             ]
           }
         ]
@@ -979,6 +1452,189 @@
               "Fast-forwarding virtual clocks inside a pretend computer erases dead waiting time without slowing down real execution or rewriting hundreds of tests.",
               "Recording every run doubles as an automatic delay detector, instantly showing whether test minutes go to real computing or idle sleeping.",
               "Shows how NixOS's 1,662 full-system tests make an ideal proving ground for fast, replayable automated testing."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "hn:50865651",
+      "sourceKind": "hackernews",
+      "sourceName": "Show HN",
+      "title": "Egron, an open-source macOS firewall in the spirit of Little Snitch",
+      "url": "https://github.com/Azzurriii/egron",
+      "discussionUrl": "https://news.ycombinator.com/item?id=50865651",
+      "articleDomain": "github.com",
+      "authors": [
+        "azzurriii"
+      ],
+      "publishedDate": "2026-12-12",
+      "points": 97,
+      "numComments": 37,
+      "tags": [
+        "Show HN",
+        "Open Source",
+        "macOS",
+        "Security"
+      ],
+      "githubRepo": "https://github.com/Azzurriii/egron",
+      "deck": {
+        "arxivId": "hn:50865651",
+        "generatedAt": "2026-12-14T06:36:00Z",
+        "topic": "Systems",
+        "paperTitle": "Egron, an open-source macOS firewall in the spirit of Little Snitch",
+        "kind": "system",
+        "gist": "Egron is an AGPL-3.0 macOS outbound firewall and network monitor that intercepts new app connections, flags known trackers, encrypts DNS lookups, and maps 12 months of local traffic—with every core protection free.",
+        "builder": {
+          "code": "Open on GitHub (Azzurriii/egron, AGPL-3.0-or-later)",
+          "scope": "Notarized macOS app; live monitor, rules, tracker DB, encrypted DNS, map",
+          "baseline": "Combines Little Snitch's map/history/DNS with LuLu's free open-source model",
+          "catch": "Solo-maintained new release; Pro paywalls subscribed blocklists & profiles"
+        },
+        "slides": [
+          {
+            "type": "cover",
+            "tag": "macOS Network Privacy",
+            "heading": "An open-source macOS firewall that maps every app connection and blocks trackers",
+            "overview": "Built in the spirit of Little Snitch under AGPL-3.0, Egron pauses unknown outbound connections, flags known ad/analytics trackers by company, and stores 12 months of traffic locally."
+          },
+          {
+            "type": "compare",
+            "tag": "The Problem",
+            "heading": "Paid closed-source polish vs bare-bones free Mac firewalls",
+            "before": {
+              "label": "The Old Trade-Off on macOS",
+              "text": "macOS's built-in firewall mostly blocks incoming traffic—not apps quietly phoning home. Users had to pick between paid closed-source Little Snitch or free open-source LuLu without maps, history, or encrypted DNS."
+            },
+            "after": {
+              "label": "Egron (Open Source + Local First)",
+              "text": "Gives away the full firewall, live monitor, tracker tagging, 12-month history, destination map, and encrypted DNS for free—signed, notarized by Apple, and buildable from source."
+            },
+            "takeaway": "Like having a transparent glass pipe on your Mac's internet cable with an instant shutoff valve—and no subscription or cloud account."
+          },
+          {
+            "type": "steps",
+            "tag": "How It Works",
+            "heading": "Four core protections running locally on your Mac",
+            "steps": [
+              {
+                "title": "Pause and approve new connections",
+                "text": "When an app contacts a new server, Egron holds the connection until you allow or deny it once, temporarily, or permanently using most-specific-rule matching."
+              },
+              {
+                "title": "Spotlight hidden app trackers",
+                "text": "Cross-references connections against the Exodus Privacy tracker database so you can see which apps contact analytics or ad networks and block them."
+              },
+              {
+                "title": "Encrypt DNS lookups directly",
+                "text": "Routes domain lookups over HTTPS, TLS, or QUIC to Quad9, Cloudflare, Google, NextDNS, or your own custom resolver instead of plaintext ISP lookups."
+              },
+              {
+                "title": "Map 12 months of traffic offline",
+                "text": "Logs per-app traffic locally for a year and plots destinations by city or country—with an offline Outlines map mode so no map tiles leave your Mac."
+              }
+            ]
+          },
+          {
+            "type": "visual",
+            "tag": "Live Interface",
+            "heading": "Visualizing where Mac apps send data around the world",
+            "mediaUrl": "https://github.com/Azzurriii/egron/raw/main/.github/assets/map.webp",
+            "mediaKind": "image",
+            "caption": "Egron's destination map showing live and historical outbound connections by country and city alongside app-level filtering controls.",
+            "lookAt": "Notice how connections are mapped geographically while keeping all rules, history, and settings stored locally on the Mac."
+          },
+          {
+            "type": "results",
+            "tag": "Feature Comparison",
+            "heading": "How Egron compares with Little Snitch and LuLu (author-reported)",
+            "columns": [
+              {
+                "label": "Egron"
+              },
+              {
+                "label": "Little Snitch"
+              },
+              {
+                "label": "LuLu"
+              }
+            ],
+            "rows": [
+              {
+                "method": "Open Source",
+                "values": [
+                  "Yes (AGPL)",
+                  "No",
+                  "Yes (GPL)"
+                ],
+                "highlight": true
+              },
+              {
+                "method": "Price",
+                "values": [
+                  "Free / 1× Pro",
+                  "Paid",
+                  "Free"
+                ],
+                "highlight": true
+              },
+              {
+                "method": "Map & 12-Mo History",
+                "values": [
+                  "Yes",
+                  "Yes",
+                  "No"
+                ]
+              },
+              {
+                "method": "Trackers by Company",
+                "values": [
+                  "Yes",
+                  "No",
+                  "No"
+                ],
+                "highlight": true
+              },
+              {
+                "method": "Encrypted DNS",
+                "values": [
+                  "Yes",
+                  "Yes",
+                  "No"
+                ]
+              }
+            ],
+            "footnote": "Compiled from each project's public website as of December 2026 (not independent lab testing). All three provide new-connection alerts and blocklists.",
+            "source": "Egron README"
+          },
+          {
+            "type": "catch",
+            "tag": "The Catch",
+            "heading": "Trade-offs to weigh before switching firewalls",
+            "limitations": [
+              {
+                "lead": "Brand-new solo project",
+                "text": "Built by a single developer rather than a decades-old team like Little Snitch, so long-term macOS update maintenance and security maturity are still unproven."
+              },
+              {
+                "lead": "Pro gates convenience features",
+                "text": "Pre-built releases gate subscribed blocklists, multiple Wi-Fi profiles, scheduled rules, and CSV export behind a one-time Pro license (though building from source unlocks everything)."
+              },
+              {
+                "lead": "Default map uses Apple Maps",
+                "text": "Out of the box, the visual map fetches tiles from Apple unless you switch to the fully offline Natural Earth Outlines style."
+              }
+            ],
+            "bestUsedWhen": "Best used by macOS developers and privacy-minded users who want Little Snitch-style visibility and tracker blocking in an auditable open-source package."
+          },
+          {
+            "type": "outro",
+            "tag": "Takeaways",
+            "heading": "Why it matters",
+            "points": [
+              "Bridges a longstanding gap in the macOS privacy ecosystem by pairing open-source auditability (AGPL-3.0) with rich traffic history, maps, and encrypted DNS.",
+              "Transparent privacy accounting—listing every single optional outbound domain the firewall itself can ever touch—sets a high bar for security tools.",
+              "Building from source unlocks every feature for free while offering signed, Apple-notarized builds with a one-time Pro option to fund ongoing maintenance."
             ]
           }
         ]
