@@ -714,4 +714,68 @@ describe('FlowView horizontal slide scrolling stability', () => {
     });
     expect(container.querySelector('.figure-lightbox-backdrop')).toBeNull();
   });
+
+  it('uses balanced_v2 policy on cold start so Briefs For You mixes AI Papers and Tech in the top 3', async () => {
+    const items: TrendingPaper[] = [
+      makeMultiSlidePaper({
+        arxivId: 'hn:90001',
+        title: 'High-vote HN Systems Story',
+        topic: 'Systems',
+        sourceKind: 'hackernews',
+        sourceName: 'Hacker News',
+        upvotes: 1200,
+        publishedDate: '2026-12-14',
+      }),
+      makeMultiSlidePaper({
+        arxivId: 'hn:90002',
+        title: 'High-vote HN Security Story',
+        topic: 'Systems',
+        sourceKind: 'hackernews',
+        sourceName: 'Hacker News',
+        upvotes: 980,
+        publishedDate: '2026-12-14',
+      }),
+      makeMultiSlidePaper({
+        arxivId: 'hn:90003',
+        title: 'High-vote HN AI Story',
+        topic: 'LLMs',
+        sourceKind: 'hackernews',
+        sourceName: 'Hacker News',
+        upvotes: 850,
+        publishedDate: '2026-12-14',
+      }),
+      makeMultiSlidePaper({
+        arxivId: '2612.99001',
+        title: 'Curated AI Paper Brief',
+        topic: 'Agents',
+        upvotes: 45,
+        publishedDate: '2026-12-13',
+      }),
+    ];
+
+    await act(async () => {
+      root.render(
+        <FlowView
+          items={items}
+          papers={[]}
+          watches={[]}
+          tasteProfile={createDefaultTasteProfile()}
+          savedArxivSet={new Set()}
+          likedSet={new Set()}
+          channel="for-you"
+          onSaveItem={() => ({ paper: {} as Paper, duplicate: false })}
+          onToggleLike={() => {}}
+          onOpenPaper={() => {}}
+        />,
+      );
+    });
+
+    const renderedIds = Array.from(container.querySelectorAll<HTMLElement>('[data-brief-id]')).map(
+      (el) => el.getAttribute('data-brief-id') ?? '',
+    );
+    const top3 = renderedIds.slice(0, 3);
+    expect(top3).toHaveLength(3);
+    expect(top3.some((id) => id.startsWith('hn:'))).toBe(true);
+    expect(top3.some((id) => !id.startsWith('hn:'))).toBe(true);
+  });
 });

@@ -32,7 +32,7 @@ import type {
 } from '../types/paper';
 import type { AddPaperOptions } from '../state/useTrackerStore';
 import { isTechFeedItem } from '../services/techFeedApi';
-import { rankForYouFeed } from '../services/feedRanker';
+import { loadFeedRankingPolicy, rankForYouFeed } from '../services/feedRanker';
 import {
   buildCarouselSlides,
   computeReadTime,
@@ -677,6 +677,7 @@ export function FlowView({
         savedPapers: rankingSnapshot.savedPapers,
         watches: rankingSnapshot.watches,
         sessionSeenSnapshot: rankingSnapshot.tasteProfile.seenArxivIds,
+        policy: loadFeedRankingPolicy(),
       });
     }
     const filtered = items.filter((item) =>
