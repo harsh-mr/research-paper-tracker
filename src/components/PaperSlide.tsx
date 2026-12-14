@@ -219,17 +219,18 @@ function getSlideDensityClass(slide: CarouselSlide): string {
         slide.after.label.length +
         slide.after.text.length +
         (slide.takeaway?.length ?? 0);
-      if (len > 700) return ' post-slide--very-dense';
-      if (len > 540) return ' post-slide--dense';
+      if (len > 700 || (Boolean(slide.setup?.trim()) && len > 620)) {
+        return ' post-slide--very-dense';
+      }
+      if (len > 500 || slide.heading.length >= 56) return ' post-slide--dense';
       return '';
     }
     case 'steps': {
       const len =
         slide.heading.length +
         slide.steps.reduce((acc, st) => acc + st.title.length + st.text.length, 0);
-      if (slide.steps.length >= 4 && len > 660) return ' post-slide--very-dense';
-      if (slide.steps.length >= 4 && len > 520) return ' post-slide--dense';
-      if (len > 500) return ' post-slide--dense';
+      if (slide.steps.length >= 4 && len > 640) return ' post-slide--very-dense';
+      if (slide.steps.length >= 4 || len > 500) return ' post-slide--dense';
       return '';
     }
     case 'bullets': {
@@ -237,17 +238,21 @@ function getSlideDensityClass(slide: CarouselSlide): string {
         slide.heading.length +
         (slide.overview?.length ?? 0) +
         slide.bullets.reduce((acc, b) => acc + b.lead.length + b.text.length, 0);
-      if (slide.bullets.length >= 4 && len > 620) return ' post-slide--very-dense';
+      if (slide.bullets.length >= 4 && len > 600) return ' post-slide--very-dense';
       if (slide.bullets.length >= 4 || len > 520) return ' post-slide--dense';
       if (slide.bullets.length <= 3 && len < 360) return ' post-slide--sparse';
       return '';
     }
     case 'results': {
+      const subCount = slide.rows.filter((r) => Boolean(r.sublabel?.trim())).length;
+      const badgeCount = slide.rows.filter((r) => Boolean(r.badge?.trim())).length;
+      const hasTakeaway = Boolean(slide.takeaway?.trim());
       const footLen = (slide.takeaway?.length ?? slide.footnote?.length ?? 0) + (slide.source?.length ?? 0);
-      if (slide.rows.length >= 6 || (slide.rows.length >= 5 && footLen > 180)) {
+      const weight = slide.rows.length * 2 + subCount + badgeCount + (hasTakeaway ? 3 : 0);
+      if (slide.rows.length >= 6 || weight >= 18 || (slide.rows.length >= 5 && footLen > 160)) {
         return ' post-slide--very-dense';
       }
-      if (slide.rows.length >= 5 || footLen > 175) return ' post-slide--dense';
+      if (slide.rows.length >= 5 || weight >= 13 || footLen > 150) return ' post-slide--dense';
       return '';
     }
     case 'catch': {
@@ -256,7 +261,7 @@ function getSlideDensityClass(slide: CarouselSlide): string {
         slide.limitations.reduce((acc, lim) => acc + lim.lead.length + lim.text.length, 0) +
         (slide.bestUsedWhen?.length ?? slide.whyItMatters?.length ?? 0);
       if (slide.limitations.length >= 3 && len > 680) return ' post-slide--very-dense';
-      if (slide.limitations.length >= 3 && len > 540) return ' post-slide--dense';
+      if (slide.limitations.length >= 3 && len > 520) return ' post-slide--dense';
       return '';
     }
     case 'equation': {
@@ -427,15 +432,15 @@ export const PaperSlide = memo(function PaperSlide({
               <p className="post-compare-text">{slide.after.text}</p>
             </div>
           </div>
+          {slide.takeaway && (
+            <div className="post-compare-takeaway">
+              <span className="post-compare-takeaway-label">
+                {slide.takeawayLabel?.trim() || 'Mental Model'}
+              </span>
+              <p className="post-compare-takeaway-text">{slide.takeaway}</p>
+            </div>
+          )}
         </div>
-        {slide.takeaway && (
-          <div className="post-compare-takeaway">
-            <span className="post-compare-takeaway-label">
-              {slide.takeawayLabel?.trim() || 'Mental Model'}
-            </span>
-            <p className="post-compare-takeaway-text">{slide.takeaway}</p>
-          </div>
-        )}
         {renderWatermarkFooter()}
       </div>
     );
@@ -677,22 +682,22 @@ export const PaperSlide = memo(function PaperSlide({
               </li>
             ))}
           </ul>
-        </div>
-        {slide.bestUsedWhen ? (
-          <div className="post-best-used post-best-used--highlight">
-            <span className="post-best-used-label">Best used when</span>
-            <p className="post-best-used-text">
-              {formatBestUsedText(slide.bestUsedWhen)}
-            </p>
-          </div>
-        ) : (
-          slide.whyItMatters && (
+          {slide.bestUsedWhen ? (
             <div className="post-best-used post-best-used--highlight">
-              <span className="post-best-used-label">Why it matters</span>
-              <p className="post-best-used-text">{slide.whyItMatters}</p>
+              <span className="post-best-used-label">Best used when</span>
+              <p className="post-best-used-text">
+                {formatBestUsedText(slide.bestUsedWhen)}
+              </p>
             </div>
-          )
-        )}
+          ) : (
+            slide.whyItMatters && (
+              <div className="post-best-used post-best-used--highlight">
+                <span className="post-best-used-label">Why it matters</span>
+                <p className="post-best-used-text">{slide.whyItMatters}</p>
+              </div>
+            )
+          )}
+        </div>
         {renderWatermarkFooter()}
       </div>
     );

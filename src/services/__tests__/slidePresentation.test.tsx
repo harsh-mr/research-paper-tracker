@@ -196,6 +196,53 @@ describe('Slide presentation upgrades (Issue #37)', () => {
     );
     expect(catchHtml).toContain('post-catch-badge');
     expect(catchHtml).toContain('post-best-used--highlight');
+    // Both Mental Model and Best Used When must live INSIDE .post-slide-body so
+    // narrow mobile screens never slice the middle card in half above a pinned callout.
+    const compareDoc = document.createElement('div');
+    compareDoc.innerHTML = compareHtml;
+    expect(compareDoc.querySelector('.post-slide-body .post-compare-takeaway')).not.toBeNull();
+    const catchDoc = document.createElement('div');
+    catchDoc.innerHTML = catchHtml;
+    expect(catchDoc.querySelector('.post-slide-body .post-best-used--highlight')).not.toBeNull();
+  });
+
+  it('classifies long 4-line Compare headings as dense and setup-bearing long Compare slides as very-dense', () => {
+    const item = makeFlowLikePaper();
+    const briefing = extractPaperBriefing(item);
+    const baseCompare = buildCarouselSlides(briefing)[1];
+    if (baseCompare.kind !== 'compare') throw new Error('expected compare slide');
+
+    const denseHtml = renderToStaticMarkup(
+      createElement(PaperSlide, {
+        slide: {
+          ...baseCompare,
+          setup: undefined,
+          heading: 'Frozen one-off tests vs measuring true compounding self-improvement',
+        },
+        briefing,
+        isActive: true,
+        hasNext: true,
+        onBrokenImage: () => {},
+      }),
+    );
+    expect(denseHtml).toContain('post-slide--dense');
+
+    const veryDenseHtml = renderToStaticMarkup(
+      createElement(PaperSlide, {
+        slide: {
+          ...baseCompare,
+          setup: 'A'.repeat(160),
+          before: { label: 'Old', text: 'B'.repeat(200) },
+          after: { label: 'New', text: 'C'.repeat(200) },
+          takeaway: 'D'.repeat(120),
+        },
+        briefing,
+        isActive: true,
+        hasNext: true,
+        onBrokenImage: () => {},
+      }),
+    );
+    expect(veryDenseHtml).toContain('post-slide--very-dense');
   });
 
   it('uses min-anchored bars on narrow positive ranges and suppresses bars on slash cells', () => {
