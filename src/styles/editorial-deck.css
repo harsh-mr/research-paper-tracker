@@ -3116,6 +3116,220 @@
   font-size: clamp(1.52rem, 6.6cqw, 2.15rem);
 }
 
+/* Full-screen Briefs Reading Rhythm: anchor headings cleanly under the eyebrow tag and fill tall screens comfortably */
+.flow-card-shell .post-slide--paper .post-slide-body,
+.flow-card-shell .post-slide--outro-v2 .post-slide-body {
+  margin: clamp(4px, 1.1svh, 12px) 0 0;
+  gap: clamp(18px, 2.8svh, 26px);
+}
+
+.flow-card-shell .post-slide--paper.post-slide--dense .post-slide-body,
+.flow-card-shell .post-slide--outro-v2.post-slide--dense .post-slide-body {
+  gap: clamp(16px, 2.5svh, 24px);
+}
+
+.flow-card-shell .post-slide--paper.post-slide--very-dense .post-slide-body {
+  gap: clamp(12px, 2svh, 18px);
+}
+
+/* Briefs Compare */
+.flow-card-shell .post-slide--paper .post-compare-setup {
+  margin-top: 6px;
+  font-size: clamp(13.2px, 3.25cqw, 14.4px);
+  line-height: 1.46;
+}
+
+.flow-card-shell .post-slide--paper .post-compare-rows {
+  gap: clamp(6px, 1svh, 10px);
+}
+
+.flow-card-shell .post-slide--paper .post-compare-row {
+  padding: clamp(11px, 1.8svh, 16px) clamp(14px, 3.5cqw, 18px);
+  gap: 5px;
+}
+
+.flow-card-shell .post-slide--paper .post-compare-text {
+  font-size: clamp(13.5px, 3.3cqw, 14.6px);
+  line-height: 1.46;
+}
+
+.flow-card-shell .post-slide--paper .post-compare-takeaway {
+  margin-top: clamp(8px, 1.3svh, 14px);
+  padding: clamp(10px, 1.6svh, 14px) clamp(14px, 3.5cqw, 17px);
+  gap: 4px;
+}
+
+.flow-card-shell .post-slide--paper .post-compare-takeaway-text {
+  font-size: clamp(13.2px, 3.25cqw, 14.4px);
+  line-height: 1.44;
+}
+
+.flow-card-shell .post-slide--paper.post-slide--very-dense .post-compare-row {
+  padding: clamp(10px, 1.5svh, 13px) clamp(13px, 3.3cqw, 16px);
+}
+
+.flow-card-shell .post-slide--paper.post-slide--very-dense .post-compare-text,
+.flow-card-shell .post-slide--paper.post-slide--very-dense .post-compare-setup,
+.flow-card-shell .post-slide--paper.post-slide--very-dense .post-compare-takeaway-text {
+  font-size: clamp(12.8px, 3.15cqw, 14px);
+  line-height: 1.43;
+}
+
+/* Briefs Steps Timeline */
+.flow-card-shell .post-slide--paper .post-step-item--flow {
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 13px;
+}
+
+.flow-card-shell .post-slide--paper .post-step-num--node {
+  width: 32px;
+  height: 32px;
+  font-size: 13.5px;
+  margin-top: 10px;
+}
+
+.flow-card-shell .post-slide--paper .post-step-line {
+  margin: 4px 0 -6px;
+}
+
+.flow-card-shell .post-slide--paper .post-step-item--flow .post-step-body {
+  background: var(--s-card);
+  border: 1px solid var(--s-hairline);
+  border-radius: 13px;
+  padding: clamp(13px, 2svh, 17px) clamp(14px, 3.5cqw, 17px);
+  margin-bottom: clamp(12px, 2svh, 16px);
+  gap: 5px;
+}
+
+.flow-card-shell .post-slide--paper.post-slide--dense .post-step-item--flow .post-step-body {
+  padding: clamp(12px, 1.85svh, 16px) clamp(14px, 3.5cqw, 16px);
+  margin-bottom: clamp(11px, 1.8svh, 15px);
+}
+
+.flow-card-shell .post-slide--paper.post-slide--very-dense .post-step-item--flow .post-step-body {
+  padding: clamp(9px, 1.4svh, 12px) clamp(12px, 3cqw, 15px);
+  margin-bottom: clamp(8px, 1.3svh, 11px);
+}
+
+.flow-card-shell .post-slide--paper .post-step-item--flow:last-child .post-step-body {
+  margin-bottom: 0;
+}
+
+.flow-card-shell .post-slide--paper .post-step-title {
+  font-size: clamp(15.2px, 3.85cqw, 16.8px);
+  line-height: 1.3;
+}
+
+.flow-card-shell .post-slide--paper .post-step-text {
+  font-size: clamp(14px, 3.55cqw, 15.2px);
+  line-height: 1.5;
+}
+
+/* Briefs Stat-Callout & Qualitative Bullets */
+.flow-card-shell .post-stat-cards-list {
+  gap: clamp(11px, 1.8svh, 15px);
+}
+
+.flow-card-shell .post-stat-card {
+  padding: clamp(12px, 1.9svh, 16px) clamp(14px, 3.5cqw, 16px);
+  gap: 13px;
+  border-radius: 14px;
+}
+
+.flow-card-shell .post-stat-tile {
+  min-width: clamp(72px, 19cqw, 86px);
+  height: clamp(50px, 13cqw, 56px);
+  font-size: clamp(15px, 3.85cqw, 17px);
+}
+
+.flow-card-shell .post-stat-card-body {
+  gap: 4px;
+}
+
+.flow-card-shell .post-stat-card-lead {
+  font-size: clamp(15px, 3.7cqw, 16.4px);
+  line-height: 1.28;
+}
+
+.flow-card-shell .post-stat-card-text {
+  font-size: clamp(13.6px, 3.3cqw, 14.8px);
+  line-height: 1.46;
+}
+
+.flow-card-shell .post-slide--paper.post-slide--bullets .post-bullet-row {
+  padding: clamp(18px, 2.8svh, 26px) 0;
+  gap: 13px;
+}
+
+.flow-card-shell .post-slide--paper.post-slide--bullets .post-bullet-copy {
+  font-size: clamp(14.2px, 3.6cqw, 15.6px);
+  line-height: 1.54;
+}
+
+/* Briefs Figure Spotlight */
+.flow-card-shell .post-slide--paper.post-slide--figure {
+  gap: clamp(16px, 2.5svh, 22px);
+}
+
+.flow-card-shell .post-slide--paper.post-slide--figure .post-slide-head {
+  margin-top: clamp(4px, 1.1svh, 12px);
+}
+
+.flow-card-shell .post-slide--paper.post-slide--figure .post-figure-plate {
+  padding: clamp(14px, 3.6cqw, 20px);
+  min-height: clamp(190px, 28svh, 250px);
+}
+
+.flow-card-shell .post-slide--paper.post-slide--figure .post-figure-notes {
+  margin-bottom: 0;
+  padding: clamp(14px, 2.2svh, 18px) clamp(15px, 3.6cqw, 18px);
+  border-radius: 12px;
+  background: var(--s-card);
+  border: 1px solid var(--s-hairline);
+}
+
+.flow-card-shell .post-slide--paper.post-slide--figure .post-figure-lookat {
+  font-size: clamp(14.2px, 3.6cqw, 15.4px);
+  line-height: 1.52;
+}
+
+/* Briefs Catch & Outro */
+.flow-card-shell .post-slide--paper .post-catch-list {
+  gap: clamp(16px, 2.6svh, 24px);
+}
+
+.flow-card-shell .post-slide--paper .post-catch-lead {
+  font-size: clamp(15.2px, 3.85cqw, 16.6px);
+}
+
+.flow-card-shell .post-slide--paper .post-catch-text {
+  font-size: clamp(14px, 3.55cqw, 15.2px);
+  line-height: 1.5;
+}
+
+.flow-card-shell .post-slide--paper .post-best-used {
+  margin-top: clamp(14px, 2.2svh, 22px);
+  padding: clamp(14px, 2.2svh, 18px) clamp(15px, 3.6cqw, 18px);
+}
+
+.flow-card-shell .post-slide--paper .post-best-used-text {
+  font-size: clamp(14px, 3.55cqw, 15.2px);
+  line-height: 1.5;
+}
+
+.flow-card-shell .post-outro-points {
+  gap: clamp(16px, 2.6svh, 24px);
+}
+
+.flow-card-shell .post-outro-point {
+  font-size: clamp(14.6px, 3.7cqw, 16px);
+  line-height: 1.54;
+}
+
+.flow-card-shell .post-outro-footer {
+  margin-top: clamp(16px, 2.6svh, 24px);
+}
+
 .flow-card-shell .post-carousel-arrow {
   width: 26px;
   height: 26px;
