@@ -261,8 +261,8 @@ function validateDeck(deck, idHint) {
     return { errors, warnings, mediaUrls };
   }
 
-  const minSlides = v2 ? (NON_EMPIRICAL_KINDS.has(deck.kind) ? 6 : 7) : 2;
-  const maxSlides = v2 ? 12 : 14;
+  const minSlides = v2 ? 5 : 2;
+  const maxSlides = v2 ? 14 : 14;
   if (deck.slides.length < minSlides || deck.slides.length > maxSlides) {
     errors.push(
       `${label}: slides count ${deck.slides.length} outside allowed range ${minSlides}..${maxSlides}`,

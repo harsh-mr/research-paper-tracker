@@ -632,4 +632,86 @@ describe('FlowView horizontal slide scrolling stability', () => {
     // Must NOT bounce back to slide 1 mid-animation
     expect(card.querySelector('.flow-dock-counter')?.textContent).toBe('2/4');
   });
+
+  it('opens and closes the figure zoom lightbox on figure slides in Briefs', async () => {
+    const paperWithFigure = makeMultiSlidePaper({
+      arxivId: '2612.00401',
+      title: 'Figure Zoom Paper',
+      topic: 'Vision',
+      upvotes: 60,
+      deck: {
+        arxivId: '2612.00401',
+        generatedAt: '2026-12-10T00:00:00Z',
+        topic: 'Vision',
+        paperTitle: 'Figure Zoom Paper',
+        kind: 'survey',
+        gist: 'A paper with a zoomable overview figure.',
+        builder: {
+          code: 'Paper only',
+          scope: 'Overview',
+          baseline: 'Prior work',
+          catch: 'Synthetic test',
+        },
+        slides: [
+          { type: 'cover', tag: 'Vision', heading: 'Figure Zoom Paper' },
+          {
+            type: 'visual',
+            tag: 'Figure 1',
+            heading: 'Overview architecture diagram',
+            mediaUrl: 'https://arxiv.org/html/2612.00401v1/fig1.png',
+            mediaKind: 'image',
+            caption: 'End-to-end architecture overview.',
+            lookAt: 'Follow the left-to-right data flow.',
+          },
+          {
+            type: 'outro',
+            tag: 'Takeaways',
+            heading: 'Why it matters',
+            points: ['Clean visual overview.', 'Zoomable in Briefs.'],
+          },
+        ],
+      },
+    });
+
+    await act(async () => {
+      root.render(
+        <FlowView
+          items={[paperWithFigure]}
+          papers={[]}
+          watches={[]}
+          tasteProfile={createDefaultTasteProfile()}
+          savedArxivSet={new Set()}
+          likedSet={new Set()}
+          channel="for-you"
+          onSaveItem={() => ({ paper: {} as Paper, duplicate: false })}
+          onToggleLike={() => {}}
+          onOpenPaper={() => {}}
+        />,
+      );
+    });
+
+    const card = container.querySelector<HTMLElement>('.briefs-v-item--current')!;
+    const hTrack = card.querySelector<HTMLDivElement>('.briefs-h-track')!;
+    mockBoxMetrics(hTrack, 400, 700);
+
+    const nextBtn = card.querySelector<HTMLButtonElement>('button[aria-label="Next slide"]')!;
+    await act(async () => {
+      nextBtn.click();
+    });
+
+    const zoomBtn = card.querySelector<HTMLButtonElement>(
+      'button[aria-label="Zoom figure: Overview architecture diagram"]',
+    );
+    expect(zoomBtn).not.toBeNull();
+
+    await act(async () => {
+      zoomBtn!.click();
+    });
+    expect(container.querySelector('.figure-lightbox-backdrop')).not.toBeNull();
+
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    });
+    expect(container.querySelector('.figure-lightbox-backdrop')).toBeNull();
+  });
 });

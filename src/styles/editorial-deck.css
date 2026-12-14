@@ -2655,7 +2655,7 @@
 
 .flow-card-shell .post-slide {
   padding-top: 56px;
-  padding-inline: 36px;
+  padding-inline: 44px;
 }
 
 .flow-card-shell .post-cover-headline {
@@ -2673,25 +2673,26 @@
 .flow-card-shell .post-carousel-arrow {
   width: 26px;
   height: 26px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(12, 14, 19, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(12, 14, 19, 0.62);
   color: #ffffff;
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  opacity: 0;
+  opacity: 0.82;
 }
 
-.flow-card-shell:hover .post-carousel-arrow,
+.flow-card-shell .post-carousel-arrow:hover,
 .flow-card-shell .post-carousel-arrow:focus-visible {
-  opacity: 0.94;
+  opacity: 1;
+  background: rgba(12, 14, 19, 0.86);
 }
 
 .flow-card-shell .post-carousel-arrow--prev {
-  left: 5px;
+  left: 8px;
 }
 
 .flow-card-shell .post-carousel-arrow--next {
-  right: 5px;
+  right: 8px;
 }
 
 /* Native 120fps Horizontal CSS Scroll-Snap Track inside each Brief */
@@ -3006,7 +3007,8 @@
     padding: calc(54px + env(safe-area-inset-top, 0px)) 22px 16px;
   }
 
-  .flow-card-shell .post-slide-num-counter {
+  .flow-card-shell .post-slide-num-counter,
+  .flow-card-shell .post-carousel-arrow {
     display: none;
   }
 
