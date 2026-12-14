@@ -1,7 +1,116 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-14T06:37:12.915Z",
+  "updatedAt": "2026-12-14T13:16:10.883Z",
   "items": [
+    {
+      "id": "hn:50889013",
+      "sourceKind": "hackernews",
+      "sourceName": "Hacker News",
+      "title": "DeepSeek-v4.1-Flash-1214",
+      "url": "https://api-docs.deepseek.com/zh-cn/updates/",
+      "discussionUrl": "https://news.ycombinator.com/item?id=50889013",
+      "articleDomain": "api-docs.deepseek.com",
+      "authors": [
+        "dares2573"
+      ],
+      "publishedDate": "2026-12-14",
+      "points": 152,
+      "numComments": 41,
+      "tags": [
+        "Hacker News",
+        "DeepSeek",
+        "Agents"
+      ],
+      "deck": {
+        "arxivId": "hn:50889013",
+        "generatedAt": "2026-12-14T13:16:00Z",
+        "topic": "Agents",
+        "paperTitle": "DeepSeek-v4.1-Flash-1214",
+        "kind": "system",
+        "gist": "DeepSeek ships DeepSeek-V4.1-Flash-1214—jointly trained on NVIDIA and Huawei Ascend 950DT GPUs—bringing parallel tool calls, autonomous desktop control across major agent harnesses, and drop-in API compatibility at unchanged pricing.",
+        "builder": {
+          "code": "API drop-in update (model: deepseek-flash; api-docs.deepseek.com)",
+          "scope": "Coding agents, autonomous computer use, 3D/video project builds & kernel code",
+          "baseline": "Upgrades DeepSeek-V4.1-Flash-1017 at identical API price & output length",
+          "catch": "Changelog omits full open-weight release details; CUA requires harness setup"
+        },
+        "slides": [
+          {
+            "type": "cover",
+            "tag": "AI Model Release",
+            "heading": "DeepSeek-V4.1-Flash-1214 adds parallel tool calls and cross-harness desktop control",
+            "overview": "Jointly trained on NVIDIA and Ascend 950DT GPUs, the drop-in update speeds up multi-step agent tasks and controls computers in the background at the same API price."
+          },
+          {
+            "type": "compare",
+            "tag": "The Problem",
+            "heading": "One-by-one tool waiting vs parallel execution and full desktop control",
+            "before": {
+              "label": "Old Way (Serial Agent Turns)",
+              "text": "Earlier coding and assistant models often ran tools one at a time, leaving users waiting through repeated round trips, and struggled to operate desktop apps over long sessions."
+            },
+            "after": {
+              "label": "New Way (DeepSeek-V4.1-Flash-1214)",
+              "text": "Fires multiple tool calls in parallel without inflating total answer length, and plugs directly into desktop-control backends across Claude Code, Codex, OpenCode, and DeepSeek Harness."
+            },
+            "takeaway": "Like a chef prepping three pans simultaneously instead of waiting for one pot to boil before chopping the next ingredient."
+          },
+          {
+            "type": "steps",
+            "tag": "What Changed",
+            "heading": "Four technical upgrades in the December 14 release",
+            "steps": [
+              {
+                "title": "Hybrid NVIDIA + Ascend 950DT training",
+                "text": "DeepSeek trained this iteration jointly across both NVIDIA GPUs and Huawei Ascend 950DT accelerators—notable cross-hardware training portability."
+              },
+              {
+                "title": "Parallel tool calls cut wait time",
+                "text": "While keeping overall output length comparable to the October release (1017), parallel tool execution cuts back-and-forth waiting and end-to-end task duration."
+              },
+              {
+                "title": "Autonomous computer use across harnesses",
+                "text": "Strengthens background screen reading and desktop control, working with DeepSeek Harness, Claude Code, Codex, and OpenCode alongside DSH, Trycua, and Codex computer-use backends."
+              },
+              {
+                "title": "From-scratch 3D, video, and AI-infra builds",
+                "text": "Improves building full projects from minimal prompts—including 3D modeling, dynamic video scene reconstruction, and low-level operators for model training infrastructure."
+              }
+            ]
+          },
+          {
+            "type": "catch",
+            "tag": "The Catch",
+            "heading": "Practical limits and open questions",
+            "limitations": [
+              {
+                "lead": "Permission and setup overhead",
+                "text": "Autonomous computer use runs in the background over live screens, requiring explicit user permissions and separate agent-harness configuration."
+              },
+              {
+                "lead": "Mixed real-world developer feedback",
+                "text": "While changelog notes highlight benchmark gains (evaluated on Claude Code and Tsinghua's private 65-problem THU-ResearchMath set), HN readers remain split on reliability versus larger proprietary coding agents."
+              },
+              {
+                "lead": "API-first changelog update",
+                "text": "The update immediately swaps the live deepseek-flash web, app, and API endpoint at unchanged pricing, without detailing separate downloadable weights in the notice."
+              }
+            ],
+            "bestUsedWhen": "Best used when running cost-sensitive multi-step coding or computer-use agent loops through harnesses like Claude Code, Codex, OpenCode, or DeepSeek Harness."
+          },
+          {
+            "type": "outro",
+            "tag": "Takeaways",
+            "heading": "Why it matters",
+            "points": [
+              "Joint training across NVIDIA and Ascend 950DT GPUs shows frontier-class model iteration is no longer locked to a single chip vendor's stack.",
+              "Parallel tool calling delivers faster real-world agent completion without generating longer, costlier text responses.",
+              "First-class support for third-party harnesses (Claude Code, Codex, OpenCode) turns fast models into swappable engines for autonomous desktop and coding workflows."
+            ]
+          }
+        ]
+      }
+    },
     {
       "id": "hn:50880229",
       "sourceKind": "hackernews",
@@ -6920,6 +7029,439 @@
               "Inspecting neatly split Windows or Android builds instead of one giant unlabeled Linux file is a huge shortcut for finding risky code.",
               "Trusting untrusted incoming data—like a video header claiming 1×1 pixels—to size a memory box is a textbook C++ security bug.",
               "This 60–70 hour manual hunt contrasts sharply with a separate AI-assisted Zoom zero-day found in under 24 hours, showing how fast bug hunting is shifting."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "hn:50788156",
+      "sourceKind": "hackernews",
+      "sourceName": "Hacker News",
+      "title": "Slatedb, Etcd in Rust",
+      "url": "https://github.com/slatedb/slatedb",
+      "discussionUrl": "https://news.ycombinator.com/item?id=50788156",
+      "articleDomain": "github.com",
+      "authors": [
+        "jinqueeny"
+      ],
+      "publishedDate": "2026-12-06",
+      "points": 87,
+      "numComments": 18,
+      "tags": [
+        "Hacker News",
+        "Rust",
+        "Databases"
+      ],
+      "githubRepo": "https://github.com/slatedb/slatedb",
+      "deck": {
+        "arxivId": "hn:50788156",
+        "generatedAt": "2026-12-14T13:16:03Z",
+        "topic": "Systems",
+        "paperTitle": "Slatedb, Etcd in Rust",
+        "kind": "system",
+        "gist": "SlateDB is an open-source Rust embedded key-value storage engine that writes directly to cloud object storage (S3, GCS, Tigris) instead of local disks, batching writes and layering caches to trade local SSD overhead for bottomless durable storage.",
+        "builder": {
+          "code": "Open on GitHub (slatedb/slatedb, Apache-2.0, Rust)",
+          "scope": "Embedded object-storage LSM engine (S3, GCS, ABS, MinIO, Tigris)",
+          "baseline": "Replaces local-disk LSM engines with cloud object storage + batched flushes",
+          "catch": "Not a Raft consensus store like etcd; object-store latency & API costs apply"
+        },
+        "slides": [
+          {
+            "type": "cover",
+            "tag": "Cloud-Native Storage",
+            "heading": "SlateDB puts an embedded key-value database directly on S3 object storage",
+            "overview": "Written in Rust under Apache-2.0, SlateDB swaps local disks for cloud object buckets to get virtually bottomless capacity, built-in durability, and simple replication."
+          },
+          {
+            "type": "compare",
+            "tag": "The Problem",
+            "heading": "Local disk replication headaches vs treating object storage as the disk",
+            "before": {
+              "label": "Old Way (Local-Disk Storage Engines)",
+              "text": "Traditional embedded key-value databases write sorted files to local disks. Scaling storage or surviving machine crashes means managing disk volumes, backups, and complex replication yourself."
+            },
+            "after": {
+              "label": "New Way (SlateDB on Object Storage)",
+              "text": "Runs a log-structured storage engine directly on S3-compatible object buckets—gaining cheap, durable, practically unlimited storage while batching writes and caching reads to hide cloud latency."
+            },
+            "takeaway": "Like keeping your master filing cabinet in an infinitely expandable cloud warehouse while keeping a fast inbox tray and sticky-note index right on your desk."
+          },
+          {
+            "type": "steps",
+            "tag": "How It Works",
+            "heading": "Three mechanisms that make object storage behave like a fast database",
+            "steps": [
+              {
+                "title": "Batch writes before flushing to cloud",
+                "text": "Calling put() updates an in-memory log and table instead of firing a costly cloud PUT every time, flushing batches into sorted files on a configurable schedule."
+              },
+              {
+                "title": "Let callers choose when to wait",
+                "text": "Every write returns a handle immediately; applications can call await_durable() for strict per-write confirmation or flush() to push all pending changes."
+              },
+              {
+                "title": "Stack caches to tame read latency",
+                "text": "Combines in-memory block caches, compression, bloom filters (to skip files that lack a key), and local disk caches so reads avoid repeated slow cloud GET requests."
+              }
+            ]
+          },
+          {
+            "type": "bullets",
+            "tag": "Architecture Details",
+            "heading": "Designed for cloud portability and rolling upgrades",
+            "bullets": [
+              {
+                "lead": "Works on any bucket backend",
+                "text": "Built on Rust's object_store trait, supporting Amazon S3, Google Cloud Storage, Azure Blob Storage, MinIO, and Tigris out of the box."
+              },
+              {
+                "lead": "Six-month format window",
+                "text": "Releases every two months with format compatibility across three prior minor releases and one forward release so services can roll out or roll back safely."
+              },
+              {
+                "lead": "Real-world stream & workflow uses",
+                "text": "HN builders report using SlateDB to power custom event streams and workflow engines at a fraction of managed-cluster costs."
+              }
+            ]
+          },
+          {
+            "type": "catch",
+            "tag": "The Catch",
+            "heading": "Important trade-offs—and a misleading HN title",
+            "limitations": [
+              {
+                "lead": "Not actually an etcd clone",
+                "text": "Despite the HN post title, SlateDB is an embedded storage engine rather than a Raft consensus coordinator like etcd; commenters flagged the comparison as misleading."
+              },
+              {
+                "lead": "Latency and durability tension",
+                "text": "Object storage has higher latency and per-request API fees than local SSDs; batching writes cuts PUT bills, but un-flushed in-memory writes risk loss unless callers await durability."
+              },
+              {
+                "lead": "Pre-stability Rust API",
+                "text": "While storage formats maintain multi-release compatibility, maintainers explicitly reserve the right to make breaking compile-time API changes."
+              }
+            ],
+            "bestUsedWhen": "Best used when building stateless cloud services, event streams, or workflow state stores in Rust that want cheap, bottomless S3-backed persistence without managing replicated disk clusters."
+          },
+          {
+            "type": "outro",
+            "tag": "Takeaways",
+            "heading": "Why it matters",
+            "points": [
+              "Putting an embedded key-value engine directly on object storage collapses storage scaling, durability, and node replacement into a single cloud bucket.",
+              "Smart write batching plus multi-layer caching (bloom filters, memory, and local SSD) makes S3-backed databases practical for workloads that don't need microsecond local writes.",
+              "Keep storage engines distinct from consensus engines: SlateDB handles durable key-value storage on object stores, not distributed Raft locking like etcd."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "blog-deepmind:deepmind-google-blog-cellgemma-predicting-cell-r",
+      "sourceKind": "lab_blog",
+      "sourceName": "Google DeepMind",
+      "title": "CellGemma: Predicting cell responses to help accelerate cancer research",
+      "url": "https://deepmind.google/blog/cellgemma-predicting-cell-responses-to-help-accelerate-cancer-research/",
+      "articleDomain": "deepmind.google",
+      "authors": [
+        "Google DeepMind"
+      ],
+      "publishedDate": "2026-12-01",
+      "points": 0,
+      "numComments": 0,
+      "tags": [
+        "Google DeepMind",
+        "Bio-AI",
+        "Open Weights"
+      ],
+      "deck": {
+        "arxivId": "blog-deepmind:deepmind-google-blog-cellgemma-predicting-cell-r",
+        "generatedAt": "2026-12-14T13:16:01Z",
+        "topic": "AI Research",
+        "paperTitle": "CellGemma: Predicting cell responses to help accelerate cancer research",
+        "kind": "empirical",
+        "gist": "Google DeepMind releases CellGemma, a lightweight open model built on Gemma 4 E4B and trained on 564M+ cell states that runs on one workstation GPU and identified lab-verified drugs to make resistant tumors vulnerable to CAR T therapy.",
+        "builder": {
+          "code": "Open foundation model by Google DeepMind (Gemma 4 E4B architecture)",
+          "scope": "564M+ cell states; 32 gene-activity benchmarks; >1M virtual oncology sims",
+          "baseline": "1/6th the size of prior 27B model; beats population average on 32/32 evals",
+          "catch": "Wet-lab verification is an early cell-line study, not a clinical trial"
+        },
+        "slides": [
+          {
+            "type": "cover",
+            "tag": "AI for Cancer Biology",
+            "heading": "A single-GPU open AI predicts how human cells react to drugs—and passed wet-lab tests",
+            "metric": {
+              "value": "32 / 32",
+              "label": "Benchmarks where CellGemma beats the statistical baseline on gene shifts",
+              "baseline": "At 1/6th the size of DeepMind's prior 27B model, capturing ~50% more true biological signal"
+            }
+          },
+          {
+            "type": "compare",
+            "tag": "The Problem",
+            "heading": "Slow benchtop trial-and-error vs virtual screening on one lab GPU",
+            "before": {
+              "label": "Old Way (Manual Screens & Noisy Predictions)",
+              "text": "A single drug triggers complex chain reactions across thousands of genes that vary by cell type. Testing candidates physically is slow, and earlier AI models wasted capacity predicting unchanged background genes."
+            },
+            "after": {
+              "label": "New Way (CellGemma)",
+              "text": "Represents each cell as an ordered sentence of whole-gene units, reads drug chemistry and protein networks, and predicts only the genes that shift relative to the typical average response."
+            },
+            "takeaway": "Like editing a blueprint by listing only the walls that move instead of redrawing the entire building from scratch every time."
+          },
+          {
+            "type": "steps",
+            "tag": "How It Works",
+            "heading": "Three design choices that shrink the model while boosting accuracy",
+            "steps": [
+              {
+                "title": "Give every human gene its own token",
+                "text": "Instead of chopping unfamiliar gene names into text fragments, CellGemma adds ~20,000 dedicated gene tokens so each cell reads cleanly as a compact 'cell sentence'."
+              },
+              {
+                "title": "Attach real chemistry and protein maps",
+                "text": "To predict reactions to unseen treatments, the model pairs cell sentences with chemical structures for small-molecule drugs and local protein networks for genetic or immune signals."
+              },
+              {
+                "title": "Predict only treatment-driven shifts",
+                "text": "Rather than outputting thousands of static background genes, CellGemma outputs just the upward or downward changes relative to the baseline average, isolating true drug and resistance effects."
+              }
+            ]
+          },
+          {
+            "type": "bullets",
+            "tag": "Lab Results",
+            "heading": "From over a million virtual simulations to wet-lab tumor clearance",
+            "bullets": [
+              {
+                "lead": "Massive scale on local hardware",
+                "text": "Trained on 564 million+ cell states yet built on Gemma 4 E4B, allowing labs to run large virtual screens privately on one modern workstation GPU."
+              },
+              {
+                "lead": "Million-simulation cancer screen",
+                "text": "Screened ~20,000 human genes and 15,000 drugs virtually to find compounds that boost a surface marker (GPNMB) on hard-to-target tumors."
+              },
+              {
+                "lead": "Sensitized resistant cancer cells",
+                "text": "In real thyroid cancer cell lines, pretreating tumor cells with CellGemma's top drug picks raised the marker so human CAR T immune cells could eliminate tumors they previously missed."
+              }
+            ]
+          },
+          {
+            "type": "visual",
+            "tag": "Architecture Overview",
+            "heading": "How CellGemma maps baseline cells and treatments to gene-activity shifts",
+            "mediaUrl": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/CellGemma-V2.width-1300.png",
+            "mediaKind": "image",
+            "caption": "CellGemma combines a cell's starting gene profile with chemical, immune, or genetic interventions to predict treatment-specific shifts rather than generic stress noise.",
+            "lookAt": "Follow how a baseline cell state and a candidate intervention enter together on the left to produce a focused delta of gene changes on the right."
+          },
+          {
+            "type": "catch",
+            "tag": "The Catch",
+            "heading": "Early validation boundaries",
+            "limitations": [
+              {
+                "lead": "Cell-line stage, not clinic",
+                "text": "The GPNMB immunotherapy finding was validated in laboratory thyroid cancer cell lines; animal safety, dosing, and human clinical trials are far ahead."
+              },
+              {
+                "lead": "Virtual triage, not a replacement",
+                "text": "Simulations narrow down thousands of drug and gene combinations to test first, but physical wet-lab experiments remain essential to confirm every candidate."
+              }
+            ],
+            "bestUsedWhen": "Best used by academic and biotech labs running private, high-throughput virtual drug or gene-combination screens on a single workstation GPU before committing wet-lab budget."
+          },
+          {
+            "type": "outro",
+            "tag": "Takeaways",
+            "heading": "Why it matters",
+            "points": [
+              "Domain-native tokenization (~20,000 whole-gene tokens) and delta prediction let a compact 4B-class model outperform much larger general setups across all 32 cell-response benchmarks.",
+              "Making virtual cell modeling fit on a single workstation GPU puts large-scale drug screening within reach of everyday university biology labs.",
+              "Predicting drugs that unmask resistant tumors for existing CAR T immunotherapies demonstrates a concrete lab-verified workflow from AI screen to bench."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "blog-deepmind:deepmind-google-blog-scientific-data-curation-ci",
+      "sourceKind": "lab_blog",
+      "sourceName": "Google DeepMind",
+      "title": "Accurate scientific data curation and citation verification with Google Antigravity",
+      "url": "https://deepmind.google/blog/scientific-data-curation-citation-verification-with-google-antigravity/",
+      "articleDomain": "deepmind.google",
+      "authors": [
+        "Anoushka Mazumdar",
+        "Lindsay Willmore",
+        "Taylan Cemgil",
+        "Johannes Welbl"
+      ],
+      "publishedDate": "2026-12-01",
+      "points": 0,
+      "numComments": 0,
+      "tags": [
+        "Google DeepMind",
+        "Scientific Agents",
+        "Provenance"
+      ],
+      "deck": {
+        "arxivId": "blog-deepmind:deepmind-google-blog-scientific-data-curation-ci",
+        "generatedAt": "2026-12-14T13:16:02Z",
+        "topic": "Agents",
+        "paperTitle": "Accurate scientific data curation and citation verification with Google Antigravity",
+        "kind": "empirical",
+        "gist": "Google DeepMind introduces Dataset Curator and Citation Checker in Antigravity, turning messy PDFs and supplementary spreadsheets into bounding-box-verified datasets at 0.65 F1 across 1,036 papers and auditing manuscripts for hallucinated citations.",
+        "builder": {
+          "code": "Scientific Literature plugin in Google Antigravity (deepmind.google)",
+          "scope": "12 expert-curated science benchmarks (1,036 papers) & 969-reference audit",
+          "baseline": "0.65 F1 at ~$1.05/paper (Gemini 4 Carbon) & 0.63 F1 at ~$0.38/paper (Neon)",
+          "catch": "0.65 F1 and fuzzy claim entailment still require scientist review via UI"
+        },
+        "slides": [
+          {
+            "type": "cover",
+            "tag": "Scientific Literature Agents",
+            "heading": "Turning weeks of manual paper-to-spreadsheet curation into traceable hours",
+            "metric": {
+              "value": "0.65 F1",
+              "label": "Programmatic curation accuracy across 12 expert scientific benchmarks (1,036 papers)",
+              "baseline": "at ~$1.05/paper with Gemini 4 Carbon, or 0.63 F1 at ~$0.38/paper with Gemini 4 Neon"
+            }
+          },
+          {
+            "type": "compare",
+            "tag": "The Problem",
+            "heading": "Ad-hoc chatbots that skip supplements vs provenance-linked agent workflows",
+            "before": {
+              "label": "Old Way (Manual Curation or Plain Prompts)",
+              "text": "Key measurements hide inside PDF tables, figures, and multi-tab Excel supplements. Manual compilation takes months, while plain LLMs stop at abstracts, invent schemas, and miss supplementary files."
+            },
+            "after": {
+              "label": "New Way (Antigravity Literature Suite)",
+              "text": "Agrees on a strict schema with the scientist first, dispatches parallel subagents across full texts and supplements, and links every extracted cell to a clickable bounding box in the original PDF."
+            },
+            "takeaway": "Like an audit-ready research assistant who puts a clickable sticky note on the exact paper page and table cell behind every number in your spreadsheet."
+          },
+          {
+            "type": "steps",
+            "tag": "How It Works",
+            "heading": "Three coordinated skills for curating and auditing literature",
+            "steps": [
+              {
+                "title": "Fetch full papers and supplements cleanly",
+                "text": "Paper Finder runs a programmatic retrieval cascade across open repositories to gather complete PDFs, XMLs, figures, and Excel or crystal-structure supplements while respecting rate limits."
+              },
+              {
+                "title": "Extract values with exact source coordinates",
+                "text": "Parallel subagents fill a scientist-approved JSON schema, capturing both normalized values and verbatim text, page numbers, and bounding-box or spreadsheet coordinates."
+              },
+              {
+                "title": "Audit references and claims in two tiers",
+                "text": "Citation Checker verifies every bibliography entry against CrossRef, OpenAlex, and web search, then fetches cited full texts to check whether each paper actually supports the in-text claim."
+              }
+            ]
+          },
+          {
+            "type": "bullets",
+            "tag": "Real-World Impact",
+            "heading": "Early deployments across plant biology, food science, and marine ecology",
+            "bullets": [
+              {
+                "lead": "85% database growth in days",
+                "text": "Expanded RefPlantNLR from 481 plant immune receptors (originally a year of manual work) to 891 by adding 410 records from papers and patents in under a week."
+              },
+              {
+                "lead": "18,574 food records verified",
+                "text": "Duke's FoodSeq team scanned hundreds of sources to add 7,663 new biological species, checking every cell via the interactive provenance viewer."
+              },
+              {
+                "lead": "High recall on marine traits",
+                "text": "In a 26-paper SharkipediaBenchmark pilot extracting shark and ray life-history data, Gemini 4 Argon reached 0.944 recall on primary traits."
+              }
+            ]
+          },
+          {
+            "type": "visual",
+            "tag": "Provenance Viewer",
+            "heading": "Click any extracted spreadsheet cell to inspect its exact PDF highlight",
+            "mediaUrl": "https://lh3.googleusercontent.com/wYzM5bncpu889G1LPuXv9syJWst6EgUUVzRzBnsn0KZh-nc6xY4o3MvOsAC9xacoVWpjHLCxyORCElVXjbDVbVi0uq8uZmdgM9PuWUydxCspphvSsA=w1440",
+            "mediaKind": "image",
+            "caption": "The Curated Dataset Viewer streams extracted rows alongside deterministic source verification, jumping straight to highlighted bounding boxes inside the source paper.",
+            "lookAt": "Notice how structured dataset fields stay directly tied to original paper passages so scientists can verify edge cases in seconds."
+          },
+          {
+            "type": "results",
+            "tag": "The Numbers",
+            "heading": "Batch curation accuracy vs API cost across 1,036 scientific papers",
+            "columns": [
+              {
+                "label": "Mean Accuracy (F1)",
+                "better": "higher"
+              },
+              {
+                "label": "Cost per Paper",
+                "better": "lower"
+              }
+            ],
+            "rows": [
+              {
+                "method": "Gemini 4 Neon",
+                "values": [
+                  "0.63",
+                  "~$0.38"
+                ],
+                "highlight": true,
+                "badge": "Best value"
+              },
+              {
+                "method": "Gemini 4 Carbon",
+                "values": [
+                  "0.65",
+                  "~$1.05"
+                ],
+                "highlight": true,
+                "badge": "Top accuracy"
+              }
+            ],
+            "footnote": "Benchmarked programmatically without LLM auto-raters across 12 manually curated benchmarks (1,036 papers spanning natural, physical, and social sciences). Costs reflect Dec 1, 2026 public API list prices including prompt caching and thinking tokens.",
+            "source": "Google DeepMind Blog (Dec 2026)"
+          },
+          {
+            "type": "catch",
+            "tag": "The Catch",
+            "heading": "Why human scientists stay in the loop",
+            "limitations": [
+              {
+                "lead": "Not hands-free perfection",
+                "text": "A 0.65 programmatic F1 across messy multi-format papers is a huge speed boost, yet still requires researchers to audit flagged cells and edge cases."
+              },
+              {
+                "lead": "Paywalled full texts limit checks",
+                "text": "Claim entailment verification depends on open-access full texts unless the user manually uploads paywalled PDFs."
+              },
+              {
+                "lead": "Nuanced claims stay fuzzy",
+                "text": "Checking whether a cited paper truly supports a subtle scientific claim often involves judgment across preprint versions, so the viewer flags 'Inconclusive' cases for human review."
+              }
+            ],
+            "bestUsedWhen": "Best used when building meta-analyses, domain databases, or peer-review citation audits over dozens to thousands of scientific PDFs where source traceability is mandatory."
+          },
+          {
+            "type": "outro",
+            "tag": "Takeaways",
+            "heading": "Why it matters",
+            "points": [
+              "Strict schema co-design, deterministic source verification, and clickable PDF bounding boxes turn AI literature extraction from a black box into an auditable research tool.",
+              "Smaller fast models (Gemini 4 Neon at ~$0.38/paper) capture almost the full curation accuracy of flagship models at nearly one-third the API cost.",
+              "Automated two-tier citation auditing (reference existence plus full-text claim support) directly targets the growing wave of hallucinated references in academic publishing."
             ]
           }
         ]

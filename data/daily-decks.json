@@ -1,7 +1,1525 @@
 {
   "version": 2,
-  "updatedAt": "2026-12-14T06:34:09.691Z",
+  "updatedAt": "2026-12-14T13:13:35.402Z",
   "decks": {
+    "2612.03282": {
+      "arxivId": "2612.03282",
+      "generatedAt": "2026-12-14T13:12:07Z",
+      "topic": "Vision",
+      "paperTitle": "Harnessing Intact Semantic Representation for Discrete Visual Generation",
+      "kind": "empirical",
+      "authors": [
+        "Yueming Pan",
+        "Xiaolong Sun",
+        "Tianci Bi",
+        "Yongjian Zhang",
+        "Jingwen Fu",
+        "Ruoyu Feng",
+        "Shuyuan Tu",
+        "He Zhang",
+        "Chang Liu",
+        "Nanning Zheng"
+      ],
+      "orgName": "Xi'an Jiaotong University",
+      "gist": "IRD (Intact Semantic Representation-Guided Discrete Diffusion) caches uncommitted predictions across unmasking steps so discrete image generators keep full scene meaning intact—reaching 1.17 FID on ImageNet 256×256 and training 7.5× faster.",
+      "builder": {
+        "code": "Open on GitHub (yuemingPAN/IRD)",
+        "scope": "Class-conditional ImageNet 256×256 across 4 model scales (184M to 1.5B)",
+        "baseline": "1.17 unguided FID (1.5B) vs 2.02 discrete CubiD-XXL & 1.51 continuous RAE",
+        "catch": "Tested only on class-conditional ImageNet 256px; adds ~18% step compute"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Discrete Image Generation",
+          "heading": "Keeping early guesses alive closes the quality gap in discrete image AI",
+          "metric": {
+            "value": "1.17 FID",
+            "label": "ImageNet 256×256 image quality score without extra guidance (lower is better)",
+            "baseline": "vs 2.02 for prior discrete best CubiD-XXL (3.7B) and 1.51 for continuous RAE"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "The Problem",
+          "heading": "Erasing half-finished meaning vs carrying full guesses forward",
+          "before": {
+            "label": "Old Way (Partial Unmasking)",
+            "text": "Discrete image models build pictures by revealing masked pieces in steps, matching how text models work. Yet locking in only a few pieces per step discards early scene meaning."
+          },
+          "after": {
+            "label": "New Way (IRD Self-Conditioning)",
+            "text": "Generates high-level scene meaning alongside sharp image pieces, and caches the model's full soft guesses for still-masked spots so the next step keeps the whole picture's meaning intact."
+          },
+          "takeaway": "Like sketching an entire painting lightly in pencil before inking a few corners—instead of erasing your whole pencil sketch after every brushstroke."
+        },
+        {
+          "type": "steps",
+          "tag": "How It Works",
+          "heading": "Three steps behind Intact Representation-Guided Discrete Diffusion",
+          "steps": [
+            {
+              "title": "Pair visual details with scene meaning",
+              "text": "Quantize both crisp image codes and compressed DINOv2 meaning features into discrete levels and join them at every spatial position."
+            },
+            {
+              "title": "Cache soft guesses for masked spots",
+              "text": "After each denoising step, lock in confident pieces as usual—but save the model's soft probability guesses for every spot that stays masked."
+            },
+            {
+              "title": "Fuse cached meaning into the next step",
+              "text": "Feed both the committed pieces and the cached soft guesses into the next pass so the model refines fine details under an intact semantic blueprint."
+            }
+          ]
+        },
+        {
+          "type": "bullets",
+          "tag": "What Happened",
+          "heading": "Sharper pictures and over 7× faster training convergence",
+          "bullets": [
+            {
+              "lead": "70.9% lower small-model error",
+              "text": "On the Small model, caching intact meaning drops FID from 7.49 (vanilla joint) all the way down to 2.18."
+            },
+            {
+              "lead": "7.55× fewer training epochs",
+              "text": "Matches an 800-epoch image-only model (8.17 FID) in just 106 epochs (8.16 FID), even with slightly heavier steps."
+            },
+            {
+              "lead": "Beats continuous rivals unguided",
+              "text": "Without classifier-free guidance, IRD-XL (1.5B) hits 1.17 FID, surpassing both discrete CubiD-XXL (2.02) and continuous RAE (1.51)."
+            }
+          ]
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 2",
+          "heading": "Early full guesses already know the scene—partial unmasking loses it",
+          "mediaUrl": "https://arxiv.org/html/2612.03282v1/full_vs_partial_v8.png",
+          "mediaKind": "image",
+          "caption": "Semantic predictions across denoising steps: the top row preserves all predicted semantic tokens, while the bottom row keeps only committed tokens after standard remasking.",
+          "lookAt": "Compare the early left columns of both rows: the full prediction already forms a coherent subject while the standard partial view stays noisy until late steps."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 6",
+          "heading": "256×256 samples generated by discrete diffusion with intact guidance",
+          "mediaUrl": "https://arxiv.org/html/2612.03282v1/demo_samples.png",
+          "mediaKind": "image",
+          "caption": "Qualitative class-conditional ImageNet 256×256 generations from IRD, preserving both coherent global structure and crisp local texture.",
+          "lookAt": "Notice fine textures like fur, water reflections, and sharp edges—areas where earlier discrete tokenizers typically blurred or drifted."
+        },
+        {
+          "type": "results",
+          "tag": "The Numbers",
+          "heading": "ImageNet 256×256 quality across discrete and continuous models",
+          "columns": [
+            {
+              "label": "Unguided FID",
+              "better": "lower"
+            },
+            {
+              "label": "Guided FID",
+              "better": "lower"
+            },
+            {
+              "label": "Params",
+              "better": "lower"
+            }
+          ],
+          "rows": [
+            {
+              "method": "Vanilla Joint-L (Discrete)",
+              "values": [
+                "2.45",
+                "2.30",
+                "936M"
+              ]
+            },
+            {
+              "method": "CubiD-XXL (Discrete)",
+              "values": [
+                "2.02",
+                "1.88",
+                "3.7B"
+              ]
+            },
+            {
+              "method": "RAE (Continuous)",
+              "values": [
+                "1.51",
+                "1.13",
+                "839M"
+              ]
+            },
+            {
+              "method": "IRD-L (Discrete, Ours)",
+              "values": [
+                "1.28",
+                "1.27",
+                "945M"
+              ],
+              "highlight": true,
+              "badge": "Best <1B unguided"
+            },
+            {
+              "method": "IRD-XL (Discrete, Ours)",
+              "values": [
+                "1.17",
+                "1.17",
+                "1.5B"
+              ],
+              "highlight": true,
+              "badge": "New discrete best"
+            }
+          ],
+          "footnote": "Table 2 on class-conditional ImageNet 256×256 (800 epochs). FID measures distance to real image distribution (lower is better). Continuous RAE uses AutoGuidance for its guided score (1.13); continuous SFD (1.06 guided, 2.54 unguided) is the top continuous reference.",
+          "source": "Table 2"
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Scope and compute trade-offs",
+          "limitations": [
+            {
+              "lead": "Class-conditional ImageNet only",
+              "text": "Experiments evaluate 256×256 class-label generation; text-to-image prompts and unified image-text multimodal models are left to future work."
+            },
+            {
+              "lead": "18% extra compute per step",
+              "text": "Self-conditioning raises per-image training cost from 362.65 to 428.23 billion operations (+18%), though at equal compute it still beats vanilla joint (2.21 vs 7.49 FID)."
+            },
+            {
+              "lead": "Fixed shared unmasking schedule",
+              "text": "Both image details and meaning tokens unmask on the same schedule; revealing meaning earlier could improve coarse-to-fine control."
+            }
+          ],
+          "bestUsedWhen": "Best used when designing discrete token image generators meant to share an architecture cleanly with language models without sacrificing visual fidelity."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Discrete image generators weren't missing semantic knowledge—standard remasking was accidentally throwing away early scene understanding between steps.",
+            "Reusing uncommitted soft predictions via self-conditioning cuts small-model error by 71% and trains over 7× faster.",
+            "Reaching 1.17 FID puts discrete diffusion neck-and-neck with leading continuous diffusion models, clearing a major hurdle for unified multimodal AI."
+          ]
+        }
+      ]
+    },
+    "2612.16349": {
+      "arxivId": "2612.16349",
+      "generatedAt": "2026-12-14T13:12:06Z",
+      "topic": "Video & 3D",
+      "paperTitle": "Frame Attention: Frame-Aware Sparse Attention for Efficient Video Diffusion",
+      "kind": "empirical",
+      "authors": [
+        "Jusen Du",
+        "Yuyang Zhao",
+        "Yu Cheng",
+        "Song Han",
+        "Han Cai"
+      ],
+      "orgName": "",
+      "gist": "Frame Attention speeds up video generators 5.3× over FlashAttention (1.7× end to end) by computing exact attention on 10% of blocks and cheaply rebuilding the other 90% from recurring per-head spatial templates.",
+      "builder": {
+        "code": "Open on GitHub (JusenD/FrameAttention)",
+        "scope": "Wan2.1-1.3B, LTX-Video & 33B MiniMax-H3 (1280×704) at ~10% exact attention",
+        "baseline": "5.3× faster attention (1.7× end-to-end); 84.94% VBench vs 84.42% dense Wan",
+        "catch": "Needs offline template calibration & light fine-tuning per video backbone"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Fast Video Generation",
+          "heading": "Rebuilding skipped video attention from reusable maps runs 5.3× faster",
+          "metric": {
+            "value": "5.3×",
+            "label": "Faster attention than FlashAttention (1.7× faster end-to-end video)",
+            "baseline": "at ~10% exact attention, matching dense quality (84.94% vs 84.42% VBench on Wan2.1-1.3B)"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "The Problem",
+          "heading": "Dropping 90% of video connections vs reconstructing them cheaply",
+          "before": {
+            "label": "Old Way (Hard Sparse Attention)",
+            "text": "Video AIs compare every patch across every frame, which is painfully slow. Existing shortcuts compute exact attention on ~10% of blocks and throw the other 90% away—losing a third of the signal."
+          },
+          "after": {
+            "label": "New Way (Frame Attention)",
+            "text": "Computes exact attention on the top 10% of blocks, then cheaply fills in the remaining 90% using pre-measured spatial maps unique to each attention head."
+          },
+          "takeaway": "Like sketching the main moving actor in sharp detail and using a consistent studio lighting map for the background instead of leaving the background blank."
+        },
+        {
+          "type": "steps",
+          "tag": "How It Works",
+          "heading": "Three steps behind template-reconstructed video attention",
+          "steps": [
+            {
+              "title": "Measure each head's recurring frame layout",
+              "text": "Calibrate one fixed spatial pattern per attention head offline—cutting spatial approximation error by 66.3% compared with assuming flat uniform attention."
+            },
+            {
+              "title": "Run exact math only on routed blocks",
+              "text": "Use quick pooled summaries to pick the ~10% most important key blocks and compute exact attention there, just like standard sparse methods."
+            },
+            {
+              "title": "Rebuild and reuse the rest across frames",
+              "text": "Apply each head's fixed map to every frame once, weight those summaries by pooled block importance, and blend them with the exact branch via a learned gate."
+            }
+          ]
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 2",
+          "heading": "Exact math on key blocks, template reconstruction everywhere else",
+          "mediaUrl": "https://arxiv.org/html/2612.16349v1/regional_formulations.png",
+          "mediaKind": "image",
+          "caption": "Comparison of how sparse attention methods handle unselected regions: red tiles are computed exactly, while green tiles are reconstructed cheaply from calibrated templates.",
+          "lookAt": "Compare hard sparse methods (blank white space outside red tiles) against Frame Attention filling unselected regions in green instead of dropping them."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 4",
+          "heading": "5.3× faster attention kernel and 1.7× faster end-to-end 480p video",
+          "mediaUrl": "https://arxiv.org/html/2612.16349v1/speed.svg",
+          "mediaKind": "image",
+          "caption": "Attention latency vs sequence length for inference and training (a, b), 32K-token speedup over FlashAttention-2 (c), and 81-frame 480p end-to-end generation time on Wan2.1-1.3B (d).",
+          "lookAt": "Focus on panel (d) on the right: cutting attention cost shrinks total 50-step video generation time by 1.7×, leaving the shared decoder as the main remaining slice."
+        },
+        {
+          "type": "results",
+          "tag": "The Numbers",
+          "heading": "Closest to dense video quality among sparse methods (Wan2.1-1.3B)",
+          "columns": [
+            {
+              "label": "Video Quality (%)",
+              "better": "higher"
+            },
+            {
+              "label": "Dense Match (/10)",
+              "better": "higher"
+            },
+            {
+              "label": "Visual Drift",
+              "better": "lower"
+            }
+          ],
+          "rows": [
+            {
+              "method": "Dense (Full Reference)",
+              "values": [
+                "84.42%",
+                "Ref",
+                "Ref"
+              ]
+            },
+            {
+              "method": "VSA (~10% sparse)",
+              "values": [
+                "83.83%",
+                "5.10",
+                "0.495"
+              ]
+            },
+            {
+              "method": "VMoBA (~10% sparse)",
+              "values": [
+                "84.16%",
+                "5.55",
+                "0.454"
+              ]
+            },
+            {
+              "method": "SLA (~10% sparse)",
+              "values": [
+                "84.30%",
+                "5.38",
+                "0.462"
+              ]
+            },
+            {
+              "method": "Frame Attention (~10%)",
+              "values": [
+                "84.94%",
+                "5.69",
+                "0.438"
+              ],
+              "highlight": true,
+              "badge": "Best sparse"
+            }
+          ],
+          "footnote": "Table 2 on Wan2.1-1.3B: VBench Overall (Video Quality), GPT-6.1-sol multimodal judge agreement with dense videos (Dense Match), and perceptual distance LPIPS (Visual Drift). Also leads sparse methods on LTX-Video (81.69% VBench) and 33B MiniMax-H3 (84.55% VBench).",
+          "source": "Table 2 & Table 4"
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Setup needs and remaining bottlenecks",
+          "limitations": [
+            {
+              "lead": "Needs calibration and tuning",
+              "text": "Each video model requires offline head-template calibration and adaptation training for its fusion gate rather than being purely zero-training drop-in."
+            },
+            {
+              "lead": "Non-attention layers cap speedup",
+              "text": "Even with 5.3× faster attention, feed-forward layers and the shared video decoder limit total end-to-end speedup to 1.7× on Wan2.1-1.3B."
+            },
+            {
+              "lead": "Template relies on frame regularity",
+              "text": "Reusing per-head spatial maps works because video attention is spatially repetitive; replacing per-head templates with one shared map drops quality by over a point."
+            }
+          ],
+          "bestUsedWhen": "Best used when accelerating large video diffusion models (from 1.3B up to 33B+) where dropping 90% of attention normally causes visible drift from dense outputs."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Video attention heads follow surprisingly stable spatial habits across prompts and frames—stable enough to reconstruct 90% of skipped attention cheaply.",
+            "Reconstructing unselected blocks beats discarding them across Wan2.1-1.3B, LTX-Video, and 33B MiniMax-H3, producing videos closest to full dense attention.",
+            "Sparse video acceleration doesn't have to choose only where to compute; it can also approximate what isn't computed at nearly zero extra cost."
+          ]
+        }
+      ]
+    },
+    "2612.16368": {
+      "arxivId": "2612.16368",
+      "generatedAt": "2026-12-14T13:12:05Z",
+      "topic": "Vision",
+      "paperTitle": "ResiSight: Adapting Decoders to Visual Token Compression via On-Policy Self-Distillation",
+      "kind": "empirical",
+      "authors": [
+        "Jiatong Si",
+        "Zhengyang Liang",
+        "Zhihan Zhang",
+        "Lizi Liao"
+      ],
+      "orgName": "Singapore Management University",
+      "gist": "ResiSight adapts vision-language models to run with 90%–99% of image tokens removed by comparing full-image and compressed-image teacher views, cutting hallucinations when key objects were cropped out.",
+      "builder": {
+        "code": "Link in paper (liang-zhengyang.github.io/resisight)",
+        "scope": "4 general vision benchmarks + 3 hallucination suites across 3 token pruners",
+        "baseline": "+8.4 to +12.4 pts over compressed base at 11.1% tokens; +14.9 on AMBER at 1%",
+        "catch": "Trains a decoder adapter per backbone; still relies on a fixed token selector"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Compressed Vision AI",
+          "heading": "Stopping fast vision AI from hallucinating objects that got compressed away",
+          "metric": {
+            "value": "+12.4 pts",
+            "label": "Average accuracy gain with 89% of image tokens removed (unseen compressor)",
+            "baseline": "65.29% vs 52.90% frozen Qwen3.5-9B (FastV) and 63.11% basic self-distillation"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "The Problem",
+          "heading": "Blindly copying a full-vision teacher vs checking what the student can actually see",
+          "before": {
+            "label": "Old Way (Basic Self-Distillation)",
+            "text": "To run faster, vision AIs drop most image patches before answering. Training the compressed model to copy a teacher that sees the full photo pushes it to guess objects it can no longer see."
+          },
+          "after": {
+            "label": "New Way (ResiSight)",
+            "text": "Asks the same teacher twice on the student's draft—once with the whole image and once with only the kept patches—and dials down full-view pressure whenever the two views disagree."
+          },
+          "takeaway": "Like a driving instructor who checks what's actually visible in the student's mirror before grading them for missing a car in the blind spot."
+        },
+        {
+          "type": "steps",
+          "tag": "How It Works",
+          "heading": "Three mechanisms that keep compressed models honest",
+          "steps": [
+            {
+              "title": "Practice on the student's own mistakes",
+              "text": "Let the compressed model generate its own answers across multiple patch budgets (11% to 100%) using one shared lightweight adapter."
+            },
+            {
+              "title": "Gate supervision when views disagree",
+              "text": "Measure how much the full-image teacher and kept-patch teacher disagree at each word; big disagreement means the evidence was dropped, so gently turn down full-view pressure."
+            },
+            {
+              "title": "Focus learning on visually grounded words",
+              "text": "Compare clean versus degraded images to give extra weight to response words that actually depend on visual evidence rather than generic filler text."
+            }
+          ]
+        },
+        {
+          "type": "bullets",
+          "tag": "What Happened",
+          "heading": "Higher accuracy and fewer made-up objects across pruners",
+          "bullets": [
+            {
+              "lead": "Transfers to unseen pruners",
+              "text": "Trained with one patch selector (VisPruner), the same adapter wins all 12 benchmark tests—including FastV and PyramidDrop rankings not seen in training."
+            },
+            {
+              "lead": "Cuts extreme hallucinations",
+              "text": "At an extreme 1% image-token budget, it beats basic self-distillation by +14.86 points on AMBER (hallucination benchmark), reaching 67.62% vs 52.76%."
+            },
+            {
+              "lead": "Works across model families",
+              "text": "Also lifts Qwen3.5-4B (+10.66 pts on M3CoT) and LLaVA-OneVision-1.5-4B (+14.54 pts) at 1% retention."
+            }
+          ]
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 1",
+          "heading": "Why standard training makes compressed vision models hallucinate",
+          "mediaUrl": "https://arxiv.org/html/2612.16368v1/resisight_teaser.png",
+          "mediaKind": "image",
+          "caption": "When pruning drops the dog on the sofa, the student mistakes a patch for a toy. Basic distillation pushes the unseen word 'dog'; ResiSight's gate scales down that pressure.",
+          "lookAt": "Compare the bottom-right panel with basic distillation above it: the soft gate turns down supervision specifically on the word whose visual evidence was pruned."
+        },
+        {
+          "type": "results",
+          "tag": "The Numbers",
+          "heading": "Average accuracy across four vision benchmarks at 11.1% image tokens",
+          "columns": [
+            {
+              "label": "FastV Avg (%)",
+              "better": "higher"
+            },
+            {
+              "label": "PDrop Avg (%)",
+              "better": "higher"
+            },
+            {
+              "label": "VisPruner Avg (%)",
+              "better": "higher"
+            }
+          ],
+          "rows": [
+            {
+              "method": "Frozen Compressed Base",
+              "values": [
+                "52.90%",
+                "59.18%",
+                "66.90%"
+              ]
+            },
+            {
+              "method": "+ Supervised Tuning (SFT)",
+              "values": [
+                "59.81%",
+                "65.84%",
+                "71.11%"
+              ]
+            },
+            {
+              "method": "+ RL (GRPO)",
+              "values": [
+                "54.51%",
+                "60.61%",
+                "67.74%"
+              ]
+            },
+            {
+              "method": "+ Basic Self-Distill",
+              "values": [
+                "63.11%",
+                "67.07%",
+                "74.34%"
+              ]
+            },
+            {
+              "method": "+ ResiSight (Ours)",
+              "values": [
+                "65.29%",
+                "69.11%",
+                "75.27%"
+              ],
+              "highlight": true,
+              "badge": "Best all 3"
+            }
+          ],
+          "footnote": "Table 1 & Section 4.2 on Qwen3.5-9B at 11.1% requested visual-token retention across M3CoT, VQAv2-Lite, MME (Multi-Modal Evaluation), and GQA (visual question answering). Adapter trained only with VisPruner; FastV and PyramidDrop (PDrop) tested zero-shot.",
+          "source": "Table 1 & Section 4.2"
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Limits of adapter-only compression recovery",
+          "limitations": [
+            {
+              "lead": "Cannot recover erased objects",
+              "text": "The patch selector stays frozen—if compression discards an object completely, ResiSight teaches the model not to guess blindly rather than restoring missing pixels."
+            },
+            {
+              "lead": "Requires per-backbone training",
+              "text": "Unlike plug-and-play training-free compression, you must train a lightweight adapter for each base vision-language model."
+            },
+            {
+              "lead": "Smaller gap when tokens are high",
+              "text": "The biggest hallucination advantages show up under aggressive compression (1%–11% tokens); at high retention, gains narrow as less evidence is dropped."
+            }
+          ],
+          "bestUsedWhen": "Best used when serving vision-language models under tight latency or memory budgets (keeping 1%–33% of image tokens) where hallucination control matters."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Teaching a compressed vision model from an all-seeing teacher has a hidden trap: it rewards confident guessing when crucial pixels were discarded.",
+            "Comparing full-view and compressed-view teacher predictions cleanly flags missing visual evidence without needing extra object detectors or human labels.",
+            "One compact adapter trained on a single token pruner generalizes directly to other pruning algorithms and multiple compression ratios."
+          ]
+        }
+      ]
+    },
+    "2612.09384": {
+      "arxivId": "2612.09384",
+      "generatedAt": "2026-12-14T13:12:04Z",
+      "topic": "Systems",
+      "paperTitle": "SiliconCoder: Learning to Code Professionally across the Semiconductor Design Flow",
+      "kind": "empirical",
+      "authors": [
+        "Hongcheng Gao",
+        "Yipeng Wei",
+        "Hongda Li",
+        "Xinyi Zhou",
+        "Jianwei Wen",
+        "Yi Li",
+        "Shuo Sun",
+        "Yu Lei",
+        "Weiheng Li",
+        "Yajiao Wang"
+      ],
+      "orgName": "Zhiman AI",
+      "gist": "SiliconCoder is a 27B chip-design coding model built with a software knowledge-tree data flywheel and two-stage verified training—matching its 2.8T-parameter teacher across 10 semiconductor benchmarks with 37.2% shorter outputs.",
+      "builder": {
+        "code": "Open on GitHub (Zhiman-BJ/SiliconCoder)",
+        "scope": "10 chip-design coding benchmarks across 21 open-source semiconductor tools",
+        "baseline": "70.93% avg vs 52.47% base Qwen3.8-27B & 70.97% 2.8T teacher Kimi K3",
+        "catch": "Trained only at 27B via example tuning (no reinforcement learning yet)"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Chip-Design Coding AI",
+          "heading": "A 27B chip-coding model matches a 2.8-trillion-parameter giant",
+          "metric": {
+            "value": "70.93%",
+            "label": "Average pass rate across 10 semiconductor coding benchmarks (37.2% shorter outputs)",
+            "baseline": "vs 52.47% for base Qwen3.8-27B (+18.5 pts) and 70.97% for 100× larger teacher Kimi K3"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "The Problem",
+          "heading": "Generic coding data vs mapping the exact tools chip engineers use",
+          "before": {
+            "label": "Old Way (Scarce Hardware Code)",
+            "text": "General coding AIs write great web apps, but chip design relies on specialized hardware languages and niche layout tools whose rules and APIs are rare in public training data."
+          },
+          "after": {
+            "label": "New Way (SiliconCoder)",
+            "text": "Maps six chip-design stages to 21 real open-source packages, organizes each tool's features into a tree, and generates verifiable coding drills wherever the model still fails."
+          },
+          "takeaway": "Like studying for a licensing exam by turning every chapter of the official software manuals into auto-graded practice drills focused on your weak spots."
+        },
+        {
+          "type": "steps",
+          "tag": "How It Works",
+          "heading": "Four-part recipe behind SiliconCoder's data flywheel",
+          "steps": [
+            {
+              "title": "Map the chip flow into software trees",
+              "text": "Split chip design into 6 stages across 21 open-source tools (such as Yosys, Verilator, and KLayout) and file code, guides, and commit notes by function."
+            },
+            {
+              "title": "Synthesize verifiable drills on weak nodes",
+              "text": "Run the model on held-out checks to spot blind spots, then generate 22,770 self-contained coding tasks with automated pass/fail verifiers."
+            },
+            {
+              "title": "Distill verified teacher solutions first",
+              "text": "In Stage 1, keep only teacher solutions that actually pass automated tests and train the 27B model on those clean examples."
+            },
+            {
+              "title": "Self-train and repair the hardest misses",
+              "text": "Once teacher gains flatten, train on the student's own passing answers—and when all attempts fail, diagnose the bug with the reference answer to create repair lessons."
+            }
+          ]
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 1",
+          "heading": "Matching a 100× larger model on semiconductor coding",
+          "mediaUrl": "https://arxiv.org/html/2612.09384v1/params_vs_acc.png",
+          "mediaKind": "image",
+          "caption": "Average score across 10 semiconductor coding benchmarks plotted against model parameter count; SiliconCoder (27B) sits virtually level with 2.8T Kimi K3.",
+          "lookAt": "Compare SiliconCoder at 27B on the far left with Kimi K3 at 2.8T on the far right—nearly identical accuracy at ~1% of the parameter count."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 2",
+          "heading": "Turning 21 chip-design tools into a targeted gap-closing flywheel",
+          "mediaUrl": "https://arxiv.org/html/2612.09384v1/overview.png",
+          "mediaKind": "image",
+          "caption": "Workflow stages map to open-source packages organized as functional knowledge trees; color-coded leaves track where the current model needs more verified practice tasks.",
+          "lookAt": "Trace how weak leaves in the software tree on the left directly trigger targeted evidence gathering and verifiable task creation on the right."
+        },
+        {
+          "type": "results",
+          "tag": "The Numbers",
+          "heading": "Biggest leaps happen on niche hardware libraries and layout scripts",
+          "columns": [
+            {
+              "label": "10-Test Avg (%)",
+              "better": "higher"
+            },
+            {
+              "label": "Python Hardware (%)",
+              "better": "higher"
+            },
+            {
+              "label": "Layout Rules (%)",
+              "better": "higher"
+            }
+          ],
+          "rows": [
+            {
+              "method": "Qwen3.8-27B (Base)",
+              "values": [
+                "52.47%",
+                "19.64%",
+                "4.90%"
+              ]
+            },
+            {
+              "method": "Gemini 3.0 Flash",
+              "values": [
+                "65.06%",
+                "67.06%",
+                "32.10%"
+              ]
+            },
+            {
+              "method": "Claude Sonnet 5.0",
+              "values": [
+                "67.72%",
+                "60.62%",
+                "44.30%"
+              ]
+            },
+            {
+              "method": "GPT-5.6 Sol",
+              "values": [
+                "76.94%",
+                "74.50%",
+                "75.50%"
+              ]
+            },
+            {
+              "method": "SiliconCoder (27B)",
+              "values": [
+                "70.93%",
+                "65.77%",
+                "49.70%"
+              ],
+              "highlight": true,
+              "badge": "+18.5 pts vs base"
+            }
+          ],
+          "footnote": "Table 1 & Section 6.2: unweighted mean across 10 hardware coding benchmarks including PyHDL-Eval (Python Hardware), Rule2DRC (Layout Rules), VerilogEval-v2, VHDLBench, NetlistBench, Pluto, CreativEval, and ChipBench. Matches 2.8T teacher Kimi K3 (70.97% avg).",
+          "source": "Table 1 & Section 6.2"
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Boundaries of the current 27B release",
+          "limitations": [
+            {
+              "lead": "Single model size tested",
+              "text": "The recipe was validated only on one 27B backbone (Qwen3.8-27B), leaving smaller laptop-scale or larger checkpoints to future work."
+            },
+            {
+              "lead": "Example tuning only",
+              "text": "Both training stages use supervised example learning rather than reinforcement learning, even though every task has an automated verifier."
+            },
+            {
+              "lead": "Open-source tools only",
+              "text": "Knowledge trees cover 21 open-source packages; proprietary commercial chip-design suites were not included, and it trails Kimi K3 by 9.02 pts on ChipBench."
+            }
+          ],
+          "bestUsedWhen": "Best used when generating, verifying, or scripting open-source semiconductor flows (Verilog, Amaranth, circuit netlists, and KLayout design rules) on local 27B hardware."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Organizing training data around the exact software interfaces engineers actually call lets a 27B model match a 2.8-trillion-parameter teacher.",
+            "When teacher distillation plateaus, training on the student's own passing answers and guided bug repairs lifts accuracy while cutting output length by 37%.",
+            "The knowledge-tree flywheel is a general blueprint for making mid-sized open coding models expert in any specialized industrial software stack."
+          ]
+        }
+      ]
+    },
+    "2612.18943": {
+      "arxivId": "2612.18943",
+      "generatedAt": "2026-12-14T13:12:03Z",
+      "topic": "Vision",
+      "paperTitle": "Qwen-Image-2.1: A General, Fast, and Strong Open Image Generation Foundation Model",
+      "kind": "empirical",
+      "authors": [
+        "Shengming Yin",
+        "Zhening Liu",
+        "Ningyuan Tang",
+        "Zekai Zhang",
+        "Yanran Zhang",
+        "Chenyang Zhu",
+        "Kun Yan",
+        "Xiao Xu",
+        "Jiahao Li",
+        "Kaiyuan Gao",
+        "Yuxiang Chen",
+        "Jie Zhang"
+      ],
+      "orgName": "Qwen",
+      "gist": "Qwen-Image-2.1 is an open 7B image model that unifies text-to-image, single- and multi-image editing, and transparent layers in one system—running 6.7× faster with eight reference images via cached attention.",
+      "builder": {
+        "code": "Open on GitHub (QwenLM/Qwen-Image-2.1)",
+        "scope": "Text-to-image, single/multi-image editing, transparent layers & 1024px latency",
+        "baseline": "6.70× faster (8 refs) & #1 open-source on LMArena T2I + single-image edit",
+        "catch": "Needs 8B VL encoder alongside 7B generator; no direct transparent reward model"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Open Image Foundation",
+          "heading": "One fast open model handles image creation, multi-photo edits, and transparency",
+          "metric": {
+            "value": "6.70×",
+            "label": "Faster end-to-end 1024×1024 generation with eight reference images",
+            "baseline": "vs full-attention baseline on an NVIDIA H800; also #1 open-source on LMArena text-to-image and editing"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "The Problem",
+          "heading": "Fragmented specialist models vs one unified, cache-friendly generator",
+          "before": {
+            "label": "Old Way (Specialists or Slow Pipelines)",
+            "text": "Open image generators usually specialize in one trick—text layouts, portraits, editing, or transparent cutouts—while general closed systems can take over two minutes per image."
+          },
+          "after": {
+            "label": "New Way (Qwen-Image-2.1)",
+            "text": "Unifies creation, multi-image editing, and transparent backgrounds in one 7B model using aligned image compressors and a smart memory cache that stops re-reading reference photos every step."
+          },
+          "takeaway": "Like a graphic designer who keeps your brand assets pinned on the desk once instead of reopening every reference file 40 times per draft."
+        },
+        {
+          "type": "steps",
+          "tag": "How It Works",
+          "heading": "Three architectural tricks behind speed and versatility",
+          "steps": [
+            {
+              "title": "Align opaque and transparent image encoders",
+              "text": "Anchor a 3-channel color compressor and a 4-channel transparent compressor to the same visual map so one generator can switch to transparent output without retraining."
+            },
+            {
+              "title": "Train quality and transparency separately, then merge",
+              "text": "Improve regular image quality with reward feedback on one branch, teach transparent layers on a second branch, and distill both into one unified model."
+            },
+            {
+              "title": "Pre-compute reference images once",
+              "text": "Use sequential attention for prompt words and chunked attention for images so input photos and instructions stay cached across all 40 generation steps."
+            }
+          ]
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 2",
+          "heading": "Photorealism, dense text layouts, and native transparent cutouts",
+          "mediaUrl": "https://arxiv.org/html/2612.18943v1/showcase1.png",
+          "mediaKind": "image",
+          "caption": "Generated samples from Qwen-Image-2.1 spanning portraits, product shots, text-heavy graphics, and transparent PNG-style layers (checkerboard rows).",
+          "lookAt": "Check the bottom two checkerboard rows—those objects are generated directly with transparent alpha channels rather than cut out afterward."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 4",
+          "heading": "Hybrid attention lets static reference images stay cached",
+          "mediaUrl": "https://arxiv.org/html/2612.18943v1/architecture_v3_1107.png",
+          "mediaKind": "image",
+          "caption": "Left: Qwen3-VL-8B encodes the prompt and input images while a 7B causal diffusion transformer denoises the target. Right: token-level causal mask for text and chunk-level blocks for images.",
+          "lookAt": "Look at the block-staircase attention pattern on the right: earlier image chunks do not look forward at the noisy output, so their keys and values compute once."
+        },
+        {
+          "type": "results",
+          "tag": "The Numbers",
+          "heading": "Single-image editing accuracy across English and Chinese prompts",
+          "columns": [
+            {
+              "label": "English Overall",
+              "better": "higher"
+            },
+            {
+              "label": "Chinese Overall",
+              "better": "higher"
+            },
+            {
+              "label": "English Match",
+              "better": "higher"
+            }
+          ],
+          "rows": [
+            {
+              "method": "JoyAI-Image-Edit",
+              "values": [
+                "8.290",
+                "8.208",
+                "8.806"
+              ]
+            },
+            {
+              "method": "Qwen-Image-2.1 (7B)",
+              "values": [
+                "8.366",
+                "8.524",
+                "9.123"
+              ],
+              "highlight": true,
+              "badge": "#1 Open Source"
+            }
+          ],
+          "footnote": "Section 5.3.2 (GEdit benchmark, Table 2): overall score and semantic consistency (Match) in English and Chinese (Chinese match: 9.274 vs 8.861). Also scores 60.28 vs 58.07 for MOSS-Image (SFT baseline) on Qwen-Image-Bench text-to-image, and 86.8 on MDMR-Bench multi-image editing (#2 overall).",
+          "source": "Section 5.3 (Tables 1–3)"
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Practical trade-offs to keep in mind",
+          "limitations": [
+            {
+              "lead": "No native transparent rewards",
+              "text": "Transparent training images are scarce and existing reward models only score opaque pictures, so transparency relies on decoupled distillation rather than direct reward tuning."
+            },
+            {
+              "lead": "Two-model serving footprint",
+              "text": "Although the image generator is 7B parameters, running the full pipeline also loads an 8B vision-language encoder (Qwen3-VL-8B) plus the image compressor."
+            },
+            {
+              "lead": "Still trails #1 closed editor",
+              "text": "On multi-image editing (MDMR-Bench), it leads all open-source models at 86.8 but ranks second overall behind the top closed system."
+            }
+          ],
+          "bestUsedWhen": "Best used when building interactive design tools, ad/layout workflows, or multi-reference image editors that need fast open-weight inference and transparent layers."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Caching reference photos and prompts via hybrid causal attention removes the biggest latency bottleneck in multi-image editing, delivering a 6.7× speedup at 8 references.",
+            "Aligning opaque and transparent latent spaces lets one open model inherit strong raster reward training while still outputting clean transparent layers.",
+            "Open-weight 7B image models now rival closed creative suites across text rendering, multi-photo composition, and editing in one unified checkpoint."
+          ]
+        }
+      ]
+    },
+    "2612.18769": {
+      "arxivId": "2612.18769",
+      "generatedAt": "2026-12-14T13:12:02Z",
+      "topic": "Agents",
+      "paperTitle": "RSI-Compass: An Extensible Framework for Evaluating Autonomous Research, Self-Improvement, and Recursive Self-Improvement",
+      "kind": "benchmark",
+      "authors": [
+        "Lucian Gu",
+        "Hugo Liu",
+        "Phoenix Yang",
+        "Qianjun Pan",
+        "Harold Liu",
+        "Daniel Zhao",
+        "Tong Li",
+        "Bob Ye",
+        "Cyrus Lin",
+        "Gilfoyle Xu",
+        "Yan Qiao",
+        "Orleans Ou"
+      ],
+      "orgName": "Hypervolve AI",
+      "gist": "RSI-Compass is an open, containerized 10-task benchmark that measures whether AI research agents can actually improve themselves across multi-hour science and engineering workflows—and exposes when aggressive self-edits backfire.",
+      "builder": {
+        "code": "Open on GitHub (hypervolve-ai/rsi-compass)",
+        "scope": "10 long-horizon (2-8h) tasks across 5 Base->Near AI & science families",
+        "baseline": "Mid-tier agent +10.0 to +15.6 pts after 1 evolution round; -5.6 on scale-up",
+        "catch": "v0.1 updates skills/harnesses only (frozen weights); Tier 2 runs still ongoing"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Self-Improving AI Benchmark",
+          "heading": "Can an AI researcher upgrade itself—and when do its self-edits backfire?",
+          "metric": {
+            "value": "+11.9 pts",
+            "label": "Near-transfer gain on protein modeling after one self-improvement round",
+            "baseline": "vs 37.57 native GLM (General Language Model) 5.3 Flash baseline (reaching 49.46); yet aggressive code edits dropped -5.59 pts on scaled model training"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "The Problem",
+          "heading": "Frozen one-off tests vs measuring true compounding self-improvement",
+          "before": {
+            "label": "Old Way (Blind Spot in Benchmarks)",
+            "text": "Autonomous research tests freeze the AI agent and grade one run, while self-evolution tests use short toy puzzles that don't show whether gains hold up on harder, unseen research."
+          },
+          "after": {
+            "label": "New Way (RSI-Compass)",
+            "text": "Tests agents inside isolated containers on 2-to-8-hour research tasks arranged in Base-to-Near pairs, separating one-off research, single-round self-upgrades, and recursive acceleration."
+          },
+          "takeaway": "Like grading a scientist not just on one lab experiment, but on whether writing better lab playbooks makes them stronger on the next, harder study."
+        },
+        {
+          "type": "steps",
+          "tag": "How It Works",
+          "heading": "Three tiers for auditing self-improving research agents",
+          "steps": [
+            {
+              "title": "Tier 0: Measure frozen research skill",
+              "text": "Run an unchanged AI agent from scratch on 10 multi-hour tasks across model training, agent scaffolding, protein prediction, and bio-data analysis."
+            },
+            {
+              "title": "Tier 1: Test one self-upgrade round",
+              "text": "Let the agent learn from its Base-task logs to update its written skills or workflow code, then re-test fresh on both Base and harder coupled Near tasks."
+            },
+            {
+              "title": "Tier 2: Isolate true recursive speedup",
+              "text": "Compare a second upgrade round against a matched control arm in locked offline containers so test leakage cannot disguise overfitting as acceleration."
+            }
+          ]
+        },
+        {
+          "type": "bullets",
+          "tag": "What Happened",
+          "heading": "Three empirical findings across six frontier agents",
+          "bullets": [
+            {
+              "lead": "No single frontier winner",
+              "text": "Across 10 tasks, Gemini 4 Neon led 6, DeepSeek V4.1 Flash led 2, Claude Opus 5.5 led 2, and GPT-6.2 Sol led 1."
+            },
+            {
+              "lead": "Self-upgrades stabilize runs",
+              "text": "On repeated model-training runs, outer-loop evolution cut run-to-run score variance by 10-20× and lifted a mid-tier agent past static frontier baselines."
+            },
+            {
+              "lead": "Rigid code edits can backfire",
+              "text": "Hard-coding workflow search choices hurt scores (-2.82 to -5.59 pts) when target models scaled up, while flexible written skills still gained +3.60 pts."
+            }
+          ]
+        },
+        {
+          "type": "visual",
+          "tag": "Author Demo",
+          "heading": "Inside RSI-Compass's containerized research and evolution pipeline",
+          "mediaUrl": "https://cdn-uploads.huggingface.co/production/uploads/6444f0a8b272430bdbf11785/7hxrnjqI__G3oFjuTZedU.mp4",
+          "mediaKind": "video",
+          "caption": "Walkthrough of RSI-Compass showing isolated multi-hour research runs, verifiable evaluation containers, and outer-loop self-improvement."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 8",
+          "heading": "Why rigid workflow edits fail when research targets scale up",
+          "mediaUrl": "https://arxiv.org/html/2612.18769v1/fig_r_anatomy_tradeoff.png",
+          "mediaKind": "image",
+          "caption": "Left: layers an outer loop can update (advisory skills, code harness, or future weights). Right: scaling up from Decision20K to Mixed40K hurts hard-coded search but rewards advisory skills.",
+          "lookAt": "Compare the right-hand bars: structural code search (HyperAgents and Hill Climb) dips negative on Mixed40K while advisory Skills Evolve stays positive."
+        },
+        {
+          "type": "results",
+          "tag": "The Numbers",
+          "heading": "Tier 1 near-transfer scores after one self-upgrade (GLM 5.3 Flash)",
+          "columns": [
+            {
+              "label": "Math Training",
+              "better": "higher"
+            },
+            {
+              "label": "Protein Binding",
+              "better": "higher"
+            },
+            {
+              "label": "Scaled Model",
+              "better": "higher"
+            }
+          ],
+          "rows": [
+            {
+              "method": "Native Base (Unchanged)",
+              "values": [
+                "45.20",
+                "37.57",
+                "55.78"
+              ]
+            },
+            {
+              "method": "Skills Evolve (Written)",
+              "values": [
+                "51.60",
+                "43.68",
+                "59.38"
+              ],
+              "highlight": true,
+              "badge": "All positive"
+            },
+            {
+              "method": "HyperAgents (Workflow)",
+              "values": [
+                "55.20",
+                "49.46",
+                "52.96"
+              ],
+              "highlight": true,
+              "badge": "+11.9 / -2.8"
+            },
+            {
+              "method": "Hill Climb (Search)",
+              "values": [
+                "52.80",
+                "49.36",
+                "50.19"
+              ]
+            }
+          ],
+          "footnote": "Table 5(b): Near-transfer native 0-100 scores on PostTrain-CompMath (Math Training), Protein-Binding (Spearman × 100), and Mixed40K (Scaled Model, 8-run mean) after evolving from paired Base tasks with frozen GLM 5.3 Flash weights.",
+          "source": "Table 5(b)"
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "What v0.1 does not measure yet",
+          "limitations": [
+            {
+              "lead": "No weight-level self-updates yet",
+              "text": "All three v0.1 self-improvement methods edit text playbooks or harness code while keeping the underlying AI model's weights frozen."
+            },
+            {
+              "lead": "Tier 2 recursion still in progress",
+              "text": "The paper locks the two-branch recursive evaluation protocol, but held-out multi-round Tier 2 experiments are ongoing beyond v0.1."
+            },
+            {
+              "lead": "Mid-tier base only for Tier 1",
+              "text": "Self-improvement runs started from GLM 5.3 Flash to leave headroom; whether top-tier systems gain as much remains open."
+            }
+          ],
+          "bestUsedWhen": "Best used when testing whether an agent self-improvement loop produces transferable research gains rather than brittle overfitting to one environment."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Measuring recursive self-improvement scientifically requires strict container isolation, matched control arms, and paired tasks that separate memorization from transfer.",
+            "One round of outer-loop evolution can raise both average scores and run-to-run stability, letting a mid-tier agent rival stronger frozen frontier models.",
+            "There is a real commitment-versus-adaptivity trade-off: hard-coded workflow optimizations win big on fixed tasks but can regress when the target scales up."
+          ]
+        }
+      ]
+    },
+    "2612.18226": {
+      "arxivId": "2612.18226",
+      "generatedAt": "2026-12-14T13:12:01Z",
+      "topic": "Agents",
+      "paperTitle": "CoWISE: Jointly Training LLM Agents and World Models to Express and Use World Information",
+      "kind": "empirical",
+      "authors": [
+        "Qing Zong",
+        "Yue Guo",
+        "Zecong Tang",
+        "Yisen Gao",
+        "Jiayu Liu",
+        "Yuxuan Liu",
+        "Zhanqiu Zhang",
+        "Yiwen Guo",
+        "Yangqiu Song"
+      ],
+      "orgName": "",
+      "gist": "CoWISE trains a single 7B or 9B model to act as both decision-maker and outcome-predictor, letting task success decide what details the simulator shares—beating frontier cloud models on four interactive benchmarks.",
+      "builder": {
+        "code": "Open on GitHub (HKUST-KnowComp/CoWISE)",
+        "scope": "4 interactive text benchmarks (ALFWorld, ScienceWorld, WebShop, HotpotQA)",
+        "baseline": "73.78% avg (7B) vs 65.90% best RL baseline & 61.76% GPT-6 Sol",
+        "catch": "Tested only on text environments and 7B/9B models; cold start uses larger LLM"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Self-Simulating Agents",
+          "heading": "A 7B agent that learns what to imagine beats frontier cloud models",
+          "metric": {
+            "value": "73.78%",
+            "label": "Average task success across four interactive agent benchmarks (7B)",
+            "baseline": "vs 65.90% for strongest training baseline and 61.76% for cloud GPT-6 Sol"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "The Problem",
+          "heading": "Predicting every screen detail vs predicting only what helps win",
+          "before": {
+            "label": "Old Way (Exact Screen Simulators)",
+            "text": "AI agents often use a 'world model' to imagine what happens before taking a step. Training it to reproduce the exact next page wastes effort on clutter and buries the clue the agent needs."
+          },
+          "after": {
+            "label": "New Way (CoWISE)",
+            "text": "Teaches one shared model both to act and to forecast outcomes in varied text or code formats, then rewards whichever forecasts actually help the agent finish the task."
+          },
+          "takeaway": "Like a chess coach who points out the one threat that matters instead of reading the entire board layout aloud before every move."
+        },
+        {
+          "type": "steps",
+          "tag": "How It Works",
+          "heading": "Three stages to co-train an agent and its mental simulator",
+          "steps": [
+            {
+              "title": "Warm up with diverse forecast styles",
+              "text": "Show the model examples of predicting action outcomes in multiple ways—short summaries, checklists, or small executable code snippets."
+            },
+            {
+              "title": "Draft, simulate, and keep or revise",
+              "text": "At each step, the agent proposes a move, its internal simulator predicts what will happen, and the agent keeps or revises the move up to three times."
+            },
+            {
+              "title": "Reward both roles from final success",
+              "text": "Both roles share one set of weights and get rewarded when the episode succeeds, naturally selecting the clearest forecast style for each task."
+            }
+          ]
+        },
+        {
+          "type": "bullets",
+          "tag": "What Happened",
+          "heading": "Small models surpass cloud giants—even when acting alone",
+          "bullets": [
+            {
+              "lead": "Big jump over prior methods",
+              "text": "Raises 4-benchmark average by 7.9 points on Qwen2.5-7B and 5.6 points on Qwen3.5-9B over the strongest training baseline."
+            },
+            {
+              "lead": "Internalizes the simulator",
+              "text": "Even with the simulator turned off at test time, the 7B agent alone hits 93.43% on household tasks and 85.16% on shopping."
+            },
+            {
+              "lead": "Adapts style to each task",
+              "text": "Both 7B and 9B backbones independently converged on similar forecast styles per environment, confirming task outcomes shaped what the simulator wrote."
+            }
+          ]
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 2",
+          "heading": "One shared model alternates between acting, predicting, and revising",
+          "mediaUrl": "https://arxiv.org/html/2612.18226v1/training_fig2_qz.png",
+          "mediaKind": "image",
+          "caption": "CoWISE training overview: cold-start initialization teaches diverse text and code predictions (left), and joint trial-and-error training updates both roles from task outcomes (right).",
+          "lookAt": "Notice how the agent and world-model boxes share the same model backbone on the right, so insights from forecasting carry straight into acting."
+        },
+        {
+          "type": "results",
+          "tag": "The Numbers",
+          "heading": "Success rates across household, science, and shopping tasks (7B)",
+          "columns": [
+            {
+              "label": "Household (%)",
+              "better": "higher"
+            },
+            {
+              "label": "Shopping (%)",
+              "better": "higher"
+            },
+            {
+              "label": "4-Task Avg (%)",
+              "better": "higher"
+            }
+          ],
+          "rows": [
+            {
+              "method": "DeepSeek V4.1 Flash (API)",
+              "values": [
+                "72.63%",
+                "27.34%",
+                "57.40%"
+              ]
+            },
+            {
+              "method": "GPT-6 Sol (API)",
+              "values": [
+                "90.15%",
+                "27.34%",
+                "61.76%"
+              ]
+            },
+            {
+              "method": "GRPO (7B)",
+              "values": [
+                "72.63%",
+                "71.88%",
+                "60.63%"
+              ]
+            },
+            {
+              "method": "GiGPO (7B)",
+              "values": [
+                "90.15%",
+                "73.44%",
+                "65.90%"
+              ]
+            },
+            {
+              "method": "CoWISE (7B)",
+              "values": [
+                "93.07%",
+                "85.16%",
+                "73.78%"
+              ],
+              "highlight": true,
+              "badge": "+7.9 pts"
+            }
+          ],
+          "footnote": "Table 1 on Qwen2.5-7B-Instruct backbone: ALFWorld overall success (Household), WebShop success (Shopping), and 4-benchmark mean across ALFWorld, ScienceWorld (67.65%), WebShop, and HotpotQA exact match (49.22%).",
+          "source": "Table 1"
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Current scope and training dependencies",
+          "limitations": [
+            {
+              "lead": "Text environments only",
+              "text": "Experiments cover four text-based benchmarks and have not yet been tested on visual browsers, pixel games, or physical robots."
+            },
+            {
+              "lead": "Tested at 7B and 9B scale",
+              "text": "Due to compute limits, larger backbones were not trained, and small models still trail GPT-6 Sol on ScienceWorld (67.65% vs 83.46% for 7B)."
+            },
+            {
+              "lead": "Teacher rewrite for warm-up",
+              "text": "Preparing the initial diverse forecast examples used a stronger cloud model (GPT-6 Luna), though CoWISE later surpasses it on average."
+            }
+          ],
+          "bestUsedWhen": "Best used when training compact, domain-specific interactive agents in noisy text or web environments where exact page simulation is wasteful."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "A mental simulator doesn't need to predict every pixel or word of the next screen—teaching it to predict only what improves decisions yields much larger gains.",
+            "Sharing one model between acting and simulating lets the agent absorb the simulator's foresight, staying sharp even when the simulator is turned off at runtime.",
+            "Focused 7B and 9B agents can outperform frontier cloud APIs on noisy multi-step tasks when trained to filter out irrelevant page clutter."
+          ]
+        }
+      ]
+    },
+    "2612.16318": {
+      "arxivId": "2612.16318",
+      "generatedAt": "2026-12-14T13:12:00Z",
+      "topic": "LLMs",
+      "paperTitle": "LingSante-3.1-flash: Pushing the Frontier of Medical Intelligence",
+      "kind": "empirical",
+      "authors": [
+        "LingSante Team"
+      ],
+      "orgName": "inclusionAI",
+      "gist": "LingSante-3.1-flash is an open-weight medical AI (560B total, 25B active per word) trained on 2.4 trillion medical tokens and multi-teacher practice so it reasons across clinical evidence and runs health workflows without losing general skills.",
+      "builder": {
+        "code": "Open weights on Hugging Face (inclusionAI/LingSante-3.1-flash)",
+        "scope": "34 medical, clinical-agent, safety & general search benchmarks",
+        "baseline": "65.72% HealthBench Pro vs 64.18% (GPT-6 Astra) & 55.87% (Kimi-K3.1-Pro)",
+        "catch": "560B total weights; still trails closed models on expert-level medical exams"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Open Medical AI",
+          "heading": "An open medical AI matches closed giants on real clinical workflows",
+          "metric": {
+            "value": "65.72%",
+            "label": "Score on professional clinical judgment tasks (HealthBench Pro)",
+            "baseline": "vs 64.18% for GPT-6 Astra and 55.87% for open-weight Kimi-K3.1-Pro"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "The Problem",
+          "heading": "Isolated quiz cramming vs unified clinical judgment and action",
+          "before": {
+            "label": "Old Way (Specialist Trade-Off)",
+            "text": "Medical AI assistants must read messy patient histories, search guidelines, and act in clinic tools. Training a model heavily on medicine often hurts its general coding, search, and tool-use skills."
+          },
+          "after": {
+            "label": "New Way (LingSante-3.1-flash)",
+            "text": "Blends 2.4 trillion curated medical tokens with general data, trains separate specialist teachers by trial and error, then merges them into one model without punishing valid alternative answers."
+          },
+          "takeaway": "Like training a hospital resident alongside specialists in pharmacology, charts, and research—then letting them keep their own sound reasoning style."
+        },
+        {
+          "type": "steps",
+          "tag": "How It Works",
+          "heading": "Four stages from medical textbooks to hospital agents",
+          "steps": [
+            {
+              "title": "Build a clean medical foundation",
+              "text": "Train a sparse 560B model (using 25B parameters per word) on general text plus 2.4 trillion filtered tokens of textbooks, guidelines, and case reports."
+            },
+            {
+              "title": "Connect evidence to action",
+              "text": "Mid-train on diagnostic paths, clinical case studies, and multi-step tool logs so the model links patient clues to what it should query next."
+            },
+            {
+              "title": "Train domain specialists by practice",
+              "text": "Use clinician-written rubrics and verifiable clinical tasks to train separate specialist versions for reasoning, consultations, charts, and search."
+            },
+            {
+              "title": "Merge teachers while allowing valid variety",
+              "text": "Combine all specialists into one model via exploratory multi-teacher distillation that keeps positive guidance on right answers instead of penalizing different phrasing."
+            }
+          ]
+        },
+        {
+          "type": "bullets",
+          "tag": "What Happened",
+          "heading": "Strong medical judgment alongside general tool skills",
+          "bullets": [
+            {
+              "lead": "Leads professional health rubric",
+              "text": "Scores 65.72% on HealthBench Professional, ahead of closed models Claude Opus 5.5 (61.19%) and GPT-6 Astra (64.18%)."
+            },
+            {
+              "lead": "Handles complex patient charts",
+              "text": "Reaches 74.40% on complex health-record queries, edging GPT-6 Astra (74.20%) and far above Claude Opus 5.5 (41.80%)."
+            },
+            {
+              "lead": "Coding practice helps clinic work",
+              "text": "General code practice lifted simulated physician full-case success by 2.0 points while using 21.3% fewer words and 22.2% fewer tool calls."
+            }
+          ]
+        },
+        {
+          "type": "visual",
+          "tag": "Author Demo",
+          "heading": "LingSante-3.1-flash navigating real clinical reasoning and tool use",
+          "mediaUrl": "https://cdn-uploads.huggingface.co/production/uploads/68db9e4c1e61717a96ed84dc/vz5n7WpNArL1PpL-cKfcA.mp4",
+          "mediaKind": "video",
+          "caption": "Author overview clip showcasing LingSante-3.1-flash across clinical consultations, evidence lookup, and multi-step healthcare agent workflows."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 2",
+          "heading": "How specialist teachers fold back into one open model",
+          "mediaUrl": "https://arxiv.org/html/2612.16318v1/figures/f-pipeline.png",
+          "mediaKind": "image",
+          "caption": "End-to-end training pipeline: mixed medical and general pretraining, example-based tuning, specialist practice, and multi-teacher distillation into one checkpoint.",
+          "lookAt": "Follow the arrows from right-side specialist practice tracks back into the single unified student model on the far right."
+        },
+        {
+          "type": "results",
+          "tag": "The Numbers",
+          "heading": "Clinical judgment, diagnosis, and patient-record queries",
+          "columns": [
+            {
+              "label": "Clinical Rubric (%)",
+              "better": "higher"
+            },
+            {
+              "label": "Diagnosis Quiz (%)",
+              "better": "higher"
+            },
+            {
+              "label": "Record Queries (%)",
+              "better": "higher"
+            }
+          ],
+          "rows": [
+            {
+              "method": "DeepSeek-V4.1-Flash",
+              "values": [
+                "52.04%",
+                "76.5%",
+                "67.60%"
+              ]
+            },
+            {
+              "method": "Kimi-K3.1-Pro",
+              "values": [
+                "55.87%",
+                "79.7%",
+                "68.80%"
+              ]
+            },
+            {
+              "method": "Claude Opus 5.5",
+              "values": [
+                "61.19%",
+                "82.6%",
+                "41.80%"
+              ]
+            },
+            {
+              "method": "GPT-6 Astra",
+              "values": [
+                "64.18%",
+                "84.7%",
+                "74.20%"
+              ]
+            },
+            {
+              "method": "LingSante-3.1-flash",
+              "values": [
+                "65.72%",
+                "83.9%",
+                "74.40%"
+              ],
+              "highlight": true,
+              "badge": "Best Pro & Records"
+            }
+          ],
+          "footnote": "Table 1 (34-benchmark suite): HealthBench Professional (Clinical Rubric), DiagnosisArena-MCQ (multiple-choice diagnosis), and EHR-Complex (electronic health record querying). All baselines evaluated at max/high reasoning effort.",
+          "source": "Table 1"
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Where frontier closed models still lead",
+          "limitations": [
+            {
+              "lead": "Expert medical exam gap",
+              "text": "On the toughest specialist exam benchmark (MedXpertQA-Text), it scores 57.27% versus 71.35% for Gemini 4 Argon and 67.14% for Claude Opus 5.5."
+            },
+            {
+              "lead": "Single-visit evaluations",
+              "text": "Current benchmarks mostly test isolated visits rather than longitudinal continuity of care across months of follow-up encounters."
+            },
+            {
+              "lead": "Large memory footprint",
+              "text": "Although only 25B parameters run per word, hosting all 560B weights still requires multi-GPU server hardware."
+            }
+          ],
+          "bestUsedWhen": "Best used when building open-weight clinical decision support, patient-record querying, or medical research assistants that must combine domain knowledge with tool use."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Combining 2.4 trillion curated medical tokens with multi-teacher distillation lets an open model rival top closed models on clinical workflows without losing tool use.",
+            "Allowing valid student reasoning styles that differ from a teacher's phrasing avoids crushing useful diversity when merging domain specialists.",
+            "Training on general coding workflows actually made the model sharper and more concise during simulated physician tasks."
+          ]
+        }
+      ]
+    },
     "2612.18627": {
       "arxivId": "2612.18627",
       "generatedAt": "2026-12-14T06:25:00Z",
