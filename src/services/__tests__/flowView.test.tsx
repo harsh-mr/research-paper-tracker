@@ -368,7 +368,11 @@ describe('FlowView horizontal slide scrolling stability', () => {
     expect(container.querySelector<HTMLElement>('.briefs-v-item--current')?.dataset.briefId).toBe(
       paperB.arxivId,
     );
-    expect(container.querySelector('.briefs-counter')?.textContent).toBe('1/2');
+    const orderedIds = Array.from(container.querySelectorAll<HTMLElement>('[data-brief-id]')).map(
+      (el) => el.dataset.briefId,
+    );
+    expect(orderedIds.slice(0, 2)).toEqual([paperB.arxivId, paperA.arxivId]);
+    expect(container.querySelector('.briefs-counter')).toBeNull();
   });
 
   it('anchors the active paper and slide if items refresh asynchronously in the background', async () => {

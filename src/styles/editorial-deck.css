@@ -1082,9 +1082,37 @@
   flex-shrink: 0;
 }
 
+/* Cohesive heading + content rhythm across Steps, Bullets, and Results (no floating gap below heading) */
+.post-slide--paper.post-slide--steps .post-slide-body,
+.post-slide--paper.post-slide--bullets .post-slide-body,
+.post-slide--paper.post-slide--results .post-slide-body {
+  flex: 0 1 auto;
+  margin: auto 0;
+  gap: clamp(16px, 3.8cqw, 24px);
+}
+
+.post-slide--paper.post-slide--dense.post-slide--steps .post-slide-body,
+.post-slide--paper.post-slide--dense.post-slide--bullets .post-slide-body,
+.post-slide--paper.post-slide--dense.post-slide--results .post-slide-body {
+  gap: clamp(14px, 3.2cqw, 20px);
+}
+
+.post-slide--paper.post-slide--very-dense.post-slide--steps .post-slide-body,
+.post-slide--paper.post-slide--very-dense.post-slide--bullets .post-slide-body,
+.post-slide--paper.post-slide--very-dense.post-slide--results .post-slide-body {
+  gap: clamp(10px, 2.4cqw, 16px);
+}
+
+.post-slide--paper.post-slide--steps .post-slide-head,
+.post-slide--paper.post-slide--bullets .post-slide-head,
+.post-slide--paper.post-slide--results .post-slide-head {
+  margin-top: 0;
+}
+
 /* Steps Slide: Connected Vertical Flow Timeline (1 → 2 → 3 → 4) */
 .post-slide--paper .post-steps-list--flow {
-  justify-content: center;
+  flex: 0 0 auto;
+  justify-content: flex-start;
   gap: 0;
 }
 
@@ -1133,7 +1161,7 @@
 }
 
 .post-slide--paper .post-step-item--flow .post-step-body {
-  padding: 1px 0 clamp(10px, 2.4cqw, 15px);
+  padding: 1px 0 clamp(12px, 2.6cqw, 16px);
   gap: 3px;
 }
 
@@ -1142,15 +1170,22 @@
 }
 
 .post-slide--dense .post-step-item--flow .post-step-body {
-  padding-bottom: clamp(7px, 1.8cqw, 11px);
+  padding-bottom: clamp(9px, 2.1cqw, 13px);
 }
 
 .post-slide--very-dense .post-step-item--flow .post-step-body {
-  padding-bottom: clamp(5px, 1.4cqw, 8px);
+  padding-bottom: clamp(6px, 1.5cqw, 9px);
 }
 
 /* Bullets & Stat-Callout Outcome Cards */
+.post-slide--paper.post-slide--bullets .post-bullets-list {
+  flex: 0 0 auto;
+  justify-content: flex-start;
+}
+
 .post-slide--paper .post-bullet-row {
+  flex: 0 0 auto;
+  padding: clamp(11px, 2.5cqw, 16px) 0;
   border-top-color: var(--s-hairline);
 }
 
@@ -1180,12 +1215,12 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  flex: 1;
+  flex: 0 0 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: clamp(9px, 2.2cqw, 13px);
+  justify-content: flex-start;
+  gap: clamp(10px, 2.4cqw, 14px);
 }
 
 .post-stat-card {
@@ -1396,11 +1431,15 @@
 }
 
 .post-slide--paper.post-slide--results .deck-results-wrap {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior-y: contain;
   scrollbar-width: none;
+}
+
+.post-slide--paper.post-slide--results .deck-results-table {
+  margin: 0;
 }
 
 .post-slide--paper.post-slide--results .deck-results-wrap::-webkit-scrollbar {
@@ -1411,8 +1450,17 @@
   flex-shrink: 0;
 }
 
+.post-slide--paper .deck-results-method {
+  overflow: hidden;
+}
+
 .post-slide--paper .deck-results-badge {
-  white-space: nowrap;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: break-word;
+  line-height: 1.2;
+  text-align: left;
+  border-radius: 6px;
 }
 
 .post-slide--paper.post-slide--very-dense .deck-results-body {
@@ -1449,10 +1497,29 @@
 }
 
 /* Figure Spotlight Slide */
-.post-slide--paper .post-figure-plate {
+.post-slide--paper.post-slide--figure {
+  gap: clamp(12px, 2.8cqw, 18px);
+}
+
+.post-slide--paper.post-slide--figure .post-slide-head {
+  margin-top: auto;
+}
+
+.post-slide--paper.post-slide--figure .post-figure-plate {
+  flex: 0 1 auto;
+  min-height: 0;
+  padding: clamp(10px, 2.4cqw, 16px);
   background: var(--s-figure-bg);
   border: 1px solid var(--s-hairline);
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+}
+
+.post-slide--paper.post-slide--figure .post-figure-plate img {
+  max-height: min(46svh, 360px);
+}
+
+.post-slide--paper.post-slide--figure .post-figure-notes {
+  margin-bottom: auto;
 }
 
 [data-theme='dark'] .post-slide--paper .post-figure-plate {
@@ -2991,21 +3058,6 @@
   color: #111318;
 }
 
-.briefs-counter {
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: rgba(243, 242, 236, 0.86);
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: rgba(9, 11, 16, 0.34);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  flex-shrink: 0;
-}
-
 /* Light-Mode Contrast Sync when Briefs shows a Light Interior Slide */
 [data-theme='light'] .flow-card--paper > .briefs-top-bar .briefs-channel-switch,
 [data-theme='light'] .flow-card--paper > .briefs-top-bar .briefs-filter-bar {
@@ -3035,12 +3087,6 @@
   color: #f7f6f2;
 }
 
-[data-theme='light'] .flow-card--paper > .briefs-top-bar .briefs-counter {
-  background: rgba(255, 255, 255, 0.78);
-  border-color: rgba(20, 21, 24, 0.12);
-  color: rgba(20, 21, 24, 0.8);
-}
-
 .flow-slides-viewport {
   flex: 1;
   min-height: 0;
@@ -3053,6 +3099,11 @@
   padding-inline: 44px;
 }
 
+.flow-card-shell .post-video-counter {
+  top: 64px;
+  right: 52px;
+}
+
 .flow-card-shell .post-cover-headline {
   font-size: clamp(1.7rem, 7.6cqw, 2.45rem);
 }
@@ -3063,6 +3114,258 @@
 
 .flow-card-shell .post-slide-heading {
   font-size: clamp(1.52rem, 6.6cqw, 2.15rem);
+}
+
+/* Full-screen Briefs Reading Rhythm: anchor headings cleanly under the eyebrow tag and fill tall screens comfortably */
+.flow-card-shell .post-slide--paper .post-slide-body,
+.flow-card-shell .post-slide--outro-v2 .post-slide-body {
+  margin: clamp(4px, 1.1svh, 12px) 0 0;
+  gap: clamp(18px, 2.8svh, 26px);
+}
+
+.flow-card-shell .post-slide--paper.post-slide--dense .post-slide-body,
+.flow-card-shell .post-slide--outro-v2.post-slide--dense .post-slide-body {
+  gap: clamp(16px, 2.5svh, 24px);
+}
+
+.flow-card-shell .post-slide--paper.post-slide--very-dense .post-slide-body {
+  gap: clamp(12px, 2svh, 18px);
+}
+
+/* Briefs Compare */
+.flow-card-shell .post-slide--paper .post-compare-setup {
+  margin-top: 6px;
+  font-size: clamp(13.2px, 3.25cqw, 14.4px);
+  line-height: 1.46;
+}
+
+.flow-card-shell .post-slide--paper .post-compare-rows {
+  gap: clamp(6px, 1svh, 10px);
+}
+
+.flow-card-shell .post-slide--paper .post-compare-row {
+  padding: clamp(11px, 1.8svh, 16px) clamp(14px, 3.5cqw, 18px);
+  gap: 5px;
+}
+
+.flow-card-shell .post-slide--paper .post-compare-text {
+  font-size: clamp(13.5px, 3.3cqw, 14.6px);
+  line-height: 1.46;
+}
+
+.flow-card-shell .post-slide--paper .post-compare-takeaway {
+  margin-top: clamp(8px, 1.3svh, 14px);
+  padding: clamp(10px, 1.6svh, 14px) clamp(14px, 3.5cqw, 17px);
+  gap: 4px;
+}
+
+.flow-card-shell .post-slide--paper .post-compare-takeaway-text {
+  font-size: clamp(13.2px, 3.25cqw, 14.4px);
+  line-height: 1.44;
+}
+
+.flow-card-shell .post-slide--paper.post-slide--very-dense .post-compare-row {
+  padding: clamp(10px, 1.5svh, 13px) clamp(13px, 3.3cqw, 16px);
+}
+
+.flow-card-shell .post-slide--paper.post-slide--very-dense .post-compare-text,
+.flow-card-shell .post-slide--paper.post-slide--very-dense .post-compare-setup,
+.flow-card-shell .post-slide--paper.post-slide--very-dense .post-compare-takeaway-text {
+  font-size: clamp(12.8px, 3.15cqw, 14px);
+  line-height: 1.43;
+}
+
+/* Briefs Steps Timeline */
+.flow-card-shell .post-slide--paper .post-step-item--flow {
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 13px;
+}
+
+.flow-card-shell .post-slide--paper .post-step-num--node {
+  width: 32px;
+  height: 32px;
+  font-size: 13.5px;
+  margin-top: 10px;
+}
+
+.flow-card-shell .post-slide--paper .post-step-line {
+  margin: 4px 0 -6px;
+}
+
+.flow-card-shell .post-slide--paper .post-step-item--flow .post-step-body {
+  background: var(--s-card);
+  border: 1px solid var(--s-hairline);
+  border-radius: 13px;
+  padding: clamp(13px, 2svh, 17px) clamp(14px, 3.5cqw, 17px);
+  margin-bottom: clamp(12px, 2svh, 16px);
+  gap: 5px;
+}
+
+.flow-card-shell .post-slide--paper.post-slide--dense .post-step-item--flow .post-step-body {
+  padding: clamp(12px, 1.85svh, 16px) clamp(14px, 3.5cqw, 16px);
+  margin-bottom: clamp(11px, 1.8svh, 15px);
+}
+
+.flow-card-shell .post-slide--paper.post-slide--very-dense .post-step-item--flow .post-step-body {
+  padding: clamp(9px, 1.4svh, 12px) clamp(12px, 3cqw, 15px);
+  margin-bottom: clamp(8px, 1.3svh, 11px);
+}
+
+.flow-card-shell .post-slide--paper .post-step-item--flow:last-child .post-step-body {
+  margin-bottom: 0;
+}
+
+.flow-card-shell .post-slide--paper .post-step-title {
+  font-size: clamp(15.2px, 3.85cqw, 16.8px);
+  line-height: 1.3;
+}
+
+.flow-card-shell .post-slide--paper .post-step-text {
+  font-size: clamp(14px, 3.55cqw, 15.2px);
+  line-height: 1.5;
+}
+
+/* Auto-compact 4+ step timelines in Briefs so all 4 framed cards fit without scrolling */
+.flow-card-shell .post-slide--steps:has(.post-step-item:nth-child(4)) .post-slide-body {
+  gap: clamp(11px, 1.7svh, 16px);
+}
+
+.flow-card-shell .post-slide--steps:has(.post-step-item:nth-child(4)) .post-step-item--flow {
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 11px;
+}
+
+.flow-card-shell .post-slide--steps:has(.post-step-item:nth-child(4)) .post-step-num--node {
+  width: 26px;
+  height: 26px;
+  font-size: 12px;
+  margin-top: 8px;
+}
+
+.flow-card-shell .post-slide--steps:has(.post-step-item:nth-child(4)) .post-step-item--flow .post-step-body {
+  padding: clamp(8px, 1.2svh, 11px) clamp(12px, 3cqw, 15px);
+  margin-bottom: clamp(7px, 1.1svh, 10px);
+  gap: 3px;
+  border-radius: 11px;
+}
+
+.flow-card-shell .post-slide--steps:has(.post-step-item:nth-child(4)) .post-step-item--flow:last-child .post-step-body {
+  margin-bottom: 0;
+}
+
+.flow-card-shell .post-slide--steps:has(.post-step-item:nth-child(4)) .post-step-title {
+  font-size: clamp(13.6px, 3.35cqw, 14.8px);
+  line-height: 1.24;
+}
+
+.flow-card-shell .post-slide--steps:has(.post-step-item:nth-child(4)) .post-step-text {
+  font-size: clamp(12.4px, 3.05cqw, 13.6px);
+  line-height: 1.4;
+}
+
+/* Briefs Stat-Callout & Qualitative Bullets */
+.flow-card-shell .post-stat-cards-list {
+  gap: clamp(11px, 1.8svh, 15px);
+}
+
+.flow-card-shell .post-stat-card {
+  padding: clamp(12px, 1.9svh, 16px) clamp(14px, 3.5cqw, 16px);
+  gap: 13px;
+  border-radius: 14px;
+}
+
+.flow-card-shell .post-stat-tile {
+  min-width: clamp(72px, 19cqw, 86px);
+  height: clamp(50px, 13cqw, 56px);
+  font-size: clamp(15px, 3.85cqw, 17px);
+}
+
+.flow-card-shell .post-stat-card-body {
+  gap: 4px;
+}
+
+.flow-card-shell .post-stat-card-lead {
+  font-size: clamp(15px, 3.7cqw, 16.4px);
+  line-height: 1.28;
+}
+
+.flow-card-shell .post-stat-card-text {
+  font-size: clamp(13.6px, 3.3cqw, 14.8px);
+  line-height: 1.46;
+}
+
+.flow-card-shell .post-slide--paper.post-slide--bullets .post-bullet-row {
+  padding: clamp(18px, 2.8svh, 26px) 0;
+  gap: 13px;
+}
+
+.flow-card-shell .post-slide--paper.post-slide--bullets .post-bullet-copy {
+  font-size: clamp(14.2px, 3.6cqw, 15.6px);
+  line-height: 1.54;
+}
+
+/* Briefs Figure Spotlight */
+.flow-card-shell .post-slide--paper.post-slide--figure {
+  gap: clamp(16px, 2.5svh, 22px);
+}
+
+.flow-card-shell .post-slide--paper.post-slide--figure .post-slide-head {
+  margin-top: clamp(4px, 1.1svh, 12px);
+}
+
+.flow-card-shell .post-slide--paper.post-slide--figure .post-figure-plate {
+  padding: clamp(14px, 3.6cqw, 20px);
+  min-height: clamp(190px, 28svh, 250px);
+}
+
+.flow-card-shell .post-slide--paper.post-slide--figure .post-figure-notes {
+  margin-bottom: 0;
+  padding: clamp(14px, 2.2svh, 18px) clamp(15px, 3.6cqw, 18px);
+  border-radius: 12px;
+  background: var(--s-card);
+  border: 1px solid var(--s-hairline);
+}
+
+.flow-card-shell .post-slide--paper.post-slide--figure .post-figure-lookat {
+  font-size: clamp(14.2px, 3.6cqw, 15.4px);
+  line-height: 1.52;
+}
+
+/* Briefs Catch & Outro */
+.flow-card-shell .post-slide--paper .post-catch-list {
+  gap: clamp(16px, 2.6svh, 24px);
+}
+
+.flow-card-shell .post-slide--paper .post-catch-lead {
+  font-size: clamp(15.2px, 3.85cqw, 16.6px);
+}
+
+.flow-card-shell .post-slide--paper .post-catch-text {
+  font-size: clamp(14px, 3.55cqw, 15.2px);
+  line-height: 1.5;
+}
+
+.flow-card-shell .post-slide--paper .post-best-used {
+  margin-top: clamp(14px, 2.2svh, 22px);
+  padding: clamp(14px, 2.2svh, 18px) clamp(15px, 3.6cqw, 18px);
+}
+
+.flow-card-shell .post-slide--paper .post-best-used-text {
+  font-size: clamp(14px, 3.55cqw, 15.2px);
+  line-height: 1.5;
+}
+
+.flow-card-shell .post-outro-points {
+  gap: clamp(16px, 2.6svh, 24px);
+}
+
+.flow-card-shell .post-outro-point {
+  font-size: clamp(14.6px, 3.7cqw, 16px);
+  line-height: 1.54;
+}
+
+.flow-card-shell .post-outro-footer {
+  margin-top: clamp(16px, 2.6svh, 24px);
 }
 
 .flow-card-shell .post-carousel-arrow {
@@ -3448,7 +3751,191 @@
   }
 
   .flow-card-shell .post-slide {
-    padding: calc(54px + env(safe-area-inset-top, 0px)) 22px 16px;
+    padding: calc(50px + env(safe-area-inset-top, 0px)) 20px 14px;
+    gap: clamp(8px, 1.4svh, 12px);
+  }
+
+  /* Mobile Briefs Phone-First Typography (height-responsive so tall 393x852 screens feel rich, compact 667px phones stay overflow-free) */
+  .flow-card-shell .post-slide--paper .post-slide-body,
+  .flow-card-shell .post-slide--outro-v2 .post-slide-body {
+    margin: 2px 0 0;
+    gap: clamp(16px, 2.6svh, 24px);
+  }
+
+  .flow-card-shell .post-slide--paper.post-slide--very-dense .post-slide-body {
+    gap: clamp(12px, 1.9svh, 18px);
+  }
+
+  .flow-card-shell .post-slide--paper .post-slide-heading,
+  .flow-card-shell .post-slide--outro-v2 .post-slide-heading {
+    font-size: clamp(25px, 3.4svh, 30px);
+    line-height: 1.13;
+  }
+
+  .flow-card-shell .post-slide--paper.post-slide--very-dense .post-slide-heading {
+    font-size: clamp(23px, 3svh, 27px);
+  }
+
+  .flow-card-shell .post-slide--paper .post-compare-setup {
+    font-size: clamp(13.8px, 1.72svh, 15px);
+    line-height: 1.48;
+  }
+
+  .flow-card-shell .post-slide--paper .post-compare-row {
+    padding: clamp(12px, 1.9svh, 17px) 15px;
+  }
+
+  .flow-card-shell .post-slide--paper .post-compare-text,
+  .flow-card-shell .post-slide--paper .post-compare-takeaway-text {
+    font-size: clamp(13.8px, 1.72svh, 15px);
+    line-height: 1.48;
+  }
+
+  .flow-card-shell .post-slide--paper .post-compare-takeaway {
+    margin-top: clamp(10px, 1.6svh, 16px);
+    padding: clamp(12px, 1.8svh, 16px) 15px;
+  }
+
+  .flow-card-shell .post-slide--paper .post-step-item--flow .post-step-body {
+    padding: clamp(11px, 1.75svh, 15px) 15px;
+    margin-bottom: clamp(10px, 1.6svh, 14px);
+    gap: 5px;
+  }
+
+  .flow-card-shell .post-slide--paper .post-step-item--flow:last-child .post-step-body {
+    margin-bottom: 0;
+  }
+
+  .flow-card-shell .post-slide--paper .post-step-title {
+    font-size: clamp(15px, 1.88svh, 16.5px);
+    line-height: 1.25;
+  }
+
+  .flow-card-shell .post-slide--paper .post-step-text {
+    font-size: clamp(13.8px, 1.68svh, 14.8px);
+    line-height: 1.45;
+  }
+
+  .flow-card-shell .post-slide--paper.post-slide--very-dense .post-step-item--flow .post-step-body,
+  .flow-card-shell .post-slide--steps:has(.post-step-item:nth-child(4)) .post-step-item--flow .post-step-body {
+    padding: clamp(8px, 1.2svh, 10px) 13px;
+    margin-bottom: clamp(7px, 1.05svh, 9px);
+    gap: 3px;
+  }
+
+  .flow-card-shell .post-slide--paper.post-slide--very-dense .post-step-item--flow:last-child .post-step-body,
+  .flow-card-shell .post-slide--steps:has(.post-step-item:nth-child(4)) .post-step-item--flow:last-child .post-step-body {
+    margin-bottom: 0;
+  }
+
+  .flow-card-shell .post-slide--steps:has(.post-step-item:nth-child(4)) .post-slide-heading {
+    font-size: clamp(22px, 2.85svh, 25px);
+  }
+
+  .flow-card-shell .post-slide--paper.post-slide--very-dense .post-step-title,
+  .flow-card-shell .post-slide--steps:has(.post-step-item:nth-child(4)) .post-step-title {
+    font-size: clamp(13.8px, 1.7svh, 14.8px);
+    line-height: 1.22;
+  }
+
+  .flow-card-shell .post-slide--paper.post-slide--very-dense .post-step-text,
+  .flow-card-shell .post-slide--steps:has(.post-step-item:nth-child(4)) .post-step-text {
+    font-size: clamp(12.6px, 1.54svh, 13.5px);
+    line-height: 1.38;
+  }
+
+  .flow-card-shell .post-stat-cards-list {
+    gap: clamp(9px, 1.45svh, 13px);
+  }
+
+  .flow-card-shell .post-stat-card {
+    padding: clamp(10px, 1.55svh, 14px) 14px;
+    gap: 12px;
+  }
+
+  .flow-card-shell .post-stat-tile {
+    min-width: 74px;
+    height: 50px;
+    font-size: 15.2px;
+  }
+
+  .flow-card-shell .post-stat-card-lead {
+    font-size: clamp(15px, 1.88svh, 16.4px);
+    line-height: 1.25;
+  }
+
+  .flow-card-shell .post-stat-card-text {
+    font-size: clamp(13.6px, 1.66svh, 14.6px);
+    line-height: 1.44;
+  }
+
+  .flow-card-shell .post-slide--paper.post-slide--bullets .post-bullet-row {
+    padding: clamp(18px, 2.9svh, 28px) 0;
+  }
+
+  .flow-card-shell .post-slide--paper.post-slide--bullets .post-bullet-copy {
+    font-size: clamp(14.8px, 1.85svh, 16px);
+    line-height: 1.56;
+  }
+
+  .flow-card-shell .post-slide--paper.post-slide--figure {
+    gap: clamp(14px, 2.2svh, 20px);
+  }
+
+  .flow-card-shell .post-slide--paper.post-slide--figure .post-slide-head {
+    margin-top: 2px;
+  }
+
+  .flow-card-shell .post-slide--paper.post-slide--figure .post-figure-plate {
+    min-height: clamp(210px, 32svh, 285px);
+    padding: 16px;
+  }
+
+  .flow-card-shell .post-slide--paper.post-slide--figure .post-figure-notes {
+    padding: clamp(15px, 2.3svh, 19px) 16px;
+  }
+
+  .flow-card-shell .post-slide--paper.post-slide--figure .post-figure-lookat {
+    font-size: clamp(14.6px, 1.84svh, 16px);
+    line-height: 1.54;
+  }
+
+  .flow-card-shell .post-slide--paper .post-catch-list {
+    gap: clamp(14px, 2.2svh, 22px);
+  }
+
+  .flow-card-shell .post-slide--paper .post-catch-lead {
+    font-size: clamp(15px, 1.88svh, 16.6px);
+    line-height: 1.26;
+  }
+
+  .flow-card-shell .post-slide--paper .post-catch-text {
+    font-size: clamp(13.8px, 1.7svh, 15px);
+    line-height: 1.46;
+  }
+
+  .flow-card-shell .post-slide--paper .post-best-used {
+    margin-top: auto;
+    padding: clamp(13px, 1.9svh, 17px) 15px;
+  }
+
+  .flow-card-shell .post-slide--paper .post-best-used-text {
+    font-size: clamp(13.8px, 1.7svh, 15px);
+    line-height: 1.46;
+  }
+
+  .flow-card-shell .post-outro-points {
+    gap: clamp(18px, 3svh, 28px);
+  }
+
+  .flow-card-shell .post-outro-point {
+    font-size: clamp(15px, 1.95svh, 16.8px);
+    line-height: 1.56;
+  }
+
+  .flow-card-shell .post-outro-footer {
+    margin-top: auto;
+    padding-top: 12px;
   }
 
   .flow-card-shell .post-slide--cover .post-cover-gist {
@@ -3458,6 +3945,7 @@
   }
 
   .flow-card-shell .post-slide-num-counter,
+  .flow-card-shell .post-video-counter,
   .flow-card-shell .post-carousel-arrow {
     display: none;
   }
