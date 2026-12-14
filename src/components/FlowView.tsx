@@ -1126,11 +1126,6 @@ export function FlowView({
                 ))}
               </div>
             )}
-            {activeEntries.length > 0 && (
-              <span className="briefs-counter">
-                {safeIdx + 1}/{activeEntries.length}
-              </span>
-            )}
           </header>
 
           {activeEntries.length === 0 ? (
