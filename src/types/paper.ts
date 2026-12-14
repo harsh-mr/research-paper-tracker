@@ -134,6 +134,8 @@ export interface DeckBulletsSlide {
   bullets: Array<{
     lead: string;
     text: string;
+    /** Optional headline metric displayed in a left stat-callout tile (e.g. "2.4×", "+45%", "−33%"). */
+    stat?: string;
   }>;
 }
 
@@ -141,6 +143,8 @@ export interface DeckCompareSlide {
   type: 'compare';
   tag: string;
   heading: string;
+  /** Optional 1-2 sentence context setup defining the domain/problem before the Before/After contrast. */
+  setup?: string;
   before: {
     label: string;
     text: string;
@@ -149,6 +153,7 @@ export interface DeckCompareSlide {
     label: string;
     text: string;
   };
+  takeawayLabel?: string;
   takeaway?: string;
 }
 
@@ -202,6 +207,8 @@ export interface DeckResultsSlide {
   }>;
   rows: Array<{
     method: string;
+    /** Optional short role subtitle below method name (e.g. "Untuned 12B base", "Fastest baseline"). */
+    sublabel?: string;
     values: string[];
     /** The paper's own method / best configuration. */
     highlight?: boolean;
@@ -210,6 +217,9 @@ export interface DeckResultsSlide {
   }>;
   /** Setup / dataset / hardware context, e.g. "Qwen3-8B, 8 tasks, mean of 3 seeds". */
   footnote?: string;
+  /** Optional framed context callout below the table (e.g. "Why it's not reward hacking"). */
+  takeawayLabel?: string;
+  takeaway?: string;
   /** Where the numbers come from, e.g. "Table 2". */
   source?: string;
   sourceUrl?: string;

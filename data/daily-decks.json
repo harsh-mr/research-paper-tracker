@@ -43,57 +43,62 @@
         },
         {
           "type": "compare",
-          "tag": "The Problem",
-          "heading": "Grading each try alone vs learning from nearby winners",
+          "tag": "Context & Problem",
+          "heading": "Why fine-tuning image & robot generators with scores is hard",
+          "setup": "Modern image, video, and robot AIs generate outputs step by step from noise. Teams then fine-tune them using an automated quality scorer or simulator—but standard training hits a wall:",
           "before": {
-            "label": "Old Way (Isolated or One-Average Coaching)",
-            "text": "AI generators sculpt noise into pictures or robot moves. Older coaching grades each try alone or pulls every try toward one blurry global average winner."
+            "label": "Today · Isolated or Global-Average Updates",
+            "text": "Black-box judges and physics simulators cannot pass math gradients back directly. Existing workarounds score tries in isolation (noisy) or pull all tries toward one global average—blurring distinct valid styles or paths."
           },
           "after": {
-            "label": "New Way (FlowRDM)",
-            "text": "Creates a small batch of tries for one prompt or scene, checks which ones look alike on the AI's internal map, and nudges weaker tries toward nearby winners."
+            "label": "FlowRDM · Local Neighbor Steering",
+            "text": "Generates a batch of candidates for the same prompt or state, compares them in a feature space, and pulls each attempt toward similar high-scoring peers—no gradients through the scorer needed."
           },
-          "takeaway": "Like coaching runners by pairing each athlete with the fastest peer sharing their stride, instead of forcing everyone into one average posture."
+          "takeawayLabel": "Mental Model",
+          "takeaway": "Coach each runner by matching them to a faster peer with a similar stride, instead of forcing everyone into one average posture."
         },
         {
           "type": "steps",
           "tag": "How It Works",
-          "heading": "Four plain steps inside each FlowRDM coaching round",
+          "heading": "Four steps inside every FlowRDM training round",
           "steps": [
             {
-              "title": "Generate a batch of candidates",
-              "text": "Create several candidate pictures for the same text prompt, or several possible driving and robot actions from the exact same moment."
+              "title": "Sample a batch from one starting state",
+              "text": "Generate several candidate images from the same prompt (or multiple driving/robot actions from the exact same moment) while saving their intermediate generation steps."
             },
             {
-              "title": "Grade them with any scorecard",
-              "text": "Score every candidate with an outside judge, compare scores against the batch average, and skip batches where all tries tied."
+              "title": "Score with any black-box judge",
+              "text": "Grade every candidate using an external quality scorer or physics simulator—no gradients required. Center scores against the batch average and skip ties."
             },
             {
-              "title": "Aim toward similar winners",
-              "text": "Compare tries on the AI's internal number map so nearby high-scoring peers pull weaker tries toward better results."
+              "title": "Pull toward nearby winners, push from losers",
+              "text": "Compare candidates using a domain feature space (image encoder features for visuals; trajectory coordinates for driving) so nearby high-scorers pull targets closer and low-scorers push away."
             },
             {
-              "title": "Steer saved paths directly",
-              "text": "Adjust the AI's saved step-by-step sculpting paths toward those shifted targets, avoiding slow extra training math through every step."
+              "title": "Update saved generation steps directly",
+              "text": "Nudge the model along its saved intermediate steps toward those shifted targets—avoiding slow end-to-end backpropagation through the full generation loop."
             }
           ]
         },
         {
           "type": "bullets",
           "tag": "What Happened",
-          "heading": "One coaching recipe improves video, self-driving, and robot motion",
+          "heading": "One unmodified recipe lifted video, driving, and robotics",
           "bullets": [
             {
-              "lead": "Realistic AI video",
-              "text": "On Wan2.2, reaches 0.52 VideoReward vs 0.22 for DiffusionART (~200 GPU hours); Cosmos3-Super/Nano hit 67.8/63.7 on Physics-IQ Verified."
+              "stat": "2.4×",
+              "lead": "Higher AI video realism (Wan2.2 & Cosmos3)",
+              "text": "Reached 0.52 video quality vs. 0.22 for prior best DiffusionART (~200 GPU hrs), and boosted Cosmos3 physics-video benchmarks (67.8 / 63.7)."
             },
             {
-              "lead": "Safer self-driving",
-              "text": "Across 441 simulated road scenarios, lifts a 2B driving AI from 0.840 to 0.879 and extends travel per at-fault incident from 1.89 to 2.75 km."
+              "stat": "+45%",
+              "lead": "Farther simulated driving between mistakes",
+              "text": "Across 441 simulated road scenarios, lifted a 2B driving AI score (0.840 → 0.879) and extended safe travel from 1.89 km to 2.75 km per at-fault incident."
             },
             {
-              "lead": "Smarter robot control",
-              "text": "Hits 0.637 vs 0.550 for rival FPO++ on the Square robot-arm task, and beats 295M-step rivals on all 7 G1 humanoid motions in 197M steps."
+              "stat": "−33%",
+              "lead": "Fewer training steps for robot control",
+              "text": "Beat the prior flow-policy baseline on robot-arm precision (0.637 vs. 0.550) and outperformed 295M-step rivals on all 7 humanoid motions in 197M steps."
             }
           ]
         },
@@ -117,80 +122,85 @@
         },
         {
           "type": "results",
-          "tag": "Image Quality",
-          "heading": "Highest image reward on a 12B generator at lower compute than DiffusionART",
+          "tag": "Image Benchmarks",
+          "heading": "Top quality on a 12B image model with 32% less GPU time than DiffusionART",
           "columns": [
             {
-              "label": "Overall Score",
+              "label": "Score",
               "better": "higher"
             },
             {
-              "label": "Image Quality",
+              "label": "Visual",
               "better": "higher"
             },
             {
-              "label": "GPU Hours",
+              "label": "GPU",
               "better": "lower"
             }
           ],
           "rows": [
             {
-              "method": "FLUX.1-dev (base)",
+              "method": "FLUX.1-dev",
+              "sublabel": "Untuned 12B base",
               "values": [
-                "2.803",
+                "2.80",
                 "0.95",
-                "–"
+                "—"
               ]
             },
             {
               "method": "+ DiffusionNFT",
+              "sublabel": "Fastest baseline",
               "values": [
-                "2.995",
+                "3.00",
                 "1.19",
-                "39"
+                "39h"
               ]
             },
             {
               "method": "+ DiffusionART",
+              "sublabel": "Prior best quality",
               "values": [
-                "3.106",
+                "3.11",
                 "1.53",
-                "302"
+                "302h"
               ]
             },
             {
               "method": "+ FlowRDM (ours)",
               "values": [
-                "3.198",
+                "3.20",
                 "1.54",
-                "205"
+                "205h"
               ],
               "highlight": true,
-              "badge": "Best Reward"
+              "badge": "Best · −32% GPU vs ART"
             }
           ],
-          "footnote": "Table 2 on FLUX (12B flow image model) FLUX.1-dev (2,212 GenEval images on 24 H100 GPUs; Image Quality = ImageReward). On held-out UnifiedReward, FlowRDM scores 4.44 vs 4.34 (DiffusionART) & 4.43 (DiffusionNFT). FPO = flow policy.",
+          "footnote": "Table 2 on FLUX (12B flow image model) FLUX.1-dev (2,212 GenEval prompts on 24 H100 GPUs; Visual = ImageReward). Held-out UnifiedReward: 4.44 vs 4.34 (DiffusionART) & 4.43 (DiffusionNFT).",
+          "takeawayLabel": "Why it is not reward hacking",
+          "takeaway": "Evaluated on 2,212 test prompts (24 H100 GPUs). FlowRDM also won on an unseen held-out quality judge (4.44 vs. 4.34 DiffusionART, 4.43 DiffusionNFT).",
           "source": "Table 2"
         },
         {
           "type": "catch",
           "tag": "The Catch",
-          "heading": "What still needs hand-picking for each new task",
+          "heading": "Three real-world trade-offs before adopting FlowRDM",
           "limitations": [
             {
-              "lead": "Custom map per domain",
-              "text": "Engineers still pick how to measure closeness in each field (image model layers for pictures vs road path coordinates for driving)."
+              "lead": "Similarity still requires domain design",
+              "text": "FlowRDM does not discover closeness on its own—engineers must choose the right comparison space (pretrained vision features for images vs. physical route coordinates for self-driving)."
             },
             {
-              "lead": "Needs resets or a score predictor",
-              "text": "Testing several actions from one exact moment requires either a simulator that can rewind (driving) or a trained critic model (robotics)."
+              "lead": "Multi-try rollouts are hard outside simulators",
+              "text": "Sampling several actions from the exact same moment needs either a rewindable simulator (driving) or a separate value-estimator network to predict future reward (robotics)."
             },
             {
-              "lead": "Shortcut beats full step-by-step math",
-              "text": "Pushing updates through every generation step cost 1.5× more and scored worse (0.803 vs 0.967 GenEval), so saved-path updates are used."
+              "lead": "Relies on a direct-step shortcut, not full backprop",
+              "text": "Tracing gradients through every generation step cost 1.5× more compute and scored worse on prompt accuracy (0.803 vs. 0.967), so the method steers saved intermediate steps instead."
             }
           ],
-          "bestUsedWhen": "Best used when coaching AI image, video, driving, or robot generators with raw judge scores where you have a clear way to measure similar outputs."
+          "bestUsedWhen": "Best used when post-training an image, video, driving, or robot generator with a black-box scorer or simulator—and you have a clean way to measure which candidate outputs are similar."
         },
         {
           "type": "outro",

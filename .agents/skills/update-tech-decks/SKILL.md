@@ -6,13 +6,12 @@ description: Fetches today's uncached high-signal Hacker News & Official AI Lab 
 
 Automatically curate, author, validate, and publish clear, **zero-background plain-English Schema v2** editorial learning decks for **Hacker News** and **Official AI Lab & Engineering Blogs** (Anthropic, OpenAI, Google DeepMind, Hugging Face, Cloudflare) served on **Quanta Feed** (`https://quantafeed.com/api/tech-feed`) directly inside `/home/antigravity/harsh-mr/research-paper-tracker`.
 
-## Editorial Philosophy: Zero Background Assumed — Understand First, Proof Second
+## Editorial Philosophy: Complete Picture for a General Tech Reader — Understand First, Proof Second
 
-- **Write for a curious reader who has ZERO background in that specific tech stack.** Never assume they know Rust internals, Lean 4, Linux kernel sandboxes (`bwrap`, `seccomp`), BitTorrent internals, compiler IRs (`MIR`), `TCB`, `FFI`, `RSS`, `GRPO`, or `SFT`.
-- **Start from zero on Slide 2.** Explain what the tool/system/concept *is* in 1 everyday sentence before contrasting the old problem with the new fix, using a concrete real-world example or analogy.
-- **Simple explanation first, proof and stats second — never vice versa.** By Slide 3–4, any reader should easily grasp **(1) what problem this solves, (2) how it works in everyday words, and (3) what happened**; *then* show screenshots/diagrams, benchmark tables, honest trade-offs, and links.
+- **Write for a smart general tech reader who has ZERO background in that specific niche stack.** They understand general software, APIs, OSes, and AI—so **never gut the real technical substance**. Give them the **complete picture** without untranslated niche acronyms (`bwrap`, `seccomp`, `MIR`, `TCB`, `FFI`, `GRPO`, `SFT`, `FP8`, `KV cache`, `VLA`, `WAM`) or vague hand-waving.
+- **Start from zero on Slide 2.** Use optional `setup` (1–2 sentences) to explain what the tool/system/concept *is* before contrasting the old bottleneck with the new fix, plus a crisp `Mental Model` takeaway.
+- **Complete explanation first, proof and stats second — never vice versa.** By Slide 3–4, any general tech reader should fully grasp **(1) the context and exact problem, (2) the full end-to-end mechanism, and (3) concrete real-world outcomes**; *then* show screenshots/diagrams, benchmark tables, honest engineering trade-offs, and links. (Both `validate-tech-decks.mjs` and CI enforce this ordering and block Phase-1 jargon leaks.)
 - **Flexible slide count (4–10 slides; never pad, never cramp).** Use only as many slides as the story naturally needs (a concise engineering insight may be **4–5 slides**; a deep launch with benchmarks and visuals may be **6–9 slides**).
-- **Zero-jargon translation rule:** Replace insider acronyms and kernel/compiler/ML lingo with everyday words in Slides 1–4, `catch`, and `outro`. Keep exact tool/library/benchmark names in `results` footnotes and `builder` specs so experts still have complete technical accuracy.
 
 ## Workflow
 
@@ -46,18 +45,18 @@ Automatically curate, author, validate, and publish clear, **zero-background pla
    - Metadata: `id`, `sourceKind` (`"hackernews" | "lab_blog"`), `sourceName`, `title`, `url`, `discussionUrl` (required for `"hackernews"`), `articleDomain`, `authors`, `publishedDate`, `points`, `numComments`, `tags`, `githubRepo` (optional)
    - Embedded v2 `deck` (`arxivId` MUST equal `id`, `generatedAt`, `topic` in `"Agents" | "Video & 3D" | "LLMs" | "Vision" | "Systems" | "Robotics" | "AI Research"`, `paperTitle`, `kind`, `gist`, `builder`, and **4–10 `slides`** tailored to the story):
 
-   ### Slide Grammar — Start From Zero, Understand First, Proof Second
-   **Phase 1: Zero-Background Plain-English Understanding**
-   1. `cover` *(required)*: Intriguing everyday-English hook + human-readable `metric` (or crisp `overview` when non-quantitative). Never use an unexplained insider acronym as the hero stat.
-   2. `compare` *(recommended Slide 2)*: Define the context from scratch + contrast Old Way vs. New Way with a concrete real-world example and crisp 1-sentence `takeaway`.
-   3. `steps` *(How It Works)*: 2–4 short everyday-English steps explaining *how it actually works* (mechanism, architecture, bug, or fix) with zero jargon walls.
-   4. `bullets` *(optional — "What Happened" / "Key Outcomes")*: Plain-English summary of key outcomes or real-world impact before screenshots/tables (omit on tight 4–5 slide stories).
+   ### Slide Grammar — Complete Picture First, Proof Second
+   **Phase 1: Complete Technical Story (General Tech Reader)**
+   1. `cover` *(required)*: Sharp hook + clear `metric` (or crisp `overview` when non-quantitative). Never use an unexplained insider acronym as the hero stat.
+   2. `compare` *(recommended Slide 2 — UI renders a directional `↓` bridge and framed Mental Model card)*: Optional 1–2 sentence `setup` defining the domain from scratch + contrast Old Way vs. New Way + `takeawayLabel` (`"Mental Model"`) & `takeaway`.
+   3. `steps` *(How It Works — UI renders a connected vertical `1 → 2 → 3 → 4` timeline)*: 2–4 concrete steps explaining the **full mechanism** (architecture, root cause, or fix) with zero hand-waving or niche jargon walls.
+   4. `bullets` *(optional — "What Happened" / "Key Outcomes"; UI renders **Stat-Callout Cards** when `stat` is provided)*: Include a compact `stat` (`<= 10` chars like `"20.4×"`, `"98%"`, `"+45%"`) on quantitative outcomes beside complete factual context (omit on tight 4–5 slide stories).
 
    **Phase 2: Evidence, Stats & Caveats**
-   5. `visual` *(optional — ONLY verified non-logo, non-avatar `verifiedImages[]` URLs)* placed **after** the plain-English explanation, with a simple `lookAt` guide.
-   6. `results` *(when real benchmarks/tables exist — omit arrows from `col.label` when `better` is set)* with plain-English headers and clear footnote.
-   7. `catch` *(required)*: 1–3 grounded limitations/trade-offs in everyday English + required `bestUsedWhen`.
-   8. `outro` *(required)*: dark takeaway slide with **2–3 crisp, plain-English `points`** (the UI automatically attaches `Read Article`, `HN (N)`, and `Code` buttons).
+   5. `visual` *(optional — ONLY verified non-logo, non-avatar `verifiedImages[]` URLs)* placed **after** `compare`/`steps`, with a clear `lookAt` guide.
+   6. `results` *(when real benchmarks/tables exist — omit arrows from `col.label` when `better` is set; 1 value per cell, zero `±` clutter)* with optional row `sublabel` roles and framed `takeawayLabel` + `takeaway` card explaining what the numbers prove.
+   7. `catch` *(required — UI renders amber `!` warning badges + highlighted `Best used when` card)*: 1–3 grounded engineering trade-offs + required `bestUsedWhen`.
+   8. `outro` *(required)*: dark takeaway slide with **2–3 crisp, concrete `points`** (the UI automatically attaches `Read Article`, `HN (N)`, and `Code` buttons).
 
    ### Hard Accuracy Rules
    - **Never invent** numbers, benchmarks, CVE IDs, kernel versions, or mechanisms. Every claim must come verbatim from `/tmp/pending-tech.json`.

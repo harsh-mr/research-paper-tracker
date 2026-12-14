@@ -6,33 +6,30 @@ description: Fetches today's uncached trending AI research papers from Hugging F
 
 Automatically author and publish clear, **zero-background plain-English Schema v2** editorial briefing decks served on **Quanta Feed** (`https://papers.quantafeed.com/api/decks`) directly inside `/home/antigravity/harsh-mr/research-paper-tracker` — with zero external API keys.
 
-## Editorial Philosophy: Zero Background Assumed — Understand First, Proof Second
+## Editorial Philosophy: Complete Picture for a General Tech Reader — Understand First, Proof Second
 
-- **Write for a smart reader who has ZERO background in AI/ML.** Imagine explaining the paper to a curious friend who has never trained a neural network, never read an arXiv paper, and has no idea what `GRPO`, `SFT`, `FP8`, `latent space`, `gradient projection`, `backward pass`, `speculative decoding`, `VLA`, `WAM`, `EEF`, `KV cache`, `perplexity`, or `ablation` mean.
-- **Target 40–60% genuine understanding by Slide 4.** Before showing figures, demo videos, or raw benchmark tables, any reader must easily understand:
-  1. **What this topic even is** (defined from scratch in 1 simple sentence — never jump straight into `"Questioner/Solver"` or `"flow matching"` without explaining what it is!).
-  2. **What problem is broken today** (grounded in a concrete everyday example or analogy).
-  3. **How the new idea works** (simple everyday steps — zero ML jargon!).
-  4. **What happened** (plain-English human-scale outcome).
-- **Simple language first, paper proof second — never vice versa.** Explain the concept, problem, steps, and real-world outcome *first*; then present the paper's Author Demo video, clean figures, exact benchmark table, honest caveats, and source links.
+- **Write for a smart general tech reader who has ZERO background in this specific AI/ML subfield.** They understand general software, APIs, GPUs, models, and prompts—so **never dumb down or gut the real technical mechanism**. Instead, give them the **complete picture** without opaque subfield acronyms (`GRPO`, `SFT`, `FP8`, `KV cache`, `VLA`, `WAM`, `EEF`, `RCR`, `TCB`, `MIR`, `gradient projection`, `backward pass`, `speculative decoding`) or disguised vague metaphors (*"sculpt noise"*, *"internal number map"*).
+- **Target a complete, self-contained understanding by Slide 4.** Before showing figures, demo videos, or benchmark tables, anyone unfamiliar with the subfield must clearly grasp:
+  1. **Context from scratch** (1–2 crisp sentences explaining what kind of model/task this is and what problem teams hit today).
+  2. **Why old approaches break** (the exact bottleneck—e.g. black-box judges blocking gradients, global averaging blurring styles, or memory stalls).
+  3. **The complete end-to-end mechanism** (concrete steps with zero hand-waving—how candidates are created, scored, compared, and updated).
+  4. **Real evidence with context** (scannable headline metrics paired with the models, test scale, and baselines behind them).
+- **Understand first, paper proof second — never vice versa.** Explain the context, mechanism, and headline outcomes *first*; then present the Author Demo video, clean figures, exact benchmark table, honest engineering trade-offs, and source links. (Both `validate-decks.mjs` and CI enforce this ordering and block Phase-1 jargon leaks.)
 - **Flexible slide count (5–14 slides; never pad, never cramp).** Use exactly as many slides as the paper genuinely needs:
   - A straightforward paper may only need **5–6 slides**.
   - A typical empirical paper with a demo video/figure + table shines at **7–9 slides**.
-  - A dense, unfamiliar concept can take an extra plain-English setup slide (**9–12+ slides**) rather than cramming jargon into one card.
+  - A dense, unfamiliar concept can take an extra plain-English setup slide (**9–12+ slides**) rather than stripping out important details.
 
 ### Strict Zero-Jargon Translation Rule (Phase 1 & Caveats)
-In **Slide 1 (`cover`)**, **Phase 1 (`compare`, `steps`, plain-English `bullets`)**, **`catch`**, and **`outro`**, NEVER leave ML/systems insider terms untranslated. Translate them into everyday English:
-- `SFT` / `fine-tune` → *"teach the AI using ~2,000 good examples"*
-- `RL` / `GRPO` / `PPO` / `DPO` → *"let the AI practice by trial and error, rewarded when it succeeds"*
-- `gradient update` / `gradient projection` / `backward pass` → *"a training adjustment"* / *"steer the training update in a safer direction"* / *"training math"*
-- `latent space` / `feature space` / `embeddings` → *"the AI's internal number map of images/text"*
-- `speculative decoding` / `multi-token draft head` → *"guessing several words ahead at once to run faster"*
-- `FP8` / `BF16` / `quantization` → *"shrinking the AI's numbers to run faster on smaller hardware"*
-- `zero-shot` → *"on brand-new tasks it never practiced"*
-- `ablation` → *"removing one piece to test if it really helped"*
-- `autoregressive` / `tokens` → *"writing one word/piece at a time"* / *"words"*
-- `VLA` / `WAM` / `EEF` / `RCR` / `MMD` / `KV cache` → describe what it actually does in plain words (*"vision-language robot models"*, *"robot hand position"*, *"short inline notes"*, *"short-term memory cache"*).
-- **Keep exact benchmark/model names (`API-Bank`, `ZebraLogic`, `RoboTwin 2.0`, `Qwen3-4B`, `FLUX.1-dev`) in the `results` rows/footnote and `builder` metadata** so researchers retain 100% precision without blocking newcomers in Slides 1–4!
+In **Slide 1 (`cover`)**, **Phase 1 (`compare`, `steps`, Phase-1 `bullets`)**, **`catch`**, and **`outro`**, NEVER leave niche ML/systems acronyms untranslated (and avoid vague pseudo-plain metaphors like *"sculpt noise"* or *"internal number map"*):
+- `SFT` → *"supervised fine-tuning on curated examples"*
+- `RL` / `GRPO` / `PPO` / `DPO` → *"reinforcement learning (trial-and-error practice scored by a reward/simulator)"*
+- `gradient projection` / `backward pass` → *"steering training updates away from conflicting directions"* / *"end-to-end backpropagation through every step"*
+- `latent space` / `feature space` → name what actually compares items (*"pretrained image encoder features"*, *"3D route coordinates"*)
+- `speculative decoding` / `multi-token draft head` → *"drafting several words ahead at once and verifying them in one pass"*
+- `FP8` / `BF16` / `quantization` → *"compact 8-bit math"*
+- `VLA` / `WAM` / `EEF` / `RCR` / `KV cache` → describe what it actually does (*"vision-language robot policy"*, *"short-term attention memory"*)
+- **Keep exact model/benchmark names (`FLUX.1-dev`, `Wan2.2`, `RoboTwin 2.0`, `Qwen3-4B`) with plain context** (e.g., *"on the Wan2.2 video generator"*, *"2,212 test prompts on FLUX.1-dev"*) so readers get both accessibility AND full technical precision!
 
 ## Workflow
 
@@ -54,7 +51,7 @@ In **Slide 1 (`cover`)**, **Phase 1 (`compare`, `steps`, plain-English `bullets`
    Inspect each paper's `arxivId`, `paperTitle` (exact current arXiv title), `categories`, `sections` (`abstract`, `introContributions`, `method`, `results`, `limitations`, `conclusion`), `tables` (parsed result tables with captions/headers/rows), `equations` (LaTeX), `authorMediaUrls`, and `verifiedFigures` (HTTP 200 verified URLs + captions).
 
 4. **Author bespoke Schema v2 `PaperDeck` entries (`/tmp/new-decks.json`)**
-   Write a JSON array of `PaperDeck` objects to `/tmp/new-decks.json`. Every deck renders on a **4:5 portrait editorial canvas** — choose **5–14 slides** naturally based on what the paper genuinely needs.
+   Write a JSON array of `PaperDeck` objects to `/tmp/new-decks.json`. Every deck renders on a **portrait editorial canvas** — choose **5–14 slides** naturally based on what the paper genuinely needs.
 
    ### Deck-Level Fields
    - `arxivId`: exact arXiv ID from `pending-papers.json`
@@ -62,34 +59,34 @@ In **Slide 1 (`cover`)**, **Phase 1 (`compare`, `steps`, plain-English `bullets`
    - `topic`: strictly `"Agents" | "Video & 3D" | "LLMs" | "Vision" | "Systems" | "Robotics" | "AI Research"`
    - `paperTitle`: **exact current arXiv title** (verbatim from `pending-papers.json`)
    - `kind`: `"empirical" | "benchmark" | "system" | "vision" | "survey" | "theory"`
-   - `gist`: 1 plain-English summary sentence (`<= 280` chars) understandable with zero AI background, naming the method by its paper name
-   - `builder` *(required)*: `{ "code": "Open on GitHub (owner/repo)" | "Code announced (not yet released)" | "Paper only (no repo linked)" | "Link in paper (...)", "scope": "Eval suite, dataset scale & regime", "baseline": "Named prior baseline + delta", "catch": "Crisp plain-English primary constraint (<= 70 chars)" }`
+   - `gist`: 1 clear summary sentence (`<= 280` chars) understandable to a general tech reader, naming the method by its paper name
+   - `builder` *(required)*: `{ "code": "Open on GitHub (owner/repo)" | "Code announced (not yet released)" | "Paper only (no repo linked)" | "Link in paper (...)", "scope": "Eval suite, dataset scale & regime", "baseline": "Named prior baseline + delta", "catch": "Crisp primary constraint (<= 70 chars)" }`
 
-   ### Slide Grammar — Start From Zero, Understand First, Proof Second
+   ### Slide Grammar — Complete Picture First, Proof Second
 
-   **Phase 1: Zero-Background Plain-English Understanding**
-   1. `cover` *(required)*: `{ "type": "cover", "tag": "Short Plain Label", "heading": "Intriguing everyday-English hook (<= 90 chars)", "metric"?: { "value": "57.1%", "label": "Plain-English outcome (what was tested, zero mystery acronyms)", "baseline": "vs 15.0% for prior best Dream-1 (3.8× higher)" } }`
-      - Keep Slide 1 sharp and curiosity-driven so readers swipe!
-      - **Required for `empirical`/`benchmark`/`system`**: `metric` must be a **human-readable outcome** (success rate, speedup, accuracy, cost cut) that makes sense immediately without knowing niche benchmark names.
+   **Phase 1: Complete Technical Story (General Tech Reader)**
+   1. `cover` *(required)*: `{ "type": "cover", "tag": "Short Label", "heading": "Sharp hook (<= 90 chars)", "metric"?: { "value": "57.1%", "label": "Clear outcome (what was tested, zero mystery acronyms)", "baseline": "vs 15.0% for prior best Dream-1 (3.8× higher)" } }`
+      - Keep Slide 1 sharp and curiosity-driven so readers swipe.
+      - **Required for `empirical`/`benchmark`/`system`**: `metric` must state a clear outcome with a named comparison baseline.
       - For `vision`/`survey`/`theory` papers without quantitative evaluation, omit `metric` and label `tag` honestly.
-   2. `compare` *(recommended Slide 2 — Start From Zero + The Problem)*:
-      - `{ "type": "compare", "tag": "The Problem", "heading": "Simple everyday contrast", "before": { "label": "Old Way ...", "text": "Briefly define the basic setup from scratch + concrete problem (<= 180 chars)" }, "after": { "label": "New Way ...", "text": "Plain-English core idea with zero ML jargon (<= 180 chars)" }, "takeaway": "One simple everyday takeaway or analogy" }`
-      - **Critical Slide 2 rule:** Never assume the reader already knows what the topic is! If the paper is about self-play, flow models, 3D Gaussian splats, or robot policies, open `before.text` with a 6-word plain explanation of how it works today before stating what goes wrong.
-   3. `steps` *(How It Works)*: `{ "type": "steps", "tag": "How It Works", "heading": "Plain-English heading", "steps": [{ "title": "Short everyday title", "text": "1 simple sentence in everyday English, zero ML jargon (<= 145 chars)" }] }`
-      - 2–4 numbered steps explaining *how they actually did it* so a non-specialist genuinely gets the mechanism.
-   4. `bullets` *(optional — "What Happened")*: `{ "type": "bullets", "tag": "What Happened", "heading": "Plain-English outcome summary", "bullets": [{ "lead": "2-4 plain words", "text": "Clear real-world result without insider terms (<= 140 chars)" }] }`
-      - Bridge the reader into the numbers with 2–3 clear outcomes before showing figures/tables. Omit on compact 5–6 slide decks where the visual + results table immediately tell the story.
+   2. `compare` *(recommended Slide 2 — Context & Problem; UI renders a directional `↓` bridge and framed Mental Model box)*:
+      - `{ "type": "compare", "tag": "Context & Problem", "heading": "Clear technical contrast", "setup"?: "1-2 sentence start-from-zero setup explaining the model family and task before the contrast", "before": { "label": "Today · ...", "text": "Exact technical bottleneck of current approaches (<= 240 chars)" }, "after": { "label": "<Method> · ...", "text": "Complete core idea without opaque subfield acronyms (<= 240 chars)" }, "takeawayLabel"?: "Mental Model", "takeaway": "One concrete analogy or takeaway" }`
+      - **Critical Slide 2 rule:** Use `setup` whenever the domain needs 1–2 sentences of context from scratch, so an unfamiliar tech reader understands *what* is being solved before *why* the old way fails.
+   3. `steps` *(How It Works — UI renders a connected vertical `1 → 2 → 3 → 4` timeline)*: `{ "type": "steps", "tag": "How It Works", "heading": "Complete end-to-end loop heading", "steps": [{ "title": "Concrete action title", "text": "Complete 1-2 sentence explanation of what happens and why, zero hand-waving (<= 210 chars)" }] }`
+      - 2–4 numbered steps explaining the **full mechanism** (inputs, scoring/comparison, update trick) so a software engineer can mentally trace how it works.
+   4. `bullets` *(optional — "What Happened"; UI renders high-contrast **Stat-Callout Cards** when `stat` is provided!)*: `{ "type": "bullets", "tag": "What Happened", "heading": "Headline summary of real outcomes", "bullets": [{ "stat"?: "2.4×", "lead": "Clear headline with model/domain context", "text": "Complete factual evidence: numbers, baseline, test scale, and plain description of what was measured (<= 200 chars)" }] }`
+      - Whenever bullets report concrete quantitative gains (`2.4×`, `+45%`, `−33%`, `95.2%`), ALWAYS include a short `stat` (`<= 10` chars) so the card scans in 1 second while keeping complete evidence right beside it!
 
-   **Phase 2: Paper Evidence & Proof (videos, readable figures, stats, caveats)**
-   5. `visual` *(optional — Author Demo video or clean Figure)*: `{ "type": "visual", "tag": "Author Demo" | "Figure 1", "heading": "Plain-English takeaway of what you're seeing", "mediaUrl": "https://...", "mediaKind": "image" | "video", "caption": "...", "lookAt": "Simple 1-sentence guide telling the reader where to look" }`
-      - Place **after** the plain-English explanation so the reader already knows what they're looking at.
+   **Phase 2: Paper Evidence & Proof (videos, readable figures, benchmark table, caveats)**
+   5. `visual` *(optional — Author Demo video or clean Figure)*: `{ "type": "visual", "tag": "Author Demo" | "Figure 1", "heading": "Clear takeaway of what you're seeing", "mediaUrl": "https://...", "mediaKind": "image" | "video", "caption": "...", "lookAt": "1-sentence guide telling the reader exactly where to look" }`
+      - Place **after** `compare`/`steps` so the reader already understands the mechanism.
       - Prefer author demo videos and clean, readable charts/diagrams; skip overcrowded wall-of-text figures.
-   6. `results` *(required for `empirical`/`benchmark`/`system`)*: `{ "type": "results", "tag": "The Numbers" | "Results", "heading": "Plain-English headline explaining what was tested", "columns": [{ "label": "Tool Use (%)", "better": "higher" }], "rows": [{ "method": "Named baseline", "values": ["56.6%"] }, { "method": "This paper", "values": ["61.2%"], "highlight": true, "badge": "+4.6 pts" }], "footnote": "Exact benchmark names (e.g., API-Bank, ZebraLogic), setup & table source", "source": "Table 2" }`
-      - Use **plain-English column headers** (`Tool Use (%)`, `Logic Puzzles (%)`, `Success (%)`) instead of cryptic benchmark codes, and keep cell values clean (avoid noisy `±` intervals in tight cells — note sampling variance and exact benchmark names in `footnote`).
-      - Omit arrows (`↑`/`↓`) from `col.label` when `better` is set. 2–6 rows, 1–3 columns, ≥1 highlighted row and ≥1 named baseline. Numbers copied accurately from the paper.
+   6. `results` *(required for `empirical`/`benchmark`/`system`)*: `{ "type": "results", "tag": "The Numbers" | "Results", "heading": "Clear headline explaining what was tested and the key win", "columns": [{ "label": "Score", "better": "higher" }, { "label": "GPU", "better": "lower" }], "rows": [{ "method": "FLUX.1-dev", "sublabel"?: "Untuned 12B base", "values": ["2.80", "—"] }, { "method": "+ FlowRDM (ours)", "values": ["3.20", "205h"], "highlight": true, "badge": "Best · −32% GPU" }], "takeawayLabel"?: "Why it's not reward hacking", "takeaway"?: "Clear 1-2 sentence explanation of setup + what the held-out check proves", "footnote"?: "...", "source": "Table 2" }`
+      - Use **clear column headers** with explicit units (`205h`, `57.1%`, `2.75 km`), **1 single value per cell** (no `±` noise clutter or packed `a / b` cells — `DeckResultsTable` scales bars cleanly across single-value columns), optional `sublabel` roles (`Fastest baseline`, `Prior best quality`), and prefer a framed `takeawayLabel` + `takeaway` card explaining *why* the setup/held-out proof matters!
+      - Omit arrows (`↑`/`↓`) from `col.label` when `better` is set. 2–6 rows, 1–3 columns, ≥1 highlighted row and ≥1 named baseline.
    7. `equation` *(rare, strictly optional)*: Include **only** when one compact equation genuinely *is* the paper's core insight. Skip ceremonial math.
-   8. `catch` *(required)*: `{ "type": "catch", "tag": "The Catch", "heading": "Honest limits in plain English", "limitations": [{ "lead": "2-4 plain words", "text": "Grounded limitation in everyday English" }], "bestUsedWhen": "Best used when ..." }`
-   9. `outro` *(required)*: `{ "type": "outro", "tag": "Takeaways", "heading": "Why it matters", "points": ["...", "..."] }` (2–3 crisp, plain-English points anyone can repeat back)
+   8. `catch` *(required — UI renders distinct amber `!` caveat badges and a highlighted dark `Best used when` box)*: `{ "type": "catch", "tag": "The Catch", "heading": "Honest engineering trade-offs", "limitations": [{ "lead": "Clear trade-off headline", "text": "Complete grounded engineering constraint without opaque acronyms" }], "bestUsedWhen": "Best used when ..." }`
+   9. `outro` *(required)*: `{ "type": "outro", "tag": "Takeaways", "heading": "Why it matters", "points": ["...", "..."] }` (2–3 crisp, concrete takeaways)
 
    ### Hard Accuracy & Quality Rules
    - **Plain English never means guessing:** **Never invent** numbers, baselines, repos, examples, or limitations. Every number and factual claim must come verbatim from `pending-papers.json`.

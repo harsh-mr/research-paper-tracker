@@ -41,6 +41,22 @@ const BANNED_OPS_NOTICE_RE =
 const RAW_LATEX_RE =
   /\\(?:cite|citep|citet|textbf|textit|emph|ref|eqref|label|frac|sum|mathbb|mathcal|operatorname)\b|\$(?![\d.,]+\b)[^$\n]{1,50}\$/;
 
+const PHASE1_JARGON_PATTERNS = [
+  { label: 'GRPO', re: /\bGRPO\b/ },
+  { label: 'SFT', re: /\bSFT\b/ },
+  { label: 'FP8', re: /\bFP8\b/ },
+  { label: 'KV cache', re: /\bKV[- ]cache\b/i },
+  { label: 'VLA', re: /\bVLAs?\b/ },
+  { label: 'WAM', re: /\bWAMs?\b/ },
+  { label: 'TCB', re: /\bTCB\b/ },
+  { label: 'MIR', re: /\bMIR\b/ },
+  { label: 'gradient projection', re: /\bgradient projection\b/i },
+  { label: 'backward pass', re: /\bbackward[- ]pass\b/i },
+  { label: 'speculative decoding', re: /\bspeculative decoding\b/i },
+];
+
+const PLUS_MINUS_CELL_RE = /±|\+\/-/;
+
 function parseArgs(argv) {
   const opts = { file: DEFAULT_FILE, check: '', merge: '', strict: false, verifyMedia: false };
   for (let i = 0; i < argv.length; i++) {
@@ -55,6 +71,41 @@ function parseArgs(argv) {
 
 function isStr(v) {
   return typeof v === 'string' && v.trim().length > 0;
+}
+
+function collectSlideStrings(slide) {
+  const out = [];
+  if (!slide || typeof slide !== 'object') return out;
+  for (const k of ['tag', 'heading', 'setup', 'takeawayLabel', 'takeaway', 'bestUsedWhen', 'whyItMatters']) {
+    if (isStr(slide[k])) out.push({ field: k, text: slide[k] });
+  }
+  if (slide.metric) {
+    if (isStr(slide.metric.label)) out.push({ field: 'metric.label', text: slide.metric.label });
+    if (isStr(slide.metric.baseline)) out.push({ field: 'metric.baseline', text: slide.metric.baseline });
+  }
+  if (isStr(slide.before?.label)) out.push({ field: 'before.label', text: slide.before.label });
+  if (isStr(slide.before?.text)) out.push({ field: 'before.text', text: slide.before.text });
+  if (isStr(slide.after?.label)) out.push({ field: 'after.label', text: slide.after.label });
+  if (isStr(slide.after?.text)) out.push({ field: 'after.text', text: slide.after.text });
+  if (Array.isArray(slide.steps)) {
+    slide.steps.forEach((st, i) => {
+      if (isStr(st?.title)) out.push({ field: `steps[${i}].title`, text: st.title });
+      if (isStr(st?.text)) out.push({ field: `steps[${i}].text`, text: st.text });
+    });
+  }
+  if (Array.isArray(slide.bullets)) {
+    slide.bullets.forEach((b, i) => {
+      if (isStr(b?.lead)) out.push({ field: `bullets[${i}].lead`, text: b.lead });
+      if (isStr(b?.text)) out.push({ field: `bullets[${i}].text`, text: b.text });
+    });
+  }
+  if (Array.isArray(slide.limitations)) {
+    slide.limitations.forEach((l, i) => {
+      if (isStr(l?.lead)) out.push({ field: `limitations[${i}].lead`, text: l.lead });
+      if (isStr(l?.text)) out.push({ field: `limitations[${i}].text`, text: l.text });
+    });
+  }
+  return out;
 }
 
 function walkStrings(obj, fn, skipEq = false) {
@@ -154,6 +205,24 @@ async function validateEntry(entry, opts, errors, warnings) {
     errors.push(`${ctx}: deck must include at least one substantive teaching slide (compare, steps, results, or bullets)`);
   }
 
+  // Understand-First Slide-2 ordering check: compare/steps must precede visual/results/equation
+  const firstEvidenceIdx = slides.findIndex(
+    (s) => s?.type === 'visual' || s?.type === 'results' || s?.type === 'equation',
+  );
+  const firstExplanationIdx = slides.findIndex(
+    (s) => s?.type === 'compare' || s?.type === 'steps',
+  );
+  if (slides[1] && (slides[1].type === 'visual' || slides[1].type === 'results' || slides[1].type === 'equation')) {
+    errors.push(
+      `${ctx}: Understand-First violation — slide 1 (Slide 2) must explain the context/mechanism ("compare"/"steps"/"bullets"), not "${slides[1].type}"`,
+    );
+  }
+  if (firstEvidenceIdx >= 0 && firstExplanationIdx >= 0 && firstEvidenceIdx < firstExplanationIdx) {
+    errors.push(
+      `${ctx}: Understand-First violation — "${slides[firstEvidenceIdx].type}" (slides[${firstEvidenceIdx}]) appears before "${slides[firstExplanationIdx].type}" (slides[${firstExplanationIdx}])`,
+    );
+  }
+
   const hasCatch = slides.some((s) => s?.type === 'catch');
   if (opts.strict && !hasCatch) {
     errors.push(`${ctx}: strict mode requires a "catch" slide with limitations + bestUsedWhen`);
@@ -168,14 +237,34 @@ async function validateEntry(entry, opts, errors, warnings) {
     if (s.type === 'cover' && (!isStr(s.tag) || !isStr(s.heading))) {
       errors.push(`${ctx}: cover slide missing tag or heading`);
     }
-    if (s.type === 'compare' && (!isStr(s.before?.label) || !isStr(s.before?.text) || !isStr(s.after?.label) || !isStr(s.after?.text))) {
-      errors.push(`${ctx}: compare slide ${i} missing before/after fields`);
+    if (s.type === 'compare') {
+      if (!isStr(s.before?.label) || !isStr(s.before?.text) || !isStr(s.after?.label) || !isStr(s.after?.text)) {
+        errors.push(`${ctx}: compare slide ${i} missing before/after fields`);
+      }
+      if (s.setup !== undefined && !isStr(s.setup)) {
+        errors.push(`${ctx}: compare slide ${i} setup must be a non-empty string when present`);
+      }
+      if (s.takeawayLabel !== undefined && !isStr(s.takeawayLabel)) {
+        errors.push(`${ctx}: compare slide ${i} takeawayLabel must be a non-empty string when present`);
+      }
     }
     if (s.type === 'steps' && (!Array.isArray(s.steps) || s.steps.length < 2 || s.steps.length > 4)) {
       errors.push(`${ctx}: steps slide ${i} must have 2–4 steps`);
     }
-    if (s.type === 'bullets' && (!Array.isArray(s.bullets) || s.bullets.length < 2 || s.bullets.length > 4)) {
-      errors.push(`${ctx}: bullets slide ${i} must have 2–4 bullets`);
+    if (s.type === 'bullets') {
+      if (!Array.isArray(s.bullets) || s.bullets.length < 2 || s.bullets.length > 4) {
+        errors.push(`${ctx}: bullets slide ${i} must have 2–4 bullets`);
+      } else {
+        s.bullets.forEach((b, bIdx) => {
+          if (b?.stat !== undefined) {
+            if (!isStr(b.stat)) {
+              errors.push(`${ctx}: bullets slide ${i} item ${bIdx} stat must be a non-empty string`);
+            } else if (b.stat.trim().length > 14) {
+              warnings.push(`${ctx}: bullets slide ${i} item ${bIdx} stat "${b.stat}" exceeds 14 chars`);
+            }
+          }
+        });
+      }
     }
     if (s.type === 'results') {
       if (!Array.isArray(s.columns) || s.columns.length < 1 || s.columns.length > 3) {
@@ -183,6 +272,23 @@ async function validateEntry(entry, opts, errors, warnings) {
       }
       if (!Array.isArray(s.rows) || s.rows.length < 2 || s.rows.length > 6) {
         errors.push(`${ctx}: results slide ${i} must have 2–6 rows`);
+      } else {
+        s.rows.forEach((r, rIdx) => {
+          if (r?.sublabel !== undefined && !isStr(r.sublabel)) {
+            errors.push(`${ctx}: results slide ${i} row ${rIdx} sublabel must be a non-empty string`);
+          }
+          (r?.values || []).forEach((v, cIdx) => {
+            if (typeof v === 'string' && PLUS_MINUS_CELL_RE.test(v)) {
+              errors.push(`${ctx}: results slide ${i} row ${rIdx} col ${cIdx} has "±" noise clutter ("${v}") — move variance to footnote/takeaway`);
+            }
+          });
+        });
+      }
+      if (s.takeawayLabel !== undefined && !isStr(s.takeawayLabel)) {
+        errors.push(`${ctx}: results slide ${i} takeawayLabel must be a non-empty string`);
+      }
+      if (s.takeaway !== undefined && !isStr(s.takeaway)) {
+        errors.push(`${ctx}: results slide ${i} takeaway must be a non-empty string`);
       }
       for (const col of s.columns || []) {
         if (/[↑↓]\s*$/u.test(col.label || '') && col.better) {
@@ -204,6 +310,20 @@ async function validateEntry(entry, opts, errors, warnings) {
       } else if (opts.verifyMedia) {
         const ok = await verifyMediaUrl(s.mediaUrl);
         if (!ok) errors.push(`${ctx}: visual slide ${i} mediaUrl failed HTTP verification (${s.mediaUrl})`);
+      }
+    }
+
+    // Phase-1 & Catch untranslated jargon-leak guard
+    const isPhase1Slide =
+      (firstEvidenceIdx === -1 ? i <= 3 : i < firstEvidenceIdx) &&
+      (s.type === 'cover' || s.type === 'compare' || s.type === 'steps' || s.type === 'bullets');
+    if (isPhase1Slide || s.type === 'catch') {
+      for (const { field, text } of collectSlideStrings(s)) {
+        for (const jp of PHASE1_JARGON_PATTERNS) {
+          if (jp.re.test(text)) {
+            errors.push(`${ctx}: slides[${i}].${field} contains untranslated jargon "${jp.label}" in ${s.type} slide`);
+          }
+        }
       }
     }
   }

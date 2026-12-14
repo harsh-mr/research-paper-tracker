@@ -1,4 +1,4 @@
-import { parseNumericCell } from '../services/deckBuilder';
+import { isSingleNumericCell, parseNumericCell } from '../services/deckBuilder';
 import {
   formatReportedByLabel,
   sanitizeEvidenceUrl,
@@ -9,11 +9,14 @@ export interface DeckResultsTableProps {
   columns: Array<{ label: string; better?: 'higher' | 'lower' }>;
   rows: Array<{
     method: string;
+    sublabel?: string;
     values: string[];
     highlight?: boolean;
     badge?: string;
   }>;
   footnote?: string;
+  takeawayLabel?: string;
+  takeaway?: string;
   source?: string;
   sourceUrl?: string;
   differentSetup?: boolean;
@@ -25,6 +28,8 @@ export function DeckResultsTable({
   columns,
   rows,
   footnote,
+  takeawayLabel,
+  takeaway,
   source,
   sourceUrl,
   differentSetup = false,
@@ -33,12 +38,17 @@ export function DeckResultsTable({
 }: DeckResultsTableProps) {
   const safeSourceUrl = sanitizeEvidenceUrl(sourceUrl);
   const reportedByLabel = formatReportedByLabel(reportedBy);
-  const hasFootnoteLine = Boolean(footnote || source || safeSourceUrl);
+  const hasTakeawayCard = Boolean(takeaway?.trim());
+  const hasFootnoteLine = !hasTakeawayCard && Boolean(footnote || source || safeSourceUrl);
   const hasEvidenceMeta = Boolean(reportedByLabel || differentSetup);
-  // Compute min/max per column for spark-bar scaling
+
+  // Compute min/max per column for spark-bar scaling (only across clean single-value numeric cells)
   const colRanges = columns.map((col, cIdx) => {
     const nums = rows
-      .map((r) => parseNumericCell(r.values[cIdx] ?? ''))
+      .map((r) => {
+        const raw = r.values[cIdx] ?? '';
+        return isSingleNumericCell(raw) ? parseNumericCell(raw) : null;
+      })
       .filter((v): v is number => v !== null);
     if (nums.length < 2) return null;
     const min = Math.min(...nums);
@@ -49,15 +59,20 @@ export function DeckResultsTable({
 
   const getBarWidth = (raw: string, cIdx: number): number | null => {
     const range = colRanges[cIdx];
-    if (!range) return null;
+    if (!range || !isSingleNumericCell(raw)) return null;
     const val = parseNumericCell(raw);
     if (val === null) return null;
     if (range.max === range.min) return 60;
-    // Scale cleanly between 14% and 100%
     if (range.better === 'lower') {
-      // Lower is better -> smaller bar visually shows lower cost/error (like InstaXiv's TPU-days bar)
+      // Lower is better -> smaller bar visually shows lower cost/error/latency
       const ratio = range.max > 0 ? Math.max(0, val) / range.max : 0;
-      return Math.max(10, Math.min(100, Math.round(ratio * 100)));
+      return Math.max(12, Math.min(100, Math.round(ratio * 100)));
+    }
+    // For tightly clustered positive ranges (e.g. 2.80 -> 3.20), anchor to table min so gains are legible
+    if (range.min > 0 && range.min / range.max >= 0.55) {
+      const span = range.max - range.min;
+      const norm = span > 0 ? (val - range.min) / span : 1;
+      return Math.max(15, Math.min(100, Math.round(15 + norm * 85)));
     }
     const ratio = range.max > 0 ? Math.max(0, val) / range.max : 0;
     return Math.max(12, Math.min(100, Math.round(ratio * 100)));
@@ -70,8 +85,24 @@ export function DeckResultsTable({
     const effectiveLen = Math.max(maxValLen, Math.min(12, cleanHeader.length * 0.72));
     return Number(Math.max(0.82, Math.min(1.65, effectiveLen / 7.5)).toFixed(2));
   });
-  const methodWeight = columns.length >= 3 ? '1.35fr' : '1.55fr';
+  const methodWeight = columns.length >= 3 ? '1.42fr' : '1.55fr';
   const gridTemplate = `minmax(0, ${methodWeight}) ${colWeights.map((w) => `minmax(0, ${w}fr)`).join(' ')}`;
+
+  const renderSourceInline = () =>
+    safeSourceUrl ? (
+      <a
+        href={safeSourceUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="deck-results-source deck-results-source-link"
+        style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: '2px' }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {source || 'Source'}
+      </a>
+    ) : (
+      source && <span className="deck-results-source">{source}</span>
+    );
 
   return (
     <div className={`deck-results-wrap deck-results-wrap--${variant}`}>
@@ -123,6 +154,9 @@ export function DeckResultsTable({
             >
               <div role="cell" className="deck-results-method">
                 <span className="deck-results-method-name">{row.method}</span>
+                {row.sublabel && (
+                  <span className="deck-results-method-sub">{row.sublabel}</span>
+                )}
                 {row.badge && <span className="deck-results-badge">{row.badge}</span>}
               </div>
 
@@ -147,24 +181,24 @@ export function DeckResultsTable({
         </div>
       </div>
 
+      {hasTakeawayCard && (
+        <div className="deck-results-takeaway">
+          <span className="deck-results-takeaway-label">
+            {takeawayLabel?.trim() || 'Key Takeaway'}
+          </span>
+          <p className="deck-results-takeaway-text">
+            {takeaway}
+            {(source || safeSourceUrl) ? ' · ' : ''}
+            {renderSourceInline()}
+          </p>
+        </div>
+      )}
+
       {hasFootnoteLine && (
         <p className="deck-results-footnote">
           {footnote}
           {footnote && (source || safeSourceUrl) ? ' · ' : ''}
-          {safeSourceUrl ? (
-            <a
-              href={safeSourceUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="deck-results-source deck-results-source-link"
-              style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: '2px' }}
-              onClick={(e) => e.stopPropagation()}
-            >
-              {source || 'Source'}
-            </a>
-          ) : (
-            source && <span className="deck-results-source">{source}</span>
-          )}
+          {renderSourceInline()}
         </p>
       )}
 
