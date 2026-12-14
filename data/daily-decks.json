@@ -1,7 +1,1673 @@
 {
   "version": 2,
-  "updatedAt": "2026-12-13T19:42:36.389Z",
+  "updatedAt": "2026-12-14T06:34:09.691Z",
   "decks": {
+    "2612.18627": {
+      "arxivId": "2612.18627",
+      "generatedAt": "2026-12-14T06:25:00Z",
+      "topic": "Robotics",
+      "paperTitle": "Lento 1.0: Unlocking Real-time Generalist Robot-Use Agents via Minimal-Complete Interfaces",
+      "kind": "empirical",
+      "authors": [
+        "Yixian Zhang",
+        "Yi Nie",
+        "Zuojun Li",
+        "Huanming Zhang",
+        "Jing Wei",
+        "Zhipeng Hu",
+        "Wenbo Li",
+        "Jiakai Zhou",
+        "Ke Cheng",
+        "Xu Fu",
+        "Zhijun Chen",
+        "Chunyang Zhu"
+      ],
+      "orgName": "RLinf",
+      "gist": "Lento 1.0 trims a robot's software commands down to five essential actions and trains a 27B open-weight model purely in simulation, reacting in 0.89 seconds on real robots—over 10× faster than GPT-6 Astra.",
+      "builder": {
+        "code": "Link in paper (lento-1.github.io)",
+        "scope": "8 sim benchmarks (10 splits), 6 multimodal suites, 3 real robots",
+        "baseline": "0.89 s & 82.5% Franka success vs 11.10 s & 97.5% (GPT-6 Astra)",
+        "catch": "Parallel-jaw grippers only; 3D precision still trails cloud giant"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Real-Time Robot Agents",
+          "heading": "Trimming a robot's command menu lets an open AI act in under a second",
+          "metric": {
+            "value": "0.89 s",
+            "label": "Real-world reaction time per robot action (82.5% zero-shot success)",
+            "baseline": "vs 11.10 s for GPT-6 Astra (over 10× faster) and 30.0% success for base Qwen"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "The Problem",
+          "heading": "Too many robot commands vs five essential building blocks",
+          "before": {
+            "label": "Old Way (Cloud Giants or Bloated Menus)",
+            "text": "Robot agents use AI vision models to write control code. Huge cloud models generalize well but pause 11+ seconds per step, while smaller open models get lost in sprawling command libraries."
+          },
+          "after": {
+            "label": "New Way (Lento 1.0)",
+            "text": "Shrinks the robot software menu to five core moves with instant receipts, teaches a 27B open model from 6,600 simulated practice runs with no long rambling thoughts, and overlaps thinking with motion."
+          },
+          "takeaway": "Like giving a line cook five sharp, standard tools instead of a 200-drawer workshop—a smaller team learns fast and moves immediately.",
+          "setup": "Generalist robot agents let AI vision-language models control physical arms through software APIs, but choosing the right command layer makes or breaks reaction speed:",
+          "takeawayLabel": "Mental Model"
+        },
+        {
+          "type": "steps",
+          "tag": "How It Works",
+          "heading": "Three pieces behind Lento's sub-second control",
+          "steps": [
+            {
+              "title": "Strip controls to five core primitives",
+              "text": "Remove duplicate commands so every single-arm, two-arm, or wheeled robot task runs through one tight set of move-and-check actions."
+            },
+            {
+              "title": "Practice in simulation without verbose notes",
+              "text": "Train a 27B open vision-language model on 6,600 closed-loop simulated runs to aim accurately, move in 3D, and self-correct directly."
+            },
+            {
+              "title": "Overlap vision, planning, and motion",
+              "text": "Serve the policy and vision helpers on one shared camera buffer and trim old image history so the next move is ready mid-motion."
+            }
+          ]
+        },
+        {
+          "type": "bullets",
+          "tag": "What Happened",
+          "heading": "Trained only in simulation, tested live on real arms",
+          "bullets": [
+            {
+              "lead": "Matches cloud scale in sim",
+              "text": "Averages 52.44% across 10 simulation splits (6 unseen), close to GPT-6 Astra at 54.40% and far above base Qwen at 7.04%.",
+              "stat": "52.4%"
+            },
+            {
+              "lead": "Fast on real hardware",
+              "text": "Transfers zero-shot to three real robots, completing Franka episodes in 70.8 seconds vs 165.9 seconds for GPT-6 Astra.",
+              "stat": "70.8 s"
+            },
+            {
+              "lead": "Handles moving targets",
+              "text": "Adds an in-motion watcher that lifts success on drifting objects from 44.2% to 49.2%, ahead of GPT-6 Astra at 41.3%.",
+              "stat": "49.2%"
+            }
+          ]
+        },
+        {
+          "type": "visual",
+          "tag": "Author Demo",
+          "heading": "Zero-shot physical deployment across unseen tasks and clutter",
+          "mediaUrl": "https://cdn-uploads.huggingface.co/production/uploads/68e60bbbf7b5b87f952460b6/Up45M3agMoftkZe6bMYDC.mp4",
+          "mediaKind": "video",
+          "caption": "Lento 1.0 running live on physical robots after training strictly in simulation, handling cluttered pickups, disturbances, and novel instructions."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 1",
+          "heading": "One minimal interface links simulation training to real-time execution",
+          "mediaUrl": "https://arxiv.org/html/2612.18627v1/lento_overview.png",
+          "mediaKind": "image",
+          "caption": "Overview of Lento 1.0: pure-simulation training across four benchmark families transfers zero-shot to six unseen simulation splits and three physical robots.",
+          "lookAt": "Compare the compact five-primitive interface on the right with the wide range of real and simulated robot bodies it controls on the left."
+        },
+        {
+          "type": "results",
+          "tag": "The Numbers",
+          "heading": "Zero-shot real-robot accuracy and speed on Franka",
+          "columns": [
+            {
+              "label": "Avg Success (%)",
+              "better": "higher"
+            },
+            {
+              "label": "Action Latency (s)",
+              "better": "lower"
+            },
+            {
+              "label": "Episode Time (s)",
+              "better": "lower"
+            }
+          ],
+          "rows": [
+            {
+              "method": "Base Qwen (27B)",
+              "values": [
+                "30.0%",
+                "2.53",
+                "83.4"
+              ],
+              "sublabel": "Open base model"
+            },
+            {
+              "method": "GPT-6 Astra (Cloud)",
+              "values": [
+                "97.5%",
+                "11.10",
+                "165.9"
+              ],
+              "sublabel": "Frontier cloud model"
+            },
+            {
+              "method": "Lento 1.0 (27B)",
+              "values": [
+                "82.5%",
+                "0.89",
+                "70.8"
+              ],
+              "highlight": true,
+              "badge": "12.5× faster",
+              "sublabel": "Ours · 5-primitive open 27B"
+            }
+          ],
+          "footnote": "Table 3: Zero-shot single-arm Franka evaluation across 4 tabletop suites (10 episodes each: Multi-Object, Lighting, Tablecloth, Instruction Following). Latency excludes network upload jitter and initial warmup. Across 10 sim splits (Table 1), Lento averages 52.44% vs 54.40% (GPT-6 Astra) and 7.04% (Base Qwen).",
+          "source": "Table 3 & Table 1",
+          "takeawayLabel": "Test Setup & Takeaway",
+          "takeaway": "Zero-shot single-arm Franka tests across 4 tabletop suites (40 episodes). Lento 1.0 runs 12.5× faster per move and finishes episodes in 70.8 s vs 165.9 s for GPT-6 Astra, while averaging 52.44% across 10 sim splits vs 7.04% for base Qwen."
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Where a minimal command menu still hits limits",
+          "limitations": [
+            {
+              "lead": "Simple grippers only",
+              "text": "The five position-based primitives target two-finger grippers and do not cover multi-fingered hands, soft cloth shaping, or force-sensitive assembly."
+            },
+            {
+              "lead": "3D precision gap",
+              "text": "Fine-grained 3D motion accuracy (39.35%) still trails the large cloud model GPT-6 Astra (51.21%), leaving room for online practice."
+            },
+            {
+              "lead": "Lighting shifts hurt",
+              "text": "On physical lighting disturbances, success dipped to 7/10 compared with 10/10 for GPT-6 Astra."
+            }
+          ],
+          "bestUsedWhen": "Best used when deploying open-weight robot agents that need sub-second reactions on rigid-object tabletop or mobile tasks without collecting real-robot training data."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "How you design the software bridge between an AI model and a robot matters as much as model size—fewer, cleaner commands let smaller open models learn dramatically better.",
+            "Dropping slow written reasoning and overlapping camera checks with arm motion brings general-purpose robot agents down to 0.89 seconds per decision.",
+            "Pure simulation training (6,600 runs) can transfer directly to three different physical robots without a single real-world demonstration."
+          ]
+        }
+      ]
+    },
+    "2612.17541": {
+      "arxivId": "2612.17541",
+      "generatedAt": "2026-12-14T06:25:00Z",
+      "topic": "Robotics",
+      "paperTitle": "Benchmarking and Improving Robot Policies under Timing Shifts of Uncontrolled Partners",
+      "kind": "benchmark",
+      "authors": [
+        "Hyeongmin Lee",
+        "Seonghu Jeon",
+        "Sunghwan Hong",
+        "Jaeyoon Jung",
+        "Suhwan Choi",
+        "Jin Hyeon Kim",
+        "Seungryong Kim",
+        "Yunsung Lee"
+      ],
+      "orgName": "maum-ai",
+      "gist": "CollaParte shows robot arms trained from demos jump the gun when a partner pauses, dropping π0.5 success from 46.4% to 9.8%; Fermata fixes this timing leak and more than doubles long-pause success.",
+      "builder": {
+        "code": "Open on GitHub (worv-ai/collaparte)",
+        "scope": "10 simulated bimanual tasks (SAPIEN) + 3 real robot tasks",
+        "baseline": "π0.5 8–16 s pause: 9.8% → 26.6%–34.2% with Fermata; real 22% → 50%",
+        "catch": "Needs wait labels in training; does not speed up for faster partners"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Human-Robot Teamwork",
+          "heading": "Why robot arms jump the gun when a partner pauses—and three simple fixes",
+          "metric": {
+            "value": "9.8% → 34.2%",
+            "label": "Robot task success when a partner pauses 8–16 seconds (π0.5 + Fermata-gate)",
+            "baseline": "vs 46.4% at normal speed; on a real robot, 8 s pause success rises from 22% to 50%"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "The Problem",
+          "heading": "Memorizing a stopwatch vs watching your partner",
+          "before": {
+            "label": "Old Way (Action-Chunk Policies)",
+            "text": "Modern robot arms predict short multi-step bundles of future moves at once. During a wait, the training bundle already contains the next lift, so the robot memorizes the clock and moves too early."
+          },
+          "after": {
+            "label": "New Way (Fermata)",
+            "text": "Marks waiting moments in training and stops the next move from leaking into the bundle—by training the arm to hold still, ignoring early departures in scoring, or adding a learned wait detector."
+          },
+          "takeaway": "Like a musician holding a fermata note while watching the conductor's baton instead of counting beats with their eyes closed.",
+          "setup": "When two robot arms—or a robot and a human—share a task like lifting a pot, the robot must wait for its partner instead of running on a fixed timer:",
+          "takeawayLabel": "Mental Model"
+        },
+        {
+          "type": "steps",
+          "tag": "How It Works",
+          "heading": "How CollaParte exposes the bug and Fermata fixes it",
+          "steps": [
+            {
+              "title": "Split two-arm tasks into ego and partner",
+              "text": "Let the tested AI control only the left arm while the right arm acts independently—pausing 1–16 seconds or moving at 0.5× or 1.5× speed."
+            },
+            {
+              "title": "Pinpoint the timing leak",
+              "text": "Holding the arm until the partner is ready restores full 46.4% success, showing the arm knows what to do—it just leaves before the visual cue."
+            },
+            {
+              "title": "Apply one of three Fermata fixes",
+              "text": "Either replace leaked future moves with a still pose (Fermata-hold), mask them out during training (Fermata-mask), or pause execution with a wait detector (Fermata-gate)."
+            }
+          ]
+        },
+        {
+          "type": "bullets",
+          "tag": "What Happened",
+          "heading": "All three fixes more than double long-pause success",
+          "bullets": [
+            {
+              "lead": "Big jump on long waits",
+              "text": "Under 8–16 s partner pauses, π0.5 rises from 9.8% to 28.6% (hold), 26.6% (mask), and 34.2% (gate) without peeking at simulator internals.",
+              "stat": "34.2%"
+            },
+            {
+              "lead": "Works on real hardware",
+              "text": "On a physical two-arm robot facing an 8-second partner pause across three tasks, Fermata-hold lifts average success from 22% to 50%.",
+              "stat": "50%"
+            },
+            {
+              "lead": "Stillness check matters",
+              "text": "In Fermata-gate, checking that the arm is actually waiting prevents false pauses; removing that check cuts perturbed mean from 36.4% to 18.5%.",
+              "stat": "36.4%"
+            }
+          ]
+        },
+        {
+          "type": "visual",
+          "tag": "Author Demo",
+          "heading": "Watch a robot arm wait calmly instead of lifting before its partner arrives",
+          "mediaUrl": "https://cdn-uploads.huggingface.co/production/uploads/67861f4658328c475597e540/KnVErsMbwKeekVsp-Eety.mp4",
+          "mediaKind": "video",
+          "caption": "Side-by-side comparison under a partner timing pause: standard policies depart early on their memorized schedule, while Fermata waits for the partner cue."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 2",
+          "heading": "Ten two-arm teamwork tasks built to stress-test timing shifts",
+          "mediaUrl": "https://arxiv.org/html/2612.17541v1/tasks.png",
+          "mediaKind": "image",
+          "caption": "The ten CollaParte tasks span joint lifting, handovers, division of labor, and support, where the left arm must wait for the right arm's cue.",
+          "lookAt": "Notice how each task has a clear handoff moment—like grabbing the opposite pot handle—where moving even two seconds early ruins the job."
+        },
+        {
+          "type": "results",
+          "tag": "The Numbers",
+          "heading": "Success rate of π0.5 when a partner pauses or changes speed",
+          "columns": [
+            {
+              "label": "Normal (%)",
+              "better": "higher"
+            },
+            {
+              "label": "8–16 s Pause (%)",
+              "better": "higher"
+            },
+            {
+              "label": "Perturbed Mean (%)",
+              "better": "higher"
+            }
+          ],
+          "rows": [
+            {
+              "method": "π0.5 (Baseline)",
+              "values": [
+                "46.4%",
+                "9.8%",
+                "21.9%"
+              ],
+              "sublabel": "Standard action-chunk policy"
+            },
+            {
+              "method": "+ Fermata-hold",
+              "values": [
+                "44.8%",
+                "28.6%",
+                "32.6%"
+              ],
+              "highlight": true,
+              "sublabel": "Ours · hold-still training"
+            },
+            {
+              "method": "+ Fermata-mask",
+              "values": [
+                "48.0%",
+                "26.6%",
+                "35.3%"
+              ],
+              "highlight": true,
+              "sublabel": "Ours · masked wait loss"
+            },
+            {
+              "method": "+ Fermata-gate",
+              "values": [
+                "48.8%",
+                "34.2%",
+                "36.4%"
+              ],
+              "highlight": true,
+              "badge": "+14.5 pts",
+              "sublabel": "Ours · learned wait detector"
+            },
+            {
+              "method": "Oracle Gate (Sim State)",
+              "values": [
+                "51.6%",
+                "46.4%",
+                "41.4%"
+              ],
+              "sublabel": "Upper bound · hidden sim state"
+            }
+          ],
+          "footnote": "Table 3 on CollaParte (10 tasks in SAPIEN). Perturbed Mean averages 1–2 s pause, 8–16 s pause, 0.5× speed, and 1.5× speed. Oracle Gate cheats using hidden simulator state as an upper bound.",
+          "source": "Table 3",
+          "takeawayLabel": "Test Setup & Takeaway",
+          "takeaway": "Evaluated on 10 SAPIEN two-arm tasks across 1–16 s pauses and 0.5×/1.5× speed shifts. Fermata-gate more than triples long-pause success (9.8% → 34.2%) and closes over half the gap to an oracle using hidden simulator state."
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Three practical limits to keep in mind",
+          "limitations": [
+            {
+              "lead": "Needs wait labels",
+              "text": "All three fixes require marking wait periods in training demos—automated by rules in simulation, but labeled by hand on the real robot."
+            },
+            {
+              "lead": "Cannot speed up",
+              "text": "Waiting fixes do not help when a partner moves faster; at 1.5× partner speed, Fermata-hold lowers π0.5 success from 39.2% to 32.0%."
+            },
+            {
+              "lead": "Fixed partner roles",
+              "text": "Tests only timing shifts (pauses and speed changes) on a small 3-task real-robot check, not partners that change goals or talk."
+            }
+          ],
+          "bestUsedWhen": "Best used when training collaborative robot arms that must pause for human teammates or slower neighboring robots without jumping ahead."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Standard robot policies often look smart on static benchmarks only because they memorize demo timing rather than watching what a partner is doing.",
+            "Multi-step action bundles accidentally leak the post-wait departure into training, teaching robots to move on a fixed timer.",
+            "Simple training edits or a lightweight wait detector close over half the gap to an ideal timing oracle—and transfer to real hardware."
+          ]
+        }
+      ]
+    },
+    "2612.18985": {
+      "arxivId": "2612.18985",
+      "generatedAt": "2026-12-14T06:25:00Z",
+      "topic": "Video & 3D",
+      "paperTitle": "Action-Conditioned Video World Model as a Generalist Robotic Data Platform",
+      "kind": "empirical",
+      "authors": [
+        "Weiyang Jin",
+        "Haoyu Wu",
+        "Songchun Zhang",
+        "Jun-hao Zhuang",
+        "Yaowei Li",
+        "Zihan Su",
+        "Yuming Li",
+        "Haoran Li",
+        "Xinyu Lian",
+        "Xiaoxiao Ma",
+        "Sihan Xu",
+        "Shuai Liu"
+      ],
+      "orgName": "The University of Hong Kong",
+      "gist": "Echo-RoboWorld turns a video generator into a robot training-data factory by projecting 3D hand paths onto head-camera views and packaging audited synthetic clips with their exact original commands.",
+      "builder": {
+        "code": "Open on GitHub (WayneJin0918/Echo-RoboWorld)",
+        "scope": "176k robot video windows (3 real families + sim), ERWBench, RoboTwin",
+        "baseline": "75.32 ERWBench Overall vs 58.79 (DreamDojo) & 71.55 (Cosmos 3 Nano)",
+        "catch": "Single head camera can hide contacts; audits do not verify task success"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Robot Video World Models",
+          "heading": "Turning AI-generated robot videos into traceable, ready-to-train data",
+          "metric": {
+            "value": "75.32",
+            "label": "5-second robot motion and endpoint fidelity score (ERWBench Overall)",
+            "baseline": "vs 58.79 for DreamDojo and 71.55 for Cosmos 3 Nano"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "The Problem",
+          "heading": "Guessing actions from synthetic video vs locking in real commands",
+          "before": {
+            "label": "Old Way (Unaligned Synthetic Video)",
+            "text": "Video world models imagine future robot scenes, but pretty clips do not record exact hand commands or whether a grasp truly worked—forcing learners to guess actions backward."
+          },
+          "after": {
+            "label": "New Way (Echo-RoboWorld)",
+            "text": "Draws the planned two-arm hand paths directly onto the starting camera image to guide generation, then packs every screened video with its exact original commands and source trail."
+          },
+          "takeaway": "Like giving an animator the actor's exact choreography markers first—so every generated take stays synced to the real script.",
+          "setup": "Collecting real-robot demonstrations is slow and expensive, so teams want AI video models to synthesize extra robot training clips—provided every clip stays faithful to real arm commands:",
+          "takeawayLabel": "Mental Model"
+        },
+        {
+          "type": "steps",
+          "tag": "How It Works",
+          "heading": "How Echo-RoboWorld turns commands into training packs",
+          "steps": [
+            {
+              "title": "Project hand paths onto the view",
+              "text": "Map each robot hand's 3D path and gripper opening onto the head-camera frame so the video generator sees exact spatial targets."
+            },
+            {
+              "title": "Adapt a video backbone to robot cameras",
+              "text": "Fine-tune a video model on 176,553 real and simulated robot clips so hands, tools, and camera geometry stay consistent over 5 seconds."
+            },
+            {
+              "title": "Screen and package traceable clips",
+              "text": "Audit generated videos for motion and visual quality, then bundle each clip with its original robot commands and episode lineage—without faking success labels."
+            }
+          ]
+        },
+        {
+          "type": "bullets",
+          "tag": "What Happened",
+          "heading": "Better video control and measurable gains in downstream training",
+          "bullets": [
+            {
+              "lead": "Leads motion benchmarks",
+              "text": "Scores 75.32 on ERWBench (vs 58.79 DreamDojo) and achieves the best FVD (1397) and FID (197.1) on shared WorldArena robot scenes.",
+              "stat": "75.32"
+            },
+            {
+              "lead": "More data keeps helping",
+              "text": "Expanding the synthetic pool from 10k to 982k distinct clips at fixed training steps cuts held-out action error from 0.02561 to 0.00781.",
+              "stat": "0.0078"
+            },
+            {
+              "lead": "Mix ratio matters",
+              "text": "In a RoboTwin pilot, swapping 20% of simulator head views boosts clean skill rating by +52 Elo, while 60% peaks under randomized scenes.",
+              "stat": "+52 Elo"
+            }
+          ]
+        },
+        {
+          "type": "visual",
+          "tag": "Author Demo",
+          "heading": "Generated robot rollouts guided by projected hand paths",
+          "mediaUrl": "https://cdn-uploads.huggingface.co/production/uploads/66608add236f958513d21d2e/LU1ME-cDjjrozlccJwkrf.mp4",
+          "mediaKind": "video",
+          "caption": "Echo-RoboWorld generating action-aligned robot futures across multiple robot bodies from a single starting image and commanded hand motion."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 1",
+          "heading": "From commanded robot paths to audited synthetic training packs",
+          "mediaUrl": "https://arxiv.org/html/2612.18985v1/fig_overview.png",
+          "mediaKind": "image",
+          "caption": "Echo-RoboWorld pipeline: initial frame, projected hand trajectories, and text guide generation across three real robot families, followed by auditing and downstream training.",
+          "lookAt": "Follow the loop from (1) projected hand paths on the left to (4) packing and auditing synthetic clips for policy training on the right."
+        },
+        {
+          "type": "results",
+          "tag": "The Numbers",
+          "heading": "5-second robot video motion fidelity and WorldArena quality",
+          "columns": [
+            {
+              "label": "ERWBench Overall",
+              "better": "higher"
+            },
+            {
+              "label": "WorldArena FVD",
+              "better": "lower"
+            }
+          ],
+          "rows": [
+            {
+              "method": "IRASim",
+              "values": [
+                "44.85",
+                "–"
+              ],
+              "sublabel": "Prior robot video model"
+            },
+            {
+              "method": "Ctrl-World",
+              "values": [
+                "57.17",
+                "–"
+              ],
+              "sublabel": "Action-conditioned video"
+            },
+            {
+              "method": "DreamDojo",
+              "values": [
+                "58.79",
+                "–"
+              ],
+              "sublabel": "Robot world model"
+            },
+            {
+              "method": "Cosmos 3 Nano (Open I2V)",
+              "values": [
+                "71.55",
+                "–"
+              ],
+              "sublabel": "Open image-to-video base"
+            },
+            {
+              "method": "Wan2.2-TI2V-5B (Open I2V)",
+              "values": [
+                "–",
+                "1443"
+              ],
+              "sublabel": "5B open video generator"
+            },
+            {
+              "method": "Echo-RoboWorld (Ours)",
+              "values": [
+                "75.32",
+                "1397"
+              ],
+              "highlight": true,
+              "badge": "Best in both",
+              "sublabel": "Ours · projected 3D hand paths"
+            }
+          ],
+          "footnote": "Table 3(c) (ERWBench 50 clips, matched 5 s horizon) and Table 2 (WorldArena Track 1, 8 shared scenes, 0.1–2.4 s). Dashes indicate models reported in only one of the two tables.",
+          "source": "Table 2 & Table 3",
+          "takeawayLabel": "Test Setup & Takeaway",
+          "takeaway": "Measured across 50 matched 5 s clips on ERWBench and 8 shared WorldArena scenes (FVD = video realism error, lower is better). Projecting 3D hand paths onto the camera frame wins both motion fidelity (75.32) and visual quality (1397)."
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Limits of synthetic robot video data today",
+          "limitations": [
+            {
+              "lead": "Single camera blind spots",
+              "text": "Generating only the head-camera view can hide grippers or contact points, and camera calibration differs across robot brands."
+            },
+            {
+              "lead": "No success guarantee",
+              "text": "Audits check visual and motion sanity, not whether the simulated grasp actually succeeded; lower action loss does not automatically mean better real robots."
+            },
+            {
+              "lead": "Early pilot scale",
+              "text": "Pretraining scaling and the RoboTwin fine-tuning pilot used a single random seed, and swapping more than 20% synthetic views hurt clean-scene scores."
+            }
+          ],
+          "bestUsedWhen": "Best used when augmenting real or simulated robot datasets with diverse synthetic camera rollouts while keeping exact command provenance."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Projecting commanded hand paths directly onto camera frames turns general video models into controllable robot simulators across different robot brands.",
+            "Honest data provenance—pairing generated clips with original commands without pretending every clip succeeded—makes synthetic video usable for both pretraining and fine-tuning.",
+            "Synthetic data has a sweet spot: blending 20% generated views boosts clean performance, while heavier synthetic mixes trade clean accuracy for better robustness to random scenes."
+          ]
+        }
+      ]
+    },
+    "2612.15490": {
+      "arxivId": "2612.15490",
+      "generatedAt": "2026-12-14T06:25:00Z",
+      "topic": "Vision",
+      "paperTitle": "StreamJIT: Duplex inference for Timely Proactive Video Interaction",
+      "kind": "empirical",
+      "authors": [
+        "Xuyi Yang",
+        "Xiaohan Wang",
+        "Wenhao Zhang",
+        "Chenlong Wang",
+        "Ziyu Xu",
+        "Hohin Kwan",
+        "Zheng Ji",
+        "Songlin Yang",
+        "Anyi Rao"
+      ],
+      "orgName": "MMLab@HKUST",
+      "gist": "StreamJIT watches live video with two parallel tracks—drafting answers in advance while a timing controller decides when to speak or stay quiet—cutting response delay to 0.51 seconds and more than doubling task fulfillment.",
+      "builder": {
+        "code": "Open on GitHub (YXY0807/StreamJIT)",
+        "scope": "JIT-Respond (507 videos, 774 requests) + 5 streaming video benchmarks",
+        "baseline": "38.96% JIT-Respond fulfillment & 0.509 s latency vs 20.78% & 1.947 s (MMDuet2)",
+        "catch": "Recurring events stay tough (17.65%); metric checks timing, not text quality"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Live Video Assistants",
+          "heading": "Drafting answers ahead of time lets live video AI speak in half a second",
+          "metric": {
+            "value": "38.96%",
+            "label": "Complete monitoring-request fulfillment on live video (0.51 s response delay)",
+            "baseline": "vs 15.58% for its Qwen3-VL-4B base (11.77 s delay) and 20.78% for best prior model"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "The Problem",
+          "heading": "Starting to write after the moment vs having a draft ready",
+          "before": {
+            "label": "Old Way (Wait-Then-Write)",
+            "text": "Live video assistants watch camera feeds and speak up when key events happen. Older models wait until a trigger fires to write a reply—causing slow alerts, spam, or missed cues."
+          },
+          "after": {
+            "label": "New Way (StreamJIT Duplex)",
+            "text": "Runs two parallel tracks on the same video frames: one quietly drafts candidate replies in advance (discarding unused drafts), while a timing gate decides exactly when to speak or stay silent."
+          },
+          "takeaway": "Like a sports commentator keeping a sentence ready on the tip of their tongue—only opening the mic at the exact second the play happens.",
+          "setup": "Continuous video assistants—like smart glasses or live coaching—must stay quiet while watching ongoing footage and speak the instant a specific event occurs:",
+          "takeawayLabel": "Mental Model"
+        },
+        {
+          "type": "steps",
+          "tag": "How It Works",
+          "heading": "Three mechanisms inside StreamJIT",
+          "steps": [
+            {
+              "title": "Encode each video clip once",
+              "text": "Share one visual encoder between the event-watching track and the answer-drafting track to avoid doing heavy vision math twice."
+            },
+            {
+              "title": "Draft early, roll back if unused",
+              "text": "Generate a candidate reply as frames arrive, then erase the temporary text memory if the timing gate decides not to speak so silence stays clean."
+            },
+            {
+              "title": "Train on full monitoring requests",
+              "text": "Score entire video requests at once—rewarding one timely alert for single events, one per repeat, and complete silence when nothing happens."
+            }
+          ]
+        },
+        {
+          "type": "bullets",
+          "tag": "What Happened",
+          "heading": "Faster alerts and fewer false alarms across six benchmarks",
+          "bullets": [
+            {
+              "lead": "Sub-second real-time delivery",
+              "text": "Cuts real-time alert latency to 0.509 seconds on matched targets, vs 1.791 s for OneStreamer-4B and 11.767 s for Qwen3-VL-4B.",
+              "stat": "0.51 s"
+            },
+            {
+              "lead": "Knows when to stay quiet",
+              "text": "Stays silent on 66.67% of no-event requests while beating a stay-silent baseline (27.27%) by 11.69 points overall.",
+              "stat": "66.7%"
+            },
+            {
+              "lead": "Keeps general video smarts",
+              "text": "Lifts general video question-answering accuracy to 64.32% on OVO-Bench (+9.19 pts) and 80.75% on StreamingBench (+3.39 pts).",
+              "stat": "80.8%"
+            }
+          ]
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 2",
+          "heading": "Two parallel tracks share visual features while a gate controls delivery",
+          "mediaUrl": "https://arxiv.org/html/2612.15490v1/method-v2.png",
+          "mediaKind": "image",
+          "caption": "StreamJIT architecture: (a) perception and candidate answer drafting run concurrently on shared video features; (b) the temporal notification module scores when to trigger.",
+          "lookAt": "Look at panel (a): the upper track decides whether to alert while the lower track pre-builds the reply so delivery happens the instant the gate opens."
+        },
+        {
+          "type": "results",
+          "tag": "The Numbers",
+          "heading": "Monitoring accuracy and real-time speed on JIT-Respond",
+          "columns": [
+            {
+              "label": "Request Fulfillment (%)",
+              "better": "higher"
+            },
+            {
+              "label": "Real-Time Latency (s)",
+              "better": "lower"
+            },
+            {
+              "label": "Streaming QA (%)",
+              "better": "higher"
+            }
+          ],
+          "rows": [
+            {
+              "method": "Qwen3-VL-4B (Base)",
+              "values": [
+                "15.58%",
+                "11.77",
+                "77.36%"
+              ],
+              "sublabel": "Base 4B video-language model"
+            },
+            {
+              "method": "OneStreamer-4B",
+              "values": [
+                "5.19%",
+                "1.79",
+                "81.88%"
+              ],
+              "sublabel": "Streaming video baseline"
+            },
+            {
+              "method": "MMDuet2-3B",
+              "values": [
+                "20.78%",
+                "1.95",
+                "77.00%"
+              ],
+              "sublabel": "Prior proactive video model"
+            },
+            {
+              "method": "Always Silent",
+              "values": [
+                "27.27%",
+                "–",
+                "–"
+              ],
+              "sublabel": "Trivial no-alert baseline"
+            },
+            {
+              "method": "StreamJIT (Ours)",
+              "values": [
+                "38.96%",
+                "0.51",
+                "80.75%"
+              ],
+              "highlight": true,
+              "badge": "+18.2 pts vs AI",
+              "sublabel": "Ours · parallel draft + gate"
+            }
+          ],
+          "footnote": "Table 2 (JIT-Respond overall Request Fulfillment Rate and StreamingBench real-time QA) and Table 3 (real-time latency on 11 matched targets, mean over 3 runs; StreamJIT 0.509 ± 0.050 s).",
+          "source": "Table 2 & Table 3",
+          "takeawayLabel": "Test Setup & Takeaway",
+          "takeaway": "Tested on JIT-Respond monitoring requests and StreamingBench real-time QA (mean latency over 3 runs on 11 matched targets). StreamJIT is the only AI model to beat staying completely silent (+11.7 pts) while cutting alert delay to 0.51 s."
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Where live monitoring still struggles",
+          "limitations": [
+            {
+              "lead": "Repeated events are hard",
+              "text": "Fulfillment drops to 17.65% on recurring-event requests, where one missed or duplicate alert over a long video fails the whole request."
+            },
+            {
+              "lead": "Timing only, not wording",
+              "text": "The Request Fulfillment Rate checks whether alerts fire at the right times and count, without grading whether the reply text itself is accurate."
+            },
+            {
+              "lead": "Small evaluation split",
+              "text": "The JIT-Respond test set spans 71 videos and 106 requests (1.08 hours), so larger-scale validation is still needed."
+            }
+          ],
+          "bestUsedWhen": "Best used when building real-time video assistants (safety alerts, live coaching, smart glasses) that must stay quiet until a specific moment and then speak within half a second."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Decoupling when an AI prepares an answer from when it speaks slashes live video response delay from seconds to half a second.",
+            "Most existing streaming video models actually score worse than staying completely silent on full monitoring requests because they fire too many false or duplicate alerts.",
+            "Request-level training—teaching models to balance single alerts, repeated alerts, and silence—lifts proactive accuracy without sacrificing general video QA."
+          ]
+        }
+      ]
+    },
+    "2612.10413": {
+      "arxivId": "2612.10413",
+      "generatedAt": "2026-12-14T06:25:00Z",
+      "topic": "Video & 3D",
+      "paperTitle": "SuperArt: Articulated Object Decomposition with Consistent Superquadrics",
+      "kind": "empirical",
+      "authors": [
+        "Daeun Lee",
+        "Minkyun Seo",
+        "Tiago Novello",
+        "Elisabetta Fedele",
+        "Jaesik Park",
+        "Francis Engelmann"
+      ],
+      "orgName": "Seoul National University",
+      "gist": "SuperArt turns unordered 3D scans of everyday hinged or sliding objects into one consistent set of simple 3D blocks and joint motions, cutting cross-pose shape drift by over 3× and beating prior articulation trackers.",
+      "builder": {
+        "code": "Link in paper (da-eun07.github.io/superart)",
+        "scope": "~1.9k objects across 36 categories (PartNet-Mobility & Articraft)",
+        "baseline": "0.720 motion mIoU & 5.28% motion error vs 0.545 & 9.96% (ReArt)",
+        "catch": "Symmetric round parts hide spin; tiny moving parts are hard to fit"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "3D Shape & Motion",
+          "heading": "Turning 3D scans of moving objects into stable blocks and hinges in 2 seconds",
+          "metric": {
+            "value": "0.720",
+            "label": "Moving-part segmentation accuracy across 3D object poses (mIoU)",
+            "baseline": "vs 0.631 (Particulate) and 0.545 (ReArt), with 3× lower cross-pose shape drift"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "The Problem",
+          "heading": "Rebuilding from scratch per pose vs sharing one 3D skeleton",
+          "before": {
+            "label": "Old Way (Per-Pose Fitting)",
+            "text": "To help robots open drawers or laptops, 3D tools simplify raw point scans into rounded blocks (superquadrics). Fitting each pose separately scrambles block shapes and loses track of what moves."
+          },
+          "after": {
+            "label": "New Way (SuperArt)",
+            "text": "Reads multiple unordered 3D scans at once, exchanges information across poses, and outputs one shared set of blocks plus the exact hinge or slide motion for each moving group."
+          },
+          "takeaway": "Like modeling a pair of scissors with the same two blades rotating around one pin, instead of sculpting a brand-new statue every time the blades open.",
+          "setup": "To open doors, drawers, or laptops, robots need lightweight 3D models that split raw point scans into rigid parts and the hinges or rails connecting them:",
+          "takeawayLabel": "Mental Model"
+        },
+        {
+          "type": "steps",
+          "tag": "How It Works",
+          "heading": "Three steps from unordered 3D point clouds to articulated parts",
+          "steps": [
+            {
+              "title": "Encode each pose into shape slots",
+              "text": "Turn each unordered 3D scan into a small fixed list of candidate building-block tokens using a shared 3D point encoder."
+            },
+            {
+              "title": "Alternate within-pose and cross-pose checks",
+              "text": "Compare parts inside each scan and match corresponding slots across scans so static bodies and moving lids stay cleanly separated."
+            },
+            {
+              "title": "Group moving blocks onto one joint",
+              "text": "Cluster blocks that move rigidly together and predict one shared hinge or sliding axis (screw motion), refined with quick test-time polish."
+            }
+          ]
+        },
+        {
+          "type": "bullets",
+          "tag": "What Happened",
+          "heading": "Cleaner shapes, sharper joints, and fast inference",
+          "bullets": [
+            {
+              "lead": "3× steadier moving parts",
+              "text": "Cuts moving-part shape drift across 12 poses from 1.341 (SuperDec) and 1.856 (SuperFlex) down to 0.423 on PartNet-Mobility.",
+              "stat": "3× less"
+            },
+            {
+              "lead": "Half the motion error",
+              "text": "Lowers moving-part displacement error to 5.28% of object size, nearly half the error of ReArt (9.96%) and over 2× better than prior baselines.",
+              "stat": "5.28%"
+            },
+            {
+              "lead": "Fast and robot-ready",
+              "text": "Processes all poses of an object in 2.26 seconds (vs 66.8 s for SuperFlex), supporting robot manipulation and re-posable 3D generation.",
+              "stat": "2.26 s"
+            }
+          ]
+        },
+        {
+          "type": "visual",
+          "tag": "Author Demo",
+          "heading": "Consistent 3D building blocks tracking doors, drawers, and hinges",
+          "mediaUrl": "https://cdn-uploads.huggingface.co/production/uploads/67e4ae9f765e3105ef0928c3/5PqzUfhBMNC2uh_FV1-vg.mp4",
+          "mediaKind": "video",
+          "caption": "SuperArt recovering shared superquadric parts and joint motions from multi-state 3D point clouds across articulated household objects."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 3",
+          "heading": "Alternating within-pose and cross-pose attention aligns shapes and motion",
+          "mediaUrl": "https://arxiv.org/html/2612.10413v1/fig3-model.png",
+          "mediaKind": "image",
+          "caption": "SuperArt pipeline: light tokens represent superquadric geometry and dark tokens track motion across unordered object states P1 to PK.",
+          "lookAt": "Follow the alignment module in the center—it alternates checking parts within one scan and matching them across poses before grouping them onto joints."
+        },
+        {
+          "type": "results",
+          "tag": "The Numbers",
+          "heading": "Articulated motion recovery on PartNet-Mobility",
+          "columns": [
+            {
+              "label": "Part Grouping (mIoU)",
+              "better": "higher"
+            },
+            {
+              "label": "Motion Error (%)",
+              "better": "lower"
+            },
+            {
+              "label": "Joint Axis Acc. (%)",
+              "better": "higher"
+            }
+          ],
+          "rows": [
+            {
+              "method": "MBS",
+              "values": [
+                "0.470",
+                "12.13%",
+                "44.4%"
+              ],
+              "sublabel": "Multi-body segmentation"
+            },
+            {
+              "method": "ReArt",
+              "values": [
+                "0.545",
+                "9.96%",
+                "50.0%"
+              ],
+              "sublabel": "Multi-pose articulation tracker"
+            },
+            {
+              "method": "Particulate (1-state)",
+              "values": [
+                "0.631",
+                "–",
+                "77.8%"
+              ],
+              "sublabel": "Single-pose baseline"
+            },
+            {
+              "method": "SuperArt (Ours)",
+              "values": [
+                "0.720",
+                "5.28%",
+                "81.5%"
+              ],
+              "highlight": true,
+              "badge": "Best overall",
+              "sublabel": "Ours · cross-pose superquadrics"
+            }
+          ],
+          "footnote": "Table 2 on PartNet-Mobility (12 poses per object). Motion Error is moving-part end-point error as % of reference size; Joint Axis Acc. is SR_axis (0.815 = 81.5%). Particulate takes one state so motion error is unavailable.",
+          "source": "Table 2",
+          "takeawayLabel": "Test Setup & Takeaway",
+          "takeaway": "Evaluated on PartNet-Mobility across 12 poses per object (mIoU = part-overlap accuracy; Motion Error = endpoint error as % of object size). Sharing one 3D skeleton across poses boosts part grouping to 0.720 and cuts motion error nearly in half."
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Two geometry cases that can still trip it up",
+          "limitations": [
+            {
+              "lead": "Symmetric spinning parts",
+              "text": "When a round part like a bottle cap looks identical at any rotation angle, the rounded block fits the scan without detecting the twist."
+            },
+            {
+              "lead": "Tiny moving levers",
+              "text": "Small moving pieces relative to the whole body—such as a toaster lever—are difficult to reconstruct cleanly with a coarse block budget."
+            },
+            {
+              "lead": "Slightly more blocks",
+              "text": "Uses an average of 5.82 blocks per object on PartNet-Mobility compared with 4.86 for per-state SuperFlex, trading slight compactness for stability."
+            }
+          ],
+          "bestUsedWhen": "Best used when converting multi-pose 3D scans of furniture, appliances, or tools into lightweight, articulated digital twins for robotics or 3D authoring."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Solving 3D shape breakdown and joint motion together makes both better: motion reveals where rigid parts split, and stable parts make hinges easier to track.",
+            "Sharing one superquadric skeleton across poses eliminates the flickering part identities that break per-frame 3D methods.",
+            "At ~2.3 seconds per object, compact block-plus-hinge models are practical building blocks for robot manipulation and interactive 3D assets."
+          ]
+        }
+      ]
+    },
+    "2612.17072": {
+      "arxivId": "2612.17072",
+      "generatedAt": "2026-12-14T06:25:00Z",
+      "topic": "Robotics",
+      "paperTitle": "From My Robot to Yours: Turning Local Experience into Transferable Robot Skills",
+      "kind": "system",
+      "authors": [
+        "Peiyan Li",
+        "Tianyi Xia",
+        "Yunfan Lou",
+        "Yutao Wang",
+        "Xiyu Zhu",
+        "Tianle Jin",
+        "Chengdong Xu",
+        "Zihan Wang",
+        "Zeding Li",
+        "Junjian Chi",
+        "Qisen Ma",
+        "Wenke Xia"
+      ],
+      "gist": "OpenSauce lets coding agents distill hard-won robot debugging experience into plain, reusable task skills separated from robot hardware connectors—boosting real-to-real transfer from 30.0% to 94.4% with zero training data.",
+      "builder": {
+        "code": "Link in paper (robot-opensauce.github.io)",
+        "scope": "8 simulators + 2 real arms (ARX LIFT3 → NERO); RoboSuite & LIBERO-Plus",
+        "baseline": "100% RoboSuite transfer at $0.88 vs 61.3% & $191.61 for π0.5 (3k demos)",
+        "catch": "Tested on 2 real arms by authors; cannot yet call learned neural policies"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Shareable Robot Skills",
+          "heading": "Sharing plain-text robot skills beats retraining neural weights at 100× lower cost",
+          "metric": {
+            "value": "94.4%",
+            "label": "Real-to-real robot task success when reusing a distilled skill (zero demos)",
+            "baseline": "vs 30.0% starting from scratch; on RoboSuite, 100% at $0.88 vs 61.3% at $191.61 for π0.5"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "The Problem",
+          "heading": "Retraining neural weights vs sharing a clean task recipe",
+          "before": {
+            "label": "Old Way (Transferring Model Weights)",
+            "text": "When one lab teaches a robot a task, neural network weights tangle the task logic with that exact arm and camera. Moving to another robot usually requires thousands of new demos and GPU retraining."
+          },
+          "after": {
+            "label": "New Way (OpenSauce Skills)",
+            "text": "A coding agent distills debugging lessons into a portable task recipe separate from each robot Model Context Protocol (MCP) connector. Another lab adapts it locally with zero demos."
+          },
+          "takeaway": "Like sharing a written cooking recipe instead of shipping your kitchen—any chef can follow the same steps using their own stove and pans.",
+          "setup": "When one robotics lab finally gets a manipulation task working, moving that capability to a different robot arm normally means re-collecting thousands of demonstrations and retraining from scratch:",
+          "takeawayLabel": "Mental Model"
+        },
+        {
+          "type": "steps",
+          "tag": "How It Works",
+          "heading": "Three stages to move a skill from one robot to another",
+          "steps": [
+            {
+              "title": "Distill a hardware-free task skill",
+              "text": "After solving a task on Robot A, a coding agent strips out brand-specific details and saves the reusable strategy, edge cases, and checks."
+            },
+            {
+              "title": "Describe Robot B with an environment connector",
+              "text": "Provide a standard interface file explaining Robot B's cameras, arm commands, and workspace limits so the local agent knows how to operate it."
+            },
+            {
+              "title": "Bind and test locally through feedback",
+              "text": "A local coding agent merges the shared skill with Robot B's connector and iterates on live execution feedback until the program passes."
+            }
+          ]
+        },
+        {
+          "type": "bullets",
+          "tag": "What Happened",
+          "heading": "Higher success, half the wait, and tiny API bills",
+          "bullets": [
+            {
+              "lead": "Triples cross-robot success",
+              "text": "Lifts mean test success from 41.1% → 93.3% (sim-to-sim), 30.0% → 89.4% (sim-to-real), and 30.0% → 94.4% (real-to-real).",
+              "stat": "94.4%"
+            },
+            {
+              "lead": "Faster and cheaper to adapt",
+              "text": "Cuts adaptation time by 33.5–46.5% and token usage by 29.8–47.7%; switching to a low-cost open model trims adaptation cost another 73.9%.",
+              "stat": "-46%"
+            },
+            {
+              "lead": "Holds up under scene shifts",
+              "text": "Reaches 83.3% under LIBERO-Plus (perturbed tabletop suite) camera, lighting, and layout shifts vs 70.7% for π0.5 and 60.5% for FastWAM.",
+              "stat": "83.3%"
+            }
+          ]
+        },
+        {
+          "type": "visual",
+          "tag": "Author Demo",
+          "heading": "Distilled robot skills adapted across different arms and workspaces",
+          "mediaUrl": "https://cdn-uploads.huggingface.co/production/uploads/6337e04b171879571956212f/H1-oJ-HEX6wTKxfY9NbVF.mp4",
+          "mediaKind": "video",
+          "caption": "OpenSauce transferring explicit task skills across simulated and physical robots with different embodiments, cameras, and tabletop scenes."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 2",
+          "heading": "Mapping sim-to-sim, sim-to-real, and real-to-real transfer routes",
+          "mediaUrl": "https://arxiv.org/html/2612.17072v2/skill_transfer.png",
+          "mediaKind": "image",
+          "caption": "Cross-platform transfer paths evaluated in OpenSauce: yellow shows sim-to-sim, teal shows sim-to-real, and coral shows real-to-real transfer.",
+          "lookAt": "Compare the source and target thumbnails at each arrow—cameras, backgrounds, objects, and robot arms all change along a single route."
+        },
+        {
+          "type": "results",
+          "tag": "The Numbers",
+          "heading": "Cross-platform transfer on three RoboSuite tasks (from RoboDojo)",
+          "columns": [
+            {
+              "label": "Demos Used",
+              "better": "lower"
+            },
+            {
+              "label": "Target Cost ($)",
+              "better": "lower"
+            },
+            {
+              "label": "Mean Success (%)",
+              "better": "higher"
+            }
+          ],
+          "rows": [
+            {
+              "method": "FastWAM (Learned)",
+              "values": [
+                "3,000",
+                "$229.91",
+                "53.3%"
+              ],
+              "sublabel": "Learned world-action policy"
+            },
+            {
+              "method": "π0.5 + RoboDojo Pretrain",
+              "values": [
+                "3,000",
+                "$191.77",
+                "54.7%"
+              ],
+              "sublabel": "Pretrained neural policy"
+            },
+            {
+              "method": "π0.5 (Base Checkpoint)",
+              "values": [
+                "3,000",
+                "$191.61",
+                "61.3%"
+              ],
+              "sublabel": "Base neural robot policy"
+            },
+            {
+              "method": "OpenSauce (Distilled Skill)",
+              "values": [
+                "0",
+                "$0.88",
+                "100.0%"
+              ],
+              "highlight": true,
+              "badge": "0 demos, 217× cheaper",
+              "sublabel": "Ours · portable text skill"
+            }
+          ],
+          "footnote": "Table 3(a): Totals across NutAssembly, Stack, and PickPlace on RoboSuite. Learned baselines used 336–406 GPU-hours ($0.57/GPU-h) excluding demo collection; OpenSauce cost is API adaptation only.",
+          "source": "Table 3",
+          "takeawayLabel": "Test Setup & Takeaway",
+          "takeaway": "Totals across NutAssembly, Stack, and PickPlace on RoboSuite. Neural baselines required 3,000 demos and 336–406 GPU-hours ($191–$230), while OpenSauce reached 100% success with zero demos for $0.88 in API calls."
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Honest caveats on early skill sharing",
+          "limitations": [
+            {
+              "lead": "Two real robots tested",
+              "text": "Physical trials used only two arms—ARX (source arm) LIFT3 and single-arm NERO (target arm)—without two-arm or dexterous hand manipulation yet."
+            },
+            {
+              "lead": "Internal team deployments",
+              "text": "Although run under an independent protocol, adaptations were done by the authors' team rather than outside labs trying skills blind."
+            },
+            {
+              "lead": "No hybrid neural calls",
+              "text": "Generated programs cannot yet invoke learned visuomotor models for messy physical stages that are hard to spell out in explicit code."
+            }
+          ],
+          "bestUsedWhen": "Best used when sharing structured manipulation routines across labs with different robot arms, cameras, and simulators without collecting new datasets."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Explicit, human-readable skills complement neural weights—letting one lab's debugging effort transfer to a completely different robot in minutes for under a dollar.",
+            "Separating what a task needs from how a specific robot moves is what makes skills survive camera, lighting, and hardware changes.",
+            "Like model training, skill distillation has real craft choices (such as when to freeze a source skill) that strongly affect how well it transfers."
+          ]
+        }
+      ]
+    },
+    "2612.18324": {
+      "arxivId": "2612.18324",
+      "generatedAt": "2026-12-14T06:25:00Z",
+      "topic": "LLMs",
+      "paperTitle": "WaveRL: Reinforcement Learning for Expressive Speech Distillation in Large Audio Language Models",
+      "kind": "empirical",
+      "authors": [
+        "Tianle Liang",
+        "Chong Deng",
+        "Yifu Chen",
+        "Shengpeng Ji",
+        "Yijun Chen",
+        "Jingyu Lu",
+        "Qian Chen",
+        "Xiangang Li",
+        "Xiaoda Yang",
+        "Changhao Pan",
+        "Yangzhuo Li",
+        "Fan Zhuo"
+      ],
+      "gist": "WaveRL teaches conversational audio AI models to speak with rich emotion by converting student speech into plain audio waveforms so a specialized voice-acting teacher can grade it—no shared speech vocabulary required.",
+      "builder": {
+        "code": "Open on GitHub (MM-Speech/WaveRL)",
+        "scope": "Fun-Audio-Chat-8B & StepAudio2-mini on VStyle, EchoMind, VoiceBench",
+        "baseline": "4.14 VStyle Overall vs 4.04 (GRPO) & 4.10 (cascaded TTS) on Fun-Audio-Chat",
+        "catch": "Needs frozen voice teacher & judge at train time; StepAudio2 errors +0.13%"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Expressive Voice AI",
+          "heading": "Using raw sound waves as a universal bridge to teach voice AI real emotion",
+          "metric": {
+            "value": "4.14 / 5",
+            "label": "Expressive speech score on Fun-Audio-Chat-8B (+8.4% over base model)",
+            "baseline": "Beats standard trial-and-error tuning (4.04), a separate voice pipeline (4.10), and 3 of 4 proprietary models"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "The Problem",
+          "heading": "Mismatched speech codes vs grading real audio waveforms",
+          "before": {
+            "label": "Old Way (Matching Internal Speech Codes)",
+            "text": "Conversational voice AIs sound flat compared to dedicated text-to-speech (TTS) voice actors. Direct teaching fails because each model chops sound into totally different internal audio codes."
+          },
+          "after": {
+            "label": "New Way (WaveRL)",
+            "text": "Turns the student draft into a real sound wave, asks a frozen voice-actor teacher how expressive it sounds, and improves the student through trial-and-error practice."
+          },
+          "takeaway": "Like two musicians who read different sheet-music notations—just play the audio out loud so the master coach can hear and critique it directly.",
+          "setup": "Native speech-to-speech AI models respond quickly, but they sound much flatter than specialized voice-acting synthesizers—and directly transferring voice style between them hits a technical wall:",
+          "takeawayLabel": "Mental Model"
+        },
+        {
+          "type": "steps",
+          "tag": "How It Works",
+          "heading": "Three steps in each WaveRL coaching round",
+          "steps": [
+            {
+              "title": "Decode student replies to audio",
+              "text": "Have the conversational voice AI generate several candidate spoken replies and convert each one into a standard sound waveform."
+            },
+            {
+              "title": "Score expressiveness with a frozen teacher",
+              "text": "Re-encode the waveform inside a dedicated voice-acting teacher and score how well the tone matches the text and requested emotion, ignoring dead silence."
+            },
+            {
+              "title": "Balance tone, meaning, and clarity",
+              "text": "Combine the teacher's voice score with meaning checks and penalties for garbled words, clipping, or long silences, then update the student via trial-and-error practice."
+            }
+          ]
+        },
+        {
+          "type": "bullets",
+          "tag": "What Happened",
+          "heading": "Richer emotion without losing smarts or clarity",
+          "bullets": [
+            {
+              "lead": "Big style & emotion gains",
+              "text": "On Fun-Audio-Chat-8B, style instruction following jumps from 3.53 to 4.21 and emotion alignment climbs from 35.80 to 42.48.",
+              "stat": "4.21"
+            },
+            {
+              "lead": "Works across two architectures",
+              "text": "On StepAudio2-mini, overall style rises +9.1% to 3.49 and role-play jumps from 2.19 to 2.79 while lifting EchoMind expressiveness +4.4%.",
+              "stat": "+9.1%"
+            },
+            {
+              "lead": "Clear speech, intact knowledge",
+              "text": "Word error rate stays below 2% on both models (1.89%), and VoiceBench tests show general speech understanding stays largely intact.",
+              "stat": "1.89%"
+            }
+          ]
+        },
+        {
+          "type": "visual",
+          "tag": "Author Demo",
+          "heading": "Hear how waveform coaching changes tone, pacing, and emotion",
+          "mediaUrl": "https://cdn-uploads.huggingface.co/production/uploads/68fa24847d310d427b22496e/b2Doo489Wke8In1ChmVtW.mp4",
+          "mediaKind": "video",
+          "caption": "Audio comparison demonstrating expressive instruction following, emotion, and naturalness before and after WaveRL training."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 1",
+          "heading": "Waveforms bridge incompatible speech tokenizers cleanly",
+          "mediaUrl": "https://arxiv.org/html/2612.18324v1/WaveRL.png",
+          "mediaKind": "image",
+          "caption": "WaveRL decodes student speech into a waveform, re-encodes it for the frozen TTS teacher, and masks silence to compute an acoustic reward.",
+          "lookAt": "Compare the blocked token-matching arrow at the top with the waveform bridge below that lets any voice teacher grade any audio AI."
+        },
+        {
+          "type": "results",
+          "tag": "The Numbers",
+          "heading": "Expressive speech quality (VStyle Overall, 1–5 scale)",
+          "columns": [
+            {
+              "label": "VStyle Overall",
+              "better": "higher"
+            }
+          ],
+          "rows": [
+            {
+              "method": "StepAudio2-mini + GRPO",
+              "values": [
+                "3.37"
+              ],
+              "sublabel": "Standard RL · discrete rewards"
+            },
+            {
+              "method": "WaveRL (StepAudio2-mini)",
+              "values": [
+                "3.49"
+              ],
+              "highlight": true,
+              "badge": "+9.1% vs base",
+              "sublabel": "Ours · waveform teacher"
+            },
+            {
+              "method": "Fun-Audio-Chat-8B + GRPO",
+              "values": [
+                "4.04"
+              ],
+              "sublabel": "Standard RL · discrete rewards"
+            },
+            {
+              "method": "Cascaded TTS Reference",
+              "values": [
+                "4.10"
+              ],
+              "sublabel": "Two-step text → voice pipeline"
+            },
+            {
+              "method": "WaveRL (Fun-Audio-Chat-8B)",
+              "values": [
+                "4.14"
+              ],
+              "highlight": true,
+              "badge": "+8.4% vs base",
+              "sublabel": "Ours · waveform teacher"
+            }
+          ],
+          "footnote": "Section 4.2 on VStyle Overall (1–5). GRPO baselines use discrete rewards from Qwen3-Omni. On Fun-Audio-Chat-8B, WaveRL also lowers Seed-TTS-Eval word error rate from 2.00% to 1.89% and beats all 4 proprietary models on EmoAlign and EchoMind.",
+          "source": "Section 4.2",
+          "takeawayLabel": "Test Setup & Takeaway",
+          "takeaway": "Scored on VStyle Overall (1–5 scale). Grading decoded sound waves beats discrete-reward reinforcement learning on both architectures and surpasses a two-step text-to-speech pipeline (4.14 vs 4.10) while holding word error rate at 1.89%."
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Trade-offs in waveform-based voice coaching",
+          "limitations": [
+            {
+              "lead": "Slight clarity trade-off",
+              "text": "On StepAudio2-mini, word error rate rose slightly from 1.76% to 1.89%, and the model still trailed a separate cascaded voice pipeline on overall style."
+            },
+            {
+              "lead": "Heavier training loop",
+              "text": "Each training step must decode audio, run a frozen voice teacher, score semantic quality, and compute word-error, clipping, and silence penalties."
+            },
+            {
+              "lead": "Tested on two models",
+              "text": "Experiments cover two 8B-scale open audio models on 12,000 training samples; scaling to much larger or multi-speaker dialogue settings remains to be tested."
+            }
+          ],
+          "bestUsedWhen": "Best used when upgrading an end-to-end voice AI to sound expressive without adding an external text-to-speech hop at inference time."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Decoding speech back to plain sound waves removes the biggest barrier in audio distillation: mismatched internal speech vocabularies between teacher and student.",
+            "One end-to-end audio model coached with WaveRL can match or beat a two-step text-plus-voice pipeline while keeping native low-latency speech generation.",
+            "Silence-aware grading and clarity penalties are essential—otherwise trial-and-error voice training can game acoustic scores with pauses or slurred words."
+          ]
+        }
+      ]
+    },
+    "2612.13193": {
+      "arxivId": "2612.13193",
+      "generatedAt": "2026-12-14T06:25:00Z",
+      "topic": "Agents",
+      "paperTitle": "Robota-RSI: Toward Unified Harness Pre-Training, Consolidation, and Post-Training for Robot-Use Agents",
+      "kind": "empirical",
+      "authors": [
+        "Yunze Liu",
+        "Jing Wang",
+        "Jin Cao",
+        "Haonan Ge",
+        "Wenkun He",
+        "Zhuoyang Zhang",
+        "Dantong Niu",
+        "Yunong Liu",
+        "Boyi Li",
+        "Zhen Dong",
+        "Yuke Zhu",
+        "Linxi \"Jim\" Fan"
+      ],
+      "orgName": "NVIDIA",
+      "gist": "Robota-RSI keeps AI model weights completely frozen and instead lets coding agents self-improve a shared robot tool harness—boosting Opus 5.5 from 9.1% to 49.4% and transferring unchanged to GPT-6.2 Astra at 65.3%.",
+      "builder": {
+        "code": "Open on GitHub (robota-ai/robota)",
+        "scope": "34 RoboDojo configs, LIBERO-Long, 10 RoboWild tasks, dual-arm YAM robot",
+        "baseline": "Opus 5.5: 9.1% → 49.4%; GPT-6.2 Astra direct transfer: 40.0% → 65.3%",
+        "catch": "Needs per-robot adapter & calibration; hard RoboWild stays at 15%"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Self-Improving Agent Tools",
+          "heading": "Improving a robot's shared toolset—not its AI weights—lifts success 5× across models",
+          "metric": {
+            "value": "49.4%",
+            "label": "RoboDojo success rate for Opus 5.5 with frozen weights (up from 9.1%)",
+            "baseline": "Same toolset transfers unchanged to GPT-6.2 Astra (40.0% → 65.3%) and cuts model cost 45.5%"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "The Problem",
+          "heading": "Retraining AI weights vs evolving a reusable robot tool harness",
+          "before": {
+            "label": "Old Way (Frozen One-Off Scripts)",
+            "text": "Robot agents rely on a wrapper of instructions and helper code ('harness') around an AI model. Retraining model weights is expensive, while task-specific scripts break on new tasks or AI models."
+          },
+          "after": {
+            "label": "New Way (Robota-RSI)",
+            "text": "Keeps AI weights untouched and runs an automated coding loop that learns one shared playbook across tasks, packs repeated steps into checked native tools, and adapts copies to new jobs."
+          },
+          "takeaway": "Like upgrading a mechanic's shared toolbox and checklist instead of sending every new hire back to trade school—anyone picking up the kit works faster.",
+          "setup": "Robot agents wrap frontier AI models inside a software harness of instructions, perception helpers, and control scripts—so improving that shared harness can boost performance without ever retraining the AI:",
+          "takeawayLabel": "Mental Model"
+        },
+        {
+          "type": "steps",
+          "tag": "How It Works",
+          "heading": "Three lifecycle stages for a self-improving robot harness",
+          "steps": [
+            {
+              "title": "Pre-train one shared playbook",
+              "text": "A coding agent compares failed and successful runs across 27 RoboDojo tasks, revising one shared strategy and code library without task-specific hacks."
+            },
+            {
+              "title": "Consolidate into checked native tools",
+              "text": "Package common sequences—like locate, plan, grasp, place, and verify—into single callable tools with built-in reachability checks and automatic retries."
+            },
+            {
+              "title": "Post-train a copy for new targets",
+              "text": "Clone the shared harness for a hard new task and run up to 30 feedback-driven strategy updates while keeping the inherited reliable tools."
+            }
+          ]
+        },
+        {
+          "type": "bullets",
+          "tag": "What Happened",
+          "heading": "Faster, cheaper, and portable across AI brains and robots",
+          "bullets": [
+            {
+              "lead": "Consolidation cuts cost nearly in half",
+              "text": "On 101 jointly completed layouts, packaging tools into native skills runs 1.49× faster (6.81 vs 10.12 min) and cuts model cost 45.5% ($0.69 vs $1.27).",
+              "stat": "-45.5%"
+            },
+            {
+              "lead": "Transfers across different AI models",
+              "text": "Built with Opus 5.5, the exact same harness boosts PEAR (an open robot agent) from 2.1% → 24.4% and GPT-6.2 Astra from 40.0% → 65.3% with zero edits.",
+              "stat": "65.3%"
+            },
+            {
+              "lead": "Adapts to new suites & real arms",
+              "text": "Lifts Opus 5.5 on LIBERO-Long (multi-step benchmark) from 56% → 80%, hits 0.488 progress on RoboWild, and transfers to a real dual-arm YAM (two-arm robot).",
+              "stat": "80%"
+            }
+          ]
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 1",
+          "heading": "One self-evolved harness powers multiple AI backbones and robot platforms",
+          "mediaUrl": "https://arxiv.org/html/2612.13193v1/fig-teaser.png",
+          "mediaKind": "image",
+          "caption": "Robota-RSI evolves one shared Robota-Harness whose native skills bundle perception, motion, checks, and recovery for frozen AI controllers.",
+          "lookAt": "Notice how the consolidated native skills in the middle act as a clean contract—allowing different AI models on top to plug into different robots below."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 2",
+          "heading": "Mirroring model training—pre-train, consolidate, and post-train the harness",
+          "mediaUrl": "https://arxiv.org/html/2612.13193v1/fig-lifecycle.png",
+          "mediaKind": "image",
+          "caption": "Upper row shows the three-stage harness lifecycle; lower panels show Opus 5.5 success gains, faster execution times, and RoboWild adaptation progress.",
+          "lookAt": "Check the lower-middle chart: consolidating multi-step code into native skills both increases success and cuts end-to-end episode time."
+        },
+        {
+          "type": "results",
+          "tag": "The Numbers",
+          "heading": "RoboDojo success across 34 configurations with and without Robota-Harness",
+          "columns": [
+            {
+              "label": "Success (%)",
+              "better": "higher"
+            },
+            {
+              "label": "Task Score",
+              "better": "higher"
+            }
+          ],
+          "rows": [
+            {
+              "method": "Opus 5.5 (No Harness)",
+              "values": [
+                "9.1%",
+                "0.117"
+              ],
+              "sublabel": "Frozen AI · bare tools"
+            },
+            {
+              "method": "Opus 5.5 + Robota-Harness",
+              "values": [
+                "49.4%",
+                "0.549"
+              ],
+              "highlight": true,
+              "badge": "+40.3 pts",
+              "sublabel": "Ours · evolved harness"
+            },
+            {
+              "method": "PEAR (No Harness)",
+              "values": [
+                "2.1%",
+                "0.030"
+              ],
+              "sublabel": "Open agent · bare tools"
+            },
+            {
+              "method": "PEAR + Robota-Harness (Transfer)",
+              "values": [
+                "24.4%",
+                "0.286"
+              ],
+              "highlight": true,
+              "badge": "+22.3 pts",
+              "sublabel": "Ours · zero-edit transfer"
+            },
+            {
+              "method": "GPT-6.2 Astra (No Harness)",
+              "values": [
+                "40.0%",
+                "0.474"
+              ],
+              "sublabel": "Frontier AI · bare tools"
+            },
+            {
+              "method": "GPT-6.2 Astra + Robota-Harness",
+              "values": [
+                "65.3%",
+                "0.717"
+              ],
+              "highlight": true,
+              "badge": "+25.3 pts",
+              "sublabel": "Ours · zero-edit transfer"
+            }
+          ],
+          "footnote": "Table 1 on 34 RoboDojo configurations. PEAR and GPT-6.2 Astra reuse the Opus 5.5 harness unchanged (direct transfer). For reference, leaderboard WorldScape-R SI scores 39.2% (0.476).",
+          "source": "Table 1",
+          "takeawayLabel": "Test Setup & Takeaway",
+          "takeaway": "Evaluated across 34 RoboDojo configurations. One harness evolved with Opus 5.5 lifts its success +40.3 pts and transfers unchanged to PEAR (+22.3 pts) and GPT-6.2 Astra (+25.3 pts), beating leaderboard WorldScape-R SI (39.2%)."
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "What still requires setup and remains tough",
+          "limitations": [
+            {
+              "lead": "Needs a platform adapter",
+              "text": "Moving to a new robot requires writing a hardware adapter and calibration profile listing table height, camera poses, and gripper width."
+            },
+            {
+              "lead": "Tough open-world tasks",
+              "text": "On the ten challenging RoboWild tasks, full native success after 30 updates reaches 15.0% (6/40), showing complex tasks remain far from mastered."
+            },
+            {
+              "lead": "Real-to-sim dependency",
+              "text": "Real dual-arm YAM demonstrations (Mahjong Kong and Logo Assembly) relied on post-training inside a real-to-sim reconstruction first."
+            }
+          ],
+          "bestUsedWhen": "Best used when you want frozen frontier models to control robots more accurately and cheaply—and carry those gains forward when upgrading to newer AI models."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Agent harnesses can follow the same pre-training, consolidation, and post-training lifecycle as neural networks—without touching model weights.",
+            "Turning repeated scripts into checked native tools with local error recovery simultaneously boosts task success and slashes API cost and runtime.",
+            "Because the learned intelligence lives in readable tools and strategies, it transfers immediately to stronger AI models as soon as they launch."
+          ]
+        }
+      ]
+    },
     "2612.16508": {
       "arxivId": "2612.16508",
       "generatedAt": "2026-12-13T06:05:00Z",
