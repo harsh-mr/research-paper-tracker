@@ -48,6 +48,9 @@ jobs:
       - name: Validate daily paper decks
         run: node scripts/validate-decks.mjs
 
+      - name: Validate curated tech decks
+        run: node scripts/validate-tech-decks.mjs
+
       - name: Build production bundle
         run: npm run build
 

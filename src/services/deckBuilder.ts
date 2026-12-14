@@ -715,6 +715,14 @@ export function parseNumericCell(raw: string): number | null {
   return val;
 }
 
+/** Returns true only when a table cell represents a single numeric value (not "a / b" or "a → b"). */
+export function isSingleNumericCell(raw: string): boolean {
+  const cleaned = raw.trim();
+  if (!cleaned) return false;
+  if (/\d\s*(?:\/|→|->)\s*[-+]?\d/.test(cleaned)) return false;
+  return parseNumericCell(cleaned) !== null;
+}
+
 export interface PaperBriefing {
   shortTitle: string;
   isCurated: boolean;
@@ -735,17 +743,21 @@ export interface PaperBriefing {
   glanceBullets: Array<{
     lead: string;
     text: string;
+    stat?: string;
   }>;
   allBullets: Array<{
     lead: string;
     text: string;
+    stat?: string;
   }>;
   approachSummary: string;
   baselineSummary: string;
   compare?: {
     heading: string;
+    setup?: string;
     before: { label: string; text: string };
     after: { label: string; text: string };
+    takeawayLabel?: string;
     takeaway?: string;
   };
   steps?: {
@@ -774,7 +786,7 @@ export interface PaperBriefing {
   extraBulletsSlide?: {
     tag: string;
     heading: string;
-    bullets: Array<{ lead: string; text: string }>;
+    bullets: Array<{ lead: string; text: string; stat?: string }>;
   };
   discussionSteps?: {
     tag: string;
@@ -1306,8 +1318,10 @@ export function extractPaperBriefing(item: TrendingPaper): PaperBriefing {
     compare: compareSlide
       ? {
           heading: compareSlide.heading,
+          setup: compareSlide.setup,
           before: compareSlide.before,
           after: compareSlide.after,
+          takeawayLabel: compareSlide.takeawayLabel,
           takeaway: compareSlide.takeaway,
         }
       : undefined,
@@ -1371,8 +1385,10 @@ export type CarouselSlide =
       kind: 'compare';
       tag: string;
       heading: string;
+      setup?: string;
       before: { label: string; text: string };
       after: { label: string; text: string };
+      takeawayLabel?: string;
       takeaway?: string;
     }
   | {
@@ -1388,12 +1404,18 @@ export type CarouselSlide =
       columns: Array<{ label: string; better?: 'higher' | 'lower' }>;
       rows: Array<{
         method: string;
+        sublabel?: string;
         values: string[];
         highlight?: boolean;
         badge?: string;
       }>;
       footnote?: string;
+      takeawayLabel?: string;
+      takeaway?: string;
       source?: string;
+      sourceUrl?: string;
+      differentSetup?: boolean;
+      reportedBy?: 'authors' | 'independent' | 'community';
     }
   | {
       kind: 'equation';
@@ -1408,7 +1430,7 @@ export type CarouselSlide =
       tag: string;
       heading: string;
       overview?: string;
-      bullets: Array<{ lead: string; text: string }>;
+      bullets: Array<{ lead: string; text: string; stat?: string }>;
       startIndex: number;
     }
   | {
@@ -1510,8 +1532,10 @@ export function buildCarouselSlides(briefing: PaperBriefing): CarouselSlide[] {
             kind: 'compare',
             tag: s.tag,
             heading: s.heading,
+            setup: s.setup,
             before: s.before,
             after: s.after,
+            takeawayLabel: s.takeawayLabel,
             takeaway: s.takeaway,
           });
           break;
@@ -1531,7 +1555,12 @@ export function buildCarouselSlides(briefing: PaperBriefing): CarouselSlide[] {
             columns: s.columns,
             rows: s.rows,
             footnote: s.footnote,
+            takeawayLabel: s.takeawayLabel,
+            takeaway: s.takeaway,
             source: s.source,
+            sourceUrl: s.sourceUrl,
+            differentSetup: s.differentSetup,
+            reportedBy: s.reportedBy,
           });
           break;
         case 'equation':
@@ -1638,8 +1667,10 @@ export function buildCarouselSlides(briefing: PaperBriefing): CarouselSlide[] {
       kind: 'compare',
       tag: 'Before & After',
       heading: briefing.compare.heading,
+      setup: briefing.compare.setup,
       before: briefing.compare.before,
       after: briefing.compare.after,
+      takeawayLabel: briefing.compare.takeawayLabel,
       takeaway: briefing.compare.takeaway,
     });
   }

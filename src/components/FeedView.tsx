@@ -4812,6 +4812,8 @@ export function FeedView({
                         columns={deeperBriefing.results.columns}
                         rows={deeperBriefing.results.rows}
                         footnote={deeperBriefing.results.footnote}
+                        takeawayLabel={deeperBriefing.results.takeawayLabel}
+                        takeaway={deeperBriefing.results.takeaway}
                         source={deeperBriefing.results.source}
                         sourceUrl={
                           deeperBriefing.results.sourceUrl ?? deeperEvidence?.primarySourceUrl

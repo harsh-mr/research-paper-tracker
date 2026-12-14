@@ -213,21 +213,23 @@ function getSlideDensityClass(slide: CarouselSlide): string {
     case 'compare': {
       const len =
         slide.heading.length +
+        (slide.setup?.length ?? 0) +
         slide.before.label.length +
         slide.before.text.length +
         slide.after.label.length +
         slide.after.text.length +
         (slide.takeaway?.length ?? 0);
-      if (len > 580) return ' post-slide--very-dense';
-      if (len > 450) return ' post-slide--dense';
+      if (len > 700) return ' post-slide--very-dense';
+      if (len > 540) return ' post-slide--dense';
       return '';
     }
     case 'steps': {
       const len =
         slide.heading.length +
         slide.steps.reduce((acc, st) => acc + st.title.length + st.text.length, 0);
-      if (slide.steps.length >= 4 && len > 560) return ' post-slide--very-dense';
-      if (slide.steps.length >= 4 || len > 460) return ' post-slide--dense';
+      if (slide.steps.length >= 4 && len > 660) return ' post-slide--very-dense';
+      if (slide.steps.length >= 4 && len > 520) return ' post-slide--dense';
+      if (len > 500) return ' post-slide--dense';
       return '';
     }
     case 'bullets': {
@@ -235,17 +237,17 @@ function getSlideDensityClass(slide: CarouselSlide): string {
         slide.heading.length +
         (slide.overview?.length ?? 0) +
         slide.bullets.reduce((acc, b) => acc + b.lead.length + b.text.length, 0);
-      if (slide.bullets.length >= 4 && len > 540) return ' post-slide--very-dense';
-      if (slide.bullets.length >= 4 || len > 440) return ' post-slide--dense';
+      if (slide.bullets.length >= 4 && len > 620) return ' post-slide--very-dense';
+      if (slide.bullets.length >= 4 || len > 520) return ' post-slide--dense';
       if (slide.bullets.length <= 3 && len < 360) return ' post-slide--sparse';
       return '';
     }
     case 'results': {
-      const footLen = (slide.footnote?.length ?? 0) + (slide.source?.length ?? 0);
-      if (slide.rows.length >= 6 || (slide.rows.length >= 5 && footLen > 160)) {
+      const footLen = (slide.takeaway?.length ?? slide.footnote?.length ?? 0) + (slide.source?.length ?? 0);
+      if (slide.rows.length >= 6 || (slide.rows.length >= 5 && footLen > 180)) {
         return ' post-slide--very-dense';
       }
-      if (slide.rows.length >= 5 || footLen > 150) return ' post-slide--dense';
+      if (slide.rows.length >= 5 || footLen > 175) return ' post-slide--dense';
       return '';
     }
     case 'catch': {
@@ -253,8 +255,8 @@ function getSlideDensityClass(slide: CarouselSlide): string {
         slide.heading.length +
         slide.limitations.reduce((acc, lim) => acc + lim.lead.length + lim.text.length, 0) +
         (slide.bestUsedWhen?.length ?? slide.whyItMatters?.length ?? 0);
-      if (slide.limitations.length >= 3 && len > 560) return ' post-slide--very-dense';
-      if (slide.limitations.length >= 3 && len > 450) return ' post-slide--dense';
+      if (slide.limitations.length >= 3 && len > 680) return ' post-slide--very-dense';
+      if (slide.limitations.length >= 3 && len > 540) return ' post-slide--dense';
       return '';
     }
     case 'equation': {
@@ -410,11 +412,15 @@ export const PaperSlide = memo(function PaperSlide({
         <div className="post-slide-body">
           <div className="post-slide-head">
             <h3 className="post-slide-heading">{slide.heading}</h3>
+            {slide.setup && <p className="post-compare-setup">{slide.setup}</p>}
           </div>
           <div className="post-compare-rows">
             <div className="post-compare-row post-compare-row--before">
               <span className="post-compare-label">{slide.before.label}</span>
               <p className="post-compare-text">{slide.before.text}</p>
+            </div>
+            <div className="post-compare-bridge" aria-hidden="true">
+              <span className="post-compare-bridge-node">↓</span>
             </div>
             <div className="post-compare-row post-compare-row--after">
               <span className="post-compare-label">{slide.after.label}</span>
@@ -423,7 +429,12 @@ export const PaperSlide = memo(function PaperSlide({
           </div>
         </div>
         {slide.takeaway && (
-          <p className="post-compare-takeaway-inline">{slide.takeaway}</p>
+          <div className="post-compare-takeaway">
+            <span className="post-compare-takeaway-label">
+              {slide.takeawayLabel?.trim() || 'Mental Model'}
+            </span>
+            <p className="post-compare-takeaway-text">{slide.takeaway}</p>
+          </div>
         )}
         {renderWatermarkFooter()}
       </div>
@@ -438,18 +449,24 @@ export const PaperSlide = memo(function PaperSlide({
           <div className="post-slide-head">
             <h3 className="post-slide-heading">{slide.heading}</h3>
           </div>
-          <ol className="post-steps-list">
-            {slide.steps.map((st, stIdx) => (
-              <li key={stIdx} className="post-step-item">
-                <span className="post-step-num" aria-hidden="true">
-                  {stIdx + 1}
-                </span>
-                <div className="post-step-body">
-                  <strong className="post-step-title">{st.title}</strong>
-                  <p className="post-step-text">{st.text}</p>
-                </div>
-              </li>
-            ))}
+          <ol className="post-steps-list post-steps-list--flow">
+            {slide.steps.map((st, stIdx) => {
+              const isLast = stIdx === slide.steps.length - 1;
+              return (
+                <li key={stIdx} className="post-step-item post-step-item--flow">
+                  <div className="post-step-track" aria-hidden="true">
+                    <span className="post-step-num post-step-num--node">
+                      {stIdx + 1}
+                    </span>
+                    {!isLast && <span className="post-step-line" />}
+                  </div>
+                  <div className="post-step-body">
+                    <strong className="post-step-title">{st.title}</strong>
+                    <p className="post-step-text">{st.text}</p>
+                  </div>
+                </li>
+              );
+            })}
           </ol>
         </div>
         {renderWatermarkFooter()}
@@ -469,7 +486,12 @@ export const PaperSlide = memo(function PaperSlide({
             columns={slide.columns}
             rows={slide.rows}
             footnote={slide.footnote}
+            takeawayLabel={slide.takeawayLabel}
+            takeaway={slide.takeaway}
             source={slide.source}
+            sourceUrl={slide.sourceUrl}
+            differentSetup={slide.differentSetup}
+            reportedBy={slide.reportedBy}
             variant="slide"
           />
         </div>
@@ -511,26 +533,47 @@ export const PaperSlide = memo(function PaperSlide({
       slide.tag && slide.tag.trim().toLowerCase() !== slide.heading.trim().toLowerCase()
         ? slide.tag
         : 'Key Points';
+    const hasStatTiles = slide.bullets.some((b) => Boolean(b.stat?.trim()));
     return (
-      <div className={`post-slide post-slide--bullets post-slide--paper${activeClass}${densityClass}`}>
+      <div
+        className={`post-slide post-slide--bullets post-slide--paper${
+          hasStatTiles ? ' post-slide--stat-cards' : ''
+        }${activeClass}${densityClass}`}
+      >
         {renderMetaBar(showTag)}
         <div className="post-slide-body">
           <div className="post-slide-head">
             <h3 className="post-slide-heading">{slide.heading}</h3>
             {slide.overview && <p className="post-slide-overview">{slide.overview}</p>}
           </div>
-          <ul className="post-bullets-list">
-            {slide.bullets.map((b, bIdx) => (
-              <li key={bIdx} className="post-bullet-row">
-                <span className="post-bullet-num">
-                  {String(slide.startIndex + bIdx + 1).padStart(2, '0')}
-                </span>
-                <div className="post-bullet-copy">
-                  <strong>{b.lead}</strong> <span>{b.text}</span>
-                </div>
-              </li>
-            ))}
-          </ul>
+          {hasStatTiles ? (
+            <ul className="post-stat-cards-list">
+              {slide.bullets.map((b, bIdx) => (
+                <li key={bIdx} className="post-stat-card">
+                  <span className="post-stat-tile" aria-hidden={!b.stat}>
+                    {b.stat?.trim() || String(slide.startIndex + bIdx + 1).padStart(2, '0')}
+                  </span>
+                  <div className="post-stat-card-body">
+                    <strong className="post-stat-card-lead">{b.lead}</strong>
+                    <p className="post-stat-card-text">{b.text}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <ul className="post-bullets-list">
+              {slide.bullets.map((b, bIdx) => (
+                <li key={bIdx} className="post-bullet-row">
+                  <span className="post-bullet-num">
+                    {String(slide.startIndex + bIdx + 1).padStart(2, '0')}
+                  </span>
+                  <div className="post-bullet-copy">
+                    <strong>{b.lead}</strong> <span>{b.text}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
         {renderWatermarkFooter()}
       </div>
@@ -624,8 +667,8 @@ export const PaperSlide = memo(function PaperSlide({
           <ul className="post-catch-list">
             {slide.limitations.map((lim, lIdx) => (
               <li key={lIdx} className="post-catch-item">
-                <span className="post-catch-num" aria-hidden="true">
-                  {String(lIdx + 1).padStart(2, '0')}
+                <span className="post-catch-badge" aria-hidden="true">
+                  !
                 </span>
                 <div className="post-catch-body">
                   <strong className="post-catch-lead">{lim.lead}</strong>
@@ -636,7 +679,7 @@ export const PaperSlide = memo(function PaperSlide({
           </ul>
         </div>
         {slide.bestUsedWhen ? (
-          <div className="post-best-used">
+          <div className="post-best-used post-best-used--highlight">
             <span className="post-best-used-label">Best used when</span>
             <p className="post-best-used-text">
               {formatBestUsedText(slide.bestUsedWhen)}
@@ -644,7 +687,7 @@ export const PaperSlide = memo(function PaperSlide({
           </div>
         ) : (
           slide.whyItMatters && (
-            <div className="post-best-used">
+            <div className="post-best-used post-best-used--highlight">
               <span className="post-best-used-label">Why it matters</span>
               <p className="post-best-used-text">{slide.whyItMatters}</p>
             </div>

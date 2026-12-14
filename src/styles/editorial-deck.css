@@ -687,13 +687,16 @@
   margin: 0;
   padding-top: 0;
   border-top: 0;
-  font-size: clamp(13.5px, 2.9cqw, 15.5px);
+  font-size: clamp(13.2px, 2.85cqw, 15.2px);
   line-height: 1.48;
-  color: color-mix(in srgb, var(--deck-paper, #edf3fa) 82%, transparent);
+  color: color-mix(in srgb, var(--deck-paper, #edf3fa) 84%, transparent);
   display: -webkit-box;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 5;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: none;
 }
 
 .post-slide--cover .post-cover-bottom {
@@ -915,12 +918,46 @@
   color: var(--s-ink-soft);
 }
 
+.post-slide--paper .post-slide-body {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
+}
+
+.post-slide--paper .post-slide-body::-webkit-scrollbar {
+  display: none;
+}
+
+.post-slide--paper .post-slide-body > * {
+  flex-shrink: 0;
+}
+
 .post-slide--paper .post-slide-foot {
   color: var(--s-ink-muted);
   opacity: 0.72;
 }
 
-/* Compare Slide: Dashed Recessed Before + Solid Jewel After */
+/* Compare Slide: Setup + Dashed Recessed Before + Arrow Bridge + Solid Jewel After + Framed Mental Model */
+.post-slide--paper .post-compare-setup {
+  margin: 5px 0 0;
+  font-size: clamp(12.2px, 2.55cqw, 13.8px);
+  line-height: 1.46;
+  color: var(--s-ink-soft);
+}
+
+.post-slide--paper .post-compare-rows {
+  gap: clamp(6px, 1.4cqw, 9px);
+}
+
+.post-slide--paper .post-compare-rows > * {
+  flex-shrink: 0;
+}
+
+.post-slide--paper .post-compare-row {
+  padding: clamp(11px, 2.7cqw, 16px) clamp(13px, 3cqw, 18px);
+  gap: 5px;
+}
+
 .post-slide--paper .post-compare-row--before {
   background: color-mix(in srgb, var(--s-card) 72%, transparent);
   border: 1px dashed color-mix(in srgb, var(--s-ink) 22%, transparent);
@@ -932,6 +969,28 @@
 
 .post-slide--paper .post-compare-row--before .post-compare-text {
   color: var(--s-ink-soft);
+}
+
+.post-compare-bridge {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  line-height: 1;
+}
+
+.post-compare-bridge-node {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  background: color-mix(in srgb, var(--s-accent) 13%, var(--s-bg));
+  color: var(--s-accent);
+  border: 1px solid color-mix(in srgb, var(--s-accent) 32%, transparent);
 }
 
 .post-slide--paper .post-compare-row--after {
@@ -947,6 +1006,71 @@
   color: var(--s-winner-ink);
 }
 
+.post-slide--paper .post-compare-takeaway {
+  background: var(--s-card);
+  border: 1px solid var(--s-hairline);
+  border-radius: 11px;
+  padding: clamp(9px, 2.2cqw, 12px) clamp(12px, 2.8cqw, 15px);
+  gap: 3px;
+}
+
+.post-slide--paper .post-compare-takeaway-label {
+  color: var(--s-accent);
+}
+
+.post-slide--paper .post-compare-takeaway-text {
+  color: var(--s-ink);
+  font-size: clamp(12.2px, 2.55cqw, 13.8px);
+  font-weight: 500;
+  line-height: 1.42;
+}
+
+.post-slide--paper.post-slide--dense .post-compare-setup {
+  margin-top: 4px;
+  font-size: clamp(11.6px, 2.4cqw, 13.2px);
+  line-height: 1.42;
+}
+
+.post-slide--paper.post-slide--dense .post-compare-row {
+  padding: clamp(9px, 2.2cqw, 13px) clamp(11px, 2.7cqw, 16px);
+  gap: 4px;
+}
+
+.post-slide--paper.post-slide--dense .post-compare-takeaway {
+  padding: clamp(8px, 2cqw, 11px) clamp(11px, 2.5cqw, 14px);
+}
+
+.post-slide--paper.post-slide--very-dense .post-compare-setup {
+  margin-top: 3px;
+  font-size: clamp(11.2px, 2.3cqw, 12.8px);
+  line-height: 1.38;
+}
+
+.post-slide--paper.post-slide--very-dense .post-compare-rows {
+  gap: clamp(4px, 1cqw, 6px);
+}
+
+.post-slide--paper.post-slide--very-dense .post-compare-row {
+  padding: clamp(8px, 1.9cqw, 11px) clamp(11px, 2.5cqw, 14px);
+  gap: 3px;
+}
+
+.post-slide--paper.post-slide--very-dense .post-compare-bridge-node {
+  width: 20px;
+  height: 20px;
+  font-size: 11px;
+}
+
+.post-slide--paper.post-slide--very-dense .post-compare-takeaway {
+  padding: clamp(7px, 1.8cqw, 10px) clamp(10px, 2.4cqw, 13px);
+  gap: 2px;
+}
+
+.post-slide--paper.post-slide--very-dense .post-compare-takeaway-text {
+  font-size: clamp(11.2px, 2.35cqw, 12.8px);
+  line-height: 1.38;
+}
+
 .post-compare-takeaway-inline {
   margin: 0;
   padding-top: 10px;
@@ -958,13 +1082,78 @@
   flex-shrink: 0;
 }
 
-/* Steps & Bullets Slides */
-.post-slide--paper .post-step-item,
+/* Steps Slide: Connected Vertical Flow Timeline (1 → 2 → 3 → 4) */
+.post-slide--paper .post-steps-list--flow {
+  justify-content: center;
+  gap: 0;
+}
+
+.post-slide--paper .post-step-item--flow {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 11px;
+  align-items: stretch;
+  align-content: start;
+  padding: 0;
+  border-top: 0;
+  border-bottom: 0;
+}
+
+.post-step-track {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.post-slide--paper .post-step-num--node {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: clamp(11.5px, 2.35cqw, 13px);
+  font-weight: 700;
+  line-height: 1;
+  background: color-mix(in srgb, var(--s-accent) 13%, var(--s-bg));
+  color: var(--s-accent);
+  border: 1px solid color-mix(in srgb, var(--s-accent) 34%, transparent);
+}
+
+.post-step-line {
+  width: 2px;
+  flex: 1;
+  min-height: 10px;
+  margin: 4px 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--s-accent) 30%, transparent);
+}
+
+.post-slide--paper .post-step-item--flow .post-step-body {
+  padding: 1px 0 clamp(10px, 2.4cqw, 15px);
+  gap: 3px;
+}
+
+.post-slide--paper .post-step-item--flow:last-child .post-step-body {
+  padding-bottom: 0;
+}
+
+.post-slide--dense .post-step-item--flow .post-step-body {
+  padding-bottom: clamp(7px, 1.8cqw, 11px);
+}
+
+.post-slide--very-dense .post-step-item--flow .post-step-body {
+  padding-bottom: clamp(5px, 1.4cqw, 8px);
+}
+
+/* Bullets & Stat-Callout Outcome Cards */
 .post-slide--paper .post-bullet-row {
   border-top-color: var(--s-hairline);
 }
 
-.post-slide--paper .post-step-item:last-child,
 .post-slide--paper .post-bullet-row:last-child {
   border-bottom-color: var(--s-hairline);
 }
@@ -987,7 +1176,108 @@
   color: var(--s-ink-soft);
 }
 
-/* Catch / Best Used When Card */
+.post-stat-cards-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(9px, 2.2cqw, 13px);
+}
+
+.post-stat-card {
+  display: flex;
+  align-items: flex-start;
+  gap: clamp(10px, 2.4cqw, 14px);
+  padding: clamp(10px, 2.4cqw, 14px);
+  border-radius: 12px;
+  background: var(--s-card);
+  border: 1px solid var(--s-hairline);
+}
+
+.post-stat-tile {
+  min-width: clamp(56px, 14.5cqw, 70px);
+  height: clamp(42px, 10.5cqw, 50px);
+  padding: 0 8px;
+  border-radius: 9px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: clamp(13.8px, 3.2cqw, 17px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  background: var(--s-winner-bg);
+  color: var(--s-winner-accent);
+  border: 1px solid var(--s-winner-border);
+  margin-top: 1px;
+}
+
+.post-stat-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.post-stat-card-lead {
+  display: block;
+  font-size: clamp(13px, 2.8cqw, 14.8px);
+  font-weight: 700;
+  line-height: 1.28;
+  color: var(--s-ink);
+}
+
+.post-stat-card-text {
+  margin: 0;
+  font-size: clamp(12.2px, 2.55cqw, 13.8px);
+  line-height: 1.44;
+  color: var(--s-ink-soft);
+}
+
+.post-slide--dense .post-stat-card {
+  padding: clamp(8px, 2cqw, 11px);
+}
+
+.post-slide--dense .post-stat-card-text {
+  font-size: clamp(11.8px, 2.4cqw, 13.2px);
+  line-height: 1.4;
+}
+
+/* Catch Slide: Distinct Amber Warning Badges + Highlighted Best Used Card */
+.post-slide--paper .post-catch-item {
+  align-items: start;
+}
+
+.post-catch-badge {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  background: rgba(180, 83, 9, 0.11);
+  color: #92400e;
+  border: 1px solid rgba(180, 83, 9, 0.28);
+}
+
+[data-theme='dark'] .post-slide--paper .post-catch-badge {
+  background: rgba(245, 158, 11, 0.15);
+  color: #fcd34d;
+  border-color: rgba(245, 158, 11, 0.34);
+}
+
 .post-slide--paper .post-best-used {
   background: var(--s-card);
   border: 1px solid var(--s-hairline);
@@ -999,6 +1289,19 @@
 
 .post-slide--paper .post-best-used-text {
   color: var(--s-ink);
+}
+
+.post-slide--paper .post-best-used--highlight {
+  background: var(--s-winner-bg);
+  border: 1px solid var(--s-winner-border);
+}
+
+.post-slide--paper .post-best-used--highlight .post-best-used-label {
+  color: var(--s-winner-accent);
+}
+
+.post-slide--paper .post-best-used--highlight .post-best-used-text {
+  color: var(--s-winner-ink);
 }
 
 /* Results Table inside Hue-Matched Paper & Dark-Graded Slides */
@@ -1022,7 +1325,15 @@
   color: var(--s-ink-soft);
 }
 
+.deck-results-method-sub {
+  font-size: clamp(10.5px, 2.05cqw, 11.6px);
+  line-height: 1.25;
+  color: var(--s-ink-muted, var(--ink-muted));
+}
+
 .post-slide--paper .deck-results-bar-track {
+  height: 4px;
+  justify-content: flex-start;
   background: var(--s-hairline);
 }
 
@@ -1040,6 +1351,10 @@
   color: var(--s-winner-ink);
 }
 
+.post-slide--paper .deck-results-row--highlight .deck-results-method-sub {
+  color: color-mix(in srgb, var(--s-winner-ink) 72%, transparent);
+}
+
 .post-slide--paper .deck-results-row--highlight .deck-results-badge {
   background: color-mix(in srgb, var(--s-winner-accent) 20%, transparent);
   color: var(--s-winner-accent);
@@ -1051,6 +1366,86 @@
 
 .post-slide--paper .deck-results-row--highlight .deck-results-bar-fill {
   background: var(--s-winner-accent);
+}
+
+.deck-results-takeaway {
+  background: var(--s-card, var(--surface-subtle));
+  border: 1px solid var(--s-hairline, var(--border));
+  border-radius: 11px;
+  padding: clamp(9px, 2.2cqw, 12px) clamp(11px, 2.6cqw, 14px);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.deck-results-takeaway-label {
+  font-family: var(--font-mono);
+  font-size: clamp(9.5px, 1.9cqw, 10.6px);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--s-accent, var(--accent));
+}
+
+.deck-results-takeaway-text {
+  margin: 0;
+  font-size: clamp(11.6px, 2.35cqw, 12.8px);
+  line-height: 1.42;
+  color: var(--s-ink-soft, var(--ink-secondary));
+}
+
+.post-slide--paper.post-slide--results .deck-results-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
+}
+
+.post-slide--paper.post-slide--results .deck-results-wrap::-webkit-scrollbar {
+  display: none;
+}
+
+.post-slide--paper.post-slide--results .deck-results-wrap > * {
+  flex-shrink: 0;
+}
+
+.post-slide--paper .deck-results-badge {
+  white-space: nowrap;
+}
+
+.post-slide--paper.post-slide--very-dense .deck-results-body {
+  gap: 2px;
+}
+
+.post-slide--paper.post-slide--very-dense .deck-results-row {
+  padding: clamp(4px, 1.1cqw, 7px) 8px;
+  gap: 6px;
+}
+
+.post-slide--paper.post-slide--very-dense .deck-results-row--highlight {
+  padding: clamp(5px, 1.3cqw, 8px) 8px;
+  margin-top: 2px;
+}
+
+.post-slide--paper.post-slide--very-dense .deck-results-method {
+  gap: 1.5px;
+}
+
+.post-slide--paper.post-slide--very-dense .deck-results-method-sub {
+  font-size: clamp(9.5px, 1.85cqw, 10.8px);
+  line-height: 1.2;
+}
+
+.post-slide--paper.post-slide--very-dense .deck-results-takeaway {
+  padding: clamp(7px, 1.7cqw, 10px) clamp(10px, 2.3cqw, 13px);
+  gap: 2px;
+}
+
+.post-slide--paper.post-slide--very-dense .deck-results-takeaway-text {
+  font-size: clamp(10.8px, 2.15cqw, 12.2px);
+  line-height: 1.36;
 }
 
 /* Figure Spotlight Slide */
@@ -2784,6 +3179,55 @@
   cursor: default;
 }
 
+/* Light-Mode Briefs Gallery Backdrop (Harmonizes with Light Left Nav & Eliminates Harsh Dark Stage) */
+[data-theme='light'] .flow-shell {
+  background:
+    radial-gradient(
+      85% 65% at 50% 34%,
+      color-mix(in srgb, var(--flow-ambient, #12233e) 11%, #f4f3ee),
+      #ebe9e1 86%
+    );
+  color: #141518;
+}
+
+[data-theme='light'] .flow-card-shell {
+  background: var(--deck-paper, #f5f4ef);
+  box-shadow: 0 20px 52px rgba(18, 22, 33, 0.16), 0 0 0 1px rgba(18, 22, 33, 0.1);
+}
+
+[data-theme='light'] .briefs-v-item.flow-card--paper {
+  background: var(--deck-paper, #f5f4ef);
+}
+
+[data-theme='light'] .flow-rail-btn {
+  border-color: rgba(20, 21, 24, 0.12);
+  background: rgba(255, 255, 255, 0.86);
+  color: #1b1e26;
+  box-shadow: 0 2px 10px rgba(18, 22, 33, 0.06);
+}
+
+[data-theme='light'] .flow-rail-btn:hover:not(:disabled) {
+  background: #ffffff;
+  border-color: rgba(20, 21, 24, 0.24);
+}
+
+[data-theme='light'] .flow-rail-btn.active {
+  background: var(--deck-deep, #12233e);
+  border-color: transparent;
+  color: var(--deck-paper, #f3f2ec);
+}
+
+[data-theme='light'] .flow-card-shell .flow-card--paper .post-carousel-arrow {
+  border-color: rgba(20, 21, 24, 0.14);
+  background: rgba(255, 255, 255, 0.86);
+  color: #141518;
+}
+
+[data-theme='light'] .flow-card-shell .flow-card--paper .post-carousel-arrow:hover,
+[data-theme='light'] .flow-card-shell .flow-card--paper .post-carousel-arrow:focus-visible {
+  background: #ffffff;
+}
+
 /* ============================================================================
    7. RESPONSIVE BREAKPOINTS (Tablet & Content-First Mobile Polish)
    ============================================================================ */
@@ -2856,9 +3300,9 @@
     font-size: 10.5px;
   }
 
-  /* Fuller 3:4 vertical slide proportion on mobile Feed for maximum readable content */
+  /* Taller 9:14 vertical slide proportion on mobile Feed so rich compare/results slides fit cleanly */
   .feed-post .post-stage {
-    aspect-ratio: 3 / 4;
+    aspect-ratio: 9 / 14;
     border-radius: 0;
     box-shadow: none;
   }
@@ -3005,6 +3449,12 @@
 
   .flow-card-shell .post-slide {
     padding: calc(54px + env(safe-area-inset-top, 0px)) 22px 16px;
+  }
+
+  .flow-card-shell .post-slide--cover .post-cover-gist {
+    -webkit-line-clamp: 6;
+    font-size: 14px;
+    line-height: 1.5;
   }
 
   .flow-card-shell .post-slide-num-counter,

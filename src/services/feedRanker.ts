@@ -698,7 +698,15 @@ export function rankForYouFeed({
     }
   }
 
-  // Greedy visual pacing + 20% Frontier Wildcards
+  // Greedy visual pacing + 20% Frontier Wildcards + Cold-Start Papers/Tech Top-3 Mix
+  const isColdStart =
+    policy === 'balanced_v2' &&
+    tasteProfile.interactionCount === 0 &&
+    followedSet.size === 0 &&
+    activeWatches.length === 0 &&
+    libraryTermWeights.size === 0 &&
+    libraryAuthors.size === 0 &&
+    Object.keys(sessionSeenSnapshot).length === 0;
   const remaining = [...scored];
   const placedCandidates: ScoredCandidate[] = [];
   const placed: RankedFeedEntry[] = [];
@@ -725,8 +733,54 @@ export function rankForYouFeed({
     const slot = placed.length;
     let pickedIdx = 0;
     let isWildcard = false;
+    let coldStartMixed = false;
 
-    if (dominantTopic && slot % 5 === 4) {
+    // On first-time cold start, ensure top 3 always mixes AI Papers + Tech when both exist
+    if (isColdStart && slot === 2 && placedCandidates.length === 2) {
+      const hasPaper = placedCandidates.some((c) => c.sourceGroup === 'paper');
+      const hasTech = placedCandidates.some((c) => c.sourceGroup !== 'paper');
+      const lastTopic1 = placedCandidates[1].item.topic;
+      const lastTopic2 = placedCandidates[0].item.topic;
+      const avoidTopic = lastTopic1 === lastTopic2 ? lastTopic1 : null;
+
+      if (!hasPaper) {
+        const paperDiffTopicIdx = avoidTopic
+          ? remaining.findIndex(
+              (c) => c.sourceGroup === 'paper' && c.item.topic !== avoidTopic,
+            )
+          : -1;
+        const paperIdx =
+          paperDiffTopicIdx >= 0
+            ? paperDiffTopicIdx
+            : remaining.findIndex((c) => c.sourceGroup === 'paper');
+        if (paperIdx >= 0) {
+          pickedIdx = paperIdx;
+          coldStartMixed = true;
+        }
+      } else if (!hasTech) {
+        const topScore = remaining[0].score;
+        const techDiffTopicIdx = avoidTopic
+          ? remaining.findIndex(
+              (c) =>
+                c.sourceGroup !== 'paper' &&
+                c.item.topic !== avoidTopic &&
+                topScore - c.score <= 20,
+            )
+          : -1;
+        const techIdx =
+          techDiffTopicIdx >= 0
+            ? techDiffTopicIdx
+            : remaining.findIndex(
+                (c) => c.sourceGroup !== 'paper' && topScore - c.score <= 20,
+              );
+        if (techIdx >= 0) {
+          pickedIdx = techIdx;
+          coldStartMixed = true;
+        }
+      }
+    }
+
+    if (!coldStartMixed && dominantTopic && slot % 5 === 4) {
       const sourceStreak =
         policy === 'balanced_v2' &&
         placedCandidates.length >= 2 &&
@@ -758,7 +812,7 @@ export function rankForYouFeed({
       }
     }
 
-    if (!isWildcard && placedCandidates.length >= 2) {
+    if (!coldStartMixed && !isWildcard && placedCandidates.length >= 2) {
       const lastTopic1 = placedCandidates[placedCandidates.length - 1].item.topic;
       const lastTopic2 = placedCandidates[placedCandidates.length - 2].item.topic;
       const top = remaining[0];

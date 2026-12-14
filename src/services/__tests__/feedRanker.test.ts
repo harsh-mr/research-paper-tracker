@@ -592,5 +592,72 @@ describe('feedRanker Issue #26 balanced_v2 policy', () => {
     });
     expect(singleRanked).toHaveLength(4);
   });
+
+  it('guarantees cold-start For You top 3 mixes AI Papers and Tech even across distinct tech sources (Issue #37)', () => {
+    const techHeavyFeed = [
+      makePaperStub({
+        arxivId: 'hn:9001',
+        topic: 'Systems',
+        sourceKind: 'hackernews',
+        sourceName: 'Hacker News',
+        orgName: 'Hacker News',
+        publishedDate: '2026-12-11T10:00:00Z',
+        upvotes: 600,
+        githubRepo: 'https://github.com/org/tool1',
+      }),
+      makePaperStub({
+        arxivId: 'blog-anthropic:9002',
+        topic: 'Agents',
+        sourceKind: 'lab_blog',
+        sourceName: 'Anthropic',
+        orgName: 'Anthropic',
+        publishedDate: '2026-12-11T10:00:00Z',
+        upvotes: 200,
+        githubRepo: 'https://github.com/org/tool2',
+      }),
+      makePaperStub({
+        arxivId: 'blog-openai:9003',
+        topic: 'LLMs',
+        sourceKind: 'lab_blog',
+        sourceName: 'OpenAI',
+        orgName: 'OpenAI',
+        publishedDate: '2026-12-11T10:00:00Z',
+        upvotes: 180,
+        githubRepo: 'https://github.com/org/tool3',
+      }),
+      makePaperStub({
+        arxivId: '2612.95001',
+        topic: 'Vision',
+        publishedDate: '2026-12-10',
+        upvotes: 12,
+      }),
+      makePaperStub({
+        arxivId: '2612.95002',
+        topic: 'Robotics',
+        publishedDate: '2026-12-10',
+        upvotes: 8,
+      }),
+    ];
+
+    const ranked = rankForYouFeed({
+      items: techHeavyFeed,
+      briefingsById: buildBriefingMap(techHeavyFeed),
+      tasteProfile: createDefaultTasteProfile(),
+      savedPapers: [],
+      watches: [],
+      sessionSeenSnapshot: {},
+      policy: 'balanced_v2',
+      nowMs: NOW,
+    });
+
+    const top3 = ranked.slice(0, 3);
+    const hasPaperInTop3 = top3.some((r) => !r.item.sourceKind || r.item.sourceKind === 'paper');
+    const hasTechInTop3 = top3.some(
+      (r) => r.item.sourceKind === 'hackernews' || r.item.sourceKind === 'lab_blog',
+    );
+    expect(hasPaperInTop3).toBe(true);
+    expect(hasTechInTop3).toBe(true);
+  });
 });
+
 
