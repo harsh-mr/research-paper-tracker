@@ -3713,7 +3713,159 @@
   }
 
   .flow-card-shell .post-slide {
-    padding: calc(54px + env(safe-area-inset-top, 0px)) 22px 16px;
+    padding: calc(50px + env(safe-area-inset-top, 0px)) 20px 14px;
+    gap: clamp(8px, 1.4svh, 12px);
+  }
+
+  /* Mobile Briefs Phone-First Typography (height-responsive so tall 393x852 screens feel rich, compact 667px phones stay overflow-free) */
+  .flow-card-shell .post-slide--paper .post-slide-body,
+  .flow-card-shell .post-slide--outro-v2 .post-slide-body {
+    margin: 2px 0 0;
+    gap: clamp(16px, 2.6svh, 24px);
+  }
+
+  .flow-card-shell .post-slide--paper.post-slide--very-dense .post-slide-body {
+    gap: clamp(12px, 1.9svh, 18px);
+  }
+
+  .flow-card-shell .post-slide--paper .post-slide-heading,
+  .flow-card-shell .post-slide--outro-v2 .post-slide-heading {
+    font-size: clamp(25px, 3.4svh, 30px);
+    line-height: 1.13;
+  }
+
+  .flow-card-shell .post-slide--paper.post-slide--very-dense .post-slide-heading {
+    font-size: clamp(23px, 3svh, 27px);
+  }
+
+  .flow-card-shell .post-slide--paper .post-compare-setup {
+    font-size: clamp(13.8px, 1.72svh, 15px);
+    line-height: 1.48;
+  }
+
+  .flow-card-shell .post-slide--paper .post-compare-row {
+    padding: clamp(12px, 1.9svh, 17px) 15px;
+  }
+
+  .flow-card-shell .post-slide--paper .post-compare-text,
+  .flow-card-shell .post-slide--paper .post-compare-takeaway-text {
+    font-size: clamp(13.8px, 1.72svh, 15px);
+    line-height: 1.48;
+  }
+
+  .flow-card-shell .post-slide--paper .post-compare-takeaway {
+    margin-top: clamp(10px, 1.6svh, 16px);
+    padding: clamp(12px, 1.8svh, 16px) 15px;
+  }
+
+  .flow-card-shell .post-slide--paper .post-step-item--flow .post-step-body {
+    padding: clamp(11px, 1.75svh, 15px) 15px;
+    margin-bottom: clamp(10px, 1.6svh, 14px);
+    gap: 5px;
+  }
+
+  .flow-card-shell .post-slide--paper .post-step-title {
+    font-size: clamp(15.2px, 1.92svh, 16.8px);
+    line-height: 1.26;
+  }
+
+  .flow-card-shell .post-slide--paper .post-step-text {
+    font-size: clamp(14.2px, 1.74svh, 15.2px);
+    line-height: 1.48;
+  }
+
+  .flow-card-shell .post-stat-cards-list {
+    gap: clamp(10px, 1.6svh, 14px);
+  }
+
+  .flow-card-shell .post-stat-card {
+    padding: clamp(11px, 1.7svh, 15px) 15px;
+    gap: 13px;
+  }
+
+  .flow-card-shell .post-stat-tile {
+    min-width: 76px;
+    height: 52px;
+    font-size: 15.5px;
+  }
+
+  .flow-card-shell .post-stat-card-lead {
+    font-size: clamp(15.2px, 1.92svh, 16.8px);
+    line-height: 1.26;
+  }
+
+  .flow-card-shell .post-stat-card-text {
+    font-size: clamp(14px, 1.72svh, 15px);
+    line-height: 1.46;
+  }
+
+  .flow-card-shell .post-slide--paper.post-slide--bullets .post-bullet-row {
+    padding: clamp(18px, 2.9svh, 28px) 0;
+  }
+
+  .flow-card-shell .post-slide--paper.post-slide--bullets .post-bullet-copy {
+    font-size: clamp(14.8px, 1.85svh, 16px);
+    line-height: 1.56;
+  }
+
+  .flow-card-shell .post-slide--paper.post-slide--figure {
+    gap: clamp(14px, 2.2svh, 20px);
+  }
+
+  .flow-card-shell .post-slide--paper.post-slide--figure .post-slide-head {
+    margin-top: 2px;
+  }
+
+  .flow-card-shell .post-slide--paper.post-slide--figure .post-figure-plate {
+    min-height: clamp(210px, 32svh, 285px);
+    padding: 16px;
+  }
+
+  .flow-card-shell .post-slide--paper.post-slide--figure .post-figure-notes {
+    padding: clamp(15px, 2.3svh, 19px) 16px;
+  }
+
+  .flow-card-shell .post-slide--paper.post-slide--figure .post-figure-lookat {
+    font-size: clamp(14.6px, 1.84svh, 16px);
+    line-height: 1.54;
+  }
+
+  .flow-card-shell .post-slide--paper .post-catch-list {
+    gap: clamp(18px, 2.8svh, 26px);
+  }
+
+  .flow-card-shell .post-slide--paper .post-catch-lead {
+    font-size: clamp(15.5px, 2svh, 17.2px);
+    line-height: 1.28;
+  }
+
+  .flow-card-shell .post-slide--paper .post-catch-text {
+    font-size: clamp(14.5px, 1.82svh, 15.8px);
+    line-height: 1.52;
+  }
+
+  .flow-card-shell .post-slide--paper .post-best-used {
+    margin-top: auto;
+    padding: clamp(15px, 2.3svh, 19px) 16px;
+  }
+
+  .flow-card-shell .post-slide--paper .post-best-used-text {
+    font-size: clamp(14.5px, 1.82svh, 15.8px);
+    line-height: 1.52;
+  }
+
+  .flow-card-shell .post-outro-points {
+    gap: clamp(18px, 3svh, 28px);
+  }
+
+  .flow-card-shell .post-outro-point {
+    font-size: clamp(15px, 1.95svh, 16.8px);
+    line-height: 1.56;
+  }
+
+  .flow-card-shell .post-outro-footer {
+    margin-top: auto;
+    padding-top: 12px;
   }
 
   .flow-card-shell .post-slide--cover .post-cover-gist {
