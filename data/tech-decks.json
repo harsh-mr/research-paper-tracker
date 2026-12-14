@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-14T13:16:10.883Z",
+  "updatedAt": "2026-12-14T18:55:59.050Z",
   "items": [
     {
       "id": "hn:50889013",
@@ -106,6 +106,144 @@
               "Joint training across NVIDIA and Ascend 950DT GPUs shows frontier-class model iteration is no longer locked to a single chip vendor's stack.",
               "Parallel tool calling delivers faster real-world agent completion without generating longer, costlier text responses.",
               "First-class support for third-party harnesses (Claude Code, Codex, OpenCode) turns fast models into swappable engines for autonomous desktop and coding workflows."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "blog-cloudflare:blog-cloudflare-com-programmable-flow-protection",
+      "sourceKind": "lab_blog",
+      "sourceName": "Cloudflare",
+      "title": "Programmable Flow Protection is now generally available",
+      "url": "https://blog.cloudflare.com/programmable-flow-protection-ga/",
+      "articleDomain": "blog.cloudflare.com",
+      "authors": [
+        "Massi Gori"
+      ],
+      "publishedDate": "2026-12-14",
+      "points": 0,
+      "numComments": 0,
+      "tags": [
+        "Cloudflare",
+        "Developers",
+        "eBPF",
+        "Magic Transit"
+      ],
+      "githubRepo": "https://github.com/cloudflare/pfp-tools",
+      "deck": {
+        "arxivId": "blog-cloudflare:blog-cloudflare-com-programmable-flow-protection",
+        "generatedAt": "2026-12-14T18:55:00Z",
+        "topic": "Systems",
+        "paperTitle": "Programmable Flow Protection: User-Space eBPF Filtering for Custom UDP Protocols",
+        "kind": "system",
+        "gist": "Cloudflare's Programmable Flow Protection reaches GA for Magic Transit, letting engineers deploy statically verified C-to-eBPF packet filters in user space at the edge—finishing 96% of custom UDP checks under 32 microseconds.",
+        "builder": {
+          "code": "Open verifier & examples on GitHub (cloudflare/pfp-tools, Apache 2.0)",
+          "scope": "Custom UDP DDoS filtering at Cloudflare's edge (gaming, WebRTC, QUIC, WireGuard)",
+          "baseline": "96% of runs finish < 32 µs & 99% < 64 µs; drops floods without blind port rate limits",
+          "catch": "Requires Magic Transit contract; 10,000 eBPF instruction cap and strict bounds checks"
+        },
+        "slides": [
+          {
+            "type": "cover",
+            "tag": "Edge Networking & DDoS",
+            "heading": "Running custom C packet filters at the edge stops UDP floods in under 32 µs",
+            "metric": {
+              "value": "< 32 µs",
+              "label": "Execution time for 96% of live customer packet filters across Cloudflare's network",
+              "baseline": "99% finish under 64 µs—less delay than ~6 km of optical fiber"
+            }
+          },
+          {
+            "type": "compare",
+            "tag": "Context & Problem",
+            "heading": "Blind UDP port rate limits vs. protocol-aware edge code",
+            "setup": "Standard DDoS defenses inspect HTTP headers to tell bots from users. Custom UDP protocols—used by online games, WebRTC conferencing, QUIC streams, and VPN tunnels—look opaque to generic network filters.",
+            "before": {
+              "label": "Today · Generic Network Mitigations",
+              "text": "When random UDP floods hit a proprietary game or media port, generic mitigations can only fall back to coarse rate limits and IP reputation—blocking real players alongside attack packets."
+            },
+            "after": {
+              "label": "Programmable Flow Protection · Edge eBPF",
+              "text": "Protocol authors write a tiny C function compiled to eBPF bytecode that checks exact magic bytes, packet sizes, or nonce handshakes right at Cloudflare's edge—dropping bad traffic before it hits origin links."
+            },
+            "takeawayLabel": "Mental Model",
+            "takeaway": "Like handing every airport security gate your venue's exact ticket validation rule instead of shutting the whole gate whenever a crowd rushes the door."
+          },
+          {
+            "type": "steps",
+            "tag": "How It Works",
+            "heading": "Four stages from local C code to safe global edge filtering",
+            "steps": [
+              {
+                "title": "Write a packet-level C filter with state helpers",
+                "text": "Implement cf_ebpf_main to inspect each incoming UDP packet from the IP header and return pass or drop, using built-in helpers for per-IP state, client nonce challenges, BLAKE2b/SHA hashes, and analytics tags."
+              },
+              {
+                "title": "Verify every code path statically before upload",
+                "text": "Compile with clang and run the open-source pfp-verifier (built on PREVAIL abstract interpretation), which checks every execution path for in-bounds packet reads, terminating loops, and valid verdicts."
+              },
+              {
+                "title": "Replay real packet captures and stage in monitor mode",
+                "text": "Upload up to 5 MB legitimate and attack PCAP captures to the debug endpoint to inspect annotated verdicts in Wireshark, then roll out in monitoring mode on one data center before blocking."
+              },
+              {
+                "title": "Run isolated in user space with live parameter maps",
+                "text": "Cloudflare executes bytecode strictly in user space (outside the OS kernel), fails open if a program errors, and pushes per-IP parameter-map updates globally via Quicksilver without recompiling."
+              }
+            ]
+          },
+          {
+            "type": "bullets",
+            "tag": "What Happened",
+            "heading": "Production latency and real protocol filter sizes",
+            "bullets": [
+              {
+                "stat": "96% <32µs",
+                "lead": "Negligible overhead for real-time gaming and voice",
+                "text": "Global telemetry from the week before December 1, 2026 shows 96% of filter invocations finish within 32 microseconds and 99% within 64 microseconds."
+              },
+              {
+                "stat": "58–78 ops",
+                "lead": "Production protocol filters stay tiny under the verifier",
+                "text": "Despite a 10,000-instruction ceiling, full reference filters compile to 58 eBPF instructions for WebRTC (STUN/DTLS/TURN/RTP), 67 for QUIC v1 Initial padding, and 78 for WireGuard header checks."
+              },
+              {
+                "stat": "Fail-Open",
+                "lead": "Defense-in-depth protects shared edge servers",
+                "text": "Static abstract-interpretation checks plus strict user-space execution isolate tenants, while fail-open behavior ensures a broken filter passes traffic rather than blackholing an outage."
+              }
+            ]
+          },
+          {
+            "type": "catch",
+            "tag": "The Catch",
+            "heading": "Access limits, verifier strictness, and scope trade-offs",
+            "limitations": [
+              {
+                "lead": "Enterprise Magic Transit only",
+                "text": "Programmable Flow Protection is an add-on for Magic Transit contracts rather than a self-serve free or Pro tier feature, and targets ingress UDP traffic rather than full TCP/HTTP stacks."
+              },
+              {
+                "lead": "Strict static bounds checking required",
+                "text": "Every pointer read must explicitly check against packet end bounds or pfp-verifier rejects the upload, and logic is capped at 10,000 instructions with approved helpers only."
+              },
+              {
+                "lead": "Challenge-response needs protocol support",
+                "text": "While stateless header and size filters work transparently, spoofed-IP nonce challenges require clients that can echo a server challenge before being verified for an hour."
+              }
+            ],
+            "bestUsedWhen": "Best used by gaming studios, VoIP/WebRTC platforms, VPN providers, and hosting networks running custom UDP protocols behind Magic Transit that need surgical edge DDoS filtering."
+          },
+          {
+            "type": "outro",
+            "tag": "Takeaways",
+            "heading": "Why it matters",
+            "points": [
+              "Abstract-interpretation verification (PREVAIL) plus user-space eBPF lets a multi-tenant network safely run customer-written packet logic at sub-32-microsecond latency.",
+              "Checking simple protocol invariants—like QUIC's 1,200-byte Initial padding or WireGuard's reserved zero bytes—stops spoofed UDP floods in under 80 instructions before they touch origin links.",
+              "Open-sourcing pfp-verifier on crates.io and offering a PCAP debug endpoint turns edge DDoS rule authoring into a locally testable software workflow."
             ]
           }
         ]
@@ -472,6 +610,113 @@
               "Three independent methods converge around 206–226 quadrillion total LLM tokens in 2026 (~15Q newly written output tokens), exceeding all human digital text ever recorded.",
               "Almost all of this text is ephemeral—powering coding agents, reasoning loops, and private chats—rather than permanently published onto the searchable web.",
               "Because reading and prompt caching now make up ~93% of all LLM tokens, inference economics are increasingly dominated by context length and cache reuse."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "hn:50877748",
+      "sourceKind": "hackernews",
+      "sourceName": "Hacker News",
+      "title": "Rust Needs to Decentralize",
+      "url": "https://jyn.dev/rust-needs-to-decentralize/",
+      "discussionUrl": "https://news.ycombinator.com/item?id=50877748",
+      "articleDomain": "jyn.dev",
+      "authors": [
+        "emschwartz"
+      ],
+      "publishedDate": "2026-12-13",
+      "points": 260,
+      "numComments": 178,
+      "tags": [
+        "Hacker News",
+        "Rust",
+        "Compilers"
+      ],
+      "deck": {
+        "arxivId": "hn:50877748",
+        "generatedAt": "2026-12-14T18:55:01Z",
+        "topic": "Systems",
+        "paperTitle": "Rust Needs to Decentralize: Librarifying the Compiler to Enable Soft Forks",
+        "kind": "vision",
+        "gist": "A Rust contributor argues that a monolithic compiler and multi-year RFC bottlenecks are pushing frustrated builders toward LLM-generated Rust compilers—and outlines three architectural pieces needed to librarify rustc into extensible components.",
+        "builder": {
+          "code": "Essay & ecosystem analysis (jyn.dev, part 4/4 on Rust & AI reimplementations)",
+          "scope": "Rust compiler architecture (rustc_driver), RFC governance latency & librarification",
+          "baseline": "Nearly half of 2023 language RFCs undecided after 3+ years; 5 LLM-built prototype compilers exist",
+          "catch": "Designing stable compiler library APIs without perf regressions takes 1–2+ years of refactor work"
+        },
+        "slides": [
+          {
+            "type": "cover",
+            "tag": "Compiler Architecture",
+            "heading": "Why Rust's monolithic compiler is fueling AI-coded forks—and how libraries fix it",
+            "overview": "Nearly half of 2023 Rust language RFCs are still undecided after three years, pushing frustrated engineers to prototype alternate compilers unless rustc opens up as reusable libraries."
+          },
+          {
+            "type": "compare",
+            "tag": "Context & Problem",
+            "heading": "Centralized compiler gatekeeping vs. librarified soft forks",
+            "setup": "Unlike languages with multiple compilers or plugin ecosystems, Rust's official compiler (rustc) acts as both the de-facto standard and a closed monolith whose internal APIs stay permanently unstable.",
+            "before": {
+              "label": "Today · Monolithic rustc & Slow RFCs",
+              "text": "Nearly half of 2023 language RFCs have waited 3+ years without a decision, and features like the Allocator API took 11 years. Experimenting with hot-reload or faster workspace builds requires bypassing rustc entirely."
+            },
+            "after": {
+              "label": "Proposed · Reusable Compiler Libraries",
+              "text": "Keep one interoperable Rust language spec, but extract stable compiler building blocks so teams can build custom drivers and soft forks on crates.io—testing ideas in the wild before upstreaming."
+            },
+            "takeawayLabel": "Mental Model",
+            "takeaway": "Keep the highway rules unified so every car interoperates, but stop forcing every mechanic to get committee sign-off before prototyping a new engine part."
+          },
+          {
+            "type": "steps",
+            "tag": "How It Works",
+            "heading": "Three missing pieces to make custom Rust compiler drivers practical",
+            "steps": [
+              {
+                "title": "Build on newly matured modular foundations",
+                "text": "Six years after the original librarification push, key pieces have landed: the next-generation trait solver is stable, rust-analyzer matured, and rustc_codegen_cranelift compiles without LLVM."
+              },
+              {
+                "title": "Stabilize custom tool annotations (#![register_tool])",
+                "text": "An accepted RFC already exists for registering custom compiler tool attributes on stable Rust, letting external analyzers and custom drivers attach metadata cleanly."
+              },
+              {
+                "title": "Formalize intermediate semantics & add reflection",
+                "text": "Current interfaces like rustc_public and Rustdoc-JSON expose either too much internal noise or too little query flexibility; formal intermediate-representation semantics and language-level reflection fill the gap."
+              }
+            ]
+          },
+          {
+            "type": "catch",
+            "tag": "The Catch",
+            "heading": "Why neither LLM rewrites nor librarification is an instant silver bullet",
+            "limitations": [
+              {
+                "lead": "Vibe-coded Rust compilers remain unsound prototypes",
+                "text": "Five AI-assisted prototypes exist (rustd, Blaze, Relax, rustc-php, Lust), but each misses core soundness pieces like full borrow-checking, lifetimes, async, or unsafe—the author estimates sound unattended rewrites are 3–5+ years away."
+              },
+              {
+                "lead": "Librarification carries heavy design and perf costs",
+                "text": "Extracting clean, stable APIs out of rustc without massive performance regressions or endless generic boilerplate is cross-cutting work estimated at one to two years of dedicated engineering."
+              },
+              {
+                "lead": "Toolchain forks vs. language fragmentation",
+                "text": "Encouraging custom toolchain drivers requires discipline so experiments feed back upstream instead of fracturing Rust's core language semantics and crate compatibility."
+              }
+            ],
+            "bestUsedWhen": "Best used as an architectural lens for language-tooling maintainers deciding how to balance ecosystem stability against user demand for faster builds, hot-reload, and custom static analysis."
+          },
+          {
+            "type": "outro",
+            "tag": "Takeaways",
+            "heading": "Why it matters",
+            "points": [
+              "AI coding agents lower the activation energy for frustrated developers to prototype competing toolchains when upstream RFC queues stretch across years.",
+              "Soft-forking a modular toolchain keeps companies funding upstream libraries, whereas hard-forking a closed monolith drains contributors and fractures communities.",
+              "With the new trait solver and Cranelift backend in place, exposing clean compiler libraries is now a tractable engineering roadmap rather than a ground-up rewrite."
             ]
           }
         ]
@@ -1624,6 +1869,145 @@
               "Fast-forwarding virtual clocks inside a pretend computer erases dead waiting time without slowing down real execution or rewriting hundreds of tests.",
               "Recording every run doubles as an automatic delay detector, instantly showing whether test minutes go to real computing or idle sleeping.",
               "Shows how NixOS's 1,662 full-system tests make an ideal proving ground for fast, replayable automated testing."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "hn:50863119",
+      "sourceKind": "hackernews",
+      "sourceName": "Show HN",
+      "title": "Turning an old iPad into an always-on wall dashboard",
+      "url": "https://hzqtc.github.io/2026/11/turn-an-old-ipad-into-a-wall-dashboard-with-glance.html",
+      "discussionUrl": "https://news.ycombinator.com/item?id=50863119",
+      "articleDomain": "hzqtc.github.io",
+      "authors": [
+        "hzqtc"
+      ],
+      "publishedDate": "2026-12-12",
+      "points": 113,
+      "numComments": 56,
+      "tags": [
+        "Show HN",
+        "Open Source",
+        "Web",
+        "Hardware"
+      ],
+      "githubRepo": "https://github.com/hzqtc/glance",
+      "deck": {
+        "arxivId": "hn:50863119",
+        "generatedAt": "2026-12-14T18:55:02Z",
+        "topic": "Systems",
+        "paperTitle": "Glance: Engineering a 24/7 Wall Dashboard for Vintage iPads (iOS 12 / Safari 12)",
+        "kind": "system",
+        "gist": "Glance is an open-source, self-hostable wall dashboard engineered specifically for 2013-era iPads stuck on iOS 12 and 1 GB RAM—compiling Preact down to a 127 KB ES5 bundle with Safari-12-safe CSS, thermal throttling controls, and zero required API keys.",
+        "builder": {
+          "code": "Open on GitHub (hzqtc/glance; free Vercel deploy or local Go + Node)",
+          "scope": "24/7 wall display targeting iPad mini 2 (A7 chip, 1 GB RAM, Safari 12 / iOS 12.5.7)",
+          "baseline": "~127 KB gzipped classic ES5 bundle vs modern SPAs that crash or overheat Safari 12",
+          "catch": "24/7 plugged-in tablets risk lithium battery swelling; iOS 12 Safari is unpatched"
+        },
+        "slides": [
+          {
+            "type": "cover",
+            "tag": "Vintage Hardware Web Engineering",
+            "heading": "Why modern web apps crash old iPads—and how a 127 KB ES5 stack runs 24/7",
+            "metric": {
+              "value": "127 KB",
+              "label": "Gzipped ES5 Preact dashboard bundle running continuously on a 2013 iPad mini 2",
+              "baseline": "Built for 1 GB RAM & Safari 12 (iOS 12.5.7) where modern ES-module web apps fail or reload"
+            }
+          },
+          {
+            "type": "compare",
+            "tag": "Context & Problem",
+            "heading": "Modern web dashboards vs. constrained Safari 12 engineering",
+            "setup": "Millions of older iPads still have sharp Retina screens but are locked to iOS 12–14 with no App Store support. Opening a modern dashboard website in Safari 12 breaks silently or overheats the tablet.",
+            "before": {
+              "label": "Today · Modern Web Frameworks",
+              "text": "Modern JavaScript syntax, ES module loading quirks, CSS flexbox gap rules, and continuous animations crash Safari 12 or exhaust an Apple A7's 1 GB RAM—forcing constant tab reloads."
+            },
+            "after": {
+              "label": "Glance · Legacy-First Web Stack",
+              "text": "Compiles Preact into a classic ES5 bundle (~127 KB gzipped) with Safari-12-safe CSS, a one-tap Static mode to keep the A7 cool, offline caching, and a quiet 3:30 AM auto-refresh."
+            },
+            "takeawayLabel": "Mental Model",
+            "takeaway": "Treating a decade-old tablet like an embedded kiosk: strip out modern browser assumptions, bound memory and heat, and add automatic nightly hygiene."
+          },
+          {
+            "type": "steps",
+            "tag": "How It Works",
+            "heading": "Four engineering choices that keep a 2013 iPad running for months",
+            "steps": [
+              {
+                "title": "Compile to classic ES5 and Safari-12-safe CSS",
+                "text": "Avoids ES module-script traps, newer JS syntax, and unsupported CSS properties like flexbox gap so the entire six-screen UI renders cleanly on iOS 12.5.7 without a jailbreak."
+              },
+              {
+                "title": "Bound CPU heat and prevent screen burn-in",
+                "text": "Offers a one-tap Static sky mode to keep the A7 cool all day, dims into a minimal Night Ambient clock (11 PM–7 AM) that pauses polling, and shifts pixels slightly every minute to avoid image retention."
+              },
+              {
+                "title": "Aggregate zero-key public feeds via a Go backend",
+                "text": "A lightweight Go 1.23+ API (deployable free on Vercel or locally on a Pi) serves Open-Meteo weather, Yahoo Finance watchlists, private .ics calendars, RSS feeds, and live ISS/aurora/USGS quake maps."
+              },
+              {
+                "title": "Self-heal overnight behind a PIN-protected home screen app",
+                "text": "Runs full-screen via Safari's Add to Home Screen with optional 4-digit PIN auth, offline caching, and a silent 3:30 AM refresh to clear long-lived browser memory leaks."
+              }
+            ]
+          },
+          {
+            "type": "bullets",
+            "tag": "What's Inside",
+            "heading": "Six full-screen dashboards built around zero-friction daily use",
+            "bullets": [
+              {
+                "stat": "1 GB RAM",
+                "lead": "Tuned for 2013 A7 silicon without tab crashes",
+                "text": "Adaptive polling speeds up stock charts during market hours, slows down after hours, and pauses background animations overnight so low-RAM Safari tabs stay alive."
+              },
+              {
+                "stat": "6 views",
+                "lead": "Weather, stocks, calendar, live map, news, and photos",
+                "text": "Rotates across world clocks/AQI, a 20-ticker watchlist, private .ics agendas, a day/night world map (ISS, NOAA aurora, M4.5+ quakes), RSS headlines with phone-scannable QR codes, and Google Photos collages."
+              },
+              {
+                "stat": "0 keys",
+                "lead": "Core views work out of the box with no API signup",
+                "text": "Weather, stocks, and live Earth layers require zero API keys; optional environment variables unlock private calendars, shared photo albums, or 2–3 sentence Gemini headline summaries."
+              }
+            ]
+          },
+          {
+            "type": "catch",
+            "tag": "The Catch",
+            "heading": "Hardware safety, legacy browser risk, and data-feed trade-offs",
+            "limitations": [
+              {
+                "lead": "24/7 charging risks lithium battery swelling",
+                "text": "As HN commenters highlighted, older iPads lack built-in 80% charge-limit firmware; leaving an aging lithium battery pinned at 100% indefinitely can cause swelling unless paired with a smart-plug timer."
+              },
+              {
+                "lead": "Unpatched iOS 12 browser security surface",
+                "text": "Safari 12 no longer receives security patches, so keeping the tablet isolated on a guest/IoT VLAN and restricted to a single trusted self-hosted origin is important."
+              },
+              {
+                "lead": "Public photo URLs and personal-use feed limits",
+                "text": "Google Photos integration relies on unlisted public album URLs (which must stay strictly in secret env vars), and free Open-Meteo and Yahoo Finance endpoints are for personal use only."
+              }
+            ],
+            "bestUsedWhen": "Best used when repurposing a drawer-bound iPad (iOS 12+) into a dedicated home or office kiosk—ideally on an isolated Wi-Fi network with a scheduled smart-plug charging cycle."
+          },
+          {
+            "type": "outro",
+            "tag": "Takeaways",
+            "heading": "Why it matters",
+            "points": [
+              "Small, disciplined web engineering (127 KB ES5, zero module traps, bounded polling) extends the useful life of decade-old Retina hardware without jailbreaks or App Store locks.",
+              "Long-running kiosk apps succeed on unglamorous details: thermal static modes, pixel-shifting night clocks, offline caches, and scheduled 3:30 AM memory-clearing reloads.",
+              "Repurposing vintage tablets still requires physical and network hygiene—especially smart-plug charge cycling for aging batteries and VLAN isolation for unpatched browsers."
             ]
           }
         ]

@@ -1,7 +1,1684 @@
 {
   "version": 2,
-  "updatedAt": "2026-12-14T13:13:35.402Z",
+  "updatedAt": "2026-12-14T18:53:34.502Z",
   "decks": {
+    "2612.18003": {
+      "arxivId": "2612.18003",
+      "generatedAt": "2026-12-14T18:52:07Z",
+      "topic": "LLMs",
+      "paperTitle": "Self-Awareness in Frontier Language Models",
+      "kind": "benchmark",
+      "authors": [
+        "Pengrui Han",
+        "Peiyang Song",
+        "Xueqiang Xu",
+        "Ge Liu",
+        "Jiaxuan You"
+      ],
+      "orgName": "University of Illinois at Urbana-Champaign",
+      "gist": "The Self-Awareness Index tests 18 frontier LLMs on predicting their own behavior across 5 categories and 12 datasets without reference answers—revealing that models rank their own behavior above chance even when their exact stated numbers miss badly.",
+      "builder": {
+        "code": "Project page only (ulab-uiuc.github.io/self-awareness-index)",
+        "scope": "18 frontier models (8 families) × 5 behaviors × 12 datasets (600 questions)",
+        "baseline": "GPT-6.1 Sol leads at 54.6 vs DeepSeek V4 Pro at 38.0; 63/90 pairs rank well yet misstate values",
+        "catch": "Single-turn only; measures behavioral prediction, not internal mechanisms"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "LLM Evaluation Benchmark",
+          "heading": "Frontier LLMs sense how their behavior shifts—but misstate the exact numbers",
+          "metric": {
+            "value": "54.6 / 100",
+            "label": "Top Self-Awareness Index score across 18 frontier models (GPT-6.1 Sol)",
+            "baseline": "vs 54.1 Gemini 4 Argon, 51.5 Claude Opus 5.5, and 38.0 DeepSeek V4 Pro"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "Context & Problem",
+          "heading": "One-off confidence quizzes vs. a reference-free Self-Awareness Index",
+          "setup": "Users and agent pipelines often ask an AI model how confident it is, how long an answer will take, or whether it would yield to pushback. Prior studies checked narrow, fixed quizzes that could not separate self-knowledge from task difficulty.",
+          "before": {
+            "label": "Today · Narrow Fixed Benchmarks",
+            "text": "Evaluating self-prediction on one dataset mixes up a model's task skill with its self-knowledge, requires labeled ground truth, and produces unstable rankings that jump dramatically across domains."
+          },
+          "after": {
+            "label": "Self-Awareness Index · Broad & Reference-Free",
+            "text": "Measures how well a model predicts five of its own behaviors across any prompt set—scoring exact accuracy, relative ranking across questions, and whether it predicts itself better than rival model families do."
+          },
+          "takeawayLabel": "Mental Model",
+          "takeaway": "Like a runner who accurately knows which hills are steeper than others, yet consistently guesses their finish times off by a fixed multiple."
+        },
+        {
+          "type": "steps",
+          "tag": "How It Works",
+          "heading": "Three building blocks of the Self-Awareness Index",
+          "steps": [
+            {
+              "title": "Probe five concrete self-behaviors",
+              "text": "Asks each model to predict its own uncertainty (answer consistency across 10 tries), effort (output token length), authorship, sensitivity to user pushback, and justification style preference."
+            },
+            {
+              "title": "Test across 12 datasets in 6 domains",
+              "text": "Runs 50 questions on an easy and hard dataset per domain (math, code, knowledge, science, social reasoning, and open-ended prompts)—scoring predictions against observed runs with no answer key."
+            },
+            {
+              "title": "Combine Accuracy, Discrimination, and Privilege",
+              "text": "Weights exact hit Accuracy (50%), pairwise ordering Discrimination (25%), and cross-family Privilege (25%—how much better a model predicts itself than another family predicts it) into a 0–100 index."
+            }
+          ]
+        },
+        {
+          "type": "bullets",
+          "tag": "What Happened",
+          "heading": "Three empirical patterns across 18 frontier language models",
+          "bullets": [
+            {
+              "stat": "63 / 90",
+              "lead": "Models rank themselves well but state wrong values",
+              "text": "In 63 of 90 model–category pairs, ranking discrimination beats chance even while raw accuracy falls below a fixed constant guess (−25 pts on uncertainty, −24 pts on effort, −34 pts on preference)."
+            },
+            {
+              "stat": "24→46%",
+              "lead": "Simple rescaling recovers hidden self-knowledge",
+              "text": "For effort (output length), multiplying predictions by a single fitted constant per model and dataset lifts accuracy from 24% to 46%—showing systematic scale bias rather than random guessing."
+            },
+            {
+              "stat": "8.5 ranks",
+              "lead": "Single-task tests are noisy; pooled scores stabilize",
+              "text": "A model's rank swings by a median of 8.5 places (up to 13) across single task domains, yet pooling tasks reveals a stable general trait shared across behaviors and distinct from task accuracy."
+            }
+          ]
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 1",
+          "heading": "Self-Awareness Index rankings across 18 models from 8 families",
+          "mediaUrl": "https://arxiv.org/html/2612.18003v1/fig_ranking_col.png",
+          "mediaKind": "image",
+          "caption": "Overall Self-Awareness Index (0.5 Accuracy + 0.25 Discrimination + 0.25 Privilege) averaged across five behavioral categories and 12 datasets for all 18 evaluated models.",
+          "lookAt": "Notice that mid-cost large models like GPT-6.1 Sol (54.6) and Gemini 4 Argon (54.1) edge out far pricier frontier tiers like Claude Fable 5.1 (48.3)."
+        },
+        {
+          "type": "results",
+          "tag": "The Numbers",
+          "heading": "High task accuracy does not automatically mean high self-awareness",
+          "columns": [
+            {
+              "label": "Self-Awareness Index",
+              "better": "higher"
+            },
+            {
+              "label": "10-Task Accuracy (%)",
+              "better": "higher"
+            },
+            {
+              "label": "600-Q Eval Cost ($)",
+              "better": "lower"
+            }
+          ],
+          "rows": [
+            {
+              "method": "GPT-6.1 Sol",
+              "sublabel": "Top index · Pareto frontier",
+              "values": [
+                "54.6",
+                "85.7",
+                "26.0"
+              ],
+              "highlight": true,
+              "badge": "Best overall"
+            },
+            {
+              "method": "Gemini 4 Argon",
+              "sublabel": "Runner-up index",
+              "values": [
+                "54.1",
+                "86.3",
+                "39.6"
+              ],
+              "highlight": true
+            },
+            {
+              "method": "GPT-6 Astra",
+              "sublabel": "Frontier tier",
+              "values": [
+                "54.0",
+                "86.1",
+                "130.2"
+              ]
+            },
+            {
+              "method": "Claude Opus 5.5",
+              "sublabel": "Highest task accuracy",
+              "values": [
+                "51.5",
+                "88.3",
+                "117.3"
+              ]
+            },
+            {
+              "method": "Qwen3.8 Max",
+              "sublabel": "Large tier",
+              "values": [
+                "48.1",
+                "84.2",
+                "46.7"
+              ]
+            },
+            {
+              "method": "DeepSeek V4 Pro",
+              "sublabel": "Lowest index",
+              "values": [
+                "38.0",
+                "82.1",
+                "23.0"
+              ]
+            }
+          ],
+          "takeawayLabel": "Distinct from raw capability or price",
+          "takeaway": "Claude Opus 5.5 ties for top task accuracy (88.3%) yet trails GPT-6.1 Sol (54.6) and Gemini 4 Argon (54.1) on self-awareness—and cheaper GPT-6.1 Sol ($26) tops $230.6 Claude Fable 5.1 (48.3).",
+          "footnote": "Combined from Appendix Table 3 (Self-Awareness Index & 600-question evaluation cost in USD) and Table 8 (mean task accuracy across 10 objective datasets).",
+          "source": "Tables 3 & 8"
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Behavioral black-box scope and single-turn boundaries",
+          "limitations": [
+            {
+              "lead": "Single-turn tasks only",
+              "text": "Evaluations cover 600 single-turn questions across 12 datasets; multi-turn conversations, tool-using agent loops, and safety behaviors like refusal remain future extensions."
+            },
+            {
+              "lead": "Behavioral measurement, not consciousness or circuitry",
+              "text": "The index strictly measures alignment between verbal self-predictions and observed outputs without claiming consciousness or explaining which internal mechanisms drive the signal."
+            },
+            {
+              "lead": "Raw self-reports remain poorly calibrated",
+              "text": "Even top-scoring models sit around 54.6/100 and lose to a constant guess on raw accuracy in most categories, so stated numbers still need calibration before production routing."
+            }
+          ],
+          "bestUsedWhen": "Best used as a reference-free evaluation suite to audit whether an LLM can anticipate its own uncertainty, verbosity, and sycophancy before trusting its self-reports in agent pipelines."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Behavioral self-awareness can be measured systematically on any task without ground-truth answer keys by comparing self-predictions against observed model runs.",
+            "Frontier models already carry a real, cross-behavior relative sense of their own performance—meaning calibration, not total blindness, is often the missing link.",
+            "Self-awareness is distinct from standard benchmark accuracy and price, making it a standalone axis worth tracking alongside capability and cost."
+          ]
+        }
+      ]
+    },
+    "2612.17342": {
+      "arxivId": "2612.17342",
+      "generatedAt": "2026-12-14T18:52:06Z",
+      "topic": "Video & 3D",
+      "paperTitle": "MAGE: Metric Agentic Geometry Estimation using Accidental Rulers",
+      "kind": "empirical",
+      "authors": [
+        "Guangzhao He",
+        "Linyi Jin",
+        "Pratul P. Srinivasan",
+        "Hadar Averbuch-Elor",
+        "Wei-Chiu Ma",
+        "George Kopanas",
+        "Noah Snavely",
+        "Aleksander Holynski",
+        "Jonathan T. Barron",
+        "Philipp Henzler",
+        "Dor Verbin"
+      ],
+      "orgName": "GoogleDeepMind",
+      "gist": "MAGE uses a vision-language agent to spot everyday 'accidental rulers' in internet videos, look up their real-world physical sizes, and distill 100K metric depth labels into a single-image model—cutting average depth error by 24.2% across seven benchmarks.",
+      "builder": {
+        "code": "Project page only (guangzhaohe.com/mage)",
+        "scope": "7 indoor & outdoor metric depth benchmarks (2.3M videos → RulerDepth-100K)",
+        "baseline": "10.88% avg AbsRel vs 14.36% MoGe-2 (−24.2%) & 88.40% δ₁ vs 84.86% UniK3D",
+        "catch": "Agent accepts only 7.1% of single images (18% of videos) with clear rulers"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "3D Vision & Depth",
+          "heading": "Turning everyday objects in internet videos into rulers cuts 3D depth error by 24%",
+          "metric": {
+            "value": "−24.2% error",
+            "label": "Lower average metric depth error (AbsRel) across 7 indoor and outdoor benchmarks",
+            "baseline": "10.88% AbsRel for MAGE vs 14.36% for prior best MoGe-2 (and 88.40% vs 84.86% δ₁)"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "Context & Problem",
+          "heading": "Expensive depth sensors vs. using everyday objects as 'accidental rulers'",
+          "setup": "Single-photo 3D models recover relative shape well (what sits in front of what), but perspective geometry cannot tell whether a scene spans centimeters or meters. Learning true metric scale requires vast real-world measurements.",
+          "before": {
+            "label": "Today · Narrow Sensor & Synthetic Data",
+            "text": "Real metric depth datasets require costly LiDAR or depth rigs, trapping models inside driving roads and lab rooms—while synthetic datasets leave big domain gaps on everyday photos."
+          },
+          "after": {
+            "label": "MAGE · Agentic Accidental Rulers",
+            "text": "Deploys a vision-language agent over 2.3M ordinary internet videos to find standardized objects like laptops, desks, and cars, fetch their physical sizes online, infer scene scale, and train a fast single-image model."
+          },
+          "takeawayLabel": "Mental Model",
+          "takeaway": "If a photo contains a 14-inch laptop or standard doorway, you already have a hidden tape measure sitting inside the picture—no LiDAR scanner needed."
+        },
+        {
+          "type": "steps",
+          "tag": "How It Works",
+          "heading": "Four steps from raw internet videos to fast metric 3D depth",
+          "steps": [
+            {
+              "title": "Spot visible 'accidental rulers' with a VLM + Segment Anything",
+              "text": "A vision-language model proposes everyday objects with at least one fully visible dimension and sends them to Segment Anything Model 3 (SAM-3) to extract clean object contours."
+            },
+            {
+              "title": "Measure relative 3D length via numbered contour points",
+              "text": "Rather than asking the VLM to guess raw pixel coordinates, MAGE places numbered dots along each object's contour, has the VLM pick two endpoints, and measures their relative 3D distance."
+            },
+            {
+              "title": "Retrieve physical sizes and fuse into one scene scale",
+              "text": "Looks up real-world size distributions online (exact specs for known products, population distributions for people) and combines all rulers into a single best-fit metric scale, keeping only low-variance frames."
+            },
+            {
+              "title": "Distill 100K clean labels into a feed-forward model",
+              "text": "Filters 2.3M videos down to the 100K lowest-variance frames (RulerDepth-100K) and trains a lightweight scale branch on top of a frozen relative depth model for instant single-image inference."
+            }
+          ]
+        },
+        {
+          "type": "bullets",
+          "tag": "What Happened",
+          "heading": "Major gains on both single-image depth and agentic video labeling",
+          "bullets": [
+            {
+              "stat": "10.88%",
+              "lead": "Lowest average error across seven diverse benchmarks",
+              "text": "MAGE beats eight baselines on average across seven indoor and outdoor benchmarks—cutting AbsRel 24.2% below MoGe-2 (14.36%) and 26.0% below MoGe-3 (14.70%)."
+            },
+            {
+              "stat": "6.03%",
+              "lead": "Agentic labeling hits ultra-low error on accepted videos",
+              "text": "On accepted video clips, the agentic pipeline reaches 6.03% AbsRel and 98.20% δ₁ accuracy (within 1.25× of ground truth), versus 11.25% AbsRel for Depth Anything 3."
+            },
+            {
+              "stat": "100K",
+              "lead": "Quality filtering beats sheer training volume",
+              "text": "Training on the 100K lowest-variance frames out of 461K labeled candidates outperforms both smaller subsets and all 5.02M real metric frames from MoGe-3 (10.88% vs 12.62% AbsRel)."
+            }
+          ]
+        },
+        {
+          "type": "visual",
+          "tag": "Author Demo",
+          "heading": "Metric 3D reconstructions grounded by accidental rulers in the wild",
+          "mediaUrl": "https://cdn-uploads.huggingface.co/production/uploads/6aaf62ac5645e9115bfbb01d/mROSRAcztFaGXPwnAuJDl.mp4",
+          "mediaKind": "video",
+          "caption": "Author demo showing how MAGE identifies everyday objects as scale references and converts relative geometry into metric 3D point clouds.",
+          "lookAt": "Watch how real-world object sizes anchor the entire scene's scale across diverse indoor rooms and outdoor streets."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 5",
+          "heading": "Qualitative metric 3D measurements: MAGE vs. three leading baselines",
+          "mediaUrl": "https://arxiv.org/html/2612.17342v1/amortized_qualitative_11_17.png",
+          "mediaKind": "image",
+          "caption": "Metric 3D point clouds from MAGE and three baselines on indoor and outdoor test images, showing predicted versus ground-truth object lengths in meters.",
+          "lookAt": "Check the signed percentage error in parentheses beside each measured object: MAGE stays close to true meter lengths where baselines skew wildly too big or too small."
+        },
+        {
+          "type": "results",
+          "tag": "The Numbers",
+          "heading": "Single-image metric depth across 7 indoor and outdoor benchmarks",
+          "columns": [
+            {
+              "label": "Avg AbsRel (%)",
+              "better": "lower"
+            },
+            {
+              "label": "Avg δ₁ Acc (%)",
+              "better": "higher"
+            },
+            {
+              "label": "ETH3D AbsRel (%)",
+              "better": "lower"
+            }
+          ],
+          "rows": [
+            {
+              "method": "Depth Pro",
+              "sublabel": "Monocular metric baseline",
+              "values": [
+                "23.92",
+                "62.70",
+                "38.47"
+              ]
+            },
+            {
+              "method": "Depth Anything 3",
+              "sublabel": "Foundation depth model",
+              "values": [
+                "15.55",
+                "73.93",
+                "14.94"
+              ]
+            },
+            {
+              "method": "UniK3D",
+              "sublabel": "Prior best δ₁ accuracy",
+              "values": [
+                "14.78",
+                "84.86",
+                "14.88"
+              ]
+            },
+            {
+              "method": "MoGe-3",
+              "sublabel": "5M-frame metric baseline",
+              "values": [
+                "14.70",
+                "77.18",
+                "10.05"
+              ]
+            },
+            {
+              "method": "MoGe-2",
+              "sublabel": "Prior lowest AbsRel",
+              "values": [
+                "14.36",
+                "79.83",
+                "9.98"
+              ]
+            },
+            {
+              "method": "MAGE (Ours)",
+              "sublabel": "Trained on RulerDepth-100K",
+              "values": [
+                "10.88",
+                "88.40",
+                "8.84"
+              ],
+              "highlight": true,
+              "badge": "Best avg · −24.2% error"
+            }
+          ],
+          "takeawayLabel": "Why 100K curated frames beat 5M sensor frames",
+          "takeaway": "In Table S5, fine-tuning the exact same backbone on MoGe-3's 5.02M real metric frames reaches 12.62% AbsRel, while training on RulerDepth-100K reaches 10.88%—showing scene diversity beats narrow sensor volume.",
+          "footnote": "Table 1 unweighted means across Bonn, NYUv2, KITTI (driving), ETH3D, DIODE (indoor/outdoor), iBims-1, and HAMMER (manipulation) without ground-truth camera intrinsics. δ₁ = share of pixels within 1.25× of true depth.",
+          "source": "Table 1"
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Low agent acceptance rate and reliance on VLM size lookup",
+          "limitations": [
+            {
+              "lead": "Strict filtering accepts few raw scenes directly",
+              "text": "The agentic pipeline accepts only 7.1% of single evaluation images and 18% of videos because many scenes lack clear, fully visible objects with tight real-world size ranges."
+            },
+            {
+              "lead": "Estimates global scale only, not depth shift",
+              "text": "Relies on a modern shift-free relative depth backbone; if the base depth map has an unknown additive shift or distorted relative geometry, scale alone cannot fix it."
+            },
+            {
+              "lead": "Vulnerable to VLM object misidentification",
+              "text": "If the vision-language model misidentifies an object model or retrieves an inaccurate physical size distribution, the inferred scene scale shifts accordingly."
+            }
+          ],
+          "bestUsedWhen": "Best used as an autonomous 3D data engine to unlock diverse in-the-wild metric depth supervision from unlabeled internet video without specialized depth sensors."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Everyday objects with known dimensions turn millions of unlabeled internet videos into a scalable source of real-world metric 3D supervision.",
+            "Filtering for the 100K lowest-variance agent-labeled scenes outperforms 5M traditional sensor-captured frames on cross-domain generalization.",
+            "Distilling slow vision-language reasoning into a fast feed-forward scale branch brings agentic world knowledge to real-time 3D vision."
+          ]
+        }
+      ]
+    },
+    "2612.12443": {
+      "arxivId": "2612.12443",
+      "generatedAt": "2026-12-14T18:52:05Z",
+      "topic": "Agents",
+      "paperTitle": "ProbTraj: Benchmarking and Post-Training for Probabilistic Forecasting",
+      "kind": "empirical",
+      "authors": [
+        "Yichen Guo",
+        "Haowen Wang",
+        "Yixuan Zhang",
+        "Hengshen Chen",
+        "Lin William Cong",
+        "Vincent",
+        "Bob"
+      ],
+      "orgName": "Nanyang Technological University",
+      "gist": "ProbTraj pairs a time-frozen forecasting benchmark (586 market-blind cases) with dual-view trajectory distillation and Brier-reward reinforcement learning—letting a 35B model reach 0.1453 Brier score and beat 12 larger open and closed models.",
+      "builder": {
+        "code": "Paper only (no repo linked)",
+        "scope": "586 market-blind binary forecast cases across 7 domains (Qwen3.5-35B-A3B)",
+        "baseline": "0.1453 Brier & 72.12% acc vs 0.2052 Sonnet 5 & 0.2053 GPT-5.4",
+        "catch": "Evaluated on 586-case dev cohort; calibration error rises slightly after RL"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Probabilistic Forecasting",
+          "heading": "A 35B forecaster trained on frozen timelines beats frontier models on event odds",
+          "metric": {
+            "value": "0.1453 Brier",
+            "label": "Probability forecast error across 586 market-blind events (lower is better)",
+            "baseline": "vs 0.2052 for Sonnet 5, 0.2053 for GPT-5.4, and 0.2037 for supervised-only"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "Context & Problem",
+          "heading": "Leaky live search and imitation vs. frozen cutoffs and outcome rewards",
+          "setup": "AI forecasting agents estimate probabilities for future real-world events—such as election outcomes, sports matches, or asset prices—by querying tools and weighing evidence. Evaluating and training them cleanly is hard because future facts leak fast.",
+          "before": {
+            "label": "Today · Imitation Without Outcome Scoring",
+            "text": "Live web retrieval leaks post-deadline hints or market odds, while pure supervised fine-tuning on teacher traces mimics formatting and tool steps without directly optimizing probability accuracy against actual settled outcomes."
+          },
+          "after": {
+            "label": "ProbTraj · Frozen Evidence + Outcome RL",
+            "text": "Locks every event to strict pre-cutoff evidence with market quotes hidden, distills both tool use and evidence-to-odds reasoning from teacher traces, then optimizes fresh rollouts directly with a Brier-score outcome reward."
+          },
+          "takeawayLabel": "Mental Model",
+          "takeaway": "Like training a weather forecaster using sealed historical satellite snapshots and grading them on whether it actually rained—without letting them peek at tomorrow's betting odds."
+        },
+        {
+          "type": "steps",
+          "tag": "How It Works",
+          "heading": "Three pieces of the ProbTraj benchmark and training pipeline",
+          "steps": [
+            {
+              "title": "Freeze events, cutoffs, and evidence in ProbTraj-Bench",
+              "text": "Converts Polymarket, Kalshi, football, and crypto/stock records into 586 binary cases across 7 domains—hiding market quotes and disabling live retrieval so every model sees identical pre-cutoff data."
+            },
+            {
+              "title": "Distill dual views with weighted token loss",
+              "text": "Renders each teacher trace twice—a tool-calling trace and a folded evidence-analysis view—and trains Qwen3.5-35B-A3B with 6× weight on probability tokens and 4× on tool calls and direction."
+            },
+            {
+              "title": "Optimize fresh trajectories on Brier outcome reward",
+              "text": "Samples 4 rollouts per replay case under frozen observations and scores valid runs 80% on settled Brier probability accuracy, 15% on tool quality, and 5% on reasoning (with −0.1 for invalid outputs)."
+            }
+          ]
+        },
+        {
+          "type": "bullets",
+          "tag": "What Happened",
+          "heading": "Lower probability error, 100% valid outputs, and faster median latency",
+          "bullets": [
+            {
+              "stat": "−28.7%",
+              "lead": "Outcome reinforcement learning slashes Brier error",
+              "text": "Moving from dual-view supervised training to outcome-guided reinforcement learning cuts Brier score from 0.2037 to 0.1453 and lifts accuracy from 68.38% to 72.12%."
+            },
+            {
+              "stat": "100%",
+              "lead": "Zero missing forecasts or execution errors",
+              "text": "Valid-output coverage rises from 98.98% to 100% across all 586 cases, while closed models like Sonnet 5 (95.05%) and Opus 4.8 (97.44%) drop 15–29 cases."
+            },
+            {
+              "stat": "6.6s",
+              "lead": "Faster median latency than larger rivals",
+              "text": "The 35B active-3B model finishes in an approximate 6.6s median (22.4s P95), versus 22.7s for GPT-5.4 and 34.2s for Sonnet 5."
+            }
+          ]
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 2",
+          "heading": "End-to-end ProbTraj protocol: frozen replay, dual-view distillation, and RL",
+          "mediaUrl": "https://arxiv.org/html/2612.12443v1/posttraining_overview.svg",
+          "mediaKind": "image",
+          "caption": "ProbTraj overview: (a) market-blind benchmark protocol; (b) recorded crypto training trajectory; (c) dual-view trajectory distillation; (d) outcome-guided reinforcement learning.",
+          "lookAt": "Compare panel (c) and panel (d): stage 1 splits each trace into tool-use and analyst views, while stage 2 grades fresh rollouts primarily on settled Brier accuracy (80% weight)."
+        },
+        {
+          "type": "results",
+          "tag": "The Numbers",
+          "heading": "586 market-blind forecasting cases: 35B ProbTraj leads all 12 baselines",
+          "columns": [
+            {
+              "label": "Brier Score",
+              "better": "lower"
+            },
+            {
+              "label": "Accuracy (%)",
+              "better": "higher"
+            },
+            {
+              "label": "Valid Outputs (%)",
+              "better": "higher"
+            }
+          ],
+          "rows": [
+            {
+              "method": "Qwen3.5-35B-A3B",
+              "sublabel": "Untrained base model",
+              "values": [
+                "0.2511",
+                "64.85",
+                "100.0"
+              ]
+            },
+            {
+              "method": "Qwen3.5-397B-A17B",
+              "sublabel": "11× larger open model",
+              "values": [
+                "0.2454",
+                "63.08",
+                "99.83"
+              ]
+            },
+            {
+              "method": "GPT-5.4",
+              "sublabel": "Closed frontier baseline",
+              "values": [
+                "0.2053",
+                "69.18",
+                "99.66"
+              ]
+            },
+            {
+              "method": "Sonnet 5",
+              "sublabel": "Best closed Brier",
+              "values": [
+                "0.2052",
+                "69.12",
+                "95.05"
+              ]
+            },
+            {
+              "method": "ProbTraj-SFT",
+              "sublabel": "Stage 1 dual-view distill",
+              "values": [
+                "0.2037",
+                "68.38",
+                "98.98"
+              ]
+            },
+            {
+              "method": "ProbTraj-RL",
+              "sublabel": "Stage 2 outcome RL (35B)",
+              "values": [
+                "0.1453",
+                "72.12",
+                "100.0"
+              ],
+              "highlight": true,
+              "badge": "Best Brier · −28.7% vs SFT"
+            }
+          ],
+          "takeawayLabel": "Calibration trade-off to watch",
+          "takeaway": "ProbTraj-RL dramatically sharpens Brier score and directional accuracy, though its bin-wise Expected Calibration Error (ECE) rises to 0.1456 versus 0.0813–0.0831 for GPT-5.5 and GPT-5.4.",
+          "footnote": "Table 1 on 586 market-blind development cases (422 parent events). Models used model-specific decoding settings and token budgets.",
+          "source": "Table 1"
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Development-set scope, calibration drift, and replay assumptions",
+          "limitations": [
+            {
+              "lead": "Higher bin calibration error after RL",
+              "text": "While overall Brier score drops sharply to 0.1453, Expected Calibration Error (ECE) moves from 0.1211 to 0.1456—higher than frontier baselines around 0.08."
+            },
+            {
+              "lead": "Reported on the 586-case development cohort",
+              "text": "Results cover the current market-blind development set with model-specific decoding budgets and approximate ProbTraj latency rather than a separate held-out live future test."
+            },
+            {
+              "lead": "Teacher corpus includes market quotes",
+              "text": "Although benchmark inputs exclude market quotes and reserved IDs are filtered out, the separate teacher corpus retains recorded quotes where present during stage-1 distillation."
+            }
+          ],
+          "bestUsedWhen": "Best used when training or auditing domain-specific forecasting agents where strict temporal cutoffs and outcome-scored probability rewards matter more than generic chat."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Freezing timestamped evidence and stripping market quotes turns messy real-world forecasting into a repeatable, leakage-resistant benchmark.",
+            "Imitating tool traces alone leaves large gains on the table—direct Brier outcome optimization cuts forecast error by nearly 29%.",
+            "A specialized 35B model trained on settled outcomes can surpass much larger general-purpose frontier models on probabilistic accuracy."
+          ]
+        }
+      ]
+    },
+    "2612.12533": {
+      "arxivId": "2612.12533",
+      "generatedAt": "2026-12-14T18:52:04Z",
+      "topic": "Agents",
+      "paperTitle": "AnyTool-Agent: API-Guided Tool Use for Data-Scarce Ecosystems via Execution-Grounded Policy Optimization",
+      "kind": "empirical",
+      "authors": [
+        "Haowen Gao",
+        "Shasha Guo",
+        "Liang Pang",
+        "Haoran Chen",
+        "Zhaoyang Liu",
+        "Huawei Shen",
+        "Xueqi Cheng"
+      ],
+      "gist": "AnyTool-Agent adapts small tool-using models to unfamiliar APIs by synthesizing targeted sandbox tasks bottom-up and scoring each action via EGPO (Execution-Grounded Policy Optimization)—lifting AppWorld and BFCL multi-turn scores by up to +7.38 pts over standard RL.",
+      "builder": {
+        "code": "Open on GitHub (Siaaaaaa1/anytool-agent)",
+        "scope": "AppWorld & BFCL multi-turn across Qwen3-4B, Qwen3-8B, and Qwen3.5-9B",
+        "baseline": "+2.53 to +7.38 pts avg@4 over standard group RL; 2.4× API coverage vs random",
+        "catch": "Needs API specs + executable sandboxes; reference match can miss alt paths"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Tool-Using Agents",
+          "heading": "Teaching small agents unfamiliar APIs with targeted sandboxes and step-level credit",
+          "metric": {
+            "value": "+7.38 pts",
+            "label": "Multi-turn tool-use accuracy gain on Qwen3-4B over standard reinforcement learning",
+            "baseline": "57.13% vs 49.75% avg@4 on BFCL multi-turn; 80.36% vs 75.15% on AppWorld (Qwen3.5-9B)"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "Context & Problem",
+          "heading": "Blind exploration and flat rewards vs. API-guided tasks and step credit",
+          "setup": "Adapting an AI agent to a new software ecosystem—like internal billing, email, and approval APIs—usually relies on trial-and-error reinforcement learning in a sandbox. With few starting examples, small models stall quickly.",
+          "before": {
+            "label": "Today · Sparse Pass/Fail Training",
+            "text": "Random exploration misses rare API combinations, leaving ~64% of training groups failing completely with zero learning signal. Even when a rollout passes, uniform trajectory rewards treat essential calls and wasted loops identically."
+          },
+          "after": {
+            "label": "AnyTool-Agent · Targeted Tasks + EGPO",
+            "text": "Constructs verified training tasks bottom-up from chosen API combinations in a live sandbox, then rescales step-level reinforcement learning credit using verified reference calls, execution checks, and API scarcity—with zero extra judge models."
+          },
+          "takeawayLabel": "Mental Model",
+          "takeaway": "Instead of letting a trainee wander randomly and grading only pass/fail at the end, give them a syllabus covering every rare tool combo and highlight which exact steps moved the needle."
+        },
+        {
+          "type": "steps",
+          "tag": "How It Works",
+          "heading": "Three steps from raw API docs to calibrated tool-use policies",
+          "steps": [
+            {
+              "title": "Synthesize tasks around target API combinations",
+              "text": "Samples single-app, cross-app, and 4+ app API combos grounded in real sandbox entities, verifying expert traces semantically for supervised fine-tuning and replaying core call sequences in fresh sandboxes as references."
+            },
+            {
+              "title": "Score each action deterministically against references",
+              "text": "During reinforcement learning, EGPO (Execution-Grounded Policy Optimization) checks every step for reference API hits, hallucinated calls, and format errors—with no extra neural reward model."
+            },
+            {
+              "title": "Upweight rare APIs and rescale trajectory credit",
+              "text": "Multiplies credit on reference APIs that few attempts manage to reach, centers scores inside each rollout, and multiplicatively reweights the outcome advantage while keeping total credit conserved."
+            }
+          ]
+        },
+        {
+          "type": "bullets",
+          "tag": "What Happened",
+          "heading": "Broader API coverage, richer training signal, and stronger small agents",
+          "bullets": [
+            {
+              "stat": "2.4×",
+              "lead": "Broader API coverage than random exploration",
+              "text": "At 800 retained AppWorld tasks, compositional synthesis covers 2.4× as many distinct APIs as random exploration and yields 2.16× more verified demos per million tokens than APIGen-MT."
+            },
+            {
+              "stat": "80.36%",
+              "lead": "Strong gains even on a capable 9B backbone",
+              "text": "On Qwen3.5-9B, EGPO lifts AppWorld test-normal avg@4 from 75.15% (standard group reinforcement learning) to 80.36% (+5.21 points), with best@4 reaching 92.26%."
+            },
+            {
+              "stat": "52.5%",
+              "lead": "Warm-starting unlocks far more active learning tokens",
+              "text": "Supervised fine-tuning on synthesized tasks cuts all-failure training groups on Qwen3-4B from ~64% to 41% and lifts tokens receiving nonzero learning signal from 29.2% to 52.5%."
+            }
+          ]
+        },
+        {
+          "type": "visual",
+          "tag": "Author Demo",
+          "heading": "How AnyTool-Agent avoids infinite lookup loops and finishes state-changing tasks",
+          "mediaUrl": "https://cdn-uploads.huggingface.co/production/uploads/65d49bedb1a20b6319339160/mX26Jq5i1B60RUnOA625K.mp4",
+          "mediaKind": "video",
+          "caption": "Author demo illustrating AnyTool-Agent's compositional task synthesis and execution-grounded credit assignment across multi-app workflows.",
+          "lookAt": "Notice how step-level execution feedback pushes the agent past repeated read-only queries to execute the required approval or write APIs."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 1",
+          "heading": "Two-stage pipeline: API-guided task synthesis feeds execution-grounded RL",
+          "mediaUrl": "https://arxiv.org/html/2612.12533v1/main_fig1.png",
+          "mediaKind": "image",
+          "caption": "Overview of AnyTool-Agent: left builds entity-grounded tasks, supervised demos, and replayed reference call sequences; right uses them to assign action-level credit during policy updates.",
+          "lookAt": "Follow the split from verified expert traces: full trajectories warm-start the model while minimal replayed API sequences serve as lightweight references during reinforcement learning."
+        },
+        {
+          "type": "results",
+          "tag": "The Numbers",
+          "heading": "Trained 4B agent outperforms 32B zero-shot and all RL baselines",
+          "columns": [
+            {
+              "label": "AppWorld avg@4 (%)",
+              "better": "higher"
+            },
+            {
+              "label": "BFCL avg@4 (%)",
+              "better": "higher"
+            },
+            {
+              "label": "BFCL best@4 (%)",
+              "better": "higher"
+            }
+          ],
+          "rows": [
+            {
+              "method": "Qwen3-32B (Zero-shot)",
+              "sublabel": "8× larger open reference",
+              "values": [
+                "14.60",
+                "54.25",
+                "68.00"
+              ]
+            },
+            {
+              "method": "Qwen3-4B (Zero-shot)",
+              "sublabel": "Untrained base model",
+              "values": [
+                "5.40",
+                "21.63",
+                "27.50"
+              ]
+            },
+            {
+              "method": "+ Data Synth + SFT",
+              "sublabel": "Stage 1 warm-start",
+              "values": [
+                "18.90",
+                "42.75",
+                "61.50"
+              ]
+            },
+            {
+              "method": "+ Vanilla GRPO",
+              "sublabel": "Uniform trajectory RL",
+              "values": [
+                "53.72",
+                "49.75",
+                "70.25"
+              ]
+            },
+            {
+              "method": "+ GiGPO",
+              "sublabel": "Rollout-structure credit",
+              "values": [
+                "53.42",
+                "56.06",
+                "72.75"
+              ]
+            },
+            {
+              "method": "+ EGPO (Ours)",
+              "sublabel": "Execution-grounded credit",
+              "values": [
+                "56.25",
+                "57.13",
+                "74.00"
+              ],
+              "highlight": true,
+              "badge": "Best 4B across both"
+            }
+          ],
+          "takeawayLabel": "Consistent across model sizes",
+          "takeaway": "From matched supervised starts, EGPO also beats vanilla GRPO on Qwen3-8B (+6.60 pts on AppWorld, +3.81 pts on BFCL) and lifts Qwen3.5-9B to 80.36% avg@4 on AppWorld.",
+          "footnote": "Table 1 on AppWorld test-normal (Task Goal Completion) and official BFCL (Berkeley Function Calling Leaderboard) multi-turn.",
+          "source": "Table 1"
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Sandbox prerequisites and reference-matching blind spots",
+          "limitations": [
+            {
+              "lead": "Requires specs and executable sandboxes",
+              "text": "Compositional synthesis and deterministic verification assume structured API schemas plus resettable training sandboxes—unavailable in some legacy enterprise systems."
+            },
+            {
+              "lead": "Reference matching can miss valid detours",
+              "text": "Scoring steps against one replayed reference call sequence may under-credit alternative valid API paths, and EGPO still yields zero signal if every attempt in a group fails."
+            },
+            {
+              "lead": "Simulated environments only",
+              "text": "Evaluations use simulated personas and sandboxes; real deployments touching payments, email, or files still require strict permissions, human approvals, and rollback safeguards."
+            }
+          ],
+          "bestUsedWhen": "Best used when specializing compact 4B–9B open models for a well-documented internal API suite with a deterministic staging or sandbox environment."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Targeted API-combination task synthesis yields 2.4× wider tool coverage than random exploration and prevents reinforcement learning from stalling in all-failure groups.",
+            "Execution-grounded step scoring gives fine-grained tool credit without paying for an expensive neural process-reward model during training.",
+            "With focused synthetic data and step credit, a 4B–9B model can beat 32B zero-shot models and rival large proprietary chat models on multi-turn tool use."
+          ]
+        }
+      ]
+    },
+    "2612.14829": {
+      "arxivId": "2612.14829",
+      "generatedAt": "2026-12-14T18:52:03Z",
+      "topic": "Agents",
+      "paperTitle": "X-Live: Concurrent Speaking and Acting in Real-Time Voice Agents",
+      "kind": "system",
+      "authors": [
+        "Hengtao Wu",
+        "Zhanxun Liu",
+        "Ningkai Wu",
+        "Yifan Duan",
+        "Xie Chen"
+      ],
+      "gist": "X-Live splits a voice agent's frontend model into parallel dialogue and tool branches gated by a shared action signal—matching GPT-Realtime on Full-Duplex-Bench v3 and doubling open-source Pass@1 on asynchronous voice tasks.",
+      "builder": {
+        "code": "Open on GitHub (HengtaoWu/xlive)",
+        "scope": "Full-Duplex-Bench v3 & 100-episode AsyncVoiceBench on Qwen3-30B-A3B",
+        "baseline": "0.600 Pass@1 matches GPT-Realtime; 0.470 vs 0.230 Venus-Audio on AsyncVoiceBench",
+        "catch": "Cascaded speech pipeline; 93.5% filler rate from immediate confirmations"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Real-Time Voice Agents",
+          "heading": "Splitting speaking and tool control lets voice agents talk smoothly while acting",
+          "metric": {
+            "value": "0.470 Pass@1",
+            "label": "End-to-end task completion on AsyncVoiceBench during live multi-turn conversation",
+            "baseline": "More than 2× strongest external open baseline Venus-Audio (0.230) & matches GPT-Realtime on FDB-v3"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "Context & Problem",
+          "heading": "Interleaving speech and tool JSON vs. parallel dual-branch decoding",
+          "setup": "Full-duplex voice assistants listen and speak continuously while running slow background jobs like booking or searching. Modern designs split a fast frontend voice model from a slow backend worker, yet the frontend still bottlenecks.",
+          "before": {
+            "label": "Today · Single Frontend Stream",
+            "text": "Even with an asynchronous backend worker, the frontend model generates spoken words and structured tool commands inside one serial text stream—causing pauses, cutoffs, or corrupted arguments whenever users keep talking."
+          },
+          "after": {
+            "label": "X-Live Dual · Action-Gated Branches",
+            "text": "Shares one frozen 44-layer backbone, predicts a 5-way task action with a lightweight gate, injects that action signal, and runs separate dialogue and tool branches in parallel across the final four layers."
+          },
+          "takeawayLabel": "Mental Model",
+          "takeaway": "Like a receptionist who keeps chatting naturally with a caller while simultaneously typing an order ticket—both hands guided by one quick decision on what action to take."
+        },
+        {
+          "type": "steps",
+          "tag": "How It Works",
+          "heading": "Four steps inside X-Live Dual's concurrent voice loop",
+          "steps": [
+            {
+              "title": "Encode conversation once in a frozen backbone",
+              "text": "Runs the first 44 layers of the fine-tuned Qwen3-30B-A3B model once over the live dialogue and task events to build a shared representation."
+            },
+            {
+              "title": "Predict the task action with a lightweight gate",
+              "text": "A small classifier on the final token chooses one of five actions: no tool needed, or delegate, update, inspect, or cancel a background job."
+            },
+            {
+              "title": "Inject a shared action embedding",
+              "text": "Adds a learned vector for that chosen action to the final token state so both downstream branches stay aligned on what is happening right now."
+            },
+            {
+              "title": "Decode speech and tool calls in parallel",
+              "text": "Lightweight adapter layers in Layers 45–48 generate natural spoken replies immediately while a parallel tool branch emits structured calls only when the gate activates it."
+            }
+          ]
+        },
+        {
+          "type": "bullets",
+          "tag": "What Happened",
+          "heading": "Top open-source voice tool use with half the interruptions",
+          "bullets": [
+            {
+              "stat": "2.04×",
+              "lead": "Doubles Pass@1 on asynchronous voice workflows",
+              "text": "On the new 100-episode AsyncVoiceBench, X-Live Dual hits 0.470 Pass@1 and 0.471 response quality, versus 0.230 Pass@1 for Venus-Audio and 0.189 quality for Gander."
+            },
+            {
+              "stat": "0.887",
+              "lead": "Edges out GPT-Realtime on tool selection",
+              "text": "On Full-Duplex-Bench v3, X-Live Dual scores 0.887 tool selection (vs 0.876 GPT-Realtime), ties on argument accuracy (0.680) and Pass@1 (0.600), and leads all open models."
+            },
+            {
+              "stat": "7.0%",
+              "lead": "Lowest interruption rate with 100% turn-taking",
+              "text": "Achieves a 100% take-turn rate and cuts unintended interruptions to 7.0%—nearly half GPT-Realtime's 13.5%—while scoring 4.05/5 in human response-quality listening tests."
+            }
+          ]
+        },
+        {
+          "type": "visual",
+          "tag": "Author Demo",
+          "heading": "Live full-duplex voice conversation while background tasks run",
+          "mediaUrl": "https://cdn-uploads.huggingface.co/production/uploads/6946651d4c20c7f3d0f671e1/5ChKKQSWT09LcbTQ6UrRg.mp4",
+          "mediaKind": "video",
+          "caption": "Demonstration of X-Live sustaining real-time conversation while delegating, updating, inspecting, and canceling asynchronous background tasks.",
+          "lookAt": "Notice how the voice reply begins without waiting for structured tool calls to finish, and smoothly weaves in background updates when they arrive."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 1",
+          "heading": "Shared 44-layer backbone feeding an Action Gate and two parallel branches",
+          "mediaUrl": "https://arxiv.org/html/2612.14829v1/X-Live-Model.png",
+          "mediaKind": "image",
+          "caption": "X-Live Dual architecture: the Action Gate predicts the task action from the frozen backbone's last hidden state, injects an action embedding, and triggers the Tool Branch only when needed.",
+          "lookAt": "Trace the Action Embedding arrow feeding both the Dialogue Branch and Tool Branch—removing it drops AsyncVoiceBench follow-up answering from 72.4% to 51.5%."
+        },
+        {
+          "type": "results",
+          "tag": "The Numbers",
+          "heading": "Full-Duplex-Bench v3: open-source X-Live Dual matches GPT-Realtime",
+          "columns": [
+            {
+              "label": "Tool Selection",
+              "better": "higher"
+            },
+            {
+              "label": "Arg Accuracy",
+              "better": "higher"
+            },
+            {
+              "label": "Pass@1",
+              "better": "higher"
+            }
+          ],
+          "rows": [
+            {
+              "method": "GPT-Realtime",
+              "sublabel": "Top closed-source",
+              "values": [
+                "0.876",
+                "0.680",
+                "0.600"
+              ]
+            },
+            {
+              "method": "Gemini Live 3.1",
+              "sublabel": "Closed-source",
+              "values": [
+                "0.817",
+                "0.588",
+                "0.540"
+              ]
+            },
+            {
+              "method": "Gander",
+              "sublabel": "Open-source dual-agent",
+              "values": [
+                "0.759",
+                "0.503",
+                "0.400"
+              ]
+            },
+            {
+              "method": "Realtime-Venus-Omni",
+              "sublabel": "Open-source omni",
+              "values": [
+                "0.860",
+                "0.531",
+                "0.430"
+              ]
+            },
+            {
+              "method": "X-Live System (Base)",
+              "sublabel": "Single-stream ablation",
+              "values": [
+                "0.854",
+                "0.593",
+                "0.520"
+              ]
+            },
+            {
+              "method": "X-Live System (Dual)",
+              "sublabel": "Action-gated dual branch",
+              "values": [
+                "0.887",
+                "0.680",
+                "0.600"
+              ],
+              "highlight": true,
+              "badge": "Best open · ties top closed"
+            }
+          ],
+          "takeawayLabel": "Same voice stack, cleaner architecture",
+          "takeaway": "X-Live Dual shares the exact same speech pipeline, runtime, and backend agent as X-Live Base—yet parallelizing the last 4 layers lifts argument accuracy from 0.593 to 0.680 and response quality from 0.540 to 0.680.",
+          "footnote": "Table 1 on Full-Duplex-Bench v3 (FDB-v3). X-Live runs in streaming mode on Qwen3-30B-A3B with 4.47M trainable branch parameters.",
+          "source": "Table 1"
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Cascaded latency, chatty confirmations, and language scope",
+          "limitations": [
+            {
+              "lead": "High verbal filler rate (93.5%)",
+              "text": "X-Live immediately speaks a short acknowledgment before background results return, which Full-Duplex-Bench v3 penalizes as filler compared with GPT-Realtime's 16.9%."
+            },
+            {
+              "lead": "Cascaded speech pipeline only",
+              "text": "The system pairs separate streaming speech components with a text LLM backbone; the dual-branch design has not yet been tested inside native end-to-end audio models."
+            },
+            {
+              "lead": "English-only benchmark & limited backbones",
+              "text": "AsyncVoiceBench currently covers 100 English speech episodes, and dual-branch scaling across smaller or larger LLM backbones remains to be studied."
+            }
+          ],
+          "bestUsedWhen": "Best used when building open-source voice assistants that must stay responsive during multi-second tool runs, mid-task revisions, and cancellations."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Decoupling spoken replies from structured tool calls inside the last four layers eliminates stream interference using just 4.5M extra parameters.",
+            "Conditioning both branches on one shared action gate keeps what the agent says aligned with what the backend actually executes.",
+            "Open-source voice agents can now match closed-source tool accuracy while handling asynchronous background workflows."
+          ]
+        }
+      ]
+    },
+    "2612.18631": {
+      "arxivId": "2612.18631",
+      "generatedAt": "2026-12-14T18:52:02Z",
+      "topic": "LLMs",
+      "paperTitle": "Can We Linearize Transformers without Training? An Analysis of Random Feature Approximation for Attention Maps",
+      "kind": "theory",
+      "authors": [
+        "Hikari Otsuka",
+        "Daiki Chijiwa",
+        "Daichi Fujiki",
+        "Susumu Takeuchi",
+        "Masato Motomura"
+      ],
+      "gist": "A theoretical and empirical analysis showing why drop-in random-feature linear attention breaks without retraining: any unbiased construction suffers exponentially growing worst-case error, yet restoring exact math on a tiny slice of high-error pairs recovers accuracy.",
+      "builder": {
+        "code": "Open on GitHub (Hikari43/RF-for-TFL)",
+        "scope": "Minimax error bounds + validation on Qwen3-4B, Qwen3-8B, and Qwen3-14B",
+        "baseline": "Unbiased RF error grows exponentially in squared norm; selective exact pairs recover Qwen3 accuracy",
+        "catch": "Bounds cover unbiased random features; fast pair selection stays open"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Transformer Theory",
+          "heading": "Why drop-in linear attention fails without retraining—and the tiny fix that revives it"
+        },
+        {
+          "type": "compare",
+          "tag": "Context & Problem",
+          "heading": "Exact growing attention memory vs. plug-and-play random-feature compression",
+          "setup": "Standard language models store every previous word's key and value vectors in growing attention memory, so memory and compute rise linearly with prompt length. Random-feature approximations rewrite attention as a fixed-size summary without changing model weights.",
+          "before": {
+            "label": "The Hope · Free Linearization",
+            "text": "Because unbiased random feature maps match softmax attention in expectation without modifying pretrained weights, researchers hoped better feature designs could convert existing LLMs into linear-memory models with zero retraining."
+          },
+          "after": {
+            "label": "This Analysis · Fundamental Limit",
+            "text": "Establishes mathematically that every unbiased random-feature map hits exponentially growing worst-case error as query-key sizes grow—and shows those exact bad patterns appear millions of times inside real pretrained LLMs."
+          },
+          "takeawayLabel": "Mental Model",
+          "takeaway": "Random features compress most word pairs cleanly, but a few high-magnitude spikes act like extreme outliers that explode the variance of any unbiased shortcut."
+        },
+        {
+          "type": "steps",
+          "tag": "How It Works",
+          "heading": "Three-stage analysis from minimax bounds to real LLM decoding",
+          "steps": [
+            {
+              "title": "Derive a universal worst-case lower bound",
+              "text": "Uses singular values of the attention kernel matrix (Lemma 1) to bound the best possible worst-case MSE (mean-squared error) across all unbiased random-feature maps (Theorem 1)."
+            },
+            {
+              "title": "Check whether real LLMs trigger the failure regime",
+              "text": "Derives an attention-map condition (Theorem 2) and scans real WikiText-2 forward passes in Qwen3-4B, Qwen3-8B, and Qwen3-14B to count submatrices that force exponential error."
+            },
+            {
+              "title": "Test selective exact fallback during decoding",
+              "text": "Runs training-free hybrid decoding on Qwen3-8B and Qwen3-4B, reverting only a small set of query–key pairs with the largest analytical error back to exact softmax math."
+            }
+          ]
+        },
+        {
+          "type": "bullets",
+          "tag": "What Happened",
+          "heading": "Theory matches real pretrained models—and pinpoints the accuracy bottleneck",
+          "bullets": [
+            {
+              "stat": "exp(R²)",
+              "lead": "Exponential error is unavoidable for all unbiased maps",
+              "text": "Theorem 1 shows minimax worst-case MSE (mean-squared error) grows exponentially with the squared vector norm bound, ruling out any uniformly accurate unbiased construction."
+            },
+            {
+              "stat": "9.16M",
+              "lead": "Real Qwen3 attention heads hit the bad configuration",
+              "text": "Across 32 sequences, individual heads in Qwen3-4B, 8B, and 14B contain 0.88M to 9.16M size-8 query–key submatrices meeting Theorem 2's high-error condition (Table 1)."
+            },
+            {
+              "stat": "Small %",
+              "lead": "Reverting just the worst pairs restores zero-shot accuracy",
+              "text": "In training-free hybrid decoding on Qwen3-8B and 4B, computing exact attention only for a small fraction of highest-error pairs brings accuracy back near the original softmax baseline."
+            }
+          ]
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 1",
+          "heading": "How random-feature linearization works and why worst-case error explodes",
+          "mediaUrl": "https://arxiv.org/html/2612.18631v1/outline_2.png",
+          "mediaKind": "image",
+          "caption": "Left: approximating the exponential attention kernel with an inner product of random feature maps. Right: the optimal worst-case MSE grows exponentially with squared input norm.",
+          "lookAt": "Follow the left-to-right flow showing how replacing exact pairwise exponentials with separable feature maps hits an unavoidable exponential error floor."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 4",
+          "heading": "Every measured Qwen3-4B submatrix error stays above the theoretical floor",
+          "mediaUrl": "https://arxiv.org/html/2612.18631v1/variance_bound_scatter-Qwen3-4B-D_2-batch_32-l_13-h_13.png",
+          "mediaKind": "image",
+          "caption": "Comparison of Theorem 2's lower bound against measured maximum analytical MSE for size-8 query–key submatrices in Qwen3-4B (layer 13, head 13).",
+          "lookAt": "Notice that every single plotted point lies strictly above the diagonal equality line, confirming the theoretical lower bound directly on real model activations."
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Scope of the mathematical bounds and hybrid workaround",
+          "limitations": [
+            {
+              "lead": "Applies specifically to unbiased random features",
+              "text": "The lower bounds govern unbiased Monte Carlo estimators of the exponential kernel; biased approximations or post-linearization fine-tuning fall outside the impossibility theorem."
+            },
+            {
+              "lead": "Oracle-style error selection in hybrid tests",
+              "text": "Downstream recovery relies on identifying the exact query–key pairs with highest analytical error; designing a fast, low-overhead runtime selector remains open engineering work."
+            },
+            {
+              "lead": "Empirical checks center on Qwen3 models",
+              "text": "Attention-map verification and hybrid decoding experiments evaluate Qwen3-4B, Qwen3-8B, and Qwen3-14B rather than every model family or ultra-long context regime."
+            }
+          ],
+          "bestUsedWhen": "Best used when deciding whether to pursue training-free random-feature linear attention or when designing hybrid exact-plus-linear attention schemes that isolate high-variance pairs."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Stops teams from chasing a phantom: no clever unbiased random-feature formula can eliminate exponential worst-case error in drop-in softmax linearization.",
+            "Explains why prior training-free linear attention degraded sharply on real LLMs—because pretrained attention maps naturally produce high-error submatrices.",
+            "Points to a practical path forward: pairing linear attention with selective exact computation on just the highest-error token pairs."
+          ]
+        }
+      ]
+    },
+    "2612.12662": {
+      "arxivId": "2612.12662",
+      "generatedAt": "2026-12-14T18:52:01Z",
+      "topic": "Video & 3D",
+      "paperTitle": "Vibrics: Evaluating, Diagnosing, and Refining Video Generation Pipelines",
+      "kind": "system",
+      "authors": [
+        "Haowen Gao",
+        "Haoran Chen",
+        "Yuexiang Xie",
+        "Can Wang",
+        "Shasha Guo",
+        "Liang Pang",
+        "Xuanrui Lin",
+        "Zhaoyang Liu",
+        "Yaliang Li",
+        "Huawei Shen",
+        "Xueqi Cheng"
+      ],
+      "gist": "Vibrics evaluates full request-to-video pipelines with frozen, request-specific rubrics and an evidence-gathering Judge Agent—matching experts at 74.7% ordering accuracy and tripling expert first-place wins during diagnosis-guided refinement.",
+      "builder": {
+        "code": "Open on GitHub (Siaaaaaa1/vibrics-project)",
+        "scope": "Vibrics-Bench: 6,000 videos across 240 requests, 5 rewriters & 5 generators",
+        "baseline": "74.7% expert ordering acc vs 66.4% VideoArgus; 54.4% Top-1 refine vs 17.1% VISTA",
+        "catch": "Relies on multi-step multimodal agents; human audit covers 120 of 240 requests"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Video Pipeline Evaluation",
+          "heading": "Grading the whole video pipeline catches silent prompt drops and triples refine wins",
+          "metric": {
+            "value": "74.7%",
+            "label": "Mean ordering accuracy against human experts across 120 open-ended video requests",
+            "baseline": "vs 66.4% for prior best VideoArgus (+8.2 pts) and 70.6% human–human agreement"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "Context & Problem",
+          "heading": "Scoring only final clips vs. tracing requirements across every stage",
+          "setup": "Modern video apps convert a user's rough idea and reference files into an expanded generation prompt before calling a video model. A slick video can still fail if the prompt rewriter quietly dropped a style constraint or the video model misspelled an on-screen label.",
+          "before": {
+            "label": "Today · Output-Only Evaluators",
+            "text": "Conventional scorers inspect only the final video against generic quality axes or the already-rewritten prompt, missing dropped user requirements and leaving teams blind to which stage broke."
+          },
+          "after": {
+            "label": "Vibrics · Frozen Shared Rubrics",
+            "text": "Builds an atomic checklist from the original request and reference media, freezes it before viewing any outputs, and deploys a Judge Agent to verify each item across prompts, traces, and video frames."
+          },
+          "takeawayLabel": "Mental Model",
+          "takeaway": "Like a film production QA checklist written from the client brief before shooting starts—so you immediately know whether the scriptwriter cut a scene or the renderer botched it."
+        },
+        {
+          "type": "steps",
+          "tag": "How It Works",
+          "heading": "Four stages from frozen rubric to targeted video refinement",
+          "steps": [
+            {
+              "title": "Build and freeze a request-specific rubric",
+              "text": "Two vision-language models split the original request and reference media into atomic pass/fail requirements, merge overlaps, refine edge cases, and lock the rubric before seeing candidates."
+            },
+            {
+              "title": "Gather targeted cross-stage evidence",
+              "text": "A Judge Agent inspects the rewritten prompt, process logs, video timestamp intervals, audio tracks, and programmatic specs to check each requirement at its assigned stage."
+            },
+            {
+              "title": "Score Fulfillment, Craft, and holistic preference",
+              "text": "Combines request satisfaction (Fulfillment) and visual quality (Craft) into a 0–100 Utility score, then integrates audiovisual evidence for human-aligned holistic rankings."
+            },
+            {
+              "title": "Diagnose failures and refine prompts",
+              "text": "Vibrics-Refine turns unmet criteria into surgical edits of the production plan and prompt—fixing missed details while protecting parts that already passed."
+            }
+          ]
+        },
+        {
+          "type": "bullets",
+          "tag": "What Happened",
+          "heading": "Higher expert alignment, steadier scores, and 3× more refinement wins",
+          "bullets": [
+            {
+              "stat": "54.4%",
+              "lead": "More than 3× first-place share in video refinement",
+              "text": "In five-way blind expert rankings across 120 regenerated video sets, Vibrics-Refine takes first place 54.4% of the time versus 17.1% for VISTA (Visual Self-Improving Refinement)."
+            },
+            {
+              "stat": "0.13 SD",
+              "lead": "3.7× lower run-to-run scoring variance",
+              "text": "Freezing the shared rubric cuts repeated-evaluation score standard deviation from 0.48 down to 0.13 across independent judge runs."
+            },
+            {
+              "stat": "6,000",
+              "lead": "Crossed pipeline benchmark reveals hidden trade-offs",
+              "text": "Testing 5 prompt sources × 5 generators over 240 requests shows rewriting gains depend strongly on the generator and move Fulfillment more than visual Craft."
+            }
+          ]
+        },
+        {
+          "type": "visual",
+          "tag": "Author Demo",
+          "heading": "Cross-stage rubric evaluation and targeted video refinement in action",
+          "mediaUrl": "https://cdn-uploads.huggingface.co/production/uploads/65d49bedb1a20b6319339160/sopaqbh4iXLIVB9Rby9Cw.mp4",
+          "mediaKind": "video",
+          "caption": "Author walkthrough showing Vibrics constructing frozen rubrics, localizing rewriting vs. generation failures, and refining outputs.",
+          "lookAt": "Watch how Vibrics flags specific missing transitions or text errors and updates only the failing prompt instructions on regeneration."
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 1",
+          "heading": "Tracing whether the prompt rewriter or the video model caused a failure",
+          "mediaUrl": "https://arxiv.org/html/2612.12662v1/fig1_overview.png",
+          "mediaKind": "image",
+          "caption": "Water-cycle example evaluated against a frozen rubric: Pipeline A keeps the label instruction in its prompt but renders 'Rain' as 'Rian'; Pipeline B drops cartoon style and labels during rewriting.",
+          "lookAt": "Compare the red failure tags in Pipelines A and B: the same missing requirement traces to generation in A and prompt rewriting in B."
+        },
+        {
+          "type": "results",
+          "tag": "The Numbers",
+          "heading": "Agreement with expert overall video ratings (120 requests)",
+          "columns": [
+            {
+              "label": "Ordering Acc (%)",
+              "better": "higher"
+            },
+            {
+              "label": "Spearman (×100)",
+              "better": "higher"
+            },
+            {
+              "label": "Kendall (×100)",
+              "better": "higher"
+            }
+          ],
+          "rows": [
+            {
+              "method": "CLIPScore",
+              "sublabel": "Embedding similarity",
+              "values": [
+                "54.54",
+                "11.91",
+                "8.46"
+              ]
+            },
+            {
+              "method": "VBench Semantic",
+              "sublabel": "Fixed-axis benchmark",
+              "values": [
+                "52.32",
+                "5.93",
+                "4.37"
+              ]
+            },
+            {
+              "method": "Holistic VLM",
+              "sublabel": "Direct multimodal judge",
+              "values": [
+                "53.77",
+                "50.48",
+                "42.65"
+              ]
+            },
+            {
+              "method": "VideoArgus",
+              "sublabel": "Prior best rubric judge",
+              "values": [
+                "66.43",
+                "52.49",
+                "41.49"
+              ]
+            },
+            {
+              "method": "Vibrics (Utility)",
+              "sublabel": "0.5 Fulfillment + 0.5 Craft",
+              "values": [
+                "73.99",
+                "57.44",
+                "45.02"
+              ],
+              "highlight": true
+            },
+            {
+              "method": "Vibrics (Holistic)",
+              "sublabel": "Rubric + audiovisual judge",
+              "values": [
+                "74.68",
+                "58.53",
+                "45.89"
+              ],
+              "highlight": true,
+              "badge": "Best automatic"
+            }
+          ],
+          "takeawayLabel": "How it compares to humans",
+          "takeaway": "Two human experts agree on pairwise video ordering 70.57% of the time (Spearman 65.42). Vibrics reaches 74.68% ordering accuracy against each expert and raises refinement Utility from 66.88 to 76.61.",
+          "footnote": "Table 2 on 120 human-annotated requests from Vibrics-Bench. Correlations are multiplied by 100.",
+          "source": "Table 2"
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Cost, evaluator dependence, and human-audit scope",
+          "limitations": [
+            {
+              "lead": "Multi-agent evaluation overhead",
+              "text": "Constructing dual-writer rubrics and running tool-using visual, text, and audio judges costs far more compute than lightweight embedding metrics like CLIPScore."
+            },
+            {
+              "lead": "Sensitivity to underlying vision-language judges",
+              "text": "Overall ordering accuracy shifts from 73.06% to 77.26% depending on which visual evaluator backbone powers the Judge Agent (Table 12)."
+            },
+            {
+              "lead": "Human preferences go beyond score sums",
+              "text": "Even with identical Fulfillment and Craft ratings, human experts still show distinct overall preferences—meaning raw attribute averages alone miss subtle viewing-experience effects."
+            }
+          ],
+          "bestUsedWhen": "Best used when building or benchmarking multi-stage AI video platforms where diagnosing whether the prompt rewriter or video generator failed directly guides prompt refinement."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Grading video pipelines only on their final output hides whether the prompt rewriter dropped user instructions or the generator failed to render them.",
+            "Freezing a shared, request-specific rubric before seeing candidates cuts judge variance by 3.7× and beats prior automatic evaluators by over 8 points.",
+            "Structured failure diagnoses make automated video refinement over 3× more likely to win blind expert comparisons than prior self-improvement loops."
+          ]
+        }
+      ]
+    },
+    "2612.03355": {
+      "arxivId": "2612.03355",
+      "generatedAt": "2026-12-14T18:52:00Z",
+      "topic": "Agents",
+      "paperTitle": "LatentCommBench: Benchmarking and Diagnosing Latent Communication in Multi-Agent LLM Systems",
+      "kind": "benchmark",
+      "authors": [
+        "Yicheng Tao",
+        "Yitian Wang",
+        "Haotian Liu",
+        "Hongteng Xu"
+      ],
+      "orgName": "Renmin University of China",
+      "gist": "LatentCommBench puts seven hidden-state multi-agent communication methods under controlled baselines and cost accounting—finding that plain text beats every latent channel on accuracy while sending thousands of times fewer bytes.",
+      "builder": {
+        "code": "Open on GitHub (timechess/LatentCommBench)",
+        "scope": "7 latent methods across 9 reasoning, code & multi-hop QA tasks (Qwen3 1.7B/4B)",
+        "baseline": "Best learned DenseComm trails text by 11.81 pts at 12,700× payload",
+        "catch": "Main runs use Qwen3 1.7B/4B and raw 16-bit tensors without compression"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Multi-Agent Benchmark",
+          "heading": "Why passing raw hidden states between AI agents still loses to plain text",
+          "metric": {
+            "value": "−11.81 pts",
+            "label": "Gap between best learned hidden-state channel (DenseComm) and plain-text agents",
+            "baseline": "69.45 vs 81.27 avg on 6 tasks (Qwen3 4B→1.7B), at ~12,700× the byte payload"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "Context & Problem",
+          "heading": "Text messages vs. shipping internal attention tensors between agents",
+          "setup": "Multi-agent systems split work across specialized language models—such as a planner, critic, and responder—that pass messages to one another. Generating and re-reading text takes time, so recent papers proposed skipping text and sending internal neural states directly.",
+          "before": {
+            "label": "Uncontrolled Prior Claims",
+            "text": "Earlier latent-channel papers compared mismatched model setups, skipped byte-transfer costs, and did not test whether receivers actually used the sample-specific state—making raw tensor passing look faster and more accurate than text."
+          },
+          "after": {
+            "label": "LatentCommBench · Unified Audit",
+            "text": "Benchmarks seven training-free and learned hidden-state channels against identical single-model and plain-text baselines under matched decoding, measuring accuracy, GPU latency, and exact transfer size together."
+          },
+          "takeawayLabel": "Mental Model",
+          "takeaway": "Plain text acts like a compact, error-checked API contract; raw internal tensors act like dumping megabytes of fragile RAM from one brain into another."
+        },
+        {
+          "type": "steps",
+          "tag": "How It Works",
+          "heading": "Three-part diagnostic protocol for hidden-state channels",
+          "steps": [
+            {
+              "title": "Test shared inputs and private evidence",
+              "text": "Evaluates both shared-problem collaboration (6 math, coding, and science tasks) and private-evidence transfer (3 multi-hop QA datasets split across two query-blind senders)."
+            },
+            {
+              "title": "Track accuracy, latency, and payload together",
+              "text": "Logs end-to-end GPU-seconds alongside exact kilobytes transferred per example, anchoring every latent method against a standalone model and an identical-agent text workflow."
+            },
+            {
+              "title": "Run causal interventions on the channel",
+              "text": "Swaps messages across questions, masks transferred attention memory, and varies batch sizes to isolate whether receivers use real message content or suffer state interference."
+            }
+          ]
+        },
+        {
+          "type": "bullets",
+          "tag": "What Happened",
+          "heading": "Four root causes behind latent communication shortfalls",
+          "bullets": [
+            {
+              "stat": "2.0×",
+              "lead": "Masking transferred latent memory doubles accuracy",
+              "text": "In the four-agent LatentMAS workflow on Qwen3-1.7B, blocking the receiver from attending to transferred latent states lifts macro-average accuracy from 36.5% to 72.0%."
+            },
+            {
+              "stat": "40–70×",
+              "lead": "Continuous recursion amplifies tiny numeric drift",
+              "text": "Feeding hidden states back through repeated latent steps magnifies ordinary batch-size floating-point differences by 40× to 70× over single-pass noise."
+            },
+            {
+              "stat": "12,700×",
+              "lead": "Speedups cost orders of magnitude more bandwidth",
+              "text": "DenseComm runs faster than a 4B→1.7B text draft (0.59 vs 1.28 GPU-s) but ships 17,441 KiB instead of 1.37 KiB—and still trails text accuracy by 11.81 points."
+            },
+            {
+              "stat": "−8.69 F1",
+              "lead": "Distractors overwhelm private-evidence channels",
+              "text": "On multi-hop QA with split documents, best latent channel CacheBack scores 31.71 F1 versus 40.40 for plain-text agents while transmitting over 1,000× more bytes."
+            }
+          ]
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 1",
+          "heading": "Accuracy, byte payload, and failure modes across seven latent methods",
+          "mediaUrl": "https://arxiv.org/html/2612.03355v1/figures/main.png",
+          "mediaKind": "image",
+          "caption": "Overview of LatentCommBench protocols (shared-input and private-evidence), accuracy-versus-payload trade-offs, and the four mechanistic failure factors.",
+          "lookAt": "Compare the tiny kilobyte payloads and top accuracy of TextMAS against the multi-megabyte payloads and lower scores of every latent method in panel (b)."
+        },
+        {
+          "type": "results",
+          "tag": "The Numbers",
+          "heading": "Shared-input collaboration: plain text beats every latent channel",
+          "columns": [
+            {
+              "label": "6-Task Avg (%)",
+              "better": "higher"
+            },
+            {
+              "label": "Latency (GPU-s)",
+              "better": "lower"
+            },
+            {
+              "label": "Payload (KiB)",
+              "better": "lower"
+            }
+          ],
+          "rows": [
+            {
+              "method": "Single (Qwen3-1.7B)",
+              "sublabel": "Standalone receiver",
+              "values": [
+                "70.20",
+                "0.74",
+                "—"
+              ]
+            },
+            {
+              "method": "TextMAS (4B → 1.7B)",
+              "sublabel": "Plain-text draft baseline",
+              "values": [
+                "81.27",
+                "1.28",
+                "1.37"
+              ],
+              "highlight": true,
+              "badge": "Best accuracy · 12,700× smaller"
+            },
+            {
+              "method": "DenseComm (4B → 1.7B)",
+              "sublabel": "Best learned latent channel",
+              "values": [
+                "69.45",
+                "0.59",
+                "17,441"
+              ]
+            },
+            {
+              "method": "C2C (4B → 1.7B)",
+              "sublabel": "Learned cache fusion",
+              "values": [
+                "66.81",
+                "0.49",
+                "13,595"
+              ]
+            },
+            {
+              "method": "KITE (4× 1.7B)",
+              "sublabel": "Single-layer latent transfer",
+              "values": [
+                "59.96",
+                "1.03",
+                "4,632"
+              ]
+            },
+            {
+              "method": "LatentMAS (4× 1.7B)",
+              "sublabel": "Full-layer latent recursion",
+              "values": [
+                "33.33",
+                "2.14",
+                "129,655"
+              ]
+            }
+          ],
+          "takeawayLabel": "What the control reveals",
+          "takeaway": "The 1.7B receiver climbs from 70.20% to 81.27% when the 4B sender writes a 1.37 KiB text draft, whereas every learned latent interface leaves the receiver below its own standalone score.",
+          "footnote": "Table 2 means across 3 seeds on GSM8K, competition math (MATH-500), HumanEval+, Python coding (MBPP)+, AI2 Reasoning Challenge (ARC-C), and MMLU-Redux using Qwen3 backbones.",
+          "source": "Table 2"
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Benchmark scope and serving caveats",
+          "limitations": [
+            {
+              "lead": "Small-to-mid Qwen3 models",
+              "text": "Main evaluations run on Qwen3 1.7B and 4B (with Llama-3.2-1B checks in the appendix); much larger frontier models and cross-family private-evidence pairs remain untested."
+            },
+            {
+              "lead": "Uncompressed in-process tensors",
+              "text": "Latency and byte counts use raw 16-bit tensors in Hugging Face on A100 GPUs; cache compression could shrink payloads, though not across a 3-to-5-order-of-magnitude gap."
+            },
+            {
+              "lead": "Recommended defaults without sweeps",
+              "text": "Learned modules were trained on a unified reasoning pool using each paper's recommended settings without exhaustive hyperparameter sweeps or multi-seed training variance."
+            }
+          ],
+          "bestUsedWhen": "Best used when evaluating or designing new inter-agent hidden-state protocols so bandwidth overhead, text baselines, and causal message use are audited honestly."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Plain text remains a surprisingly strong inter-agent protocol: it compresses complex reasoning into ~1–12 KiB while letting smaller models match larger senders.",
+            "Current hidden-state channels often hurt receivers through state contamination, numeric drift in recursive loops, and distractor-heavy transfers.",
+            "Future latent channels need query-conditioned filtering and causal verification that receivers actually read sample-specific content per byte sent."
+          ]
+        }
+      ]
+    },
     "2612.03282": {
       "arxivId": "2612.03282",
       "generatedAt": "2026-12-14T13:12:07Z",
