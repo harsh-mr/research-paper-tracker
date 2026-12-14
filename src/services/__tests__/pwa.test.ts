@@ -93,6 +93,7 @@ describe('PWA Service Worker generator', () => {
     expect(source).toContain('SKIP_WAITING');
     expect(source).toContain('/api/decks');
     expect(source).toContain('/api/tech-feed');
+    expect(source).toContain('/api/catalog');
     expect(source).toContain('/api/trending');
   });
 

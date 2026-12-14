@@ -172,6 +172,7 @@ const BYPASS_PATHS = new Set([
 const CACHEABLE_API_PATHS = new Set([
   '/api/decks',
   '/api/tech-feed',
+  '/api/catalog',
   '/api/trending',
   '/api/paper-visuals',
 ]);
@@ -202,7 +203,7 @@ async function isMeaningfulApiPayload(pathname, response) {
     if (pathname === '/api/decks') {
       return Boolean(data && typeof data === 'object' && data.decks && Object.keys(data.decks).length > 0);
     }
-    if (pathname === '/api/tech-feed') {
+    if (pathname === '/api/tech-feed' || pathname === '/api/catalog') {
       return Boolean(data && typeof data === 'object' && Array.isArray(data.items) && data.items.length > 0);
     }
     if (pathname === '/api/trending') {

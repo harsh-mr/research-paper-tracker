@@ -40,6 +40,7 @@ import {
   type TrendingPaper,
 } from '../types/paper';
 import type { AddPaperOptions, FeedPaginationState } from '../state/useTrackerStore';
+import { stabilizeAppendOrder } from '../services/feedOrderStability';
 import {
   normalizeCanonicalArxivId,
   type PaperCommunityCounts,
@@ -1050,7 +1051,7 @@ export function FeedView({
     }
 
     // When paginating older archive pages while already scrolled down, lock previously ordered
-    // items in place and append newly loaded items strictly below so scroll position never jumps.
+    // items in place, pin newly user-imported cards to top, and append archive pages below.
     const prevOrder = stableOrderRef.current;
     if (
       !focusedArxivId &&
@@ -1059,27 +1060,27 @@ export function FeedView({
       prevOrder.scopeKey === scrollScopeKey &&
       prevOrder.ids.length > 0
     ) {
-      const byId = new Map(base.map((it) => [it.arxivId, it] as const));
-      const stabilized: TrendingPaper[] = [];
-      const placed = new Set<string>();
-      for (const id of prevOrder.ids) {
-        const found = byId.get(id);
-        if (found) {
-          stabilized.push(found);
-          placed.add(id);
-        }
-      }
-      for (const item of base) {
-        if (!placed.has(item.arxivId)) {
-          stabilized.push(item);
-        }
-      }
-      base = stabilized;
+      const stabilized = stabilizeAppendOrder(
+        prevOrder.ids,
+        base,
+        (it) => it.arxivId,
+        (it) => Boolean(customArxivSet?.has(it.arxivId.toLowerCase().trim())),
+      );
+      base = stabilized.items;
+      stableOrderRef.current = { scopeKey: scrollScopeKey, ids: stabilized.ids };
+    } else {
+      stableOrderRef.current = { scopeKey: scrollScopeKey, ids: base.map((it) => it.arxivId) };
     }
-
-    stableOrderRef.current = { scopeKey: scrollScopeKey, ids: base.map((it) => it.arxivId) };
     return base;
-  }, [rankedVisibleItems, triagedKey, refreshAnchor, focusedArxivId, viewMode, scrollScopeKey]);
+  }, [
+    rankedVisibleItems,
+    triagedKey,
+    refreshAnchor,
+    focusedArxivId,
+    viewMode,
+    scrollScopeKey,
+    customArxivSet,
+  ]);
   visibleItemsRef.current = visibleItems;
   const demotedCount = triagedKey ? swipeDecisions.length : 0;
 

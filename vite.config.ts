@@ -28,9 +28,11 @@ import {
 import type { DailyDecksFile } from './src/types/paper.ts';
 import { resolveTechPostById } from './functions/api/post.ts';
 import {
+  buildCatalogIndex,
   hasPaginationOrFilterParams,
   paginateDailyDecksPayload,
   paginateTechDecksPayload,
+  type CuratedTechPayload,
 } from './shared/feedPagination.ts';
 import {
   computeBuildCacheVersion,
@@ -51,6 +53,19 @@ function devPostPlugin(): Plugin {
             res.statusCode = 400;
             res.end(JSON.stringify({ error: 'Missing post id.' }));
             return;
+          }
+          const techPath = path.resolve(process.cwd(), 'data/tech-decks.json');
+          if (fs.existsSync(techPath)) {
+            const localRaw = JSON.parse(fs.readFileSync(techPath, 'utf8'));
+            const localMatch = paginateTechDecksPayload(
+              localRaw,
+              new URL(`http://localhost/api/tech-feed?id=${encodeURIComponent(id)}`),
+            );
+            if (localMatch.items[0]) {
+              res.statusCode = 200;
+              res.end(JSON.stringify({ item: localMatch.items[0] }));
+              return;
+            }
           }
           const item = await resolveTechPostById(id, { enrich: true });
           res.statusCode = item ? 200 : 404;
@@ -405,10 +420,41 @@ function pwaServiceWorkerPlugin(): Plugin {
   };
 }
 
+function devCatalogPlugin(): Plugin {
+  return {
+    name: 'quanta-feed-dev-catalog',
+    configureServer(server) {
+      server.middlewares.use('/api/catalog', (_req, res) => {
+        res.statusCode = 200;
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        try {
+          const catalog = buildCatalogIndex(
+            readLocalDecks(),
+            readLocalTechDecks() as CuratedTechPayload | null,
+          );
+          res.end(JSON.stringify(catalog));
+        } catch {
+          res.end(
+            JSON.stringify({
+              version: 1,
+              updatedAt: '',
+              total: 0,
+              paperCount: 0,
+              techCount: 0,
+              items: [],
+            }),
+          );
+        }
+      });
+    },
+  };
+}
+
 export default defineConfig({
   plugins: [
     react(),
     devDecksPlugin(),
+    devCatalogPlugin(),
     devFetchMetaPlugin(),
     devPaperVisualsPlugin(),
     devTechFeedPlugin(),

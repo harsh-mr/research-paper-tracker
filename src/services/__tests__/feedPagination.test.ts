@@ -4,11 +4,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PaperDeck, TrendingPaper } from '../../types/paper';
 import type { RawTechFeedItem } from '../../../shared/techFeedParser';
 import {
+  buildCatalogIndex,
+  findCuratedTechItemById,
   hasPaginationOrFilterParams,
   paginateDailyDecksPayload,
   paginateTechDecksPayload,
+  type CuratedTechPayload,
 } from '../../../shared/feedPagination';
-import { serveGithubJson } from '../../../shared/edgeJson';
+import { loadGithubJson, serveGithubJson } from '../../../shared/edgeJson';
+import { catalogEntryToPreviewItem } from '../catalogApi';
+import { computeCatalogCounts } from '../catalogCounts';
+import { stabilizeAppendOrder } from '../feedOrderStability';
+import {
+  buildFrontierHubs,
+  classifyCodeLink,
+  hasMeasuredBenchmark,
+  isSurveyOrDeepGuide,
+} from '../topicCatalog';
 import {
   fetchCuratedDecksPage,
   readCachedTrendingPapers,
@@ -361,6 +373,13 @@ describe('client pagination, localStorage safety, and shared deep-link lookup', 
         );
         return new Response(JSON.stringify(page), { status: 200 });
       }
+      if (url.pathname === '/api/catalog') {
+        const catalog = buildCatalogIndex(
+          { version: 2, updatedAt: '2026-12-13', decks: allDecks },
+          { version: 1, updatedAt: '2026-12-13', items: allTech },
+        );
+        return new Response(JSON.stringify(catalog), { status: 200 });
+      }
       if (url.pathname === '/api/votes') {
         const ids = (url.searchParams.get('ids') ?? '').split(',').filter(Boolean);
         voteRequests.push(ids);
@@ -388,6 +407,7 @@ describe('client pagination, localStorage safety, and shared deep-link lookup', 
 
       // Page 1: 36 paper decks (4 overlapping live HF + 32 archive) + 24 tech decks = 60 items loaded
       expect(latest.trendingPapers).toHaveLength(60);
+      expect(latest.catalogEntries).toHaveLength(170);
       expect(latest.feedPagination.hasMore).toBe(true);
       expect(latest.feedPagination.totalPaperDecks).toBe(120);
       expect(latest.feedPagination.totalTechDecks).toBe(50);
@@ -419,11 +439,169 @@ describe('client pagination, localStorage safety, and shared deep-link lookup', 
         for (let i = 0; i < 6; i++) await Promise.resolve();
       });
       expect(latest.trendingPapers.some((p) => p.arxivId === '2612.10003')).toBe(true);
+
+      // On-demand ensurePostsLoaded hydrates both an archived paper deck and an archived tech post
+      const deepPaperId = '2612.10005';
+      const deepTechId = 'hn:50000000';
+      expect(latest.trendingPapers.some((p) => p.arxivId === deepPaperId)).toBe(false);
+      expect(latest.trendingPapers.some((p) => p.arxivId === deepTechId)).toBe(false);
+      await act(async () => {
+        const hydrated = await latest.ensurePostsLoaded([deepPaperId, deepTechId]);
+        expect(hydrated.map((it) => it.arxivId)).toEqual(
+          expect.arrayContaining([deepPaperId, deepTechId]),
+        );
+        for (let i = 0; i < 6; i++) await Promise.resolve();
+      });
+      expect(latest.trendingPapers.find((p) => p.arxivId === deepPaperId)?.deck).toBeDefined();
+      expect(latest.trendingPapers.some((p) => p.arxivId === deepTechId)).toBe(true);
     } finally {
       await act(async () => {
         root.unmount();
       });
       container.remove();
     }
+  });
+});
+
+describe('catalog index, >512KB post.ts lookup, and scroll-order stability', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('buildCatalogIndex strips slides[] while preserving counts, metrics, results, video, and code links', () => {
+    const paperDeck = makeDeck(1, {
+      arxivId: '2612.10001',
+      topic: 'Systems',
+      kind: 'survey',
+      builder: {
+        code: 'Open-source (acme/fast-kernels)',
+        scope: 'Inference kernels on A100',
+      },
+      slides: [
+        {
+          type: 'cover',
+          tag: 'Systems',
+          heading: 'Fast Kernels Survey',
+          metric: { value: '3.2x', label: 'Throughput' },
+        },
+        {
+          type: 'results',
+          tag: 'Benchmarks',
+          heading: 'Throughput wins',
+          columns: [{ label: 'Speedup', better: 'higher' }],
+          rows: [{ method: 'Kernel', values: ['3.2x'], highlight: true }],
+        },
+        {
+          type: 'visual',
+          tag: 'Demo',
+          heading: 'Live profile',
+          mediaUrl: 'https://example.com/demo.mp4',
+          mediaKind: 'video',
+          caption: 'Video walkthrough',
+        },
+      ],
+    });
+    const techDeck = makeDeck(2, { arxivId: 'hn:50999001', topic: 'Agents' });
+    const techItem = makeTechItem(2, {
+      id: 'hn:50999001',
+      title: 'Agent Runtime Internals',
+      deck: techDeck,
+    });
+
+    const catalog = buildCatalogIndex(
+      { version: 2, updatedAt: '2026-12-13T10:00:00Z', decks: { '2612.10001': paperDeck } },
+      { version: 1, updatedAt: '2026-12-13T12:00:00Z', items: [techItem] },
+    );
+
+    expect(catalog.total).toBe(2);
+    expect(catalog.paperCount).toBe(1);
+    expect(catalog.techCount).toBe(1);
+    expect(catalog.updatedAt).toBe('2026-12-13T12:00:00Z');
+
+    const paperEntry = catalog.items.find((e) => e.id === '2612.10001')!;
+    expect('slides' in paperEntry).toBe(false);
+    expect(paperEntry.slideCount).toBe(3);
+    expect(paperEntry.hasResults).toBe(true);
+    expect(paperEntry.hasVideo).toBe(true);
+    expect(paperEntry.githubRepo).toBe('https://github.com/acme/fast-kernels');
+    expect(paperEntry.deckKind).toBe('survey');
+    expect(paperEntry.metric).toEqual({ value: '3.2x', label: 'Throughput' });
+
+    // Preview conversion preserves full Explore/Topics/Catalog signals even before deck hydration
+    const previewPaper = catalogEntryToPreviewItem(paperEntry);
+    const previewTech = catalogEntryToPreviewItem(catalog.items.find((e) => e.id === 'hn:50999001')!);
+    expect(previewPaper.deck).toBeUndefined();
+    expect(hasMeasuredBenchmark(previewPaper)).toBe(true);
+    expect(classifyCodeLink(previewPaper)).toMatchObject({
+      kind: 'implementation',
+      url: 'https://github.com/acme/fast-kernels',
+    });
+    expect(isSurveyOrDeepGuide(previewPaper)).toBe(true);
+
+    const counts = computeCatalogCounts({
+      items: [previewPaper, previewTech],
+      savedArxivSet: new Set(),
+      radarEntries: [],
+      dismissedArxivIds: [],
+      radarProgress: { running: false, currentWatchName: '', completed: 0, total: 0, errors: [] },
+    });
+    expect(counts.fullDeckCount).toBe(2);
+    expect(counts.otherStoriesCount).toBe(0);
+
+    const hubs = buildFrontierHubs([previewPaper, previewTech], new Map());
+    const systemsHub = hubs.find((h) => h.meta.id === 'Systems');
+    expect(systemsHub?.items).toHaveLength(1);
+    expect(systemsHub?.leadMetric?.value).toBe('3.2x');
+  });
+
+  it('loadGithubJson + findCuratedTechItemById resolves tech decks past the old 512 KB truncation threshold', async () => {
+    // Build a >650 KB tech-decks.json payload with our target item at the very end
+    const padding = 'x'.repeat(8_000);
+    const items = Array.from({ length: 85 }, (_, i) =>
+      makeTechItem(i, {
+        id: i === 84 ? 'blog-openai:deep-archive-tail-story' : `hn:${51000000 + i}`,
+        title: i === 84 ? 'Tail Story Beyond 650 KB' : `Padded Story ${i}`,
+        summary: padding,
+      }),
+    );
+    const rawJson = JSON.stringify({ version: 1, updatedAt: '2026-12-14T00:00:00Z', items });
+    expect(rawJson.length).toBeGreaterThan(650_000);
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(rawJson, { status: 200, headers: { 'Content-Type': 'application/json' } }),
+    );
+
+    const loaded = await loadGithubJson<CuratedTechPayload>({
+      rawUrl: 'https://raw.githubusercontent.com/test/repo/main/data/tech-decks.json',
+      snapshotName: 'test-tech-decks-large',
+      emptyPayload: '{"version":1,"updatedAt":"","items":[]}',
+      isUsable: (d) => Array.isArray((d as CuratedTechPayload | null)?.items),
+    });
+    const found = findCuratedTechItemById(loaded?.data, 'blog-openai:deep-archive-tail-story');
+    expect(found).not.toBeNull();
+    expect(found?.title).toBe('Tail Story Beyond 650 KB');
+  });
+
+  it('stabilizeAppendOrder preserves committed order, updates objects in place, pins custom cards, and appends new pages below', () => {
+    const committed = ['a', 'b', 'c'];
+    const nextItems = [
+      { id: 'custom-1', version: 1, custom: true },
+      { id: 'c', version: 2, custom: false }, // rank rose above 'a'
+      { id: 'page2-x', version: 1, custom: false },
+      { id: 'a', version: 2, custom: false },
+      { id: 'b', version: 2, custom: false },
+      { id: 'page2-y', version: 1, custom: false },
+    ];
+
+    const stabilized = stabilizeAppendOrder(
+      committed,
+      nextItems,
+      (it) => it.id,
+      (it) => it.custom,
+    );
+
+    expect(stabilized.ids).toEqual(['custom-1', 'a', 'b', 'c', 'page2-x', 'page2-y']);
+    expect(stabilized.items.find((it) => it.id === 'a')?.version).toBe(2);
+    expect(stabilized.items.find((it) => it.id === 'c')?.version).toBe(2);
   });
 });

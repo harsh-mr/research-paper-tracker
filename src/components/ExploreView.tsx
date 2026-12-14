@@ -59,11 +59,13 @@ import {
   type SmartLensId,
 } from '../services/topicCatalog';
 import { computeCatalogCounts } from '../services/catalogCounts';
+import { catalogEntryToPreviewItem } from '../services/catalogApi';
 import { recordReadingMetric } from '../services/readingMetrics';
 import { matchesParsedSearchQuery, parseSearchQuery } from '../services/searchQuery';
 import { formatVoteDisplay } from '../services/voteDisplay';
 import { normalizeCanonicalArxivId, type PaperCommunityCounts } from '../services/votesApi';
 import { stripLatex } from '../services/paperSummary';
+import { normalizeLookupId, type CatalogIndexEntry } from '../../shared/feedPagination';
 import { topicPathForName } from '../../shared/seo';
 import { DeckCoverArt } from './DeckCoverArt';
 import { PaperSlide, type SlideSourceLink } from './PaperSlide';
@@ -71,6 +73,7 @@ import { formatCompactStars, formatRelativeAge, UNKNOWN_CREATOR } from './feedFo
 
 export interface ExploreViewProps {
   items: TrendingPaper[];
+  catalogEntries?: CatalogIndexEntry[];
   papers: Paper[];
   watches: RadarWatch[];
   tasteProfile: TasteProfile;
@@ -85,6 +88,7 @@ export interface ExploreViewProps {
   feedPagination?: FeedPaginationState;
   onLoadMoreFeed?: () => void | Promise<void>;
   onEnsureArchiveMatches?: (filter: { topic?: string; q?: string }) => void | Promise<void>;
+  onEnsurePostsLoaded?: (ids: readonly string[]) => Promise<TrendingPaper[]>;
   onRoomChange?: (room: BriefsFilter | null) => void;
   onSearchChange: (value: string) => void;
   onSaveItem: (
@@ -104,6 +108,7 @@ export interface ExploreViewProps {
 type RoomSubFilter = 'all' | 'code' | 'benchmarks';
 const INITIAL_ROOM_RENDER_COUNT = 30;
 const ROOM_RENDER_STEP = 30;
+const ROOM_PREFETCH_COUNT = 8;
 
 function LensIcon({ id }: { id: SmartLensId }) {
   switch (id) {
@@ -125,6 +130,7 @@ function LensIcon({ id }: { id: SmartLensId }) {
  */
 export function ExploreView({
   items,
+  catalogEntries = [],
   papers,
   watches,
   tasteProfile,
@@ -139,6 +145,7 @@ export function ExploreView({
   feedPagination,
   onLoadMoreFeed,
   onEnsureArchiveMatches,
+  onEnsurePostsLoaded,
   onRoomChange,
   onSearchChange,
   onSaveItem,
@@ -157,8 +164,11 @@ export function ExploreView({
   const [brokenImages, setBrokenImages] = useState<Set<string>>(() => new Set());
   const [modalItemId, setModalItemId] = useState<string | null>(null);
   const [modalSlideIdx, setModalSlideIdx] = useState<number>(0);
+  const [modalHydratingId, setModalHydratingId] = useState<string | null>(null);
   const modalTrackRef = useRef<HTMLDivElement | null>(null);
   const searchRef = useRef<HTMLInputElement | null>(null);
+  const roomLoadMoreRef = useRef<HTMLDivElement | null>(null);
+  const prefetchedIdsRef = useRef<Set<string>>(new Set());
   const lastNoResultsKeyRef = useRef<string>('');
 
   const setSearchInputRef = useCallback(
@@ -194,23 +204,42 @@ export function ExploreView({
     return map;
   }, [papers]);
 
+  const allItems = useMemo(() => {
+    if (catalogEntries.length === 0) return items;
+    const seen = new Set<string>();
+    const merged: TrendingPaper[] = [];
+    for (const item of items) {
+      const norm = normalizeLookupId(item.arxivId);
+      if (!norm || seen.has(norm)) continue;
+      seen.add(norm);
+      merged.push(item);
+    }
+    for (const entry of catalogEntries) {
+      const norm = normalizeLookupId(entry.id);
+      if (!norm || seen.has(norm)) continue;
+      seen.add(norm);
+      merged.push(catalogEntryToPreviewItem(entry));
+    }
+    return merged;
+  }, [items, catalogEntries]);
+
   const briefingsById = useMemo(() => {
     const map = new Map<string, PaperBriefing>();
-    for (const item of items) {
+    for (const item of allItems) {
       map.set(item.arxivId, extractPaperBriefing(item));
     }
     return map;
-  }, [items]);
+  }, [allItems]);
 
   const frontierHubs = useMemo(
-    () => buildFrontierHubs(items, briefingsById),
-    [items, briefingsById],
+    () => buildFrontierHubs(allItems, briefingsById),
+    [allItems, briefingsById],
   );
 
   const catalogCounts = useMemo(
     () =>
       computeCatalogCounts({
-        items,
+        items: allItems,
         savedArxivSet,
         radarEntries: [],
         dismissedArxivIds: [],
@@ -222,7 +251,7 @@ export function ExploreView({
           errors: [],
         },
       }),
-    [items, savedArxivSet],
+    [allItems, savedArxivSet],
   );
 
   const lensCounts = useMemo(() => {
@@ -232,16 +261,16 @@ export function ExploreView({
       'systems-infra': 0,
       surveys: 0,
     };
-    for (const item of items) {
+    for (const item of allItems) {
       const b = briefingsById.get(item.arxivId);
       for (const lens of SMART_LENSES) {
         if (matchesSmartLens(item, lens.id, b)) counts[lens.id] += 1;
       }
     }
     return counts;
-  }, [items, briefingsById]);
+  }, [allItems, briefingsById]);
 
-  const activeLabs = useMemo(() => buildActiveLabs(items, 14), [items]);
+  const activeLabs = useMemo(() => buildActiveLabs(allItems, 14), [allItems]);
 
   const followedTopicsSet = useMemo(() => new Set(followedTopics ?? []), [followedTopics]);
 
@@ -272,7 +301,7 @@ export function ExploreView({
 
   const roomBaseItems = useMemo(() => {
     if (!effectiveFilter) return [];
-    return items
+    return allItems
       .filter((item) => matchesBriefsFilter(item, briefingsById.get(item.arxivId), effectiveFilter))
       .sort((a, b) => {
         if (effectiveFilter.kind === 'lens' && effectiveFilter.value === 'open-code') {
@@ -283,12 +312,13 @@ export function ExploreView({
           );
         }
         return (
-          (b.deck ? 1 : 0) - (a.deck ? 1 : 0) ||
+          (b.deck || (b.catalogMeta?.slideCount ?? 0) > 0 ? 1 : 0) -
+            (a.deck || (a.catalogMeta?.slideCount ?? 0) > 0 ? 1 : 0) ||
           b.upvotes - a.upvotes ||
           b.publishedDate.localeCompare(a.publishedDate)
         );
       });
-  }, [effectiveFilter, items, briefingsById]);
+  }, [effectiveFilter, allItems, briefingsById]);
 
   const roomItems = useMemo(() => {
     if (roomSubFilter === 'all') return roomBaseItems;
@@ -302,15 +332,89 @@ export function ExploreView({
     () => roomItems.slice(0, roomRenderCount),
     [roomItems, roomRenderCount],
   );
+  const hasMoreRoomItems = renderedRoomItems.length < roomItems.length;
 
   // Reset room render slice when switching rooms, subfilters, or search query
   useEffect(() => {
     setRoomRenderCount(INITIAL_ROOM_RENDER_COUNT);
   }, [effectiveFilter?.kind, effectiveFilter?.value, roomSubFilter]);
 
-  // Pull older matching briefings from the backend archive when inspecting a topic, lab, or search
+  const prefetchItems = useCallback(
+    (candidates: readonly TrendingPaper[], limit = ROOM_PREFETCH_COUNT) => {
+      if (!onEnsurePostsLoaded) return;
+      const idsToPrefetch: string[] = [];
+      const normsToPrefetch: string[] = [];
+      for (const item of candidates) {
+        if (item.deck || (item.catalogMeta?.slideCount ?? 0) <= 0) continue;
+        const norm = normalizeLookupId(item.arxivId);
+        if (!norm || prefetchedIdsRef.current.has(norm)) continue;
+        prefetchedIdsRef.current.add(norm);
+        idsToPrefetch.push(item.arxivId);
+        normsToPrefetch.push(norm);
+        if (idsToPrefetch.length >= limit) break;
+      }
+      if (idsToPrefetch.length > 0) {
+        void onEnsurePostsLoaded(idsToPrefetch)
+          .then((hydrated) => {
+            const hydratedNorms = new Set(
+              hydrated.map((it) => normalizeLookupId(it.arxivId)),
+            );
+            for (const norm of normsToPrefetch) {
+              if (!hydratedNorms.has(norm)) {
+                prefetchedIdsRef.current.delete(norm);
+              }
+            }
+          })
+          .catch(() => {
+            for (const norm of normsToPrefetch) {
+              prefetchedIdsRef.current.delete(norm);
+            }
+          });
+      }
+    },
+    [onEnsurePostsLoaded],
+  );
+
+  // Warm the top unloaded decks silently when entering a Topic Room, Lens, Lab, or Search
   useEffect(() => {
-    if (!onEnsureArchiveMatches || !feedPagination?.hasMore || !effectiveFilter) return;
+    if (!effectiveFilter || renderedRoomItems.length === 0) return;
+    if (effectiveFilter.kind === 'search') {
+      const timer = window.setTimeout(() => {
+        prefetchItems(renderedRoomItems, ROOM_PREFETCH_COUNT);
+      }, 180);
+      return () => window.clearTimeout(timer);
+    }
+    prefetchItems(renderedRoomItems, ROOM_PREFETCH_COUNT);
+    return undefined;
+  }, [effectiveFilter?.kind, effectiveFilter?.value, roomSubFilter, renderedRoomItems, prefetchItems]);
+
+  // Progressive infinite scroll inside long topic rooms
+  useEffect(() => {
+    if (!hasMoreRoomItems || typeof IntersectionObserver === 'undefined') return;
+    const sentinel = roomLoadMoreRef.current;
+    if (!sentinel) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setRoomRenderCount((prev) => prev + ROOM_RENDER_STEP);
+        }
+      },
+      { rootMargin: '400px 0px' },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMoreRoomItems]);
+
+  // Fallback: if /api/catalog has not loaded, pull older matching briefings directly from paginated endpoints
+  useEffect(() => {
+    if (
+      catalogEntries.length > 0 ||
+      !onEnsureArchiveMatches ||
+      !feedPagination?.hasMore ||
+      !effectiveFilter
+    ) {
+      return;
+    }
     if (effectiveFilter.kind === 'topic') {
       onEnsureArchiveMatches({ topic: effectiveFilter.value });
       return;
@@ -325,7 +429,7 @@ export function ExploreView({
       }, 250);
       return () => window.clearTimeout(timer);
     }
-  }, [effectiveFilter, feedPagination?.hasMore, onEnsureArchiveMatches]);
+  }, [catalogEntries.length, effectiveFilter, feedPagination?.hasMore, onEnsureArchiveMatches]);
 
   const archiveDeckTotal = Math.max(
     catalogCounts.fullDeckCount,
@@ -347,10 +451,10 @@ export function ExploreView({
 
   const canonicalMatchInItems = useMemo(() => {
     if (!parsedQuery.canonicalPaperId) return undefined;
-    return items.find((it) =>
+    return allItems.find((it) =>
       matchesParsedSearchQuery({ arxivId: it.arxivId, fields: [] }, parsedQuery),
     );
-  }, [items, parsedQuery]);
+  }, [allItems, parsedQuery]);
 
   useEffect(() => {
     if (!trimmedQuery || parsedQuery.inputKind === 'empty' || roomItems.length > 0) {
@@ -382,8 +486,11 @@ export function ExploreView({
 
   // Modal state & keyboard navigation
   const modalItem = useMemo(
-    () => (modalItemId ? items.find((i) => i.arxivId === modalItemId) ?? null : null),
-    [items, modalItemId],
+    () => (modalItemId ? allItems.find((i) => i.arxivId === modalItemId) ?? null : null),
+    [allItems, modalItemId],
+  );
+  const isModalHydrating = Boolean(
+    modalItem && modalHydratingId === modalItem.arxivId && !modalItem.deck,
   );
   const modalBriefing = modalItem ? briefingsById.get(modalItem.arxivId) ?? null : null;
   const modalSlides: CarouselSlide[] = useMemo(() => {
@@ -423,9 +530,39 @@ export function ExploreView({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [modalItem, modalSlideIdx, goModalSlide]);
 
+  const launchBriefsWithHydration = useCallback(
+    (filterObj: BriefsFilter, candidates: TrendingPaper[]) => {
+      if (onEnsurePostsLoaded) {
+        const unloadedIds = candidates
+          .filter((it) => !it.deck && (it.catalogMeta?.slideCount ?? 0) > 0)
+          .slice(0, 16)
+          .map((it) => it.arxivId);
+        if (unloadedIds.length > 0) {
+          void onEnsurePostsLoaded(unloadedIds);
+        }
+      }
+      onLaunchBriefsFilter(filterObj);
+    },
+    [onEnsurePostsLoaded, onLaunchBriefsFilter],
+  );
+
   const openModalFor = (arxivId: string) => {
     setModalItemId(arxivId);
     setModalSlideIdx(0);
+    const target = allItems.find((i) => i.arxivId === arxivId);
+    if (
+      target &&
+      !target.deck &&
+      (target.catalogMeta?.slideCount ?? 0) > 0 &&
+      onEnsurePostsLoaded
+    ) {
+      setModalHydratingId(arxivId);
+      void onEnsurePostsLoaded([arxivId]).finally(() => {
+        setModalHydratingId((cur) => (cur === arxivId ? null : cur));
+      });
+    } else {
+      setModalHydratingId(null);
+    }
     requestAnimationFrame(() => {
       if (modalTrackRef.current) modalTrackRef.current.scrollLeft = 0;
     });
@@ -570,7 +707,7 @@ export function ExploreView({
         {trimmedQuery.length > 0 && (
           <div className="section-query-status" role="status" aria-live="polite">
             <span className="section-query-count">
-              {roomItems.length} of {items.length} in Topics
+              {roomItems.length} of {allItems.length} in Topics
             </span>
             <button
               type="button"
@@ -702,7 +839,7 @@ export function ExploreView({
                           className="frontier-swipe-btn"
                           onClick={(e) => {
                             e.stopPropagation();
-                            onLaunchBriefsFilter(filterObj);
+                            launchBriefsWithHydration(filterObj, hub.items);
                           }}
                           aria-label={`Swipe ${hub.meta.label} in Briefs`}
                         >
@@ -832,7 +969,7 @@ export function ExploreView({
                   <button
                     type="button"
                     className="topic-room-cta topic-room-cta--primary"
-                    onClick={() => onLaunchBriefsFilter(effectiveFilter)}
+                    onClick={() => launchBriefsWithHydration(effectiveFilter, roomBaseItems)}
                   >
                     <Layers size={14} />
                     <span>Swipe {roomBaseItems.length} in Briefs</span>
@@ -1112,10 +1249,13 @@ export function ExploreView({
                 const isTech = isTechFeedItem(item);
                 const slideCount =
                   item.deck?.slides.length ??
+                  item.catalogMeta?.slideCount ??
                   Math.max(1, buildCarouselSlides({ ...briefing, visuals: [] }).length);
                 const creator = item.orgName || item.sourceName || item.authors[0] || UNKNOWN_CREATOR;
-                const headline = briefing.hookHeadline || stripLatex(item.title);
+                const headline =
+                  briefing.hookHeadline || item.catalogMeta?.coverHeading || stripLatex(item.title);
                 const gist = briefing.gist || item.aiSummary || item.abstract;
+                const rowMetric = briefing.metric ?? item.catalogMeta?.metric;
                 const canonicalId = normalizeCanonicalArxivId(item.arxivId);
                 const communityCount = canonicalId ? communityCounts[canonicalId] : undefined;
                 const isLiked = likedSet.has(item.arxivId);
@@ -1135,6 +1275,9 @@ export function ExploreView({
                     tabIndex={0}
                     className="room-row"
                     style={rowStyle}
+                    onMouseEnter={() => prefetchItems([item], 1)}
+                    onFocus={() => prefetchItems([item], 1)}
+                    onTouchStart={() => prefetchItems([item], 1)}
                     onClick={() => openModalFor(item.arxivId)}
                     onKeyDown={(e) => {
                       if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
@@ -1196,8 +1339,8 @@ export function ExploreView({
 
                       <div className="room-row-tags">
                         <span className="room-row-creator">{creator}</span>
-                        {briefing.metric && (
-                          <span className="room-row-metric">{briefing.metric.value}</span>
+                        {rowMetric && (
+                          <span className="room-row-metric">{rowMetric.value}</span>
                         )}
                         {isSurvey && (
                           <span className="room-row-code">
@@ -1240,31 +1383,42 @@ export function ExploreView({
                   </article>
                 );
               })}
-              {(roomRenderCount < roomItems.length || feedPagination?.hasMore) && (
-                <div className="explore-load-more-wrap">
+              {(hasMoreRoomItems || (catalogEntries.length === 0 && feedPagination?.hasMore)) && (
+                <div ref={roomLoadMoreRef} className="explore-load-more-wrap">
                   <button
                     type="button"
                     className="feed-load-more-btn"
-                    disabled={feedPagination?.loadingMore && roomRenderCount >= roomItems.length}
+                    disabled={
+                      catalogEntries.length === 0 &&
+                      Boolean(feedPagination?.loadingMore) &&
+                      !hasMoreRoomItems
+                    }
                     onClick={() => {
-                      if (roomRenderCount < roomItems.length) {
+                      if (hasMoreRoomItems) {
                         setRoomRenderCount((c) => c + ROOM_RENDER_STEP);
                         if (
+                          catalogEntries.length === 0 &&
                           roomRenderCount + ROOM_RENDER_STEP >= roomItems.length &&
                           feedPagination?.hasMore &&
                           !feedPagination.loadingMore
                         ) {
                           onLoadMoreFeed?.();
                         }
-                      } else if (feedPagination?.hasMore && !feedPagination.loadingMore) {
+                      } else if (
+                        catalogEntries.length === 0 &&
+                        feedPagination?.hasMore &&
+                        !feedPagination.loadingMore
+                      ) {
                         onLoadMoreFeed?.();
                       }
                     }}
                   >
-                    {feedPagination?.loadingMore && roomRenderCount >= roomItems.length
+                    {catalogEntries.length === 0 &&
+                    feedPagination?.loadingMore &&
+                    !hasMoreRoomItems
                       ? 'Loading older briefings…'
-                      : roomRenderCount < roomItems.length
-                        ? `Show more (${roomItems.length - roomRenderCount} more loaded${feedPagination?.hasMore ? '+' : ''})`
+                      : hasMoreRoomItems
+                        ? `Show more (${roomItems.length - roomRenderCount} more${catalogEntries.length === 0 && feedPagination?.hasMore ? '+' : ''})`
                         : 'Load older briefings from archive'}
                   </button>
                 </div>
@@ -1275,7 +1429,7 @@ export function ExploreView({
       )}
 
       {/* In-Place Focused Deck Viewer Modal */}
-      {modalItem && modalBriefing && modalSlides.length > 0 && (() => {
+      {modalItem && (isModalHydrating || (modalBriefing && modalSlides.length > 0)) && (() => {
         const pal = getDeckPalette(modalItem.topic, modalItem.arxivId);
         const deckStyle = getDeckStyleVars(pal) as CSSProperties;
         const modalCanonicalId = normalizeCanonicalArxivId(modalItem.arxivId);
@@ -1364,109 +1518,122 @@ export function ExploreView({
               </header>
 
               <div className="post-stage explore-modal-stage">
-                {modalSlides.length > 1 && (
-                  <div className="post-progress-bar" aria-hidden="true">
-                    {modalSlides.map((_, sIdx) => (
-                      <span
-                        key={sIdx}
-                        className={`post-progress-seg ${
-                          sIdx < modalSlideIdx
-                            ? 'is-done'
-                            : sIdx === modalSlideIdx
-                              ? 'is-active'
-                              : ''
-                        }`}
-                      />
-                    ))}
+                {isModalHydrating ? (
+                  <div className="explore-modal-loading" role="status" aria-live="polite">
+                    <span className="explore-modal-loading-eyebrow">{modalItem.topic}</span>
+                    <strong className="explore-modal-loading-title">{displayTitle}</strong>
+                    <span className="explore-modal-loading-sub">
+                      Loading {modalItem.catalogMeta?.slideCount ?? ''} briefing slides…
+                    </span>
                   </div>
-                )}
+                ) : (
+                  <>
+                    {modalSlides.length > 1 && (
+                      <div className="post-progress-bar" aria-hidden="true">
+                        {modalSlides.map((_, sIdx) => (
+                          <span
+                            key={sIdx}
+                            className={`post-progress-seg ${
+                              sIdx < modalSlideIdx
+                                ? 'is-done'
+                                : sIdx === modalSlideIdx
+                                  ? 'is-active'
+                                  : ''
+                            }`}
+                          />
+                        ))}
+                      </div>
+                    )}
 
-                {modalSlideIdx > 0 && (
-                  <button
-                    type="button"
-                    className="post-carousel-arrow post-carousel-arrow--prev"
-                    aria-label="Previous slide"
-                    onClick={() => goModalSlide(modalSlideIdx - 1)}
-                  >
-                    <ChevronLeft size={16} />
-                  </button>
-                )}
+                    {modalSlideIdx > 0 && (
+                      <button
+                        type="button"
+                        className="post-carousel-arrow post-carousel-arrow--prev"
+                        aria-label="Previous slide"
+                        onClick={() => goModalSlide(modalSlideIdx - 1)}
+                      >
+                        <ChevronLeft size={16} />
+                      </button>
+                    )}
 
-                {modalSlideIdx < modalSlides.length - 1 && (
-                  <button
-                    type="button"
-                    className="post-carousel-arrow post-carousel-arrow--next"
-                    aria-label="Next slide"
-                    onClick={() => goModalSlide(modalSlideIdx + 1)}
-                  >
-                    <ChevronRight size={16} />
-                  </button>
-                )}
+                    {modalSlideIdx < modalSlides.length - 1 && (
+                      <button
+                        type="button"
+                        className="post-carousel-arrow post-carousel-arrow--next"
+                        aria-label="Next slide"
+                        onClick={() => goModalSlide(modalSlideIdx + 1)}
+                      >
+                        <ChevronRight size={16} />
+                      </button>
+                    )}
 
-                <div
-                  ref={modalTrackRef}
-                  className="post-carousel-track"
-                  onScroll={(e) => {
-                    const el = e.currentTarget;
-                    if (el.clientWidth > 0) {
-                      const next = Math.round(el.scrollLeft / el.clientWidth);
-                      if (next !== modalSlideIdx) setModalSlideIdx(next);
-                    }
-                  }}
-                >
-                  {modalSlides.map((sl, sIdx) => (
-                    <div key={sIdx} className="post-carousel-slide">
-                      <PaperSlide
-                        slide={sl}
-                        briefing={modalBriefing}
-                        dormant={Math.abs(sIdx - modalSlideIdx) > 1}
-                        isActive={sIdx === modalSlideIdx}
-                        hasNext={modalSlides.length > 1}
-                        arxivId={modalItem.arxivId}
-                        displayTitle={displayTitle}
-                        authorLine={authorLine}
-                        slideIndex={sIdx}
-                        slideCount={modalSlides.length}
-                        readTime={computeReadTime(modalSlides.length)}
-                        coverMotif={pal.motif}
-                        sourceLinks={sl.kind === 'outro' ? sourceLinks : undefined}
-                        onBrokenImage={markImageBroken}
-                        outroActions={
-                          <>
-                            <a
-                              href={isTechFeedItem(modalItem) ? modalItem.url : modalItem.pdfUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="post-pill post-pill--primary"
-                              onClick={() =>
-                                recordReadingMetric({ event: 'source_open', surface: 'topics' })
-                              }
-                            >
-                              {isTechFeedItem(modalItem) ? (
-                                <ExternalLink size={13} />
-                              ) : (
-                                <FileText size={13} />
-                              )}
-                              <span>{isTechFeedItem(modalItem) ? 'Read Article' : 'Read PDF'}</span>
-                            </a>
-                            {onSharePost && (
-                              <button
-                                type="button"
-                                className="post-pill"
-                                onClick={() =>
-                                  onSharePost(modalItem, modalSlideIdx, modalSlides.length)
-                                }
-                              >
-                                <Share2 size={13} />
-                                <span>Share</span>
-                              </button>
-                            )}
-                          </>
+                    <div
+                      ref={modalTrackRef}
+                      className="post-carousel-track"
+                      onScroll={(e) => {
+                        const el = e.currentTarget;
+                        if (el.clientWidth > 0) {
+                          const next = Math.round(el.scrollLeft / el.clientWidth);
+                          if (next !== modalSlideIdx) setModalSlideIdx(next);
                         }
-                      />
+                      }}
+                    >
+                      {modalBriefing &&
+                        modalSlides.map((sl, sIdx) => (
+                          <div key={sIdx} className="post-carousel-slide">
+                            <PaperSlide
+                              slide={sl}
+                              briefing={modalBriefing}
+                              dormant={Math.abs(sIdx - modalSlideIdx) > 1}
+                              isActive={sIdx === modalSlideIdx}
+                              hasNext={modalSlides.length > 1}
+                              arxivId={modalItem.arxivId}
+                              displayTitle={displayTitle}
+                              authorLine={authorLine}
+                              slideIndex={sIdx}
+                              slideCount={modalSlides.length}
+                              readTime={computeReadTime(modalSlides.length)}
+                              coverMotif={pal.motif}
+                              sourceLinks={sl.kind === 'outro' ? sourceLinks : undefined}
+                              onBrokenImage={markImageBroken}
+                              outroActions={
+                                <>
+                                  <a
+                                    href={isTechFeedItem(modalItem) ? modalItem.url : modalItem.pdfUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="post-pill post-pill--primary"
+                                    onClick={() =>
+                                      recordReadingMetric({ event: 'source_open', surface: 'topics' })
+                                    }
+                                  >
+                                    {isTechFeedItem(modalItem) ? (
+                                      <ExternalLink size={13} />
+                                    ) : (
+                                      <FileText size={13} />
+                                    )}
+                                    <span>{isTechFeedItem(modalItem) ? 'Read Article' : 'Read PDF'}</span>
+                                  </a>
+                                  {onSharePost && (
+                                    <button
+                                      type="button"
+                                      className="post-pill"
+                                      onClick={() =>
+                                        onSharePost(modalItem, modalSlideIdx, modalSlides.length)
+                                      }
+                                    >
+                                      <Share2 size={13} />
+                                      <span>Share</span>
+                                    </button>
+                                  )}
+                                </>
+                              }
+                            />
+                          </div>
+                        ))}
                     </div>
-                  ))}
-                </div>
+                  </>
+                )}
               </div>
 
               <footer className="explore-modal-actions">

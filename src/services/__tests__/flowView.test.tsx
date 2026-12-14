@@ -396,10 +396,12 @@ describe('FlowView horizontal slide scrolling stability', () => {
     });
 
     let pushFreshItems: (() => void) | null = null;
+    let dropEarlierPaper: (() => void) | null = null;
 
     function Harness() {
       const [items, setItems] = useState<TrendingPaper[]>([paperA, paperB]);
       pushFreshItems = () => setItems([freshTopPaper, paperA, paperB]);
+      dropEarlierPaper = () => setItems([paperB, freshTopPaper]);
       return (
         <FlowView
           items={items}
@@ -441,18 +443,34 @@ describe('FlowView horizontal slide scrolling stability', () => {
     });
     await flushRaf();
 
-    // Simulate browser resetting scrollLeft on DOM node reorder during background network refresh
+    // 1. Background refresh adds a higher-ranked paper: append-only order stability keeps
+    // paperB at index 1 (zero DOM reorder, zero vertical jump) and appends freshTopPaper below.
     await act(async () => {
-      hTrack.scrollLeft = 0;
       pushFreshItems?.();
     });
 
-    // Reader must remain on paperB (now at index 2, scrollTop = 1400) and slide 2 (index 1, scrollLeft = 400)
-    const afterRefreshCard = container.querySelector<HTMLElement>('.briefs-v-item--current');
-    expect(afterRefreshCard?.dataset.briefId).toBe(paperB.arxivId);
-    expect(vScroller.scrollTop).toBe(1400);
-    expect(afterRefreshCard?.querySelector('.flow-dock-counter')?.textContent).toBe('2/4');
-    expect(afterRefreshCard?.querySelector<HTMLDivElement>('.briefs-h-track')?.scrollLeft).toBe(400);
+    const afterAppendCard = container.querySelector<HTMLElement>('.briefs-v-item--current');
+    expect(afterAppendCard?.dataset.briefId).toBe(paperB.arxivId);
+    expect(vScroller.scrollTop).toBe(700);
+    expect(afterAppendCard?.querySelector('.flow-dock-counter')?.textContent).toBe('2/4');
+    expect(afterAppendCard?.querySelector<HTMLDivElement>('.briefs-h-track')?.scrollLeft).toBe(400);
+    const orderedIds = Array.from(container.querySelectorAll<HTMLElement>('[data-brief-id]')).map(
+      (el) => el.dataset.briefId,
+    );
+    expect(orderedIds).toEqual([paperA.arxivId, paperB.arxivId, freshTopPaper.arxivId]);
+
+    // 2. If an earlier paper is removed (shifting paperB from index 1 -> 0) and the browser
+    // resets hTrack.scrollLeft on DOM slot move, FlowView re-anchors both vertical and horizontal offsets.
+    await act(async () => {
+      hTrack.scrollLeft = 0;
+      dropEarlierPaper?.();
+    });
+
+    const afterDropCard = container.querySelector<HTMLElement>('.briefs-v-item--current');
+    expect(afterDropCard?.dataset.briefId).toBe(paperB.arxivId);
+    expect(vScroller.scrollTop).toBe(0);
+    expect(afterDropCard?.querySelector('.flow-dock-counter')?.textContent).toBe('2/4');
+    expect(afterDropCard?.querySelector<HTMLDivElement>('.briefs-h-track')?.scrollLeft).toBe(400);
   });
 
   it('applies hydrated persisted tasteProfile once before user interaction, but not after', async () => {

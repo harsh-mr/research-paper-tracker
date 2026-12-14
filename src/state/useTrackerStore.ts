@@ -58,6 +58,8 @@ import {
   normalizeTechFeedItems,
   readCachedTechFeedItems,
 } from '../services/techFeedApi';
+import { fetchCatalogIndex } from '../services/catalogApi';
+import { normalizeLookupId, type CatalogIndexEntry } from '../../shared/feedPagination';
 import type { RawTechFeedItem } from '../../shared/techFeedParser';
 import { loadWorkspace, normalizeWorkspaceState, saveWorkspace } from '../services/storage';
 
@@ -343,6 +345,7 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
   const [trendingLoading, setTrendingLoading] = useState(() => ssrBootstrap.items.length === 0);
   const [trendingError, setTrendingError] = useState('');
   const [feedPagination, setFeedPagination] = useState<FeedPaginationState>(INITIAL_FEED_PAGINATION);
+  const [catalogEntries, setCatalogEntries] = useState<CatalogIndexEntry[]>([]);
   const [radarProgress, setRadarProgress] = useState<RadarRefreshProgress>({
     running: false,
     currentWatchName: '',
@@ -356,6 +359,10 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
 
   const workspaceRef = useRef(workspace);
   workspaceRef.current = workspace;
+  const trendingPapersRef = useRef(trendingPapers);
+  trendingPapersRef.current = trendingPapers;
+  const catalogEntriesRef = useRef(catalogEntries);
+  catalogEntriesRef.current = catalogEntries;
   const communityVotesEnabledRef = useRef(communityVotesEnabled);
   communityVotesEnabledRef.current = communityVotesEnabled;
   const communityCountsRef = useRef(communityCounts);
@@ -730,12 +737,18 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
       return missing.length > 0 ? [...missing, ...list] : list;
     };
     try {
-      const [trendingRes, decksRes, techRes] = await Promise.allSettled([
+      const [trendingRes, decksRes, techRes, catalogRes] = await Promise.allSettled([
         fetchTrendingPapers(60),
         fetchCuratedDecksPage({ limit: INITIAL_DECKS_PAGE_SIZE, offset: 0 }),
         fetchTechFeedPage({ limit: INITIAL_TECH_PAGE_SIZE, offset: 0 }),
+        fetchCatalogIndex(),
       ]);
       if (epoch !== feedEpochRef.current) return;
+
+      const catalogPayload = catalogRes.status === 'fulfilled' ? catalogRes.value : null;
+      if (catalogPayload && catalogPayload.items.length > 0) {
+        setCatalogEntries(catalogPayload.items);
+      }
 
       const decksPage =
         decksRes.status === 'fulfilled'
@@ -799,8 +812,10 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
         hasMoreTech: techPage.hasMore,
         paperNextOffset: decksPage.nextOffset,
         techNextOffset: techPage.nextOffset,
-        totalPaperDecks: decksPage.totalAll || Object.keys(decks).length,
-        totalTechDecks: techPage.totalAll || techPage.items.length,
+        totalPaperDecks:
+          decksPage.totalAll || catalogPayload?.paperCount || Object.keys(decks).length,
+        totalTechDecks:
+          techPage.totalAll || catalogPayload?.techCount || techPage.items.length,
       };
       feedPaginationRef.current = nextPagination;
       setFeedPagination(nextPagination);
@@ -941,6 +956,74 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
       } catch {
         archiveQueryCacheRef.current.delete(cacheKey);
       }
+    },
+    [mergeIncomingArchiveItems],
+  );
+
+  const ensurePostsLoaded = useCallback(
+    async (ids: readonly string[]): Promise<TrendingPaper[]> => {
+      const cleaned = Array.from(new Set(ids.map((id) => id.trim()).filter(Boolean)));
+      if (cleaned.length === 0) return [];
+
+      const loadedByNorm = new Map<string, TrendingPaper>();
+      for (const item of trendingPapersRef.current) {
+        const norm = normalizeLookupId(item.arxivId);
+        if (norm && !loadedByNorm.has(norm)) {
+          loadedByNorm.set(norm, item);
+        }
+      }
+
+      const alreadyHydrated: TrendingPaper[] = [];
+      const missingPaperIds: string[] = [];
+      const missingTechIds: string[] = [];
+
+      const catalogKindByNorm = new Map<string, 'paper' | 'tech'>();
+      for (const entry of catalogEntriesRef.current) {
+        const norm = normalizeLookupId(entry.id);
+        if (norm) catalogKindByNorm.set(norm, entry.kind);
+      }
+
+      for (const rawId of cleaned) {
+        const norm = normalizeLookupId(rawId);
+        if (!norm) continue;
+        const existing = loadedByNorm.get(norm);
+        if (existing?.deck) {
+          alreadyHydrated.push(existing);
+          continue;
+        }
+        const kind = catalogKindByNorm.get(norm);
+        if (kind === 'tech' || (kind !== 'paper' && /^(?:hn:|blog-)/i.test(rawId))) {
+          missingTechIds.push(rawId);
+        } else {
+          missingPaperIds.push(rawId);
+        }
+      }
+
+      if (missingPaperIds.length === 0 && missingTechIds.length === 0) {
+        return alreadyHydrated;
+      }
+
+      const epoch = feedEpochRef.current;
+      const [paperPage, techPage] = await Promise.all([
+        missingPaperIds.length > 0
+          ? fetchCuratedDecksPage({ ids: missingPaperIds.slice(0, 80) })
+          : Promise.resolve(null),
+        missingTechIds.length > 0
+          ? fetchTechFeedPage({ ids: missingTechIds.slice(0, 80) })
+          : Promise.resolve(null),
+      ]);
+
+      if (epoch !== feedEpochRef.current) return alreadyHydrated;
+
+      const incomingDecks = paperPage?.decks ?? {};
+      const incomingTech = techPage?.items ?? [];
+      mergeIncomingArchiveItems(incomingDecks, incomingTech);
+
+      const newlyBuilt = [
+        ...buildFallbackTrendingFromDecks(incomingDecks),
+        ...incomingTech,
+      ];
+      return [...alreadyHydrated, ...newlyBuilt];
     },
     [mergeIncomingArchiveItems],
   );
@@ -2479,6 +2562,7 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
     hydrated,
     trendingPapers: combinedTrendingPapers,
     curatedDecks,
+    catalogEntries,
     customArxivSet,
     addCustomFeedPaper,
     removeCustomFeedPaper,
@@ -2488,6 +2572,7 @@ export function useTrackerStore({ linkedArxivId }: TrackerStoreOptions = {}) {
     refreshTrending,
     loadMoreFeed,
     ensureArchiveMatches,
+    ensurePostsLoaded,
     ensureRadarLoaded,
     completeRadarSetup,
     skipRadarSetup,

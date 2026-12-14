@@ -33,6 +33,7 @@ import type {
 import type { AddPaperOptions } from '../state/useTrackerStore';
 import { isTechFeedItem } from '../services/techFeedApi';
 import { loadFeedRankingPolicy, rankForYouFeed } from '../services/feedRanker';
+import { stabilizeAppendOrder } from '../services/feedOrderStability';
 import {
   buildCarouselSlides,
   computeReadTime,
@@ -648,50 +649,76 @@ export function FlowView({
   }, [papers]);
 
   // Channel-aware briefing stack (or focused Topic/Lens/Lab stack launched from Topics)
+  const scopeKey = `${channel}|${filter?.kind ?? ''}|${filter?.value ?? ''}`;
+  const orderStabilityRef = useRef<{
+    contextKey: string;
+    snapshot: typeof rankingSnapshot | null;
+    ids: string[];
+  }>({
+    contextKey: '',
+    snapshot: null,
+    ids: [],
+  });
+
   const activeEntries = useMemo(() => {
-    if (filter) {
-      return items
-        .filter((item) => matchesBriefsFilter(item, briefingsById.get(item.arxivId), filter))
-        .sort((a, b) => {
-          if (filter.kind === 'lens' && filter.value === 'open-code') {
+    const rawEntries = (() => {
+      if (filter) {
+        return items
+          .filter((item) => matchesBriefsFilter(item, briefingsById.get(item.arxivId), filter))
+          .sort((a, b) => {
+            if (filter.kind === 'lens' && filter.value === 'open-code') {
+              return (
+                (b.githubStars ?? 0) - (a.githubStars ?? 0) ||
+                b.upvotes - a.upvotes ||
+                b.publishedDate.localeCompare(a.publishedDate)
+              );
+            }
             return (
-              (b.githubStars ?? 0) - (a.githubStars ?? 0) ||
+              (b.deck ? 1 : 0) - (a.deck ? 1 : 0) ||
               b.upvotes - a.upvotes ||
               b.publishedDate.localeCompare(a.publishedDate)
             );
-          }
-          return (
+          })
+          .map((item) => ({ item, score: item.upvotes }));
+      }
+
+      if (channel === 'for-you') {
+        return rankForYouFeed({
+          items,
+          briefingsById,
+          tasteProfile: rankingSnapshot.tasteProfile,
+          savedPapers: rankingSnapshot.savedPapers,
+          watches: rankingSnapshot.watches,
+          sessionSeenSnapshot: rankingSnapshot.tasteProfile.seenArxivIds,
+          policy: loadFeedRankingPolicy(),
+        });
+      }
+      const filtered = items.filter((item) =>
+        channel === 'tech' ? isTechFeedItem(item) : !isTechFeedItem(item),
+      );
+      return filtered
+        .sort(
+          (a, b) =>
             (b.deck ? 1 : 0) - (a.deck ? 1 : 0) ||
             b.upvotes - a.upvotes ||
-            b.publishedDate.localeCompare(a.publishedDate)
-          );
-        })
+            b.publishedDate.localeCompare(a.publishedDate),
+        )
         .map((item) => ({ item, score: item.upvotes }));
-    }
+    })();
 
-    if (channel === 'for-you') {
-      return rankForYouFeed({
-        items,
-        briefingsById,
-        tasteProfile: rankingSnapshot.tasteProfile,
-        savedPapers: rankingSnapshot.savedPapers,
-        watches: rankingSnapshot.watches,
-        sessionSeenSnapshot: rankingSnapshot.tasteProfile.seenArxivIds,
-        policy: loadFeedRankingPolicy(),
-      });
-    }
-    const filtered = items.filter((item) =>
-      channel === 'tech' ? isTechFeedItem(item) : !isTechFeedItem(item),
-    );
-    return filtered
-      .sort(
-        (a, b) =>
-          (b.deck ? 1 : 0) - (a.deck ? 1 : 0) ||
-          b.upvotes - a.upvotes ||
-          b.publishedDate.localeCompare(a.publishedDate),
-      )
-      .map((item) => ({ item, score: item.upvotes }));
-  }, [filter, channel, items, briefingsById, rankingSnapshot]);
+    const prevIds =
+      orderStabilityRef.current.contextKey === scopeKey &&
+      orderStabilityRef.current.snapshot === rankingSnapshot
+        ? orderStabilityRef.current.ids
+        : [];
+    const stabilized = stabilizeAppendOrder(prevIds, rawEntries, (entry) => entry.item.arxivId);
+    orderStabilityRef.current = {
+      contextKey: scopeKey,
+      snapshot: rankingSnapshot,
+      ids: stabilized.ids,
+    };
+    return stabilized.items;
+  }, [scopeKey, filter, channel, items, briefingsById, rankingSnapshot]);
 
   const activeEntriesRef = useRef(activeEntries);
   activeEntriesRef.current = activeEntries;
@@ -705,7 +732,6 @@ export function FlowView({
     ? briefingsById.get(currentItem.arxivId) ?? extractPaperBriefing(currentItem)
     : null;
 
-  const scopeKey = `${channel}|${filter?.kind ?? ''}|${filter?.value ?? ''}`;
   const prevScopeKeyRef = useRef(scopeKey);
 
   // Reset cleanly on channel/filter switch, and keep the active paper anchored if `items` refreshes

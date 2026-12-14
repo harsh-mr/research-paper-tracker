@@ -50,7 +50,9 @@ export function computeCatalogCounts({
   lastRadarRefreshAt,
 }: ComputeCatalogCountsInput): CatalogCounts {
   const totalFeedItems = items.length;
-  const fullDeckCount = items.filter((item) => Boolean(item.deck)).length;
+  const fullDeckCount = items.filter(
+    (item) => Boolean(item.deck) || (item.catalogMeta?.slideCount ?? 0) > 0,
+  ).length;
   const otherStoriesCount = totalFeedItems - fullDeckCount;
   const normalizedVisibleCount =
     typeof visibleFeedCount === 'number' && Number.isFinite(visibleFeedCount)

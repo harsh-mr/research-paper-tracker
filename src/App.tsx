@@ -709,8 +709,12 @@ export function App() {
       const norm = normalizeArxivId(deck.arxivId || key);
       if (norm) ids.add(norm);
     }
+    for (const entry of store.catalogEntries) {
+      const norm = normalizeArxivId(entry.id);
+      if (norm) ids.add(norm);
+    }
     return ids;
-  }, [feedItems, store.curatedDecks]);
+  }, [feedItems, store.curatedDecks, store.catalogEntries]);
 
   const selectedPaperHasBriefing = useMemo(() => {
     if (!selectedPaper?.arxivId) return false;
@@ -1261,6 +1265,8 @@ export function App() {
                 }}
                 onOpenPaper={handleOpenPaper}
                 onOpenImportWithInput={handleOpenImportWithInput}
+                catalogEntries={store.catalogEntries}
+                onEnsurePostsLoaded={store.ensurePostsLoaded}
                 feedPagination={store.feedPagination}
                 onLoadMoreFeed={store.loadMoreFeed}
                 onEnsureArchiveMatches={store.ensureArchiveMatches}

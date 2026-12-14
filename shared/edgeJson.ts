@@ -22,12 +22,18 @@ export interface EdgeJsonOptions {
   waitUntil?: (promise: Promise<unknown>) => void;
 }
 
-const FRESH_TTL_SECONDS = 300;
+export interface LoadedGithubJson<T> {
+  data: T;
+  rawBody: string;
+  stale: boolean;
+}
+
+export const FRESH_TTL_SECONDS = 300;
 const SNAPSHOT_TTL_SECONDS = 7 * 24 * 60 * 60;
 const SNAPSHOT_CACHE = 'quanta-last-good-json';
 const SNAPSHOT_ORIGIN = 'https://quantafeed.com/__last-good/';
 
-function jsonHeaders(cacheControl: string, extra: Record<string, string> = {}): Headers {
+export function jsonHeaders(cacheControl: string, extra: Record<string, string> = {}): Headers {
   return new Headers({
     'content-type': 'application/json; charset=utf-8',
     'cache-control': cacheControl,
@@ -67,7 +73,9 @@ async function writeSnapshot(name: string, body: string): Promise<void> {
   }
 }
 
-export async function serveGithubJson(options: EdgeJsonOptions): Promise<Response> {
+export async function loadGithubJson<T>(
+  options: EdgeJsonOptions,
+): Promise<LoadedGithubJson<T> | null> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? 8_000);
 
@@ -90,11 +98,7 @@ export async function serveGithubJson(options: EdgeJsonOptions): Promise<Respons
         const save = writeSnapshot(options.snapshotName, body);
         if (options.waitUntil) options.waitUntil(save);
         else await save;
-        const outBody = options.transform ? JSON.stringify(options.transform(parsed)) : body;
-        return new Response(outBody, {
-          status: 200,
-          headers: jsonHeaders(`public, max-age=${FRESH_TTL_SECONDS}`),
-        });
+        return { data: parsed as T, rawBody: body, stale: false };
       }
     }
   } catch {
@@ -105,17 +109,35 @@ export async function serveGithubJson(options: EdgeJsonOptions): Promise<Respons
 
   const snapshot = await readSnapshot(options.snapshotName);
   if (snapshot) {
-    let outBody = snapshot;
+    try {
+      const parsed: unknown = JSON.parse(snapshot);
+      if (options.isUsable(parsed)) {
+        return { data: parsed as T, rawBody: snapshot, stale: true };
+      }
+    } catch {
+      // Ignore corrupt snapshot.
+    }
+  }
+
+  return null;
+}
+
+export async function serveGithubJson(options: EdgeJsonOptions): Promise<Response> {
+  const loaded = await loadGithubJson<unknown>(options);
+  if (loaded) {
+    let outBody = loaded.rawBody;
     if (options.transform) {
       try {
-        outBody = JSON.stringify(options.transform(JSON.parse(snapshot)));
+        outBody = JSON.stringify(options.transform(loaded.data));
       } catch {
-        outBody = snapshot;
+        outBody = loaded.rawBody;
       }
     }
     return new Response(outBody, {
       status: 200,
-      headers: jsonHeaders('public, max-age=60', { 'x-quanta-stale': '1' }),
+      headers: loaded.stale
+        ? jsonHeaders('public, max-age=60', { 'x-quanta-stale': '1' })
+        : jsonHeaders(`public, max-age=${FRESH_TTL_SECONDS}`),
     });
   }
 
