@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Pause, Play, Volume2, VolumeX, ZoomIn } from 'lucide-react';
 import type { CarouselSlide, CoverMotif, PaperBriefing } from '../services/deckBuilder';
 import { DeckCoverArt } from './DeckCoverArt';
@@ -297,6 +297,12 @@ function formatSlideCounter(slideIndex?: number, totalSlides?: number): string {
   return `${slideIndex + 1}/${totalSlides}`;
 }
 
+const useIsomorphicLayoutEffect =
+  typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+
+const BRIEFS_FIT_DOWN_TIERS = ['t1', 't2', 't3', 't4', 't5'] as const;
+const BRIEFS_FIT_UP_TIERS = ['up1', 'up2', 'up3'] as const;
+
 /** One slide of a paper's editorial deck, shared across Feed, Explore, Flow, and Swipe. */
 export const PaperSlide = memo(function PaperSlide({
   slide,
@@ -316,6 +322,97 @@ export const PaperSlide = memo(function PaperSlide({
   dormant = false,
   mini = false,
 }: PaperSlideProps) {
+  const slideRef = useRef<HTMLDivElement | null>(null);
+  const shouldAutoFit =
+    !dormant && !mini && slide.kind !== 'cover' && slide.kind !== 'visual';
+
+  useIsomorphicLayoutEffect(() => {
+    if (!shouldAutoFit) return;
+    const el = slideRef.current;
+    if (!el || !el.closest('.flow-card-shell')) return;
+
+    let cancelled = false;
+    let lastW = 0;
+    let lastH = 0;
+
+    const isOverflowing = (): boolean => {
+      const body = el.querySelector<HTMLElement>('.post-slide-body');
+      const resWrap = el.querySelector<HTMLElement>('.deck-results-wrap');
+      if (body && body.scrollHeight - body.clientHeight > 2) return true;
+      if (resWrap && resWrap.scrollHeight - resWrap.clientHeight > 2) return true;
+      if (el.scrollHeight - el.clientHeight > 2) return true;
+      if (el.scrollWidth - el.clientWidth > 2) return true;
+      return false;
+    };
+
+    const getSparePx = (): number => {
+      const body = el.querySelector<HTMLElement>('.post-slide-body');
+      if (!body || body.clientHeight < 120) return 0;
+      const first = body.firstElementChild as HTMLElement | null;
+      const last = body.lastElementChild as HTMLElement | null;
+      if (!first || !last) return 0;
+      const used = last.getBoundingClientRect().bottom - first.getBoundingClientRect().top;
+      return body.clientHeight - used;
+    };
+
+    const runFit = () => {
+      if (cancelled) return;
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      if (w < 120 || h < 200) return;
+      lastW = w;
+      lastH = h;
+
+      el.removeAttribute('data-briefs-fit');
+
+      if (isOverflowing()) {
+        for (const tier of BRIEFS_FIT_DOWN_TIERS) {
+          el.setAttribute('data-briefs-fit', tier);
+          if (!isOverflowing()) break;
+        }
+        return;
+      }
+
+      let applied = '';
+      for (const tier of BRIEFS_FIT_UP_TIERS) {
+        if (getSparePx() < 68) break;
+        el.setAttribute('data-briefs-fit', tier);
+        if (isOverflowing()) {
+          if (applied) {
+            el.setAttribute('data-briefs-fit', applied);
+          } else {
+            el.removeAttribute('data-briefs-fit');
+          }
+          break;
+        }
+        applied = tier;
+      }
+    };
+
+    runFit();
+
+    let observer: ResizeObserver | undefined;
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(() => {
+        if (Math.abs(el.clientWidth - lastW) > 2 || Math.abs(el.clientHeight - lastH) > 2) {
+          runFit();
+        }
+      });
+      observer.observe(el);
+    }
+
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        if (!cancelled) runFit();
+      });
+    }
+
+    return () => {
+      cancelled = true;
+      observer?.disconnect();
+    };
+  }, [shouldAutoFit, slide]);
+
   if (dormant) {
     return <div className="post-slide post-slide--dormant" aria-hidden="true" />;
   }
@@ -412,7 +509,7 @@ export const PaperSlide = memo(function PaperSlide({
 
   if (slide.kind === 'compare') {
     return (
-      <div className={`post-slide post-slide--compare post-slide--paper${activeClass}${densityClass}`}>
+      <div ref={slideRef} className={`post-slide post-slide--compare post-slide--paper${activeClass}${densityClass}`}>
         {renderMetaBar(slide.tag)}
         <div className="post-slide-body">
           <div className="post-slide-head">
@@ -448,7 +545,7 @@ export const PaperSlide = memo(function PaperSlide({
 
   if (slide.kind === 'steps') {
     return (
-      <div className={`post-slide post-slide--steps post-slide--paper${activeClass}${densityClass}`}>
+      <div ref={slideRef} className={`post-slide post-slide--steps post-slide--paper${activeClass}${densityClass}`}>
         {renderMetaBar(slide.tag)}
         <div className="post-slide-body">
           <div className="post-slide-head">
@@ -481,7 +578,7 @@ export const PaperSlide = memo(function PaperSlide({
 
   if (slide.kind === 'results') {
     return (
-      <div className={`post-slide post-slide--results post-slide--paper${activeClass}${densityClass}`}>
+      <div ref={slideRef} className={`post-slide post-slide--results post-slide--paper${activeClass}${densityClass}`}>
         {renderMetaBar(slide.tag)}
         <div className="post-slide-body">
           <div className="post-slide-head">
@@ -507,7 +604,7 @@ export const PaperSlide = memo(function PaperSlide({
 
   if (slide.kind === 'equation') {
     return (
-      <div className={`post-slide post-slide--equation post-slide--deep${activeClass}${densityClass}`}>
+      <div ref={slideRef} className={`post-slide post-slide--equation post-slide--deep${activeClass}${densityClass}`}>
         {renderMetaBar(slide.tag)}
         <div className="post-slide-body">
           <div className="post-slide-head">
@@ -541,6 +638,7 @@ export const PaperSlide = memo(function PaperSlide({
     const hasStatTiles = slide.bullets.some((b) => Boolean(b.stat?.trim()));
     return (
       <div
+        ref={slideRef}
         className={`post-slide post-slide--bullets post-slide--paper${
           hasStatTiles ? ' post-slide--stat-cards' : ''
         }${activeClass}${densityClass}`}
@@ -663,7 +761,7 @@ export const PaperSlide = memo(function PaperSlide({
 
   if (slide.kind === 'catch') {
     return (
-      <div className={`post-slide post-slide--catch post-slide--paper${activeClass}${densityClass}`}>
+      <div ref={slideRef} className={`post-slide post-slide--catch post-slide--paper${activeClass}${densityClass}`}>
         {renderMetaBar(slide.tag)}
         <div className="post-slide-body">
           <div className="post-slide-head">
@@ -706,7 +804,7 @@ export const PaperSlide = memo(function PaperSlide({
   // Outro slide: v2 clean "Takeaways" on deep jewel ground
   if (slide.points && slide.points.length > 0) {
     return (
-      <div className={`post-slide post-slide--outro-v2 post-slide--deep${activeClass}${densityClass}`}>
+      <div ref={slideRef} className={`post-slide post-slide--outro-v2 post-slide--deep${activeClass}${densityClass}`}>
         {renderMetaBar(slide.tag || 'Takeaways')}
         <div className="post-slide-body">
           <div className="post-slide-head">
@@ -754,7 +852,7 @@ export const PaperSlide = memo(function PaperSlide({
 
   // v1 outro fallback
   return (
-    <div className={`post-slide post-slide--outro-v2 post-slide--deep${activeClass}${densityClass}`}>
+    <div ref={slideRef} className={`post-slide post-slide--outro-v2 post-slide--deep${activeClass}${densityClass}`}>
       {renderMetaBar(slide.tag || 'The Catch')}
       <div className="post-slide-body">
         <div className="post-slide-head">

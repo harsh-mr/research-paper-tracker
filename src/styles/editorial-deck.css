@@ -3109,8 +3109,52 @@
 }
 
 .flow-card-shell .post-slide {
+  --brief-h: calc(100cqh - 74px);
+  --bf: 1;
+  --bf-gap: 1;
   padding-top: 56px;
-  padding-inline: 44px;
+  padding-inline: 40px;
+  padding-bottom: 18px;
+}
+
+.flow-card-shell .post-slide[data-briefs-fit='up1'] {
+  --bf: 1.11;
+  --bf-gap: 1.18;
+}
+
+.flow-card-shell .post-slide[data-briefs-fit='up2'] {
+  --bf: 1.22;
+  --bf-gap: 1.34;
+}
+
+.flow-card-shell .post-slide[data-briefs-fit='up3'] {
+  --bf: 1.34;
+  --bf-gap: 1.5;
+}
+
+.flow-card-shell .post-slide[data-briefs-fit='t1'] {
+  --bf: 0.92;
+  --bf-gap: 0.85;
+}
+
+.flow-card-shell .post-slide[data-briefs-fit='t2'] {
+  --bf: 0.85;
+  --bf-gap: 0.72;
+}
+
+.flow-card-shell .post-slide[data-briefs-fit='t3'] {
+  --bf: 0.78;
+  --bf-gap: 0.6;
+}
+
+.flow-card-shell .post-slide[data-briefs-fit='t4'] {
+  --bf: 0.71;
+  --bf-gap: 0.5;
+}
+
+.flow-card-shell .post-slide[data-briefs-fit='t5'] {
+  --bf: 0.64;
+  --bf-gap: 0.42;
 }
 
 .flow-card-shell .post-video-counter {
@@ -3118,6 +3162,7 @@
   right: 52px;
 }
 
+/* Slide 1 (Cover) remains unchanged */
 .flow-card-shell .post-cover-headline {
   font-size: clamp(1.7rem, 7.6cqw, 2.45rem);
 }
@@ -3126,389 +3171,321 @@
   font-size: clamp(2.3rem, 11cqw, 3.35rem);
 }
 
-.flow-card-shell .post-slide-heading {
-  font-size: clamp(1.52rem, 6.6cqw, 2.15rem);
+/* Slide 2+ Full-Screen Adaptive Briefs Typography (shared across Desktop & Mobile Briefs) */
+.flow-card-shell .briefs-h-slide .post-slide--paper .post-slide-body,
+.flow-card-shell .briefs-h-slide .post-slide--outro-v2 .post-slide-body,
+.flow-card-shell .briefs-h-slide .post-slide--equation .post-slide-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: calc(clamp(3px, calc(var(--brief-h) * 0.008), 10px) * var(--bf-gap)) 0 0;
+  gap: calc(clamp(14px, calc(var(--brief-h) * 0.028), 24px) * var(--bf-gap));
 }
 
-.flow-card-shell .post-slide--paper.post-slide--dense .post-slide-heading {
-  font-size: clamp(1.36rem, 5.7cqw, 1.88rem);
+.flow-card-shell .briefs-h-slide .post-slide--paper .post-slide-tag,
+.flow-card-shell .briefs-h-slide .post-slide--outro-v2 .post-slide-tag,
+.flow-card-shell .briefs-h-slide .post-slide--equation .post-slide-tag {
+  font-size: calc(clamp(10.8px, calc(var(--brief-h) * 0.0185), 12.6px) * clamp(0.9, var(--bf), 1.15));
 }
 
-.flow-card-shell .post-slide--paper.post-slide--very-dense .post-slide-heading {
-  font-size: clamp(1.22rem, 5.1cqw, 1.66rem);
-  line-height: 1.13;
+.flow-card-shell .briefs-h-slide .post-slide--paper .post-slide-heading,
+.flow-card-shell .briefs-h-slide .post-slide--outro-v2 .post-slide-heading,
+.flow-card-shell .briefs-h-slide .post-slide--equation .post-slide-heading {
+  font-size: calc(clamp(24px, calc(var(--brief-h) * 0.046), 32px) * var(--bf));
+  line-height: 1.12;
 }
 
-/* Full-screen Briefs Reading Rhythm: anchor headings cleanly under the eyebrow tag and fill tall screens comfortably */
-.flow-card-shell .post-slide--paper .post-slide-body,
-.flow-card-shell .post-slide--outro-v2 .post-slide-body {
-  margin: clamp(4px, 1.1svh, 12px) 0 0;
-  gap: clamp(16px, 2.5svh, 24px);
+/* Briefs Compare (Slide 2) */
+.flow-card-shell .briefs-h-slide .post-slide--paper.post-slide--compare .post-slide-body {
+  gap: calc(clamp(12px, calc(var(--brief-h) * 0.023), 20px) * var(--bf-gap));
 }
 
-.flow-card-shell .post-slide--paper.post-slide--dense .post-slide-body,
-.flow-card-shell .post-slide--outro-v2.post-slide--dense .post-slide-body {
-  gap: clamp(12px, 1.9svh, 18px);
-}
-
-.flow-card-shell .post-slide--paper.post-slide--very-dense .post-slide-body {
-  gap: clamp(9px, 1.4svh, 14px);
-}
-
-/* Briefs Compare */
-.flow-card-shell .post-slide--paper.post-slide--compare .post-slide-body {
-  gap: clamp(11px, 1.8svh, 17px);
-}
-
-.flow-card-shell .post-slide--paper.post-slide--compare.post-slide--dense .post-slide-body {
-  gap: clamp(9px, 1.45svh, 14px);
-}
-
-.flow-card-shell .post-slide--paper.post-slide--compare.post-slide--very-dense .post-slide-body {
-  gap: clamp(7px, 1.1svh, 11px);
-}
-
-.flow-card-shell .post-slide--paper .post-compare-setup {
-  margin-top: 6px;
-  font-size: clamp(13px, 3.1cqw, 14.2px);
+.flow-card-shell .briefs-h-slide .post-slide--paper .post-compare-setup {
+  margin-top: calc(6px * var(--bf-gap));
+  font-size: calc(clamp(14px, calc(var(--brief-h) * 0.025), 16.6px) * var(--bf));
   line-height: 1.44;
 }
 
-.flow-card-shell .post-slide--paper .post-compare-rows {
-  gap: clamp(6px, 1svh, 10px);
+.flow-card-shell .briefs-h-slide .post-slide--paper .post-compare-rows {
+  gap: calc(clamp(7px, calc(var(--brief-h) * 0.014), 12px) * var(--bf-gap));
 }
 
-.flow-card-shell .post-slide--paper .post-compare-row {
-  padding: clamp(11px, 1.7svh, 15px) clamp(14px, 3.4cqw, 18px);
-  gap: 5px;
+.flow-card-shell .briefs-h-slide .post-slide--paper .post-compare-label,
+.flow-card-shell .briefs-h-slide .post-slide--paper .post-compare-takeaway-label {
+  font-size: calc(clamp(10.5px, calc(var(--brief-h) * 0.0185), 12.4px) * clamp(0.86, var(--bf), 1.16));
 }
 
-.flow-card-shell .post-slide--paper .post-compare-text {
-  font-size: clamp(13.4px, 3.25cqw, 14.5px);
+.flow-card-shell .briefs-h-slide .post-slide--paper .post-compare-bridge-node {
+  width: calc(24px * clamp(0.8, var(--bf), 1.15));
+  height: calc(24px * clamp(0.8, var(--bf), 1.15));
+  font-size: calc(12px * clamp(0.85, var(--bf), 1.15));
+}
+
+.flow-card-shell .briefs-h-slide .post-slide--paper .post-compare-row {
+  padding: calc(clamp(12px, calc(var(--brief-h) * 0.024), 18px) * var(--bf-gap)) clamp(14px, 3.6cqw, 19px);
+  gap: calc(5px * clamp(0.6, var(--bf-gap), 1.2));
+  border-radius: 13px;
+}
+
+.flow-card-shell .briefs-h-slide .post-slide--paper .post-compare-text,
+.flow-card-shell .briefs-h-slide .post-slide--paper .post-compare-takeaway-text {
+  font-size: calc(clamp(14.5px, calc(var(--brief-h) * 0.0265), 17.4px) * var(--bf));
   line-height: 1.45;
 }
 
-.flow-card-shell .post-slide--paper .post-compare-takeaway {
+.flow-card-shell .briefs-h-slide .post-slide--paper .post-compare-takeaway {
   margin-top: 0;
-  padding: clamp(10px, 1.5svh, 14px) clamp(14px, 3.4cqw, 17px);
-  gap: 4px;
-}
-
-.flow-card-shell .post-slide--paper .post-compare-takeaway-text {
-  font-size: clamp(13px, 3.15cqw, 14.2px);
-  line-height: 1.43;
-}
-
-.flow-card-shell .post-slide--paper.post-slide--dense .post-compare-row {
-  padding: clamp(9px, 1.4svh, 13px) clamp(13px, 3.2cqw, 16px);
-  gap: 4px;
-}
-
-.flow-card-shell .post-slide--paper.post-slide--dense .post-compare-takeaway {
-  padding: clamp(9px, 1.35svh, 12px) clamp(13px, 3.2cqw, 16px);
-}
-
-.flow-card-shell .post-slide--paper.post-slide--dense .post-compare-text,
-.flow-card-shell .post-slide--paper.post-slide--dense .post-compare-setup,
-.flow-card-shell .post-slide--paper.post-slide--dense .post-compare-takeaway-text {
-  font-size: clamp(12.6px, 3.05cqw, 13.8px);
-  line-height: 1.41;
-}
-
-.flow-card-shell .post-slide--paper.post-slide--very-dense .post-compare-setup {
-  margin-top: 4px;
-}
-
-.flow-card-shell .post-slide--paper.post-slide--very-dense .post-compare-rows {
-  gap: clamp(4px, 0.7svh, 6px);
-}
-
-.flow-card-shell .post-slide--paper.post-slide--very-dense .post-compare-row {
-  padding: clamp(8px, 1.2svh, 11px) clamp(12px, 3cqw, 15px);
-  gap: 3px;
-}
-
-.flow-card-shell .post-slide--paper.post-slide--very-dense .post-compare-takeaway {
-  padding: clamp(8px, 1.15svh, 11px) clamp(12px, 3cqw, 15px);
-  gap: 3px;
-}
-
-.flow-card-shell .post-slide--paper.post-slide--very-dense .post-compare-text,
-.flow-card-shell .post-slide--paper.post-slide--very-dense .post-compare-setup,
-.flow-card-shell .post-slide--paper.post-slide--very-dense .post-compare-takeaway-text {
-  font-size: clamp(12px, 2.85cqw, 13.2px);
-  line-height: 1.37;
+  padding: calc(clamp(11px, calc(var(--brief-h) * 0.022), 17px) * var(--bf-gap)) clamp(14px, 3.6cqw, 19px);
+  gap: calc(5px * clamp(0.6, var(--bf-gap), 1.2));
+  border-radius: 13px;
 }
 
 /* Briefs Steps Timeline */
-.flow-card-shell .post-slide--paper .post-step-item--flow {
-  grid-template-columns: 34px minmax(0, 1fr);
-  gap: 13px;
+.flow-card-shell .briefs-h-slide .post-slide--paper .post-step-item--flow {
+  grid-template-columns: calc(32px * clamp(0.82, var(--bf), 1.12)) minmax(0, 1fr);
+  gap: calc(12px * clamp(0.8, var(--bf), 1.15));
 }
 
-.flow-card-shell .post-slide--paper .post-step-num--node {
-  width: 32px;
-  height: 32px;
-  font-size: 13.5px;
-  margin-top: 10px;
+.flow-card-shell .briefs-h-slide .post-slide--paper .post-step-num--node {
+  width: calc(30px * clamp(0.82, var(--bf), 1.15));
+  height: calc(30px * clamp(0.82, var(--bf), 1.15));
+  font-size: calc(13px * clamp(0.85, var(--bf), 1.15));
+  margin-top: calc(10px * clamp(0.6, var(--bf-gap), 1.2));
 }
 
-.flow-card-shell .post-slide--paper .post-step-line {
+.flow-card-shell .briefs-h-slide .post-slide--paper .post-step-line {
   margin: 4px 0 -6px;
 }
 
-.flow-card-shell .post-slide--paper .post-step-item--flow .post-step-body {
+.flow-card-shell .briefs-h-slide .post-slide--paper .post-step-item--flow .post-step-body {
   background: var(--s-card);
   border: 1px solid var(--s-hairline);
   border-radius: 13px;
-  padding: clamp(13px, 2svh, 17px) clamp(14px, 3.5cqw, 17px);
-  margin-bottom: clamp(12px, 2svh, 16px);
-  gap: 5px;
+  padding: calc(clamp(12px, calc(var(--brief-h) * 0.023), 18px) * var(--bf-gap)) clamp(14px, 3.5cqw, 18px);
+  margin-bottom: calc(clamp(11px, calc(var(--brief-h) * 0.021), 17px) * var(--bf-gap));
+  gap: calc(5px * clamp(0.55, var(--bf-gap), 1.2));
 }
 
-.flow-card-shell .post-slide--paper.post-slide--dense .post-step-item--flow .post-step-body {
-  padding: clamp(12px, 1.85svh, 16px) clamp(14px, 3.5cqw, 16px);
-  margin-bottom: clamp(11px, 1.8svh, 15px);
-}
-
-.flow-card-shell .post-slide--paper.post-slide--very-dense .post-step-item--flow .post-step-body {
-  padding: clamp(9px, 1.4svh, 12px) clamp(12px, 3cqw, 15px);
-  margin-bottom: clamp(8px, 1.3svh, 11px);
-}
-
-.flow-card-shell .post-slide--paper .post-step-item--flow:last-child .post-step-body {
+.flow-card-shell .briefs-h-slide .post-slide--paper .post-step-item--flow:last-child .post-step-body {
   margin-bottom: 0;
 }
 
-.flow-card-shell .post-slide--paper .post-step-title {
-  font-size: clamp(15.2px, 3.85cqw, 16.8px);
-  line-height: 1.3;
-}
-
-.flow-card-shell .post-slide--paper .post-step-text {
-  font-size: clamp(14px, 3.55cqw, 15.2px);
-  line-height: 1.5;
-}
-
-/* Auto-compact 4+ step timelines in Briefs so all 4 framed cards fit without scrolling */
-.flow-card-shell .post-slide--steps:has(.post-step-item:nth-child(4)) .post-slide-body {
-  gap: clamp(11px, 1.7svh, 16px);
-}
-
-.flow-card-shell .post-slide--steps:has(.post-step-item:nth-child(4)) .post-step-item--flow {
-  grid-template-columns: 28px minmax(0, 1fr);
-  gap: 11px;
-}
-
-.flow-card-shell .post-slide--steps:has(.post-step-item:nth-child(4)) .post-step-num--node {
-  width: 26px;
-  height: 26px;
-  font-size: 12px;
-  margin-top: 8px;
-}
-
-.flow-card-shell .post-slide--steps:has(.post-step-item:nth-child(4)) .post-step-item--flow .post-step-body {
-  padding: clamp(8px, 1.2svh, 11px) clamp(12px, 3cqw, 15px);
-  margin-bottom: clamp(7px, 1.1svh, 10px);
-  gap: 3px;
-  border-radius: 11px;
-}
-
-.flow-card-shell .post-slide--steps:has(.post-step-item:nth-child(4)) .post-step-item--flow:last-child .post-step-body {
-  margin-bottom: 0;
-}
-
-.flow-card-shell .post-slide--steps:has(.post-step-item:nth-child(4)) .post-step-title {
-  font-size: clamp(13.6px, 3.35cqw, 14.8px);
+.flow-card-shell .briefs-h-slide .post-slide--paper .post-step-title {
+  font-size: calc(clamp(15.5px, calc(var(--brief-h) * 0.0285), 18.6px) * var(--bf));
   line-height: 1.24;
 }
 
-.flow-card-shell .post-slide--steps:has(.post-step-item:nth-child(4)) .post-step-text {
-  font-size: clamp(12.4px, 3.05cqw, 13.6px);
-  line-height: 1.4;
-}
-
-/* Briefs Stat-Callout & Qualitative Bullets */
-.flow-card-shell .post-stat-cards-list {
-  gap: clamp(11px, 1.8svh, 15px);
-}
-
-.flow-card-shell .post-stat-card {
-  padding: clamp(12px, 1.9svh, 16px) clamp(14px, 3.5cqw, 16px);
-  gap: 13px;
-  border-radius: 14px;
-}
-
-.flow-card-shell .post-stat-tile {
-  min-width: clamp(72px, 19cqw, 86px);
-  height: clamp(50px, 13cqw, 56px);
-  font-size: clamp(15px, 3.85cqw, 17px);
-}
-
-.flow-card-shell .post-stat-card-body {
-  gap: 4px;
-}
-
-.flow-card-shell .post-stat-card-lead {
-  font-size: clamp(15px, 3.7cqw, 16.4px);
-  line-height: 1.28;
-}
-
-.flow-card-shell .post-stat-card-text {
-  font-size: clamp(13.6px, 3.3cqw, 14.8px);
-  line-height: 1.46;
-}
-
-.flow-card-shell .post-slide--paper.post-slide--bullets .post-bullet-row {
-  padding: clamp(18px, 2.8svh, 26px) 0;
-  gap: 13px;
-}
-
-.flow-card-shell .post-slide--paper.post-slide--bullets .post-bullet-copy {
-  font-size: clamp(14.2px, 3.6cqw, 15.6px);
-  line-height: 1.54;
-}
-
-/* Auto-compact 4+ stat/qualitative bullet cards in Briefs */
-.flow-card-shell .post-slide--bullets:has(.post-stat-card:nth-child(4)) .post-slide-body,
-.flow-card-shell .post-slide--bullets:has(.post-bullet-row:nth-child(4)) .post-slide-body {
-  gap: clamp(10px, 1.5svh, 14px);
-}
-
-.flow-card-shell .post-slide--bullets:has(.post-stat-card:nth-child(4)) .post-stat-cards-list {
-  gap: clamp(7px, 1.1svh, 10px);
-}
-
-.flow-card-shell .post-slide--bullets:has(.post-stat-card:nth-child(4)) .post-stat-card {
-  padding: clamp(8px, 1.2svh, 11px) clamp(12px, 3cqw, 14px);
-  gap: 11px;
-  border-radius: 12px;
-}
-
-.flow-card-shell .post-slide--bullets:has(.post-stat-card:nth-child(4)) .post-stat-tile {
-  min-width: clamp(62px, 16cqw, 72px);
-  height: clamp(42px, 10.5cqw, 48px);
-  font-size: clamp(13.5px, 3.3cqw, 15px);
-}
-
-.flow-card-shell .post-slide--bullets:has(.post-stat-card:nth-child(4)) .post-stat-card-lead {
-  font-size: clamp(13.4px, 3.25cqw, 14.6px);
-  line-height: 1.24;
-}
-
-.flow-card-shell .post-slide--bullets:has(.post-stat-card:nth-child(4)) .post-stat-card-text {
-  font-size: clamp(12px, 2.9cqw, 13.2px);
-  line-height: 1.38;
-}
-
-.flow-card-shell .post-slide--bullets:has(.post-bullet-row:nth-child(4)) .post-bullet-row {
-  padding: clamp(10px, 1.6svh, 15px) 0;
-}
-
-.flow-card-shell .post-slide--bullets:has(.post-bullet-row:nth-child(4)) .post-bullet-copy {
-  font-size: clamp(13px, 3.2cqw, 14.2px);
+.flow-card-shell .briefs-h-slide .post-slide--paper .post-step-text {
+  font-size: calc(clamp(14.2px, calc(var(--brief-h) * 0.0258), 17px) * var(--bf));
   line-height: 1.44;
 }
 
+/* Briefs Stat-Callout & Qualitative Bullets */
+.flow-card-shell .briefs-h-slide .post-slide--paper .post-slide-overview {
+  font-size: calc(clamp(14px, calc(var(--brief-h) * 0.025), 16.6px) * var(--bf));
+  line-height: 1.45;
+}
+
+.flow-card-shell .briefs-h-slide .post-stat-cards-list {
+  gap: calc(clamp(11px, calc(var(--brief-h) * 0.021), 17px) * var(--bf-gap));
+}
+
+.flow-card-shell .briefs-h-slide .post-stat-card {
+  padding: calc(clamp(12px, calc(var(--brief-h) * 0.023), 18px) * var(--bf-gap)) clamp(13px, 3.4cqw, 17px);
+  gap: calc(12px * clamp(0.8, var(--bf), 1.15));
+  border-radius: 14px;
+}
+
+.flow-card-shell .briefs-h-slide .post-stat-tile {
+  min-width: calc(74px * clamp(0.82, var(--bf), 1.15));
+  height: calc(50px * clamp(0.78, var(--bf), 1.15));
+  font-size: calc(15.5px * clamp(0.82, var(--bf), 1.18));
+}
+
+.flow-card-shell .briefs-h-slide .post-stat-card-body {
+  gap: calc(4px * clamp(0.55, var(--bf-gap), 1.2));
+}
+
+.flow-card-shell .briefs-h-slide .post-stat-card-lead {
+  font-size: calc(clamp(15.5px, calc(var(--brief-h) * 0.0285), 18.6px) * var(--bf));
+  line-height: 1.24;
+}
+
+.flow-card-shell .briefs-h-slide .post-stat-card-text {
+  font-size: calc(clamp(14px, calc(var(--brief-h) * 0.0255), 16.8px) * var(--bf));
+  line-height: 1.43;
+}
+
+.flow-card-shell .briefs-h-slide .post-slide--paper.post-slide--bullets .post-bullet-row {
+  padding: calc(clamp(16px, calc(var(--brief-h) * 0.032), 28px) * var(--bf-gap)) 0;
+  gap: 13px;
+}
+
+.flow-card-shell .briefs-h-slide .post-slide--paper.post-slide--bullets .post-bullet-num {
+  font-size: calc(clamp(13px, calc(var(--brief-h) * 0.023), 15.5px) * clamp(0.86, var(--bf), 1.2));
+}
+
+.flow-card-shell .briefs-h-slide .post-slide--paper.post-slide--bullets .post-bullet-copy {
+  font-size: calc(clamp(15.2px, calc(var(--brief-h) * 0.028), 18.4px) * var(--bf));
+  line-height: 1.52;
+}
+
+/* Briefs Results Table */
+.flow-card-shell .briefs-h-slide .post-slide--paper.post-slide--results .deck-results-head {
+  padding: 0 9px calc(clamp(6px, calc(var(--brief-h) * 0.012), 10px) * var(--bf-gap));
+}
+
+.flow-card-shell .briefs-h-slide .post-slide--paper.post-slide--results .deck-results-th {
+  font-size: calc(clamp(10px, calc(var(--brief-h) * 0.0175), 11.8px) * clamp(0.84, var(--bf), 1.15));
+}
+
+.flow-card-shell .briefs-h-slide .post-slide--paper.post-slide--results .deck-results-body {
+  gap: calc(3px * clamp(0.4, var(--bf-gap), 1.4));
+}
+
+.flow-card-shell .briefs-h-slide .post-slide--paper.post-slide--results .deck-results-row {
+  padding: calc(clamp(8px, calc(var(--brief-h) * 0.016), 13px) * var(--bf-gap)) 9px;
+  gap: 7px;
+}
+
+.flow-card-shell .briefs-h-slide .post-slide--paper.post-slide--results .deck-results-row--highlight {
+  padding: calc(clamp(9px, calc(var(--brief-h) * 0.018), 14px) * var(--bf-gap)) 9px;
+  margin-top: calc(3px * clamp(0.35, var(--bf-gap), 1.3));
+  border-radius: 10px;
+}
+
+.flow-card-shell .briefs-h-slide .post-slide--paper.post-slide--results .deck-results-method {
+  gap: calc(2.5px * clamp(0.45, var(--bf-gap), 1.3));
+}
+
+.flow-card-shell .briefs-h-slide .post-slide--paper.post-slide--results .deck-results-method-name,
+.flow-card-shell .briefs-h-slide .post-slide--paper.post-slide--results .deck-results-val {
+  font-size: calc(clamp(13px, calc(var(--brief-h) * 0.023), 15.6px) * var(--bf));
+  line-height: 1.22;
+}
+
+.flow-card-shell .briefs-h-slide .post-slide--paper.post-slide--results .deck-results-method-sub {
+  font-size: calc(clamp(10.8px, calc(var(--brief-h) * 0.0188), 12.6px) * var(--bf));
+  line-height: 1.18;
+}
+
+.flow-card-shell .briefs-h-slide .post-slide--paper.post-slide--results .deck-results-badge {
+  padding: calc(2px * clamp(0.5, var(--bf-gap), 1.2)) 6px;
+  font-size: calc(clamp(9.8px, calc(var(--brief-h) * 0.017), 11.4px) * var(--bf));
+  line-height: 1.16;
+}
+
+.flow-card-shell .briefs-h-slide .post-slide--paper.post-slide--results .deck-results-cell {
+  gap: calc(4px * clamp(0.55, var(--bf-gap), 1.2));
+}
+
+.flow-card-shell .briefs-h-slide .post-slide--paper.post-slide--results .deck-results-takeaway {
+  margin-top: calc(clamp(10px, calc(var(--brief-h) * 0.02), 16px) * var(--bf-gap));
+  padding: calc(clamp(10px, calc(var(--brief-h) * 0.019), 15px) * var(--bf-gap)) clamp(12px, 3.2cqw, 16px);
+  gap: calc(4px * clamp(0.5, var(--bf-gap), 1.2));
+}
+
+.flow-card-shell .briefs-h-slide .post-slide--paper.post-slide--results .deck-results-takeaway-label {
+  font-size: calc(clamp(10px, calc(var(--brief-h) * 0.0175), 11.8px) * clamp(0.84, var(--bf), 1.15));
+}
+
+.flow-card-shell .briefs-h-slide .post-slide--paper.post-slide--results .deck-results-takeaway-text,
+.flow-card-shell .briefs-h-slide .post-slide--paper.post-slide--results .deck-results-footnote {
+  font-size: calc(clamp(13px, calc(var(--brief-h) * 0.023), 15.4px) * var(--bf));
+  line-height: 1.4;
+}
+
 /* Briefs Figure Spotlight */
-.flow-card-shell .post-slide--paper.post-slide--figure {
-  gap: clamp(16px, 2.5svh, 22px);
+.flow-card-shell .briefs-h-slide .post-slide--paper.post-slide--figure {
+  gap: clamp(12px, calc(var(--brief-h) * 0.024), 22px);
 }
 
-.flow-card-shell .post-slide--paper.post-slide--figure .post-slide-head {
-  margin-top: clamp(4px, 1.1svh, 12px);
+.flow-card-shell .briefs-h-slide .post-slide--paper.post-slide--figure .post-slide-head {
+  margin-top: clamp(3px, calc(var(--brief-h) * 0.008), 10px);
 }
 
-.flow-card-shell .post-slide--paper.post-slide--figure .post-figure-plate {
+.flow-card-shell .briefs-h-slide .post-slide--paper.post-slide--figure .post-slide-heading--sm {
+  font-size: clamp(23px, calc(var(--brief-h) * 0.044), 30px);
+  line-height: 1.13;
+}
+
+.flow-card-shell .briefs-h-slide .post-slide--paper.post-slide--figure .post-figure-plate {
   padding: clamp(14px, 3.6cqw, 20px);
-  min-height: clamp(190px, 28svh, 250px);
+  min-height: clamp(190px, calc(var(--brief-h) * 0.36), 290px);
 }
 
-.flow-card-shell .post-slide--paper.post-slide--figure .post-figure-notes {
+.flow-card-shell .briefs-h-slide .post-slide--paper.post-slide--figure .post-figure-notes {
   margin-bottom: 0;
-  padding: clamp(14px, 2.2svh, 18px) clamp(15px, 3.6cqw, 18px);
-  border-radius: 12px;
+  padding: clamp(14px, calc(var(--brief-h) * 0.026), 20px) clamp(15px, 3.6cqw, 19px);
+  border-radius: 13px;
   background: var(--s-card);
   border: 1px solid var(--s-hairline);
 }
 
-.flow-card-shell .post-slide--paper.post-slide--figure .post-figure-lookat {
-  font-size: clamp(14.2px, 3.6cqw, 15.4px);
-  line-height: 1.52;
+.flow-card-shell .briefs-h-slide .post-slide--paper.post-slide--figure .post-figure-lookat {
+  font-size: clamp(15px, calc(var(--brief-h) * 0.0275), 17.6px);
+  line-height: 1.5;
 }
 
-/* Briefs Catch & Outro */
-.flow-card-shell .post-slide--paper.post-slide--catch .post-slide-body {
-  flex: 1 1 auto;
+/* Briefs Catch */
+.flow-card-shell .briefs-h-slide .post-slide--paper .post-catch-list {
+  gap: calc(clamp(14px, calc(var(--brief-h) * 0.028), 24px) * var(--bf-gap));
 }
 
-.flow-card-shell .post-slide--paper .post-catch-list {
-  gap: clamp(14px, 2.2svh, 20px);
+.flow-card-shell .briefs-h-slide .post-slide--paper .post-catch-badge {
+  width: calc(26px * clamp(0.84, var(--bf), 1.15));
+  height: calc(26px * clamp(0.84, var(--bf), 1.15));
+  font-size: calc(13px * clamp(0.85, var(--bf), 1.15));
 }
 
-.flow-card-shell .post-slide--paper .post-catch-lead {
-  font-size: clamp(15px, 3.7cqw, 16.4px);
-}
-
-.flow-card-shell .post-slide--paper .post-catch-text {
-  font-size: clamp(13.6px, 3.35cqw, 14.8px);
-  line-height: 1.46;
-}
-
-.flow-card-shell .post-slide--paper .post-best-used {
-  margin-top: auto;
-  padding: clamp(12px, 1.9svh, 16px) clamp(14px, 3.4cqw, 17px);
-}
-
-.flow-card-shell .post-slide--paper .post-best-used-text {
-  font-size: clamp(13.6px, 3.35cqw, 14.8px);
-  line-height: 1.46;
-}
-
-.flow-card-shell .post-slide--paper.post-slide--dense .post-catch-list {
-  gap: clamp(11px, 1.7svh, 16px);
-}
-
-.flow-card-shell .post-slide--paper.post-slide--dense .post-catch-lead {
-  font-size: clamp(14px, 3.4cqw, 15.4px);
-}
-
-.flow-card-shell .post-slide--paper.post-slide--dense .post-catch-text,
-.flow-card-shell .post-slide--paper.post-slide--dense .post-best-used-text {
-  font-size: clamp(12.8px, 3.1cqw, 14px);
-  line-height: 1.42;
-}
-
-.flow-card-shell .post-slide--paper.post-slide--very-dense .post-catch-list {
-  gap: clamp(8px, 1.3svh, 12px);
-}
-
-.flow-card-shell .post-slide--paper.post-slide--very-dense .post-catch-lead {
-  font-size: clamp(13.4px, 3.25cqw, 14.6px);
+.flow-card-shell .briefs-h-slide .post-slide--paper .post-catch-lead {
+  font-size: calc(clamp(15.8px, calc(var(--brief-h) * 0.0285), 18.8px) * var(--bf));
   line-height: 1.24;
 }
 
-.flow-card-shell .post-slide--paper.post-slide--very-dense .post-catch-text,
-.flow-card-shell .post-slide--paper.post-slide--very-dense .post-best-used-text {
-  font-size: clamp(12.2px, 2.95cqw, 13.4px);
-  line-height: 1.38;
+.flow-card-shell .briefs-h-slide .post-slide--paper .post-catch-text {
+  font-size: calc(clamp(14.5px, calc(var(--brief-h) * 0.0262), 17.2px) * var(--bf));
+  line-height: 1.46;
 }
 
-.flow-card-shell .post-slide--paper.post-slide--very-dense .post-best-used {
-  padding: clamp(9px, 1.4svh, 13px) clamp(12px, 3cqw, 15px);
+.flow-card-shell .briefs-h-slide .post-slide--paper .post-best-used {
+  margin-top: calc(clamp(12px, calc(var(--brief-h) * 0.024), 22px) * var(--bf-gap));
+  padding: calc(clamp(13px, calc(var(--brief-h) * 0.024), 19px) * var(--bf-gap)) clamp(14px, 3.6cqw, 19px);
+  border-radius: 13px;
 }
 
-.flow-card-shell .post-outro-points {
-  gap: clamp(16px, 2.6svh, 24px);
+.flow-card-shell .briefs-h-slide .post-slide--paper .post-best-used-label {
+  font-size: calc(clamp(10.5px, calc(var(--brief-h) * 0.0185), 12.4px) * clamp(0.86, var(--bf), 1.16));
 }
 
-.flow-card-shell .post-outro-point {
-  font-size: clamp(14.6px, 3.7cqw, 16px);
+.flow-card-shell .briefs-h-slide .post-slide--paper .post-best-used-text {
+  font-size: calc(clamp(14.5px, calc(var(--brief-h) * 0.0262), 17.2px) * var(--bf));
+  line-height: 1.46;
+}
+
+/* Briefs Equation */
+.flow-card-shell .briefs-h-slide .post-slide--equation .post-eq-meaning {
+  font-size: calc(clamp(14.5px, calc(var(--brief-h) * 0.026), 17.2px) * var(--bf));
+  line-height: 1.48;
+}
+
+.flow-card-shell .briefs-h-slide .post-slide--equation .post-eq-def {
+  font-size: calc(clamp(13.8px, calc(var(--brief-h) * 0.0245), 16.4px) * var(--bf));
+  line-height: 1.44;
+}
+
+/* Briefs Outro (Takeaways) */
+.flow-card-shell .briefs-h-slide .post-outro-points {
+  gap: calc(clamp(16px, calc(var(--brief-h) * 0.032), 28px) * var(--bf-gap));
+}
+
+.flow-card-shell .briefs-h-slide .post-outro-point {
+  font-size: calc(clamp(15.5px, calc(var(--brief-h) * 0.0285), 18.6px) * var(--bf));
   line-height: 1.54;
 }
 
-.flow-card-shell .post-outro-footer {
-  margin-top: clamp(16px, 2.6svh, 24px);
+.flow-card-shell .briefs-h-slide .post-outro-footer {
+  margin-top: auto;
+  padding-top: 10px;
 }
 
 .flow-card-shell .post-carousel-arrow {
@@ -3895,494 +3872,9 @@
   }
 
   .flow-card-shell .post-slide {
-    --brief-h: calc(100cqh - 64px - var(--briefs-safe-top));
+    --brief-h: calc(100cqh - 62px - var(--briefs-safe-top));
     padding: calc(50px + var(--briefs-safe-top)) 18px 12px;
-    gap: clamp(6px, calc(var(--brief-h) * 0.016), 11px);
-  }
-
-  /* Mobile Briefs Phone-First Typography:
-     Scales off actual usable slide height (--brief-h = viewport minus bottom nav, home indicator, dock, and Dynamic Island),
-     so tall notchless Android screens stay full while iPhone Dynamic Island PWAs and short Safari viewports never clip. */
-  .flow-card-shell .post-slide--paper .post-slide-body,
-  .flow-card-shell .post-slide--outro-v2 .post-slide-body {
-    margin: 2px 0 0;
-    gap: clamp(12px, calc(var(--brief-h) * 0.03), 22px);
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--dense .post-slide-body,
-  .flow-card-shell .post-slide--outro-v2.post-slide--dense .post-slide-body {
-    gap: clamp(9px, calc(var(--brief-h) * 0.022), 16px);
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--very-dense .post-slide-body,
-  .flow-card-shell .post-slide--outro-v2.post-slide--very-dense .post-slide-body {
-    gap: clamp(7px, calc(var(--brief-h) * 0.016), 12px);
-  }
-
-  .flow-card-shell .post-slide--paper .post-slide-heading,
-  .flow-card-shell .post-slide--outro-v2 .post-slide-heading {
-    font-size: clamp(21px, calc(var(--brief-h) * 0.043), 29px);
-    line-height: 1.13;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--dense .post-slide-heading,
-  .flow-card-shell .post-slide--outro-v2.post-slide--dense .post-slide-heading {
-    font-size: clamp(19px, calc(var(--brief-h) * 0.038), 25px);
-    line-height: 1.13;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--very-dense .post-slide-heading,
-  .flow-card-shell .post-slide--outro-v2.post-slide--very-dense .post-slide-heading {
-    font-size: clamp(17px, calc(var(--brief-h) * 0.033), 22.5px);
-    line-height: 1.12;
-  }
-
-  /* Mobile Compare */
-  .flow-card-shell .post-slide--paper.post-slide--compare .post-slide-body {
-    gap: clamp(9px, calc(var(--brief-h) * 0.021), 16px);
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--compare.post-slide--dense .post-slide-body {
-    gap: clamp(7px, calc(var(--brief-h) * 0.017), 13px);
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--compare.post-slide--very-dense .post-slide-body {
-    gap: clamp(6px, calc(var(--brief-h) * 0.013), 10px);
-  }
-
-  .flow-card-shell .post-slide--paper .post-compare-setup {
-    margin-top: 5px;
-    font-size: clamp(12.2px, calc(var(--brief-h) * 0.022), 14.6px);
-    line-height: 1.44;
-  }
-
-  .flow-card-shell .post-slide--paper .post-compare-rows {
-    gap: clamp(5px, calc(var(--brief-h) * 0.011), 9px);
-  }
-
-  .flow-card-shell .post-slide--paper .post-compare-row {
-    padding: clamp(10px, calc(var(--brief-h) * 0.022), 15px) 14px;
-    gap: 4px;
-  }
-
-  .flow-card-shell .post-slide--paper .post-compare-text,
-  .flow-card-shell .post-slide--paper .post-compare-takeaway-text {
-    font-size: clamp(12.6px, calc(var(--brief-h) * 0.023), 14.8px);
-    line-height: 1.45;
-  }
-
-  .flow-card-shell .post-slide--paper .post-compare-takeaway {
-    margin-top: 0;
-    padding: clamp(10px, calc(var(--brief-h) * 0.02), 15px) 14px;
-    gap: 4px;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--dense .post-compare-row {
-    padding: clamp(8px, calc(var(--brief-h) * 0.018), 13px) 14px;
-    gap: 3px;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--dense .post-compare-takeaway {
-    padding: clamp(8px, calc(var(--brief-h) * 0.017), 12px) 14px;
-    gap: 3px;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--dense .post-compare-text,
-  .flow-card-shell .post-slide--paper.post-slide--dense .post-compare-setup,
-  .flow-card-shell .post-slide--paper.post-slide--dense .post-compare-takeaway-text {
-    font-size: clamp(12px, calc(var(--brief-h) * 0.0218), 14px);
-    line-height: 1.4;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--very-dense .post-compare-setup {
-    margin-top: 3px;
-    font-size: clamp(11px, calc(var(--brief-h) * 0.0195), 13px);
-    line-height: 1.34;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--very-dense .post-compare-rows {
-    gap: clamp(3px, calc(var(--brief-h) * 0.007), 6px);
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--very-dense .post-compare-bridge-node {
-    width: 19px;
-    height: 19px;
-    font-size: 10.5px;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--very-dense .post-compare-row {
-    padding: clamp(7px, calc(var(--brief-h) * 0.014), 10px) 13px;
-    gap: 2px;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--very-dense .post-compare-takeaway {
-    padding: clamp(7px, calc(var(--brief-h) * 0.013), 10px) 13px;
-    gap: 2px;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--very-dense .post-compare-text,
-  .flow-card-shell .post-slide--paper.post-slide--very-dense .post-compare-takeaway-text {
-    font-size: clamp(11.2px, calc(var(--brief-h) * 0.02), 13.2px);
-    line-height: 1.35;
-  }
-
-  /* Mobile Steps Timeline */
-  .flow-card-shell .post-slide--paper .post-step-item--flow .post-step-body {
-    padding: clamp(9px, calc(var(--brief-h) * 0.02), 15px) 14px;
-    margin-bottom: clamp(8px, calc(var(--brief-h) * 0.018), 14px);
-    gap: 4px;
-  }
-
-  .flow-card-shell .post-slide--paper .post-step-item--flow:last-child .post-step-body {
-    margin-bottom: 0;
-  }
-
-  .flow-card-shell .post-slide--paper .post-step-title {
-    font-size: clamp(13.8px, calc(var(--brief-h) * 0.024), 16.4px);
-    line-height: 1.24;
-  }
-
-  .flow-card-shell .post-slide--paper .post-step-text {
-    font-size: clamp(12.6px, calc(var(--brief-h) * 0.0215), 14.6px);
-    line-height: 1.43;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--dense .post-step-item--flow .post-step-body {
-    padding: clamp(7px, calc(var(--brief-h) * 0.016), 13px) 13px;
-    margin-bottom: clamp(6px, calc(var(--brief-h) * 0.014), 11px);
-    gap: 3px;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--dense .post-step-item--flow:last-child .post-step-body {
-    margin-bottom: 0;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--dense .post-step-title {
-    font-size: clamp(12.6px, calc(var(--brief-h) * 0.0225), 15.6px);
-    line-height: 1.22;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--dense .post-step-text {
-    font-size: clamp(11.6px, calc(var(--brief-h) * 0.0205), 14px);
-    line-height: 1.38;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--very-dense .post-step-item--flow .post-step-body,
-  .flow-card-shell .post-slide--steps:has(.post-step-item:nth-child(4)) .post-step-item--flow .post-step-body {
-    padding: clamp(6px, calc(var(--brief-h) * 0.0135), 10px) 12px;
-    margin-bottom: clamp(5px, calc(var(--brief-h) * 0.0115), 9px);
-    gap: 2px;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--very-dense .post-step-item--flow:last-child .post-step-body,
-  .flow-card-shell .post-slide--steps:has(.post-step-item:nth-child(4)) .post-step-item--flow:last-child .post-step-body {
-    margin-bottom: 0;
-  }
-
-  .flow-card-shell .post-slide--steps:has(.post-step-item:nth-child(4)) .post-slide-heading {
-    font-size: clamp(17.5px, calc(var(--brief-h) * 0.034), 23.5px);
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--very-dense .post-step-title,
-  .flow-card-shell .post-slide--steps:has(.post-step-item:nth-child(4)) .post-step-title {
-    font-size: clamp(12.2px, calc(var(--brief-h) * 0.0215), 14.6px);
-    line-height: 1.2;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--very-dense .post-step-text,
-  .flow-card-shell .post-slide--steps:has(.post-step-item:nth-child(4)) .post-step-text {
-    font-size: clamp(11.2px, calc(var(--brief-h) * 0.0195), 13.4px);
-    line-height: 1.35;
-  }
-
-  /* Mobile Stat-Callout & Qualitative Bullets */
-  .flow-card-shell .post-stat-cards-list {
-    gap: clamp(8px, calc(var(--brief-h) * 0.017), 13px);
-  }
-
-  .flow-card-shell .post-stat-card {
-    padding: clamp(9px, calc(var(--brief-h) * 0.019), 14px) 13px;
-    gap: 11px;
-  }
-
-  .flow-card-shell .post-stat-tile {
-    min-width: 72px;
-    height: 48px;
-    font-size: 15px;
-  }
-
-  .flow-card-shell .post-stat-card-lead {
-    font-size: clamp(13.8px, calc(var(--brief-h) * 0.024), 16.2px);
-    line-height: 1.24;
-  }
-
-  .flow-card-shell .post-stat-card-text {
-    font-size: clamp(12.4px, calc(var(--brief-h) * 0.0215), 14.5px);
-    line-height: 1.42;
-  }
-
-  .flow-card-shell .post-slide--bullets:has(.post-stat-card:nth-child(4)) .post-stat-cards-list,
-  .flow-card-shell .post-slide--bullets.post-slide--very-dense .post-stat-cards-list {
-    gap: clamp(6px, calc(var(--brief-h) * 0.0115), 9px);
-  }
-
-  .flow-card-shell .post-slide--bullets:has(.post-stat-card:nth-child(4)) .post-stat-card,
-  .flow-card-shell .post-slide--bullets.post-slide--very-dense .post-stat-card {
-    padding: clamp(6px, calc(var(--brief-h) * 0.013), 10px) 11px;
-    gap: 10px;
-  }
-
-  .flow-card-shell .post-slide--bullets:has(.post-stat-card:nth-child(4)) .post-stat-tile,
-  .flow-card-shell .post-slide--bullets.post-slide--very-dense .post-stat-tile {
-    min-width: 62px;
-    height: 40px;
-    font-size: 13.4px;
-  }
-
-  .flow-card-shell .post-slide--bullets:has(.post-stat-card:nth-child(4)) .post-stat-card-lead,
-  .flow-card-shell .post-slide--bullets.post-slide--very-dense .post-stat-card-lead {
-    font-size: clamp(12.2px, calc(var(--brief-h) * 0.021), 14.2px);
-    line-height: 1.2;
-  }
-
-  .flow-card-shell .post-slide--bullets:has(.post-stat-card:nth-child(4)) .post-stat-card-text,
-  .flow-card-shell .post-slide--bullets.post-slide--very-dense .post-stat-card-text {
-    font-size: clamp(11px, calc(var(--brief-h) * 0.019), 13px);
-    line-height: 1.34;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--bullets .post-bullet-row {
-    padding: clamp(13px, calc(var(--brief-h) * 0.032), 26px) 0;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--bullets .post-bullet-copy {
-    font-size: clamp(13.2px, calc(var(--brief-h) * 0.0235), 15.8px);
-    line-height: 1.52;
-  }
-
-  .flow-card-shell .post-slide--bullets:has(.post-bullet-row:nth-child(4)) .post-bullet-row,
-  .flow-card-shell .post-slide--bullets.post-slide--very-dense .post-bullet-row {
-    padding: clamp(8px, calc(var(--brief-h) * 0.017), 14px) 0;
-  }
-
-  .flow-card-shell .post-slide--bullets:has(.post-bullet-row:nth-child(4)) .post-bullet-copy,
-  .flow-card-shell .post-slide--bullets.post-slide--very-dense .post-bullet-copy {
-    font-size: clamp(11.6px, calc(var(--brief-h) * 0.0205), 13.8px);
-    line-height: 1.4;
-  }
-
-  /* Mobile Figure Spotlight */
-  .flow-card-shell .post-slide--paper.post-slide--figure {
-    gap: clamp(10px, calc(var(--brief-h) * 0.024), 18px);
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--figure .post-slide-head {
-    margin-top: 2px;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--figure .post-figure-plate {
-    min-height: clamp(170px, calc(var(--brief-h) * 0.37), 270px);
-    padding: 14px;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--figure .post-figure-notes {
-    padding: clamp(12px, calc(var(--brief-h) * 0.025), 18px) 15px;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--figure .post-figure-lookat {
-    font-size: clamp(13px, calc(var(--brief-h) * 0.0235), 15.6px);
-    line-height: 1.5;
-  }
-
-  /* Mobile Results (dense 4-6 row tables with sublabels, badges, and takeaway cards) */
-  .flow-card-shell .post-slide--paper.post-slide--results .deck-results-head {
-    padding: 0 8px clamp(4px, calc(var(--brief-h) * 0.01), 7px);
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--results.post-slide--dense .deck-results-row {
-    padding: clamp(5px, calc(var(--brief-h) * 0.012), 9px) 8px;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--results.post-slide--dense .deck-results-row--highlight {
-    padding: clamp(6px, calc(var(--brief-h) * 0.013), 10px) 8px;
-    margin-top: 2px;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--results.post-slide--dense .deck-results-method-name,
-  .flow-card-shell .post-slide--paper.post-slide--results.post-slide--dense .deck-results-val {
-    font-size: clamp(11.4px, calc(var(--brief-h) * 0.0205), 13.4px);
-    line-height: 1.22;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--results.post-slide--dense .deck-results-method-sub {
-    font-size: clamp(9.5px, calc(var(--brief-h) * 0.017), 11px);
-    line-height: 1.18;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--results.post-slide--dense .deck-results-takeaway {
-    margin-top: clamp(6px, calc(var(--brief-h) * 0.013), 10px);
-    padding: clamp(7px, calc(var(--brief-h) * 0.014), 10px) 12px;
-    gap: 2px;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--results.post-slide--dense .deck-results-takeaway-text {
-    font-size: clamp(10.8px, calc(var(--brief-h) * 0.019), 12.6px);
-    line-height: 1.36;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--results.post-slide--very-dense .deck-results-th {
-    font-size: 9px;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--results.post-slide--very-dense .deck-results-body {
-    gap: 1.5px;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--results.post-slide--very-dense .deck-results-row {
-    padding: clamp(3px, calc(var(--brief-h) * 0.0075), 6px) 7px;
-    gap: 6px;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--results.post-slide--very-dense .deck-results-row--highlight {
-    padding: clamp(4px, calc(var(--brief-h) * 0.0085), 7px) 7px;
-    margin-top: 1px;
-    border-radius: 8px;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--results.post-slide--very-dense .deck-results-method {
-    gap: 1px;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--results.post-slide--very-dense .deck-results-method-name,
-  .flow-card-shell .post-slide--paper.post-slide--results.post-slide--very-dense .deck-results-val {
-    font-size: clamp(10.4px, calc(var(--brief-h) * 0.019), 12.6px);
-    line-height: 1.15;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--results.post-slide--very-dense .deck-results-method-sub {
-    font-size: clamp(8.8px, calc(var(--brief-h) * 0.0155), 10.2px);
-    line-height: 1.14;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--results.post-slide--very-dense .deck-results-badge {
-    padding: 1px 5px;
-    font-size: clamp(8.4px, calc(var(--brief-h) * 0.0148), 9.6px);
-    line-height: 1.12;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--results.post-slide--very-dense .deck-results-cell {
-    gap: 2.5px;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--results.post-slide--very-dense .deck-results-bar-track {
-    height: 3px;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--results.post-slide--very-dense .deck-results-takeaway {
-    margin-top: clamp(5px, calc(var(--brief-h) * 0.01), 8px);
-    padding: clamp(5px, calc(var(--brief-h) * 0.011), 9px) 10px;
-    gap: 2px;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--results.post-slide--very-dense .deck-results-takeaway-label {
-    font-size: 9px;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--results.post-slide--very-dense .deck-results-takeaway-text {
-    font-size: clamp(10px, calc(var(--brief-h) * 0.018), 12px);
-    line-height: 1.3;
-  }
-
-  /* Mobile Catch */
-  .flow-card-shell .post-slide--paper .post-catch-list {
-    gap: clamp(11px, calc(var(--brief-h) * 0.026), 20px);
-  }
-
-  .flow-card-shell .post-slide--paper .post-catch-lead {
-    font-size: clamp(13.8px, calc(var(--brief-h) * 0.024), 16.4px);
-    line-height: 1.25;
-  }
-
-  .flow-card-shell .post-slide--paper .post-catch-text {
-    font-size: clamp(12.6px, calc(var(--brief-h) * 0.022), 14.8px);
-    line-height: 1.44;
-  }
-
-  .flow-card-shell .post-slide--paper .post-best-used {
-    margin-top: auto;
-    padding: clamp(10px, calc(var(--brief-h) * 0.022), 16px) 14px;
-  }
-
-  .flow-card-shell .post-slide--paper .post-best-used-text {
-    font-size: clamp(12.6px, calc(var(--brief-h) * 0.022), 14.8px);
-    line-height: 1.44;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--dense .post-catch-list {
-    gap: clamp(9px, calc(var(--brief-h) * 0.02), 15px);
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--dense .post-catch-lead {
-    font-size: clamp(13px, calc(var(--brief-h) * 0.0225), 15.2px);
-    line-height: 1.22;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--dense .post-catch-text,
-  .flow-card-shell .post-slide--paper.post-slide--dense .post-best-used-text {
-    font-size: clamp(12px, calc(var(--brief-h) * 0.0205), 13.8px);
-    line-height: 1.4;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--very-dense .post-catch-list {
-    gap: clamp(8px, calc(var(--brief-h) * 0.018), 14px);
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--very-dense .post-catch-lead {
-    font-size: clamp(12.6px, calc(var(--brief-h) * 0.022), 14.8px);
-    line-height: 1.22;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--very-dense .post-catch-text,
-  .flow-card-shell .post-slide--paper.post-slide--very-dense .post-best-used-text {
-    font-size: clamp(11.6px, calc(var(--brief-h) * 0.0208), 13.6px);
-    line-height: 1.4;
-  }
-
-  .flow-card-shell .post-slide--paper.post-slide--very-dense .post-best-used {
-    padding: clamp(9px, calc(var(--brief-h) * 0.018), 14px) 14px;
-  }
-
-  /* Mobile Outro */
-  .flow-card-shell .post-outro-points {
-    gap: clamp(12px, calc(var(--brief-h) * 0.032), 26px);
-  }
-
-  .flow-card-shell .post-outro-point {
-    font-size: clamp(13.4px, calc(var(--brief-h) * 0.0245), 16.5px);
-    line-height: 1.52;
-  }
-
-  .flow-card-shell .post-slide--outro-v2.post-slide--dense .post-outro-points {
-    gap: clamp(10px, calc(var(--brief-h) * 0.025), 20px);
-  }
-
-  .flow-card-shell .post-slide--outro-v2.post-slide--dense .post-outro-point {
-    font-size: clamp(12.8px, calc(var(--brief-h) * 0.0225), 15.4px);
-    line-height: 1.46;
-  }
-
-  .flow-card-shell .post-slide--outro-v2.post-slide--very-dense .post-outro-points {
-    gap: clamp(8px, calc(var(--brief-h) * 0.02), 16px);
-  }
-
-  .flow-card-shell .post-slide--outro-v2.post-slide--very-dense .post-outro-point {
-    font-size: clamp(12px, calc(var(--brief-h) * 0.021), 14.4px);
-    line-height: 1.42;
-  }
-
-  .flow-card-shell .post-outro-footer {
-    margin-top: auto;
-    padding-top: 10px;
+    gap: calc(clamp(6px, calc(var(--brief-h) * 0.015), 11px) * clamp(0.65, var(--bf-gap), 1.2));
   }
 
   .flow-card-shell .post-slide--cover .post-cover-gist {
