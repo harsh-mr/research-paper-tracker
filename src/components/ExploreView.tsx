@@ -66,7 +66,7 @@ import { formatVoteDisplay } from '../services/voteDisplay';
 import { normalizeCanonicalArxivId, type PaperCommunityCounts } from '../services/votesApi';
 import { stripLatex } from '../services/paperSummary';
 import { normalizeLookupId, type CatalogIndexEntry } from '../../shared/feedPagination';
-import { topicPathForName } from '../../shared/seo';
+import { postPath, topicPathForName } from '../../shared/seo';
 import { DeckCoverArt } from './DeckCoverArt';
 import { PaperSlide, type SlideSourceLink } from './PaperSlide';
 import { formatCompactStars, formatRelativeAge, UNKNOWN_CREATOR } from './feedFormat';
@@ -662,7 +662,23 @@ export function ExploreView({
       <header className="topics-header">
         <div className="topics-header-top">
           <div>
-            <h1 className="topics-title">Topics</h1>
+            {effectiveFilter ? (
+              <a
+                href="/topics"
+                className="topics-title"
+                style={{ color: 'inherit', textDecoration: 'none', display: 'inline-block' }}
+                onClick={(e) => {
+                  if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                    e.preventDefault();
+                    closeRoom();
+                  }
+                }}
+              >
+                Topics
+              </a>
+            ) : (
+              <h1 className="topics-title">Topics</h1>
+            )}
             <p className="topics-subtitle">
               {frontierHubs.length} frontiers · {archiveDeckTotal}{' '}
               {archiveDeckTotal === 1 ? 'deck' : 'decks'} ·{' '}
@@ -675,6 +691,22 @@ export function ExploreView({
                 : ' · Follow any topic to tune For You'}
             </p>
           </div>
+          {!effectiveFilter && (
+            <a
+              href="/weekly"
+              className="topic-room-cta"
+              style={{
+                height: '30px',
+                padding: '0 11px',
+                fontSize: '12px',
+                textDecoration: 'none',
+                alignSelf: 'flex-start',
+              }}
+            >
+              <Newspaper size={13} aria-hidden="true" />
+              <span>Weekly Roundup</span>
+            </a>
+          )}
         </div>
 
         <div className="explore-search-wrap">
@@ -750,6 +782,7 @@ export function ExploreView({
                   value: hub.meta.id,
                   label: hub.meta.label,
                 };
+                const topicHref = topicPathForName(hub.meta.id);
 
                 return (
                   <article
@@ -772,7 +805,29 @@ export function ExploreView({
                     <div className="frontier-card-inner">
                       <div className="frontier-card-top">
                         <div className="frontier-title-group">
-                          <h3 className="frontier-card-name">{hub.meta.label}</h3>
+                          <h3 className="frontier-card-name">
+                            <a
+                              href={topicHref}
+                              style={{ color: 'inherit', textDecoration: 'none' }}
+                              onClick={(e) => {
+                                if (
+                                  !e.metaKey &&
+                                  !e.ctrlKey &&
+                                  !e.shiftKey &&
+                                  !e.altKey &&
+                                  e.button === 0
+                                ) {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  openRoom(filterObj);
+                                } else {
+                                  e.stopPropagation();
+                                }
+                              }}
+                            >
+                              {hub.meta.label}
+                            </a>
+                          </h3>
                           <span className="frontier-card-count">{hub.items.length}</span>
                         </div>
 
@@ -868,6 +923,43 @@ export function ExploreView({
                 const count = lensCounts[lens.id];
                 const pal = getDeckPalette(lens.paletteTopic, lens.paletteSeed);
                 const lensStyle = getDeckStyleVars(pal) as CSSProperties;
+                const lensHref =
+                  lens.id === 'open-code'
+                    ? '/open-code'
+                    : lens.id === 'benchmarks'
+                      ? '/benchmarks'
+                      : null;
+                if (lensHref && count > 0) {
+                  return (
+                    <a
+                      key={lens.id}
+                      href={lensHref}
+                      className="lens-card"
+                      style={lensStyle}
+                      onClick={(e) => {
+                        if (
+                          !e.metaKey &&
+                          !e.ctrlKey &&
+                          !e.shiftKey &&
+                          !e.altKey &&
+                          e.button === 0
+                        ) {
+                          e.preventDefault();
+                          openRoom({ kind: 'lens', value: lens.id, label: lens.label });
+                        }
+                      }}
+                    >
+                      <div className="lens-card-top">
+                        <span className="lens-icon-box" aria-hidden="true">
+                          <LensIcon id={lens.id} />
+                        </span>
+                        <span className="lens-count">{count}</span>
+                      </div>
+                      <strong className="lens-label">{lens.label}</strong>
+                      <span className="lens-sub">{lens.subtitle}</span>
+                    </a>
+                  );
+                }
                 return (
                   <button
                     key={lens.id}
@@ -935,14 +1027,26 @@ export function ExploreView({
             />
             <div className="topic-room-banner-inner">
               <div className="topic-room-banner-top">
-                <button
-                  type="button"
+                <a
+                  href="/topics"
                   className="topic-room-back"
-                  onClick={closeRoom}
+                  style={{ textDecoration: 'none' }}
+                  onClick={(e) => {
+                    if (
+                      !e.metaKey &&
+                      !e.ctrlKey &&
+                      !e.shiftKey &&
+                      !e.altKey &&
+                      e.button === 0
+                    ) {
+                      e.preventDefault();
+                      closeRoom();
+                    }
+                  }}
                 >
                   <ArrowLeft size={14} />
                   <span>All Topics</span>
-                </button>
+                </a>
                 <span className="topic-room-meta-pill">
                   {roomBaseItems.length} {roomBaseItems.length === 1 ? 'brief' : 'briefs'}
                   {roomCodeCount > 0 ? ` · ${roomCodeCount} with code` : ''}
@@ -950,11 +1054,11 @@ export function ExploreView({
               </div>
 
               <div className="topic-room-heading-block">
-                <h2 className="topic-room-title">
+                <h1 className="topic-room-title">
                   {effectiveFilter.kind === 'search'
                     ? `Results for ${effectiveFilter.label}`
                     : effectiveFilter.label}
-                </h2>
+                </h1>
                 <p className="topic-room-sub">
                   {roomTopicMeta?.subtitle ??
                     roomLensMeta?.subtitle ??
@@ -1333,7 +1437,29 @@ export function ExploreView({
                         </span>
                       </div>
 
-                      <h3 className="room-row-title">{headline}</h3>
+                      <h3 className="room-row-title">
+                        <a
+                          href={postPath(item.arxivId)}
+                          style={{ color: 'inherit', textDecoration: 'none' }}
+                          onClick={(e) => {
+                            if (
+                              !e.metaKey &&
+                              !e.ctrlKey &&
+                              !e.shiftKey &&
+                              !e.altKey &&
+                              e.button === 0
+                            ) {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              openModalFor(item.arxivId);
+                            } else {
+                              e.stopPropagation();
+                            }
+                          }}
+                        >
+                          {headline}
+                        </a>
+                      </h3>
 
                       {gist && <p className="room-row-gist">{gist}</p>}
 

@@ -70,6 +70,7 @@ import {
 import { generateBibtexKey } from '../services/bibtex';
 import { stripLatex } from '../services/paperSummary';
 import { normalizeArxivId } from '../services/trendingApi';
+import { topicPathForName } from '../../shared/seo';
 import {
   getTopLearnedInterests,
   loadFeedRankingPolicy,
@@ -2806,13 +2807,19 @@ export function FeedView({
                     <span>Share</span>
                   </button>
                 )}
-                <button
-                  type="button"
+                <a
+                  href="/"
                   className="btn btn-primary btn-sm"
-                  onClick={() => onClearFocusedArxiv?.()}
+                  style={{ textDecoration: 'none' }}
+                  onClick={(e) => {
+                    if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                      e.preventDefault();
+                      onClearFocusedArxiv?.();
+                    }
+                  }}
                 >
                   Browse full feed
-                </button>
+                </a>
               </div>
             </div>
           )}
@@ -2822,8 +2829,22 @@ export function FeedView({
               <div className="feed-focus-hero-top">
                 <div className="feed-focus-hero-title-wrap">
                   <span className="feed-focus-hero-meta">
+                    <a
+                      href={isTechFeedItem(focusedItem) ? '/tech-news' : '/papers'}
+                      style={{ color: 'inherit', textDecoration: 'none' }}
+                    >
+                      {isTechFeedItem(focusedItem) ? 'Tech News' : 'Papers'}
+                    </a>
+                    {' · '}
+                    <a
+                      href={topicPathForName(focusedItem.topic)}
+                      style={{ color: 'inherit', textDecoration: 'none' }}
+                    >
+                      {focusedItem.topic}
+                    </a>
+                    {' · '}
                     {focusedItem.orgName || focusedItem.authors[0] || UNKNOWN_CREATOR} ·{' '}
-                    {focusedItem.topic} · {formatShortDate(focusedItem.publishedDate)} ·{' '}
+                    {formatShortDate(focusedItem.publishedDate)} ·{' '}
                     {computeReadTime(focusedHeroSlidesCount)}
                   </span>
                   <h1 className="feed-focus-hero-title">{focusedHeroTitle}</h1>

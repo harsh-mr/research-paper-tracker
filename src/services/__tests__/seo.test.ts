@@ -876,6 +876,9 @@ describe('functions middleware, RSS endpoints, and sitemap', () => {
     const weeklyHtml = await weeklyRes.text();
     expect(weeklyHtml).toContain('<link rel="canonical" href="https://quantafeed.com/weekly/2026-12-07" />');
     expect(weeklyHtml).toContain('href="https://quantafeed.com/weekly/rss.xml"');
+    // Standalone HTML: must NOT boot SPA or hide .qf-static under qf-js
+    expect(weeklyHtml).not.toContain('/src/main.tsx');
+    expect(weeklyHtml).not.toContain('qf-js');
 
     const weeklyDateMd = await middlewareOnRequest(
       makeMiddlewareContext('https://quantafeed.com/weekly/2026-12-07', {
@@ -885,6 +888,13 @@ describe('functions middleware, RSS endpoints, and sitemap', () => {
     expect(weeklyDateMd.status).toBe(200);
     expect(weeklyDateMd.headers.get('content-type')).toContain('text/markdown');
     expect(await weeklyDateMd.text()).toContain('https://quantafeed.com/weekly/2026-12-07');
+
+    // Empty archive date must return real 404 (not an empty 200 Soft 404)
+    const emptyWeeklyDate = await middlewareOnRequest(
+      makeMiddlewareContext('https://quantafeed.com/weekly/2025-01-01'),
+    );
+    expect(emptyWeeklyDate.status).toBe(404);
+    expect(emptyWeeklyDate.headers.get('x-robots-tag')).toBe('noindex, nofollow');
 
     const invalidWeekly = await middlewareOnRequest(
       makeMiddlewareContext('https://quantafeed.com/weekly/foo'),
@@ -897,7 +907,7 @@ describe('functions middleware, RSS endpoints, and sitemap', () => {
     expect(impossibleWeeklyDate.status).toBe(404);
   });
 
-  it('serves topic RSS, weekly RSS, and sitemap with /weekly and deduplicated canonical URLs', async () => {
+  it('serves topic RSS, weekly RSS, and sitemap with canonical /weekly/<date> and deduplicated URLs', async () => {
     mockDecksFetch();
 
     const okTopicRss = await topicRssGet({
@@ -941,11 +951,75 @@ describe('functions middleware, RSS endpoints, and sitemap', () => {
     });
     expect(sitemapRes.status).toBe(200);
     const sitemapXml = await sitemapRes.text();
-    expect(sitemapXml).toContain('<loc>https://quantafeed.com/weekly</loc>');
+    // Only canonical dated /weekly/<date> editions appear in sitemap (not non-canonical /weekly)
+    expect(sitemapXml).not.toContain('<loc>https://quantafeed.com/weekly</loc>');
     expect(sitemapXml).toContain('<loc>https://quantafeed.com/weekly/2026-12-07</loc>');
     expect(sitemapXml).toContain('<loc>https://quantafeed.com/?paper=2612.00001</loc>');
     expect(sitemapXml).not.toContain('2612.00001v1');
     expect(sitemapXml).not.toContain('2612.00001v2');
     expect(sitemapXml).not.toContain('?sort=');
+  });
+
+  it('enforces HEAD parity on /?paper= and avoids false 404/noindex during upstream outages', async () => {
+    mockDecksFetch();
+
+    const headCurated = await middlewareOnRequest(
+      makeMiddlewareContext('https://quantafeed.com/?paper=2612.00001', { method: 'HEAD' }),
+    );
+    expect(headCurated.status).toBe(200);
+    expect(headCurated.headers.get('x-robots-tag')).toBeNull();
+    expect(await headCurated.text()).toBe('');
+
+    const headUncurated = await middlewareOnRequest(
+      makeMiddlewareContext('https://quantafeed.com/?paper=2612.99999', { method: 'HEAD' }),
+    );
+    expect(headUncurated.status).toBe(200);
+    expect(headUncurated.headers.get('x-robots-tag')).toBe('noindex, follow');
+    expect(await headUncurated.text()).toBe('');
+
+    const headInvalid = await middlewareOnRequest(
+      makeMiddlewareContext('https://quantafeed.com/?paper=not-a-valid-id', { method: 'HEAD' }),
+    );
+    expect(headInvalid.status).toBe(404);
+    expect(headInvalid.headers.get('x-robots-tag')).toBe('noindex, nofollow');
+
+    // Simulate upstream GitHub outage (no snapshot available in test env)
+    vi.restoreAllMocks();
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('network down'));
+
+    const paperDuringOutage = await middlewareOnRequest(
+      makeMiddlewareContext('https://quantafeed.com/?paper=2612.00001'),
+    );
+    expect(paperDuringOutage.status).toBe(200);
+    expect(paperDuringOutage.headers.get('x-robots-tag')).toBeNull();
+    expect(paperDuringOutage.headers.get('cache-control')).toBe('no-store');
+
+    const techDuringOutage = await middlewareOnRequest(
+      makeMiddlewareContext('https://quantafeed.com/?paper=blog-anthropic:claude-update'),
+    );
+    expect(techDuringOutage.status).toBe(503);
+    expect(techDuringOutage.headers.get('retry-after')).toBe('60');
+
+    const weeklyDuringOutage = await middlewareOnRequest(
+      makeMiddlewareContext('https://quantafeed.com/weekly'),
+    );
+    expect(weeklyDuringOutage.status).toBe(503);
+    expect(weeklyDuringOutage.headers.get('retry-after')).toBe('60');
+
+    const sitemapDuringOutage = await sitemapGet({
+      request: new Request('https://quantafeed.com/sitemap.xml'),
+    });
+    expect(sitemapDuringOutage.status).toBe(200);
+    expect(sitemapDuringOutage.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it('handles 304/204 null-body API responses without throwing in middleware', async () => {
+    const ctx = {
+      ...makeMiddlewareContext('https://quantafeed.com/api/decks'),
+      next: async () => new Response(null, { status: 304 }),
+    };
+    const res = await middlewareOnRequest(ctx);
+    expect(res.status).toBe(304);
+    expect(res.headers.get('x-robots-tag')).toBe('noindex, nofollow');
   });
 });

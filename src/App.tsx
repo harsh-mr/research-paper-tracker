@@ -66,7 +66,13 @@ import { DataSettingsModal } from './components/DataSettingsModal';
 import { KeyboardHelpModal } from './components/KeyboardHelpModal';
 import { SharePostSheet } from './components/SharePostSheet';
 import { ToastStack } from './components/Toast';
-import { findSeoCollectionPage, SEO_COLLECTION_PAGES, SITE_TITLE } from '../shared/seo';
+import {
+  findSeoCollectionPage,
+  postUrl,
+  SEO_COLLECTION_PAGES,
+  SITE_ORIGIN,
+  SITE_TITLE,
+} from '../shared/seo';
 
 type SearchSection = 'feed' | 'explore' | 'radar' | 'library';
 
@@ -384,6 +390,26 @@ export function App() {
     }
 
     const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    const syncCanonicalLink = () => {
+      const canonicalEl = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+      if (!canonicalEl) return;
+      if (activeView === 'feed' && focusedFeedArxivId) {
+        const focusKey = normalizeArxivId(focusedFeedArxivId);
+        const matched =
+          store.trendingPapers.find((p) => normalizeArxivId(p.arxivId) === focusKey) ??
+          resolvedSharedPost;
+        const canonicalId = matched?.arxivId ?? focusedFeedArxivId;
+        canonicalEl.href = postUrl(canonicalId);
+        return;
+      }
+      const seoPage = findSeoCollectionPage(window.location.pathname);
+      if (seoPage) {
+        canonicalEl.href = `${SITE_ORIGIN}${seoPage.path}`;
+        return;
+      }
+      canonicalEl.href = `${SITE_ORIGIN}/`;
+    };
+
     if (!hasSyncedInitialUrlRef.current) {
       hasSyncedInitialUrlRef.current = true;
       if (currentUrl !== nextUrl) {
@@ -395,6 +421,7 @@ export function App() {
     if (currentUrl !== nextUrl) {
       window.history.pushState(null, '', nextUrl);
     }
+    syncCanonicalLink();
   }, [
     activeView,
     briefsChannel,
@@ -404,19 +431,25 @@ export function App() {
     focusedFeedSlideIndex,
     selectedPaperId,
     historySyncTick,
+    store.trendingPapers,
+    resolvedSharedPost,
   ]);
 
   // Keep document.title aligned with the focused shared post or active SEO pillar page
   useEffect(() => {
     if (activeView === 'feed' && focusedFeedArxivId) {
-      const key = focusedFeedArxivId.toLowerCase().trim();
+      const focusKey = normalizeArxivId(focusedFeedArxivId);
       const matched =
-        store.trendingPapers.find((p) => p.arxivId.toLowerCase().trim() === key) ??
+        store.trendingPapers.find((p) => normalizeArxivId(p.arxivId) === focusKey) ??
         resolvedSharedPost;
       if (matched) {
-        document.title = `${stripLatex(matched.title)} — Quanta Feed`;
-        return;
+        const cleanTitle = stripLatex(matched.title);
+        document.title = matched.deck?.slides?.length
+          ? `${cleanTitle} — explained | Quanta Feed`
+          : `${cleanTitle} — Quanta Feed`;
       }
+      // Preserve SSR <title> while loading an archived or uncurated deep link.
+      return;
     }
     const seoPage = findSeoCollectionPage(window.location.pathname);
     if (seoPage) {
@@ -1456,19 +1489,23 @@ export function App() {
       </div>
 
       <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
-        <button
+        <a
           id="nav-mobile-flow"
-          type="button"
+          href="/"
           className={`mobile-bottom-btn ${activeView === 'flow' ? 'active' : ''}`}
-          onClick={() => {
-            setBriefsFilter(null);
-            setBriefsChannel('for-you');
-            setActiveView('flow');
+          aria-current={activeView === 'flow' ? 'page' : undefined}
+          onClick={(e) => {
+            if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+              e.preventDefault();
+              setBriefsFilter(null);
+              setBriefsChannel('for-you');
+              setActiveView('flow');
+            }
           }}
         >
           <Layers size={19} strokeWidth={activeView === 'flow' ? 2.2 : 1.75} />
           <span>Briefs</span>
-        </button>
+        </a>
 
         <button
           id="nav-mobile-feed"
@@ -1485,18 +1522,22 @@ export function App() {
           <span>Feed</span>
         </button>
 
-        <button
+        <a
           id="nav-mobile-explore"
-          type="button"
+          href="/topics"
           className={`mobile-bottom-btn ${activeView === 'explore' ? 'active' : ''}`}
-          onClick={() => {
-            setTopicRoom(null);
-            setActiveView('explore');
+          aria-current={activeView === 'explore' ? 'page' : undefined}
+          onClick={(e) => {
+            if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+              e.preventDefault();
+              setTopicRoom(null);
+              setActiveView('explore');
+            }
           }}
         >
           <Compass size={19} strokeWidth={activeView === 'explore' ? 2.2 : 1.75} />
           <span>Topics</span>
-        </button>
+        </a>
 
         <button
           id="nav-mobile-radar"

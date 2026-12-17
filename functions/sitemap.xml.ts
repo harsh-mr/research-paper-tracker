@@ -14,11 +14,14 @@ function isoDate(value: string | undefined, fallback: string): string {
   return typeof value === 'string' && value.length >= 10 ? value.slice(0, 10) : fallback;
 }
 
-async function handleSitemap(method: string): Promise<Response> {
+async function handleSitemap(
+  method: string,
+  waitUntil?: (promise: Promise<unknown>) => void,
+): Promise<Response> {
   const today = new Date().toISOString().slice(0, 10);
   const [decksFile, techFile] = await Promise.all([
-    loadDecksFile(5_000),
-    loadTechDecksFile(5_000),
+    loadDecksFile(6_000, waitUntil),
+    loadTechDecksFile(6_000, waitUntil),
   ]);
 
   const decks = deduplicateValidDecks(decksFile);
@@ -28,7 +31,6 @@ async function handleSitemap(method: string): Promise<Response> {
   const deckUpdated = isoDate(decksFile?.updatedAt, '');
   const techUpdated = isoDate(techFile?.updatedAt, '');
   const updatedDate = [deckUpdated, techUpdated].filter(Boolean).sort().pop() || today;
-  const weeklyLastMod = weeklyDates[0] || deckUpdated || updatedDate;
 
   const seenLocs = new Set<string>();
   const urls: string[] = [];
@@ -47,10 +49,15 @@ async function handleSitemap(method: string): Promise<Response> {
     pushUrl(`${SITE_ORIGIN}${page.path}`, updatedDate, 'daily', '0.9');
   }
 
-  // Weekly roundup hub & recent canonical editions
-  pushUrl(`${SITE_ORIGIN}/weekly`, weeklyLastMod, 'weekly', '0.9');
-  for (const editionDate of weeklyDates) {
-    pushUrl(`${SITE_ORIGIN}/weekly/${editionDate}`, editionDate, 'weekly', '0.8');
+  // Canonical weekly roundup editions only (`/weekly` canonicalizes to `/weekly/<latest>`
+  // so omitting `/weekly` from the sitemap prevents GSC "Alternate page with proper canonical tag").
+  for (const [idx, editionDate] of weeklyDates.entries()) {
+    pushUrl(
+      `${SITE_ORIGIN}/weekly/${editionDate}`,
+      editionDate,
+      'weekly',
+      idx === 0 ? '0.9' : '0.8',
+    );
   }
 
   for (const deck of decks) {
@@ -71,10 +78,12 @@ async function handleSitemap(method: string): Promise<Response> {
     status: 200,
     headers: {
       'content-type': 'application/xml; charset=utf-8',
-      'cache-control': 'public, max-age=1800',
+      'cache-control': decksFile || techFile ? 'public, max-age=1800' : 'no-store',
     },
   });
 }
 
-export const onRequestGet: PagesFunction = () => handleSitemap('GET');
-export const onRequestHead: PagesFunction = () => handleSitemap('HEAD');
+export const onRequestGet: PagesFunction = (context) =>
+  handleSitemap('GET', typeof context.waitUntil === 'function' ? (p) => context.waitUntil(p) : undefined);
+export const onRequestHead: PagesFunction = (context) =>
+  handleSitemap('HEAD', typeof context.waitUntil === 'function' ? (p) => context.waitUntil(p) : undefined);

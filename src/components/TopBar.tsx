@@ -150,28 +150,38 @@ export function TopBar({
       {/* Desktop Left Navigation Rail (>=768px) */}
       <aside className="nav-rail" aria-label="Primary navigation">
         <div className="nav-rail-top">
-          <button
-            type="button"
+          <a
+            href="/"
             className="nav-rail-brand"
-            onClick={handleGoHome}
+            onClick={(e) => {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                e.preventDefault();
+                handleGoHome();
+              }
+            }}
             aria-label="Quanta Feed home"
           >
             <BrandMark className="topbar-brand-mark" />
             <span className="topbar-brand-wordmark">Quanta Feed</span>
-          </button>
+          </a>
 
           <nav className="nav-rail-links" aria-label="Main sections">
-            <button
+            <a
               id="nav-flow"
-              type="button"
+              href="/"
               className={`nav-rail-item ${activeView === 'flow' ? 'active' : ''}`}
               aria-current={activeView === 'flow' ? 'page' : undefined}
-              onClick={handleGoHome}
+              onClick={(e) => {
+                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                  e.preventDefault();
+                  handleGoHome();
+                }
+              }}
               title="Briefs"
             >
               <Layers size={19} strokeWidth={activeView === 'flow' ? 2.2 : 1.75} />
               <span className="nav-rail-label">Briefs</span>
-            </button>
+            </a>
 
             <button
               id="nav-feed"
@@ -185,17 +195,22 @@ export function TopBar({
               <span className="nav-rail-label">Feed</span>
             </button>
 
-            <button
+            <a
               id="nav-explore"
-              type="button"
+              href="/topics"
               className={`nav-rail-item ${activeView === 'explore' ? 'active' : ''}`}
               aria-current={activeView === 'explore' ? 'page' : undefined}
-              onClick={() => onNavigateView('explore')}
+              onClick={(e) => {
+                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                  e.preventDefault();
+                  onNavigateView('explore');
+                }
+              }}
               title="Topics"
             >
               <Compass size={19} strokeWidth={activeView === 'explore' ? 2.2 : 1.75} />
               <span className="nav-rail-label">Topics</span>
-            </button>
+            </a>
 
             <button
               id="nav-radar"

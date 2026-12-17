@@ -565,6 +565,49 @@ export function renderWeeklyBody(
   ].join('');
 }
 
+const WEEKLY_THEME_STYLE =
+  '<style>' +
+  ':root{--bg:#f6f5f0;--ink:#141413;--ink-muted:#65635b;--accent:#d64218;--border:#ddd9ce}' +
+  'html[data-theme="dark"]{--bg:#0e0f11;--ink:#f2f0ea;--ink-muted:#a3a098;--accent:#f06a43;--border:#2a2c31}' +
+  'html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}' +
+  '.qf-static{max-width:740px;margin:0 auto;padding:32px 20px 64px;line-height:1.6}' +
+  '.qf-static a{text-underline-offset:2px}' +
+  '</style>';
+
+const WEEKLY_THEME_SCRIPT =
+  '<script>(function(){try{var s=localStorage.getItem("offprint_theme");var t=s==="dark"||s==="light"?s:window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;}catch(e){document.documentElement.dataset.theme="light";}})();</script>';
+
+/**
+ * Complete standalone HTML document for `/weekly` and `/weekly/<YYYY-MM-DD>`.
+ * Intentionally does NOT boot the React SPA bundle so Googlebot WRS and human readers
+ * see the full weekly roundup without getting redirected or replaced by the Briefs home view.
+ */
+export function renderWeeklyDocument(
+  roundup: WeeklyRoundup,
+  editionDates: string[] = [],
+): string {
+  return [
+    '<!doctype html>',
+    '<html lang="en">',
+    '  <head>',
+    '    <meta charset="UTF-8" />',
+    '    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />',
+    `    ${renderWeeklyHead(roundup)}`,
+    '    <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml" />',
+    '    <link rel="icon" href="/favicon.ico" sizes="any" />',
+    '    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />',
+    '    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />',
+    `    ${WEEKLY_THEME_STYLE}`,
+    `    ${WEEKLY_THEME_SCRIPT}`,
+    '  </head>',
+    '  <body>',
+    `    ${renderWeeklyBody(roundup, editionDates)}`,
+    '  </body>',
+    '</html>',
+    '',
+  ].join('\n');
+}
+
 export function renderWeeklyMarkdown(roundup: WeeklyRoundup): string {
   const heading = weeklyPageHeading(roundup);
   const canonicalUrl = `${SITE_ORIGIN}/weekly/${roundup.endDate}`;

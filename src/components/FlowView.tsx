@@ -48,6 +48,7 @@ import { stripLatex } from '../services/paperSummary';
 import { matchesBriefsFilter, type BriefsFilter } from '../services/topicCatalog';
 import { PaperSlide, type SlideSourceLink } from './PaperSlide';
 import { UNKNOWN_CREATOR } from './feedFormat';
+import { postPath } from '../../shared/seo';
 
 export type BriefsChannel = 'for-you' | 'papers' | 'tech';
 
@@ -372,6 +373,14 @@ const BriefCard = memo(function BriefCard({
                         <FileText size={13} />
                       )}
                       <span>{isTechFeedItem(item) ? 'Read Article' : 'Read PDF'}</span>
+                    </a>
+                    <a
+                      href={postPath(item.arxivId)}
+                      tabIndex={isCurrent ? 0 : -1}
+                      className="post-pill"
+                      style={{ textDecoration: 'none' }}
+                    >
+                      <span>Briefing link</span>
                     </a>
                     {onSharePost && (
                       <button
@@ -1134,21 +1143,26 @@ export function FlowView({
               <div className="briefs-channel-switch" role="tablist" aria-label="Briefs channel">
                 {(
                   [
-                    { id: 'for-you', label: 'For You' },
-                    { id: 'papers', label: 'Papers' },
-                    { id: 'tech', label: 'Tech' },
+                    { id: 'for-you', label: 'For You', href: '/' },
+                    { id: 'papers', label: 'Papers', href: '/papers' },
+                    { id: 'tech', label: 'Tech', href: '/tech-news' },
                   ] as const
                 ).map((tab) => (
-                  <button
+                  <a
                     key={tab.id}
-                    type="button"
+                    href={tab.href}
                     role="tab"
                     aria-selected={channel === tab.id}
                     className={`briefs-channel-pill ${channel === tab.id ? 'active' : ''}`}
-                    onClick={() => handleSwitchChannel(tab.id)}
+                    onClick={(e) => {
+                      if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                        e.preventDefault();
+                        handleSwitchChannel(tab.id);
+                      }
+                    }}
                   >
                     {tab.label}
-                  </button>
+                  </a>
                 ))}
               </div>
             )}

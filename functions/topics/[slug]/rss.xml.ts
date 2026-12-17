@@ -28,13 +28,20 @@ async function handleTopicRss(
     });
   }
 
-  const [decks, techDecks] = await Promise.all([loadDecksFile(4_000), loadTechDecksFile(4_000)]);
+  const waitUntil =
+    typeof context.waitUntil === 'function'
+      ? (p: Promise<unknown>) => context.waitUntil(p)
+      : undefined;
+  const [decks, techDecks] = await Promise.all([
+    loadDecksFile(5_000, waitUntil),
+    loadTechDecksFile(5_000, waitUntil),
+  ]);
   const xml = renderTopicRssXml(page, decks, techDecks, 40);
   return new Response(method === 'HEAD' ? null : xml, {
     status: 200,
     headers: {
       'content-type': 'application/rss+xml; charset=utf-8',
-      'cache-control': decks || techDecks ? 'public, max-age=1800' : 'public, max-age=60',
+      'cache-control': decks || techDecks ? 'public, max-age=1800' : 'no-store',
       'x-content-type-options': 'nosniff',
     },
   });

@@ -2362,6 +2362,7 @@
   background: var(--surface);
   color: var(--ink);
   text-align: left;
+  text-decoration: none;
   cursor: pointer;
   transition: border-color var(--duration-fast) var(--ease-out),
     transform var(--duration-fast) var(--ease-out),
@@ -3047,6 +3048,9 @@
 }
 
 .briefs-channel-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   height: 22px;
   padding: 0 9px;
   border: 0;
@@ -3057,6 +3061,7 @@
   font-size: 11.5px;
   font-weight: 600;
   letter-spacing: -0.005em;
+  text-decoration: none;
   cursor: pointer;
   transition: background 160ms var(--ease-out), color 160ms var(--ease-out);
 }

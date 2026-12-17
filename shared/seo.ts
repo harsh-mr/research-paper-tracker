@@ -20,6 +20,7 @@
 import type { DailyDecksFile, DeckSlide, PaperDeck } from '../src/types/paper.ts';
 import type { RawTechFeedItem } from './techFeedParser.ts';
 import { stripLatex } from '../src/services/paperSummary.ts';
+import { loadGithubJson } from './edgeJson.ts';
 
 export type CuratedTechItem = Omit<RawTechFeedItem, 'deck'> & {
   deck?: PaperDeck;
@@ -1953,54 +1954,53 @@ export function renderRssXml(
   ].join('\n');
 }
 
-/** Fetch the curated paper decks; `null` on any failure so callers can fall back to the plain shell. */
-export async function loadDecksFile(timeoutMs = 2500): Promise<DailyDecksFile | null> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const init = {
-      signal: controller.signal,
-      headers: {
-        'User-Agent': `QuantaFeed/1.0 (+${SITE_ORIGIN})`,
-        Accept: 'application/json',
-      },
-      // Cloudflare edge cache; ignored outside Workers.
-      cf: { cacheTtl: 300, cacheEverything: true },
-    } as RequestInit;
-    const res = await fetch(DECKS_RAW_URL, init);
-    if (!res.ok) return null;
-    const payload = (await res.json()) as DailyDecksFile;
-    return payload && typeof payload === 'object' && payload.decks ? payload : null;
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
+function hasUsableDecks(data: unknown): boolean {
+  const decks = (data as DailyDecksFile | null)?.decks;
+  return Boolean(decks) && typeof decks === 'object' && Object.keys(decks).length > 0;
 }
 
-/** Fetch the curated Tech & HN decks; `null` on any failure so callers can fall back cleanly. */
-export async function loadTechDecksFile(timeoutMs = 2500): Promise<CuratedTechFile | null> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const init = {
-      signal: controller.signal,
-      headers: {
-        'User-Agent': `QuantaFeed/1.0 (+${SITE_ORIGIN})`,
-        Accept: 'application/json',
-      },
-      // Cloudflare edge cache; ignored outside Workers.
-      cf: { cacheTtl: 300, cacheEverything: true },
-    } as RequestInit;
-    const res = await fetch(TECH_DECKS_RAW_URL, init);
-    if (!res.ok) return null;
-    const payload = (await res.json()) as CuratedTechFile;
-    return payload && typeof payload === 'object' && Array.isArray(payload.items) ? payload : null;
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
+function hasUsableTechItems(data: unknown): boolean {
+  const items = (data as CuratedTechFile | null)?.items;
+  return Array.isArray(items) && items.length > 0;
+}
+
+/**
+ * Fetch the curated paper decks via Cloudflare edge cache + 7-day Cache API
+ * last-good snapshot (`daily-decks`), preventing transient GitHub slowness from
+ * causing false noindex/404s or empty SSR pages.
+ */
+export async function loadDecksFile(
+  timeoutMs = 5_000,
+  waitUntil?: (promise: Promise<unknown>) => void,
+): Promise<DailyDecksFile | null> {
+  const loaded = await loadGithubJson<DailyDecksFile>({
+    rawUrl: DECKS_RAW_URL,
+    snapshotName: 'daily-decks',
+    emptyPayload: '{"version":2,"updatedAt":"","decks":{}}',
+    isUsable: hasUsableDecks,
+    timeoutMs,
+    waitUntil,
+  });
+  return loaded?.data ?? null;
+}
+
+/**
+ * Fetch the curated Tech & HN decks via Cloudflare edge cache + 7-day Cache API
+ * last-good snapshot (`tech-decks`).
+ */
+export async function loadTechDecksFile(
+  timeoutMs = 5_000,
+  waitUntil?: (promise: Promise<unknown>) => void,
+): Promise<CuratedTechFile | null> {
+  const loaded = await loadGithubJson<CuratedTechFile>({
+    rawUrl: TECH_DECKS_RAW_URL,
+    snapshotName: 'tech-decks',
+    emptyPayload: '{"version":1,"updatedAt":"","items":[]}',
+    isUsable: hasUsableTechItems,
+    timeoutMs,
+    waitUntil,
+  });
+  return loaded?.data ?? null;
 }
 
 const LEGACY_SECURITY_EXACT_PATHS = new Set([

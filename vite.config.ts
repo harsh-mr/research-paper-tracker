@@ -10,14 +10,12 @@ import {
   isValidWeeklyDate,
   listWeeklyEditionDates,
   renderTopicRssXml,
-  renderWeeklyBody,
-  renderWeeklyHead,
+  renderWeeklyDocument,
   renderWeeklyMarkdown,
   renderWeeklyRssXml,
 } from './shared/roundup.ts';
 import {
   findSeoCollectionPage,
-  injectSeo,
   renderCollectionMarkdown,
   renderNotFoundHtml,
   renderSeoHtml,
@@ -274,11 +272,17 @@ function devSeoPlugin(): Plugin {
             weekEnding = segment;
           }
 
+          const decks = readLocalDecks();
+          const roundup = buildWeeklyRoundup(decks, weekEnding ? { weekEnding } : undefined);
+          if (weekEnding && roundup.entries.length === 0) {
+            res.statusCode = 404;
+            res.setHeader('Content-Type', 'text/html; charset=utf-8');
+            res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+            res.end(req.method === 'HEAD' ? undefined : renderNotFoundHtml(pathname));
+            return;
+          }
+
           if (devPrefersMarkdown(req.headers.accept)) {
-            const roundup = buildWeeklyRoundup(
-              readLocalDecks(),
-              weekEnding ? { weekEnding } : undefined,
-            );
             res.statusCode = 200;
             res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
             if (reqUrl.searchParams.size > 0) {
@@ -288,10 +292,16 @@ function devSeoPlugin(): Plugin {
             return;
           }
 
+          res.statusCode = 200;
+          res.setHeader('Content-Type', 'text/html; charset=utf-8');
           if (reqUrl.searchParams.size > 0) {
             res.setHeader('X-Robots-Tag', 'noindex, follow');
           }
-          next();
+          res.end(
+            req.method === 'HEAD'
+              ? undefined
+              : renderWeeklyDocument(roundup, listWeeklyEditionDates(decks)),
+          );
           return;
         }
 
@@ -325,23 +335,8 @@ function devSeoPlugin(): Plugin {
       if (!ctx.server) return html;
       const reqUrl = new URL(ctx.originalUrl ?? '/', 'http://localhost');
       const pathname = reqUrl.pathname;
-      const lower = pathname.toLowerCase();
       const decks = readLocalDecks();
       const techDecks = readLocalTechDecks();
-
-      if (lower === '/weekly' || lower === '/weekly/' || lower.startsWith('/weekly/')) {
-        const segment =
-          lower.startsWith('/weekly/') && lower !== '/weekly/'
-            ? pathname.slice('/weekly/'.length).replace(/\/+$/, '')
-            : undefined;
-        if (!segment || isValidWeeklyDate(segment)) {
-          const roundup = buildWeeklyRoundup(decks, segment ? { weekEnding: segment } : undefined);
-          return injectSeo(html, {
-            head: renderWeeklyHead(roundup),
-            body: renderWeeklyBody(roundup, listWeeklyEditionDates(decks)),
-          });
-        }
-      }
 
       return renderSeoHtml(html, reqUrl.searchParams.get('paper'), decks, techDecks, pathname);
     },
