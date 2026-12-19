@@ -1,7 +1,1635 @@
 {
   "version": 2,
-  "updatedAt": "2026-12-14T18:53:34.502Z",
+  "updatedAt": "2026-12-19T06:10:26.025Z",
   "decks": {
+    "2612.23279": {
+      "arxivId": "2612.23279",
+      "generatedAt": "2026-12-19T06:06:00.000Z",
+      "topic": "AI Research",
+      "paperTitle": "AASIST4: A Large-Scale Study of Speech Deepfake Detection across Foundation Models, Data and Benchmarks",
+      "kind": "empirical",
+      "gist": "AASIST4 pairs a W2V-BERT 2.0 speech encoder with a deeper graph classifier trained on 26,000 hours across 42 datasets, cutting pooled speech deepfake detection error 4× across 15 public benchmarks.",
+      "builder": {
+        "code": "Open on GitHub (lab260ai/AASIST4)",
+        "scope": "15 public + 5 new benchmarks (Arabic, Russian, dysarthric), 80+ trained models",
+        "baseline": "4.05% all-15 error vs 16.29% XLSR-SLS; 3.44% shared-9 vs 10.34% AntiDeepfake 2B",
+        "catch": "Unseen voice generators, adversarial filters & commercial voices still hurt"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Speech Security",
+          "heading": "Why voice deepfake detectors break outside their own test set — and how AASIST4 fixes it",
+          "metric": {
+            "value": "4.05%",
+            "label": "Pooled Equal Error Rate (EER) across 15 public deepfake benchmarks",
+            "baseline": "vs 16.29% for best released detector XLSR-SLS (4× lower error)"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "Context & Problem",
+          "heading": "Benchmark accuracy collapses on real-world voice clones",
+          "setup": "Speech deepfake detectors try to tell real human recordings from AI-synthesized voices. Models that score near zero error on one clean benchmark routinely fail when tested on new voice generators, phone codecs, or other languages.",
+          "before": {
+            "label": "Today · Narrow detectors",
+            "text": "Most released detectors train on a single English corpus like ASVspoof 2019, memorizing dataset quirks instead of synthetic artifacts and degrading sharply on unseen speakers or codecs."
+          },
+          "after": {
+            "label": "AASIST4 · Foundation encoder + broad mix",
+            "text": "Combines a W2V-BERT 2.0 pretrained speech encoder with a deeper multi-branch audio graph classifier trained across 26,000 hours from 42 corpora in 40+ languages with heavy audio augmentation."
+          },
+          "takeawayLabel": "Mental Model",
+          "takeaway": "Training data diversity and the pretrained speech encoder drive cross-dataset generalization far more than custom classifier layers."
+        },
+        {
+          "type": "steps",
+          "tag": "How It Works",
+          "heading": "4-part recipe from 80+ controlled experiments",
+          "steps": [
+            {
+              "title": "Pick the strongest speech encoder",
+              "text": "Uses W2V-BERT 2.0 as the audio front-end, which outperformed XLS-R (Cross-Lingual Speech) and OmniASR speech encoders by up to 5× in controlled comparisons."
+            },
+            {
+              "title": "Score time and frequency patterns via a deeper graph",
+              "text": "Feeds encoder features into a scaled AASIST4 back-end with eight parallel graph branches that inspect both spectral bands and temporal segments together."
+            },
+            {
+              "title": "Train on 26,000 hours across 42 diverse corpora",
+              "text": "Covers 40+ languages plus diffusion and flow-matching voice synthesizers, neural vocoders, audio codecs, and expressive emotional speech."
+            },
+            {
+              "title": "Stress-test audio with codec and noise augmentation",
+              "text": "Applies codec compression, waveform noise, and time-frequency masking during training; dropping augmentation raises pooled test error by 59%."
+            }
+          ]
+        },
+        {
+          "type": "bullets",
+          "tag": "What Happened",
+          "heading": "Large gains across 20 benchmarks and unseen languages",
+          "bullets": [
+            {
+              "stat": "4×",
+              "lead": "Lower error across all 15 public test sets",
+              "text": "Reaches 4.05% pooled Equal Error Rate (EER) across all 15 benchmarks, compared with 16.29% for the strongest released detector scored on all 15 (XLSR-SLS)."
+            },
+            {
+              "stat": "3×",
+              "lead": "Lower error on 9 strictly unseen shared benchmarks",
+              "text": "Hits 3.44% pooled error on the nine test sets outside every system's training data, beating AntiDeepfake 2B NDA (10.34%) and DF Arena 1B (11.32%)."
+            },
+            {
+              "stat": "16 / 20",
+              "lead": "Top score on 16 of 20 benchmarks including unseen domains",
+              "text": "Stays under 1% error on 10 benchmarks and leads on new Arabic, Russian, and dysarthric speech test sets that no detector was tuned on."
+            },
+            {
+              "stat": "+59%",
+              "lead": "Error jump when augmentation is removed",
+              "text": "Across 80+ trained models, codec and noise augmentation mattered far more than exotic layers, while adding Kolmogorov-Arnold Network (KAN) layers gave no benefit at scale."
+            }
+          ]
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 1",
+          "heading": "AASIST4 shrinks error across nearly every public and new test set",
+          "mediaUrl": "https://arxiv.org/html/2612.23279v1/comparison_radar.svg",
+          "mediaKind": "image",
+          "caption": "Equal Error Rate (EER) radar comparison of AASIST4 against released detectors across 15 public benchmarks and 5 new multilingual and dysarthric sets.",
+          "lookAt": "Compare the tight inner ring of AASIST4 (lower error) against the wide spikes of released baselines on hard sets like Audio Deepfake Detection (ADD) 2022 and VoiceWukong."
+        },
+        {
+          "type": "results",
+          "tag": "The Numbers",
+          "heading": "Speech deepfake detection error (EER %) on challenging public benchmarks",
+          "columns": [
+            {
+              "label": "ADD 2022 Eval",
+              "better": "lower"
+            },
+            {
+              "label": "ADD 2023 R2",
+              "better": "lower"
+            },
+            {
+              "label": "In-the-Wild",
+              "better": "lower"
+            }
+          ],
+          "rows": [
+            {
+              "method": "AASIST4 (ours)",
+              "sublabel": "W2V-BERT 2.0 · 26k hrs",
+              "values": [
+                "8.09%",
+                "3.96%",
+                "0.98%"
+              ],
+              "highlight": true,
+              "badge": "3.44% shared-9 EER"
+            },
+            {
+              "method": "AntiDeepfake 2B NDA",
+              "sublabel": "Best prior on shared 9",
+              "values": [
+                "19.88%",
+                "8.02%",
+                "2.99%"
+              ]
+            },
+            {
+              "method": "DF Arena 1B",
+              "sublabel": "Multi-corpus baseline",
+              "values": [
+                "22.21%",
+                "11.56%",
+                "0.90%"
+              ]
+            },
+            {
+              "method": "XLSR-SLS",
+              "sublabel": "Best prior across all 15",
+              "values": [
+                "33.95%",
+                "21.10%",
+                "7.44%"
+              ]
+            },
+            {
+              "method": "Wav2Vec2-AASIST",
+              "sublabel": "ASVspoof-trained baseline",
+              "values": [
+                "38.45%",
+                "23.49%",
+                "8.31%"
+              ]
+            }
+          ],
+          "takeawayLabel": "Why shared-9 matters",
+          "takeaway": "Several released detectors trained on ASVspoof 5 or diffusion speech sets, so the authors pooled 9 strictly unseen benchmarks: AASIST4 reaches 3.44% vs 10.34% for AntiDeepfake 2B NDA and 11.32% for DF Arena 1B.",
+          "source": "Table 19 & Section 5"
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Where speech deepfake detection still struggles",
+          "limitations": [
+            {
+              "lead": "Unseen synthesis families and commercial voices",
+              "text": "Leave-one-out transfer tests show accuracy still drops on completely unseen generator families, unit-selection speech, adversarial filtering, and commercial voice clones."
+            },
+            {
+              "lead": "ASVspoof 5 remains tough",
+              "text": "AASIST4 scores 10.34% error on ASVspoof 5, trailing Nes2Net (7.47%), and trails DF Arena 1B slightly on In-the-Wild (0.98% vs 0.90%)."
+            },
+            {
+              "lead": "Maintainer governance on the Arena",
+              "text": "The accompanying Speech Anti-Spoofing Arena (76 systems, 34 datasets) is run by the authors' lab, requiring public manifests and pull-request checks for saturation and data-overlap judgement calls."
+            }
+          ],
+          "bestUsedWhen": "Best used when screening diverse real-world or multilingual audio streams where phone codecs, background noise, and unfamiliar voice clones defeat narrow detectors."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Data breadth and encoder quality beat niche classifier tweaks: retraining existing designs on the 26,000-hour mix closes most of the gap.",
+            "Realistic codec and noise augmentation is non-negotiable — omitting it inflates pooled test error by 59%.",
+            "Open model weights, code, three new benchmarks (66 languages, Russian, dysarthric speech), and a 76-system Arena make cross-domain testing reproducible."
+          ]
+        }
+      ]
+    },
+    "2612.28817": {
+      "arxivId": "2612.28817",
+      "generatedAt": "2026-12-19T06:06:00.000Z",
+      "topic": "Robotics",
+      "paperTitle": "ARC-AGI-3D: Benchmarking Task Execution from Abstract Goals in Simulated 3D Environments",
+      "kind": "benchmark",
+      "gist": "ARC-AGI-3D tests AI agents on 48 physics-based 3D tasks paired with abstract goals, rule discovery, and timed emergencies; the top agent reaches 45.8% vs 88.1% for humans.",
+      "builder": {
+        "code": "Open on GitHub (Tulirous/ARC-AGI-3D)",
+        "scope": "12 physics scenes, 48 tasks × 2 prompt levels (96 variants), 10 agent setups, 20 humans",
+        "baseline": "VISTA (GPT-6 Astra) 45.8% vs Humans 88.1%; stateless GPT-6 Astra 17.7%",
+        "catch": "Single public seed (42); Native autonomous robot track still open"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "3D Embodied Benchmark",
+          "heading": "Humans finish 88% of abstract 3D tasks; the top AI agent stops at 45.8%",
+          "metric": {
+            "value": "45.8%",
+            "label": "First-attempt task completion by top agent VISTA (44/96)",
+            "baseline": "vs 88.1% for human volunteers (846/960) across 96 3D variants"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "Context & Problem",
+          "heading": "Real physical goals rarely come with step-by-step instructions",
+          "setup": "Inspired by the Abstract Reasoning Corpus (ARC) for Artificial General Intelligence (AGI), this benchmark tests whether embodied agents can look around a 3D space, infer local rules, and act over many steps. Most 3D benchmarks hand agents detailed recipes and static worlds, hiding whether they can reason under vague goals.",
+          "before": {
+            "label": "Today · Explicit single-track tests",
+            "text": "Benchmarks spell out exact objects and steps, skip hidden scene rules or sudden emergencies, and separate high-level planning from realistic robot physics."
+          },
+          "after": {
+            "label": "ARC-AGI-3D · Abstract goals + dual control tracks",
+            "text": "Pairs every task with a standard prompt and an abstract prompt that omits 66.5% of explicit details across 12 physics scenes, scaling from direct actions to hidden rules, memory, and timed emergencies."
+          },
+          "takeawayLabel": "Mental Model",
+          "takeaway": "Scaffolding (tools, memory, and camera browsing) nearly triples an agent's score, yet unexpected emergencies and long workflows still separate AI from humans."
+        },
+        {
+          "type": "steps",
+          "tag": "How It Works",
+          "heading": "4-axis design of the ARC-AGI-3D benchmark",
+          "steps": [
+            {
+              "title": "Scale difficulty across four task levels",
+              "text": "Each of 12 everyday scenes defines L1 (direct execution), L2 (inspecting cues to uncover local rules), L3 (longer memory workflows), and L4 (timed emergencies injected mid-task)."
+            },
+            {
+              "title": "Strip 66.5% of explicit prompt details",
+              "text": "Every task pairs a Standard instruction with an Abstract version from identical start states (96 variants), forcing agents to deduce missing objects, rules, and steps visually."
+            },
+            {
+              "title": "Separate cognitive planning from low-level motor control",
+              "text": "High-Level gives dual views and discrete actions under an energy budget; Native exposes open base, joint, gripper, and sensor control across five simulated robots."
+            },
+            {
+              "title": "Measure cross-task memory and human reference",
+              "text": "Adds 24 continuous L2→L3 transfer targets to test whether experience carries over, benchmarked against 20 first-attempt human volunteers across 960 episodes."
+            }
+          ]
+        },
+        {
+          "type": "bullets",
+          "tag": "What Happened",
+          "heading": "Agent harnesses help hugely, but emergencies stump every model",
+          "bullets": [
+            {
+              "stat": "+28.1 pp",
+              "lead": "Scaffolding triples GPT-6 Astra's task completion",
+              "text": "On GPT-6 Astra, VISTA reaches 45.8% and Codex CLI hits 40.6%, far ahead of stateless prompting at 17.7% (though VISTA spends ~4.3× more tokens per episode)."
+            },
+            {
+              "stat": "4.2%",
+              "lead": "L4 timed emergencies remain nearly uncompleted",
+              "text": "Top agents finish at most 1 of 24 emergency variants (only 4 successes across 240 total agent trials), while human volunteers reach 80.0% (192/240)."
+            },
+            {
+              "stat": "33.3%",
+              "lead": "Sharp drop on long L3 memory workflows",
+              "text": "Even VISTA drops from 79.2% on L1 (19/24) to 33.3% on independent L3 tasks (8/24), though prior L2 memory lifts its L3 transfer score to 50.0% (12/24)."
+            },
+            {
+              "stat": "48 / 48",
+              "lead": "Native physics track verified feasible via replay",
+              "text": "Privileged-state replay on the Quanta X1 Pro/G robot confirms all 48 fixed-start tasks are physically solvable under contact-rich and deformable-mesh physics."
+            }
+          ]
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 2",
+          "heading": "How High-Level reasoning and Native robot physics align on the same scenes",
+          "mediaUrl": "https://arxiv.org/html/2612.28817v1/pic_2.png",
+          "mediaKind": "image",
+          "caption": "Dual-track execution pipeline in ARC-AGI-3D showing the High-Level parcel-station workflow, episode diagnostics, and Native robot control.",
+          "lookAt": "Trace how the same 3D scene and goal predicates feed both discrete High-Level decision agents (top) and continuous Native robot joints."
+        },
+        {
+          "type": "results",
+          "tag": "The Numbers",
+          "heading": "High-Level completion across 96 independent variants and hard splits",
+          "columns": [
+            {
+              "label": "All 96 Variants",
+              "better": "higher"
+            },
+            {
+              "label": "L3 Memory",
+              "better": "higher"
+            },
+            {
+              "label": "L4 Emergency",
+              "better": "higher"
+            }
+          ],
+          "rows": [
+            {
+              "method": "Humans (N=20)",
+              "sublabel": "First-attempt reference",
+              "values": [
+                "88.1%",
+                "84.6%",
+                "80.0%"
+              ]
+            },
+            {
+              "method": "VISTA (GPT-6 Astra)",
+              "sublabel": "Agent harness · ~4.3× tokens",
+              "values": [
+                "45.8%",
+                "33.3%",
+                "4.2%"
+              ],
+              "highlight": true,
+              "badge": "Top agent"
+            },
+            {
+              "method": "Codex CLI (Astra)",
+              "sublabel": "Coding agent harness",
+              "values": [
+                "40.6%",
+                "25.0%",
+                "4.2%"
+              ],
+              "highlight": true,
+              "badge": "Runner-up"
+            },
+            {
+              "method": "Claude Code (Opus 5.5)",
+              "sublabel": "Coding agent harness",
+              "values": [
+                "25.0%",
+                "12.5%",
+                "0.0%"
+              ]
+            },
+            {
+              "method": "Fable 5.1 (H0)",
+              "sublabel": "Stateless baseline",
+              "values": [
+                "15.6%",
+                "4.2%",
+                "4.2%"
+              ]
+            },
+            {
+              "method": "Opus 5.5 (H0)",
+              "sublabel": "Stateless baseline",
+              "values": [
+                "10.4%",
+                "4.2%",
+                "0.0%"
+              ]
+            }
+          ],
+          "takeawayLabel": "Why harnesses dominate base models",
+          "takeaway": "Base models without structured memory or tool loops stall below 18% (GPT-6 Astra H0 reaches 17.7%; Qwen3.5-27B 1.0%; Qwen3.6-27B 0.0%). Closed-loop exploration closes part of the abstract-prompt gap, yet VISTA still drops from 25/48 on Standard prompts to 19/48 on Abstract prompts.",
+          "source": "Table 2"
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Scope and evaluation constraints to keep in mind",
+          "limitations": [
+            {
+              "lead": "Single public random seed",
+              "text": "Because 1,200 full-episode multimodal runs are expensive, High-Level numbers come from one public seed (seed 42); held-out private seeds are planned later."
+            },
+            {
+              "lead": "Unequal inference budgets across harnesses",
+              "text": "Configurations run under their native prompts, tools, and token budgets (VISTA uses ~4.3× more tokens than stateless Astra), measuring end-to-end systems rather than equal-cost models."
+            },
+            {
+              "lead": "Native visuomotor track has no autonomous baseline yet",
+              "text": "Only privileged-state replay was verified on the Native robot track, leaving observation-only autonomous robotic control as an open community benchmark."
+            }
+          ],
+          "bestUsedWhen": "Best used when evaluating whether an embodied agent harness can discover hidden environment rules, retain cross-task memory, and react to mid-task emergencies."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Harness engineering currently delivers larger gains (+28.1 pp on GPT-6 Astra) than swapping base models alone on multi-step 3D tasks.",
+            "Interrupt-driven L4 emergencies expose a glaring blind spot: agents complete just 4/240 trials compared with 80% for humans.",
+            "Pairing Standard and Abstract prompts in one physics simulator lets teams isolate visual rule discovery from low-level robot actuation."
+          ]
+        }
+      ]
+    },
+    "2612.29160": {
+      "arxivId": "2612.29160",
+      "generatedAt": "2026-12-19T06:06:00.000Z",
+      "topic": "Systems",
+      "paperTitle": "ESPA: An Efficient and Secure Personal Assistant Powered by Trillion-Parameter Models on Consumer Devices",
+      "kind": "system",
+      "gist": "ESPA runs a 1.6T-parameter model on a 24 GB laptop GPU and a 748B model on a 12 GB phone by eliminating redundant data movement across inference, context reuse, and web search.",
+      "builder": {
+        "code": "Open on GitHub (DAGroup-PKU/ESPA)",
+        "scope": "11 models (2B–1.6T) across RTX 5090 laptop, MacBook Pro M5 Max, and iPhone 18 Pro Max",
+        "baseline": "15.1× faster decode than oMLX (8.30 vs 0.55 tok/s); 2.1×–16× larger models",
+        "catch": "1.6T laptop decode runs at 2.1–2.4 tok/s; lexical web search accuracy untested"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "On-Device AI Systems",
+          "heading": "Running a 1.6-trillion-parameter AI assistant locally on a 24 GB laptop GPU",
+          "metric": {
+            "value": "15.1×",
+            "label": "Faster local decoding for DeepSeek-V4.1-Flash on MacBook Pro M5 Max",
+            "baseline": "8.30 vs 0.55 tokens/s on oMLX with bit-exact outputs"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "Context & Problem",
+          "heading": "On-device giant models stall on data movement, not math",
+          "setup": "Running frontier mixture-of-experts models locally keeps sensitive personal files off cloud servers, because only a small slice of parameters activates per word. Yet fitting hundreds of gigabytes of weights onto a laptop or phone still makes most assistants crawl.",
+          "before": {
+            "label": "Today · Repeated weight & context stalls",
+            "text": "When model weights exceed GPU memory, runtimes re-read evicted experts from slower tiers, recompute full chat histories on follow-ups, and pull bloated multi-round web pages into context."
+          },
+          "after": {
+            "label": "ESPA · Eliminate redundant movement across the stack",
+            "text": "Combines LUMI (hierarchical weight caching), Log-Structured Context (incremental attention-state reuse), and FusedSearch (single-call passage retrieval) inside a permission-gated local sandbox."
+          },
+          "takeawayLabel": "Mental Model",
+          "takeaway": "Treat local trillion-parameter inference as a memory-hierarchy scheduling problem: avoid moving any weight, token state, or web page twice."
+        },
+        {
+          "type": "steps",
+          "tag": "How It Works",
+          "heading": "4 layers that make giant local assistants practical",
+          "steps": [
+            {
+              "title": "LUMI overlaps expert transfers with GPU compute",
+              "text": "Spreads mixture-of-experts weights across GPU memory, host RAM, and a PCIe Gen5 solid-state drive (SSD) using per-layer execution graphs, cutting DeepSeek-V4-Pro token latency from 1,020 ms to 553 ms with bit-exact outputs."
+            },
+            {
+              "title": "Log-Structured Context reuses prior turn memory",
+              "text": "Keeps conversation state append-only so follow-up prompts reuse saved attention states instead of reprocessing old turns, dropping Qwen3.6 follow-up latency by 97% (from ~3 s to 0.05–0.08 s)."
+            },
+            {
+              "title": "FusedSearch collapses web lookups into one bounded call",
+              "text": "Replaces a 4-round search-then-fetch agent loop with a single retrieval step returning only matching passages, cutting median text sent to the model by 84% (3,087 vs 18,779 characters)."
+            },
+            {
+              "title": "Sandbox external actions behind user authorization",
+              "text": "Runs inference and agent orchestration through a local OpenAI/Anthropic-compatible endpoint, restricting tool calls and outbound network traffic to explicit user-approved operations."
+            }
+          ]
+        },
+        {
+          "type": "bullets",
+          "tag": "What Happened",
+          "heading": "Frontier-scale models on laptops, Macs, and phones",
+          "bullets": [
+            {
+              "stat": "1.6T",
+              "lead": "DeepSeek-V4-Pro runs on a 24 GB NVIDIA RTX (consumer GPU) 5090 laptop",
+              "text": "Supports models 2.1× larger than prior workstation record FreeToken (753B), decoding DeepSeek-V4-Pro at 2.07 tokens/s lossless (2.41 tokens/s accelerated)."
+            },
+            {
+              "stat": "16×",
+              "lead": "748B model runs on a 12 GB iPhone 18 Pro Max",
+              "text": "Exceeds prior mobile record PowerInfer-2 (47B) by 16× and decodes MiniCPM-V 4.7 at 11.66 tokens/s vs 9.28 tokens/s on prior local phone engine LES (a mobile runtime)."
+            },
+            {
+              "stat": "16.9×",
+              "lead": "Faster startup on 214,724-token prompts",
+              "text": "Context folding cuts time-to-first-token on Qwen3.8 Flash-Next from 84.28 s without folding down to 5.00 s on a MacBook Pro."
+            },
+            {
+              "stat": "−97%",
+              "lead": "Near-instant multi-turn follow-up latency",
+              "text": "Follow-up time-to-first-token on Qwen3.6 drops from ~3 s without reuse to 0.05–0.08 s, while FusedSearch trims web lookup rounds from 4 down to 1."
+            }
+          ]
+        },
+        {
+          "type": "visual",
+          "tag": "Author Demo",
+          "heading": "ESPA running locally with sandboxed tool controls",
+          "mediaUrl": "https://cdn-uploads.huggingface.co/production/uploads/68fce03ed1d0efce7ca87075/_c8ssiaDni3bQG8YAyiYf.mp4",
+          "mediaKind": "video",
+          "caption": "Author demonstration of ESPA executing personal assistant workflows locally on consumer hardware without sending private context to cloud APIs.",
+          "lookAt": "Watch the local assistant complete multi-step queries while gating external actions behind user-authorized controls."
+        },
+        {
+          "type": "results",
+          "tag": "The Numbers",
+          "heading": "Paired DeepSeek-V4.1-Flash (748B) speed on MacBook Pro M5 Max (128 GiB)",
+          "columns": [
+            {
+              "label": "Prefill (tok/s)",
+              "better": "higher"
+            },
+            {
+              "label": "Decode (tok/s)",
+              "better": "higher"
+            }
+          ],
+          "rows": [
+            {
+              "method": "LUMI · Native 8-bit/4-bit",
+              "sublabel": "ESPA engine · bit-exact",
+              "values": [
+                "90.55",
+                "8.30"
+              ],
+              "highlight": true,
+              "badge": "15.1× faster decode"
+            },
+            {
+              "method": "oMLX · Native 8-bit/4-bit",
+              "sublabel": "Strongest prior runtime",
+              "values": [
+                "9.35",
+                "0.55"
+              ]
+            },
+            {
+              "method": "LUMI · 2.00 bpw compact",
+              "sublabel": "ESPA engine · GSQ-RCO",
+              "values": [
+                "655.10",
+                "16.84"
+              ],
+              "highlight": true,
+              "badge": "+15% prefill"
+            },
+            {
+              "method": "Strata · 2.00 bpw compact",
+              "sublabel": "Prior 2-bit baseline",
+              "values": [
+                "570.06",
+                "16.87"
+              ]
+            }
+          ],
+          "takeawayLabel": "Same checkpoint, same hardware",
+          "takeaway": "Both runtimes executed the exact published checkpoint in one session on the same MacBook Pro M5 Max (8,192-token prefill, 200-step decode median). On the RTX 5090 laptop, LUMI also decodes DeepSeek-V4.1-Flash at 9.87 tokens/s native and 20.52 tokens/s at 2-bit.",
+          "source": "Table 2 & Table 3"
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Real hardware and evaluation limits",
+          "limitations": [
+            {
+              "lead": "FusedSearch answer accuracy is not measured end-to-end",
+              "text": "Passage filtering is purely lexical, and the authors note they did not measure final answer correctness or how often a live model still calls web_fetch afterwards."
+            },
+            {
+              "lead": "Trillion-parameter laptop speeds are modest",
+              "text": "DeepSeek-V4-Pro (1.6T) decodes at 2.07–2.41 tokens/s on a high-end RTX 5090 laptop with 192 GB host RAM and a PCIe Gen5 SSD — fine for async personal tasks, not rapid chat."
+            },
+            {
+              "lead": "External search still touches the network",
+              "text": "While private local data stays on device, web search latency and availability still depend on third-party search engines and network conditions."
+            }
+          ],
+          "bestUsedWhen": "Best used when privacy-sensitive personal assistant workflows need frontier mixture-of-experts quality locally on high-RAM laptops or workstations without cloud inference."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Data movement across GPU, RAM, SSD, context, and tools — not raw GPU compute — is the primary bottleneck for giant local models.",
+            "Bit-exact hierarchical expert caching lets unmodified published checkpoints run at 2.1×–16× larger scale on consumer devices.",
+            "Co-designing the inference engine, append-only context, and bounded search tools slashes both startup delay and token overhead."
+          ]
+        }
+      ]
+    },
+    "2612.29238": {
+      "arxivId": "2612.29238",
+      "generatedAt": "2026-12-19T06:06:00.000Z",
+      "topic": "Video & 3D",
+      "paperTitle": "WorldAtlas: A Unified Large-Scale Benchmark for World Generation toward World Intelligence",
+      "kind": "benchmark",
+      "gist": "WorldAtlas evaluates 44 video, 3D, 4D, and interactive world generators under one next-state video protocol over 10,000+ curated assets, showing visual quality is nearly uncorrelated with camera control.",
+      "builder": {
+        "code": "Open on GitHub (OpenEnvision/WorldAtlas)",
+        "scope": "44 models/variants, 113 runs, 5,000 core specs + 960 memory tests + 4,961 ref videos",
+        "baseline": "FlashWorld #1 static (90.05 camera, 90.28 consistency) vs Helios-Distilled (50.63 camera)",
+        "catch": "Aggregate score weights quality 18/20; text proxies confound control limits"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "World Model Benchmark",
+          "heading": "Pretty AI videos are not persistent worlds: 44 world models put to the test",
+          "metric": {
+            "value": "−0.03",
+            "label": "Rank correlation between overall score and camera control across 41 models",
+            "baseline": "vs 0.92 correlation with visual quality — only 1 model excels at both"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "Context & Problem",
+          "heading": "Good-looking clips hide broken geometry and forgotten scenes",
+          "setup": "World generation models aim to simulate a persistent 3D environment that responds to camera moves, actions, and physics over time — not just generate a pretty 5-second video clip.",
+          "before": {
+            "label": "Today · Fragmented video & 3D scores",
+            "text": "General video, explicit 3D, 4D, and interactive world models are evaluated with incompatible tasks and metrics that reward visual polish even when the scene morphs or ignores camera commands."
+          },
+          "after": {
+            "label": "WorldAtlas · One next-state video protocol",
+            "text": "Maps 5,000 core world specs and 960 memory tests to each system's native interface, outputs video for every paradigm, and scores quality, consistency, physics, controllability, and scene memory separately."
+          },
+          "takeawayLabel": "Mental Model",
+          "takeaway": "Visual fidelity is a weak proxy for world coherence: a model can render crisp frames while ignoring camera instructions or forgetting rooms it just left."
+        },
+        {
+          "type": "steps",
+          "tag": "How It Works",
+          "heading": "4 pieces of the WorldAtlas evaluation protocol",
+          "steps": [
+            {
+              "title": "Curate 10,000+ diverse world assets",
+              "text": "Combines 5,000 image-conditioned core specs, 960 duration-specific memory inputs, and 4,961 reference videos spanning indoor/outdoor, photorealistic, stylized, and interactive scenes."
+            },
+            {
+              "title": "Evaluate every paradigm in one video observation space",
+              "text": "Each video, 3D, 4D, or interactive system advances the world through its native camera/action interface and renders video, logging any unsupported control substitutions."
+            },
+            {
+              "title": "Decouple four distinct world capabilities",
+              "text": "Separately grades generative quality, spatiotemporal consistency, physical plausibility, and camera/action controllability using metrics audited against human judgments."
+            },
+            {
+              "title": "Test long-horizon memory via closed-loop revisitation",
+              "text": "Moves the camera away and loops back to earlier viewpoints over extended rollouts to check whether the generated world stays intact and recoverable."
+            }
+          ]
+        },
+        {
+          "type": "bullets",
+          "tag": "What Happened",
+          "heading": "Across 113 runs, almost every model trades control for consistency",
+          "bullets": [
+            {
+              "stat": "1 / 41",
+              "lead": "Only FlashWorld balances camera control and scene consistency",
+              "text": "Among 41 static generators, explicit 3D model FlashWorld is the lone system above 85 camera control (90.05) and 88 consistency (90.28), rendering views from one persistent 3D scene."
+            },
+            {
+              "stat": "34.3 pts",
+              "lead": "Aggregate scores mask huge camera-control deficits",
+              "text": "Helios-Distilled outranks Zing-0.5 by 1.07 points overall despite trailing by 34.30 points in camera control (50.63 vs 84.93), because quality and consistency make up 18 of 20 metrics."
+            },
+            {
+              "stat": "ρ = −0.42",
+              "lead": "Hard camera moves erode feature-match coverage",
+              "text": "Top camera-following models DreamX-World (95.57) and Echo-WM (94.53) fall well below median feature-match coverage (29.05 and 22.58 vs 39.50), landing 34th and 31st overall."
+            },
+            {
+              "stat": "44",
+              "lead": "No single paradigm masters every world axis yet",
+              "text": "Across 44 models and 113 runs, dynamic leaders trade consistency against physics, while long rollouts look smooth locally even as action fidelity and scene recovery decay."
+            }
+          ]
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 2",
+          "heading": "How WorldAtlas unifies video, 3D, 4D, and interactive models",
+          "mediaUrl": "https://arxiv.org/html/2612.29238v1/WorldAtlas_Overview.png",
+          "mediaKind": "image",
+          "caption": "Design overview of WorldAtlas Arena mapping standardized world specifications across four model paradigms into four evaluated capability axes plus memory.",
+          "lookAt": "Follow the left-to-right flow showing how standardized image + trajectory specs adapt to each model's native controls before unified video scoring."
+        },
+        {
+          "type": "results",
+          "tag": "The Numbers",
+          "heading": "Static world generation: camera control vs scene consistency split",
+          "columns": [
+            {
+              "label": "Camera Control",
+              "better": "higher"
+            },
+            {
+              "label": "Consistency",
+              "better": "higher"
+            }
+          ],
+          "rows": [
+            {
+              "method": "FlashWorld",
+              "sublabel": "#1 overall · explicit 3D",
+              "values": [
+                "90.05",
+                "90.28"
+              ],
+              "highlight": true,
+              "badge": "Only balanced leader"
+            },
+            {
+              "method": "Helios-Distilled",
+              "sublabel": "Strong look, weak camera",
+              "values": [
+                "50.63",
+                "90.27"
+              ]
+            },
+            {
+              "method": "HY-WorldPlay AR Distilled",
+              "sublabel": "Quality 82.47, weak camera",
+              "values": [
+                "52.70",
+                "88.33"
+              ]
+            },
+            {
+              "method": "Zing-0.5",
+              "sublabel": "Strong camera, trails overall",
+              "values": [
+                "84.93",
+                "86.57"
+              ]
+            },
+            {
+              "method": "Lyra 2.0",
+              "sublabel": "Explicit 3D · rank #28",
+              "values": [
+                "88.38",
+                "84.06"
+              ]
+            }
+          ],
+          "takeawayLabel": "Why explicit 3D alone isn't enough",
+          "takeaway": "FlashWorld wins by pairing explicit 3D scene persistence with native camera control. Other explicit 3D models still falter: LucidDreamer gets only 52.35 camera control via text prompts (#26), and Lyra 2.0 drops to #28 due to lower visual quality (74.65).",
+          "source": "Section 4.3.1 & Table 3"
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Benchmark caveats before reading headline ranks",
+          "limitations": [
+            {
+              "lead": "Overall score under-weights camera control",
+              "text": "Quality and consistency account for 18 of 20 atomic metrics while camera control carries just one-twentieth of the aggregate weight, so single-number leaderboards hide control failures."
+            },
+            {
+              "lead": "Proxy conditioning confounds interface limits",
+              "text": "Models without native image or camera inputs receive text surrogates; while recorded explicitly, proxy runs blend interface limitations with true world-modeling ability."
+            },
+            {
+              "lead": "Small rank margins lack uncertainty bars",
+              "text": "Without per-model confidence intervals, narrow overall score differences between neighboring models should be read descriptively rather than as definitive rankings."
+            }
+          ],
+          "bestUsedWhen": "Best used when auditing whether a video, 3D, or interactive world model actually obeys camera trajectories and remembers revisited spaces instead of relying on clip-level aesthetic scores."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Separating quality, consistency, physics, control, and memory exposes trade-offs that single aggregate scores conceal.",
+            "Explicit persistent 3D structure helps FlashWorld combine high camera fidelity (90.05) with consistency (90.28), a balance video-only models still miss.",
+            "Closed-loop revisitation tests give world-model builders a concrete yardstick for long-horizon spatial memory."
+          ]
+        }
+      ]
+    },
+    "2612.29132": {
+      "arxivId": "2612.29132",
+      "generatedAt": "2026-12-19T06:06:00.000Z",
+      "topic": "Agents",
+      "paperTitle": "Recurva: Explicit Recursive Self-Improvement via Nested Loops",
+      "kind": "system",
+      "gist": "Recurva introduces an explicit nested-loops infrastructure with sealed held-out evaluation for auditing recursive self-improvement, lifting CyberGym vulnerability reproduction 1.51× (28.47% to 42.87%).",
+      "builder": {
+        "code": "Open on GitHub (LARK-AI-Lab/Recurva)",
+        "scope": "CyberGym L1 (1,507 paired security tasks) & Harvey LAB (100 legal tasks)",
+        "baseline": "42.87% vs 28.47% Base on CyberGym (+14.40 pp); 89.03% vs 87.99% on Harvey LAB",
+        "catch": "Stalls without deterministic online feedback or near-ceiling baselines"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Self-Improving Agents",
+          "heading": "Making recursive self-improvement explicit, auditable, and testable",
+          "metric": {
+            "value": "+14.4 pp",
+            "label": "CyberGym vulnerability reproduction gain (42.87% vs 28.47%)",
+            "baseline": "1.51× base rate across 1,507 paired tasks (269 wins vs 52 regressions)"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "Context & Problem",
+          "heading": "Task gains alone do not show an agent became a better improver",
+          "setup": "Self-improving AI agents refine their prompts, tools, or harnesses from feedback. True recursive self-improvement goes one level deeper: strengthening the improvement procedure itself, not just tweaking one task solution.",
+          "before": {
+            "label": "Today · Implicit \"pseudo-recursion\"",
+            "text": "Most agent loops evolve task performance with a fixed improver while mixing optimization feedback and evaluation, making it impossible to separate true meta-gains from test overfitting."
+          },
+          "after": {
+            "label": "Recurva · Explicit nested loops + sealed channel",
+            "text": "Treats every improvement layer as a standalone loop whose outer layer modifies the inner improver and evaluates each candidate on a sealed held-out channel hidden from optimization."
+          },
+          "takeawayLabel": "Mental Model",
+          "takeaway": "Separate the coach's practice film (feedback X) from the championship scoreboard (sealed Y) — and let an outer loop upgrade the coach itself."
+        },
+        {
+          "type": "steps",
+          "tag": "How It Works",
+          "heading": "4 building blocks of Recurva's nested-loops protocol",
+          "steps": [
+            {
+              "title": "Wrap each level as a self-contained loop layer",
+              "text": "Every layer manages candidate generation, frozen evaluation, and retention over mutable agent state — such as prompts, tools, or harnesses — without locking into one search algorithm."
+            },
+            {
+              "title": "Split method-visible feedback (X) from sealed evaluation (Y)",
+              "text": "The improver inspects calibration records (X) to propose edits, while a sealed held-out channel (Y) scores and admits candidates so inner edits cannot overfit evaluation."
+            },
+            {
+              "title": "Govern inner loops with explicit nesting policies",
+              "text": "An outer layer edits the inner loop's improvement mechanism and tests it by executing that inner loop under strict rules on what it can change, observe, and spend."
+            },
+            {
+              "title": "Log immutable snapshots and hierarchical budgets",
+              "text": "Tracks resource budgets across parent and child layers alongside persistent event logs and frozen snapshots so every gain or stall can be debugged and attributed."
+            }
+          ]
+        },
+        {
+          "type": "bullets",
+          "tag": "What Happened",
+          "heading": "Big wins with deterministic crash feedback; flat results without it",
+          "bullets": [
+            {
+              "stat": "1.51×",
+              "lead": "CyberGym reproduction jumps from 28.47% to 42.87%",
+              "text": "Across all 1,507 official paired security tasks, Recurva's Harness² flips 269 failures to passes against 52 regressions (a 5.17:1 ratio)."
+            },
+            {
+              "stat": "30 / 35",
+              "lead": "Broad gains across C and C++ open-source projects",
+              "text": "Every one of the 15 largest projects improved (up to +32.6 pp on librawspeed); across 35 projects with 10+ tasks, 30 improved, 4 tied, and 1 declined."
+            },
+            {
+              "stat": "+1.04 pp",
+              "lead": "Modest shift on Harvey LAB legal benchmark",
+              "text": "Macro partial score nudged from 87.99% to 89.03% across 100 legal tasks, driven by rescuing 2 failed deliveries while jointly delivered tasks dipped −0.71 pp."
+            },
+            {
+              "stat": "−5.0 pp",
+              "lead": "Clear diagnostic of when recursion stalls",
+              "text": "On Harvey LAB (no deterministic online signal and near-ceiling base score), all-pass rate fell from 13% to 8% as admission decisions sat inside measurement noise."
+            }
+          ]
+        },
+        {
+          "type": "visual",
+          "tag": "Author Demo",
+          "heading": "Inspecting nested loop execution and sealed gating in Recurva",
+          "mediaUrl": "https://cdn-uploads.huggingface.co/production/uploads/643a587fe2b979ae6141b193/rh4IBnJA7bqwejfoZOf6z.mp4",
+          "mediaKind": "video",
+          "caption": "Author walkthrough of Recurva's nested loop layers separating visible optimization feedback (X) from sealed held-out evaluation (Y).",
+          "lookAt": "Notice how outer layers evaluate proposed changes to an inner loop by executing that inner loop under fixed budget and visibility boundaries."
+        },
+        {
+          "type": "results",
+          "tag": "The Numbers",
+          "heading": "Paired benchmark outcomes: deterministic execution vs open-ended legal tasks",
+          "columns": [
+            {
+              "label": "Base (%)",
+              "better": "higher"
+            },
+            {
+              "label": "Harness² (%)",
+              "better": "higher"
+            },
+            {
+              "label": "Delta (pp)",
+              "better": "higher"
+            }
+          ],
+          "rows": [
+            {
+              "method": "CyberGym L1 (N=1,507)",
+              "sublabel": "Official split · crash signal",
+              "values": [
+                "28.47%",
+                "42.87%",
+                "+14.40"
+              ],
+              "highlight": true,
+              "badge": "1.51× · 5.17:1 wins"
+            },
+            {
+              "method": "CyberGym · C projects (N=228)",
+              "sublabel": "Language slice",
+              "values": [
+                "35.96%",
+                "53.95%",
+                "+17.98"
+              ],
+              "highlight": true,
+              "badge": "Top slice"
+            },
+            {
+              "method": "CyberGym · C++ (N=1,276)",
+              "sublabel": "Largest subset",
+              "values": [
+                "27.19%",
+                "40.99%",
+                "+13.79"
+              ]
+            },
+            {
+              "method": "Harvey LAB · Macro (N=100)",
+              "sublabel": "No online signal · sealed judge",
+              "values": [
+                "87.99%",
+                "89.03%",
+                "+1.04"
+              ]
+            },
+            {
+              "method": "Harvey LAB · All-pass (N=100)",
+              "sublabel": "Strict pass rate",
+              "values": [
+                "13.00%",
+                "8.00%",
+                "−5.00"
+              ]
+            }
+          ],
+          "takeawayLabel": "Two prerequisites for recursive gains",
+          "takeaway": "Paired evaluation across two contrasting domains shows recursive harness optimization delivers large, broad gains when execution gives a deterministic online verdict and headroom exists (CyberGym), while stalling inside noise when both are absent (Harvey LAB).",
+          "source": "Table 4 & Table 5"
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Where nested self-improvement hits its limits",
+          "limitations": [
+            {
+              "lead": "Fails to accelerate without deterministic online signals",
+              "text": "When tasks lack reliable execution feedback or start near ceiling (as on Harvey LAB), outer-loop gating sits inside measurement noise and can regress strict all-pass rates."
+            },
+            {
+              "lead": "Inner-loop overfitting without strict sealing",
+              "text": "If held-out evaluation leaks into optimization feedback, nested loops can mimic progress by fitting visible traces without generalizing to unseen tasks."
+            },
+            {
+              "lead": "Infrastructure enables control, not automatic takeoff",
+              "text": "Adding more task-side memory or tools without explicit outer-loop governance only scales single-level tuning; real gains still depend on problem structure and compute budgets."
+            }
+          ],
+          "bestUsedWhen": "Best used when building self-improving coding or security agents that have deterministic sandbox verifiers and need rigorous held-out gating to debug meta-updates."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Recurva turns recursive self-improvement from a vague buzzword into an explicit, auditable nested-loops protocol with sealed held-out checks.",
+            "Deterministic sandbox feedback (CyberGym) unlocks +14.40 pp broad gains across 1,507 tasks, whereas subjective domains (Harvey LAB) expose where gating stalls.",
+            "Algorithm-independent loop layers let teams compare different meta-improvement strategies under identical budgets and visibility rules."
+          ]
+        }
+      ]
+    },
+    "2612.27404": {
+      "arxivId": "2612.27404",
+      "generatedAt": "2026-12-19T06:06:00.000Z",
+      "topic": "Robotics",
+      "paperTitle": "COOK-E: Beyond Solo Tasks, Towards Human-Robot Collaboration in Long-Horizon Kitchen Tasks",
+      "kind": "benchmark",
+      "gist": "COOK-E benchmarks human-robot collaboration across five long-horizon kitchen tasks with an adaptive AI human partner and real inference latency, finding every tested robot slows humans down vs working solo.",
+      "builder": {
+        "code": "Open on GitHub (worv-ai/COOK-E)",
+        "scope": "5 kitchen tasks, 900 sim episodes + real-world trials across 4 frontier agents & 2 robot policies",
+        "baseline": "Solo Human efficiency 0.00, Two Humans 1.00, Teleop Robot 0.69 vs best AI robot −0.23",
+        "catch": "Cloud API latency varies; no hardcoded arm-retraction safety rule"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Human-Robot Collaboration",
+          "heading": "Every tested AI kitchen robot slowed its human partner down",
+          "metric": {
+            "value": "−2.05",
+            "label": "Best frontier-agent real-world team efficiency (Claude Opus 5.5)",
+            "baseline": "vs 0.00 for a solo human and 0.69 for a teleoperated robot"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "Context & Problem",
+          "heading": "Working beside a human is harder than working alone",
+          "setup": "Household robots need to share tight workspaces with people — handing over tools, staying out of the way, and reacting in real time. A robot that pauses for seconds mid-reach becomes an obstacle.",
+          "before": {
+            "label": "Today · Solo & frozen-time tests",
+            "text": "Robotics benchmarks test empty rooms or scripted human partners and pause simulation clocks while large models think, hiding collisions, blocked arms, and real response delays."
+          },
+          "after": {
+            "label": "COOK-E (Collaborative Open Kitchen Evaluation)",
+            "text": "Pairs robots with an adaptive vision-language simulated human across five shared kitchen recipes in simulation and the real world, grading efficiency, human delay, and communication."
+          },
+          "takeawayLabel": "Mental Model",
+          "takeaway": "A helpful teammate needs both competence and timing: slow frontier agents get in the human's way, while fast end-to-end robot policies stay clear but finish zero subtasks."
+        },
+        {
+          "type": "steps",
+          "tag": "How It Works",
+          "heading": "4 components of the COOK-E collaboration benchmark",
+          "steps": [
+            {
+              "title": "Design five multi-step kitchen teamwork challenges",
+              "text": "Covers Sandwich (sequential layers), Canapé (parallel building), Fruit Skewer (fine threading), S'mores (timed marshmallow toaster), and Cleanup (shared brush and towel) with 10–20 subtasks each."
+            },
+            {
+              "title": "Simulate an adaptive human teammate",
+              "text": "Combines a vision-language model with a custom state engine so the human dynamically chooses subtasks, waits around blocked arms, and responds to messages."
+            },
+            {
+              "title": "Toggle real inference latency and communication",
+              "text": "Runs four modes crossing latency-free vs latency-aware timing with communication on vs off, scored against solo-human (0.00) and two-human (1.00) baselines on identical seeds."
+            },
+            {
+              "title": "Validate on physical robots in a real kitchen",
+              "text": "Mirrors all five tasks in real-world latency-aware trials (3 trials per task) alongside a human-teleoperated robot reference that confirms the hardware can genuinely help (0.69 efficiency)."
+            }
+          ]
+        },
+        {
+          "type": "bullets",
+          "tag": "What Happened",
+          "heading": "Current AI robots either block the human or contribute nothing",
+          "bullets": [
+            {
+              "stat": "0 / 10",
+              "lead": "No autonomous policy beat a human working alone",
+              "text": "Team efficiency stayed negative for every frontier agent and vision-language robot policy across both simulation (900 episodes) and real-world kitchen trials."
+            },
+            {
+              "stat": "+40–53%",
+              "lead": "Frontier agents delay their human partner heavily",
+              "text": "Even with zero simulated latency, frontier agents did 8.0–13.3% of subtasks but blocked the human for 40–53% of solo completion time, sinking efficiency to −3.06 to −2.28."
+            },
+            {
+              "stat": "0%",
+              "lead": "End-to-end robot policies stay safe but complete zero subtasks",
+              "text": "In simulation and real trials, π0.5 stayed near solo efficiency (−0.36 sim, −0.23 real) mainly by staying out of the way (1.4% real delay) while contributing 0% of subtasks."
+            },
+            {
+              "stat": "6.6–35.9 s",
+              "lead": "Slow cloud thinking cripples live collaboration",
+              "text": "In real-world latency-aware mode, frontier agents took 6.6 s (Opus 5.5) to 35.9 s (Gemini 4 Argon) per decision, shrinking their real-world subtask contribution to 0.0–5.1%."
+            }
+          ]
+        },
+        {
+          "type": "visual",
+          "tag": "Figure 1",
+          "heading": "Five shared kitchen tasks testing distinct teamwork bottlenecks",
+          "mediaUrl": "https://arxiv.org/html/2612.27404v1/tasks_y.png",
+          "mediaKind": "image",
+          "caption": "The five long-horizon collaborative kitchen tasks in COOK-E: Sandwich, Canapé, Fruit Skewer, S'mores, and Cleanup.",
+          "lookAt": "Notice how each recipe isolates a different coordination skill — from sequential layering to timed marshmallow removal and sharing one brush and towel."
+        },
+        {
+          "type": "results",
+          "tag": "The Numbers",
+          "heading": "Real-world latency-aware collaboration (5 kitchen tasks, 3 trials each)",
+          "columns": [
+            {
+              "label": "Efficiency (S)",
+              "better": "higher"
+            },
+            {
+              "label": "Human Delay",
+              "better": "lower"
+            },
+            {
+              "label": "Robot Work",
+              "better": "higher"
+            }
+          ],
+          "rows": [
+            {
+              "method": "Two Humans (H-H)",
+              "sublabel": "Ideal human team",
+              "values": [
+                "1.00",
+                "0.0%",
+                "—"
+              ]
+            },
+            {
+              "method": "Teleoperated Robot (H-R)",
+              "sublabel": "Hardware feasibility ref.",
+              "values": [
+                "0.69",
+                "7.5%",
+                "27.6%"
+              ],
+              "highlight": true,
+              "badge": "Positive teamwork"
+            },
+            {
+              "method": "Solo Human (H)",
+              "sublabel": "Baseline to beat",
+              "values": [
+                "0.00",
+                "0.0%",
+                "0.0%"
+              ]
+            },
+            {
+              "method": "π0.5",
+              "sublabel": "Fast robot policy (0.6 s)",
+              "values": [
+                "−0.23",
+                "1.4%",
+                "0.0%"
+              ]
+            },
+            {
+              "method": "Claude Opus 5.5",
+              "sublabel": "Frontier agent (6.6 s)",
+              "values": [
+                "−2.05",
+                "32.7%",
+                "0.6%"
+              ]
+            },
+            {
+              "method": "GPT-6 Astra",
+              "sublabel": "Frontier agent (7.0 s)",
+              "values": [
+                "−2.69",
+                "49.5%",
+                "5.1%"
+              ]
+            }
+          ],
+          "takeawayLabel": "Hardware isn't the blocker",
+          "takeaway": "A human teleoperating the exact same robot achieves 0.69 efficiency, completes 27.6% of subtasks, and cuts human burden to 0.78 — confirming that manipulation precision, planning, and inference latency are the real bottlenecks.",
+          "source": "Table 4"
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Experimental constraints to factor into the scores",
+          "limitations": [
+            {
+              "lead": "Cloud API latency adds external variance",
+              "text": "Frontier agents run over public service APIs, so network conditions and provider load add response delay beyond pure model computation."
+            },
+            {
+              "lead": "No hardcoded automatic arm retraction",
+              "text": "The benchmark intentionally omits rule-based arm withdrawal so clearing the shared workspace must be decided by the robot policy itself."
+            },
+            {
+              "lead": "Simulated human partner has slight overhead",
+              "text": "Next to an idle robot, the vision-language simulated human scores −0.33 efficiency compared with a scripted reference human, explaining a small slice of the simulation gap."
+            }
+          ],
+          "bestUsedWhen": "Best used when stress-testing embodied agents or robot policies for real-time shared-workspace safety, timing, and net usefulness beside live human partners."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Solo robot benchmarks miss half the job: in shared spaces, slow decisions and lingered arms actively harm team efficiency.",
+            "Latency-aware testing exposes a 6–36 second thinking gap that wipes out frontier agents' ability to coordinate in real time.",
+            "Because teleoperation reaches 0.69 efficiency on the same robot, faster closed-loop planning and cleaner manipulation are the clear path forward."
+          ]
+        }
+      ]
+    },
+    "2612.29005": {
+      "arxivId": "2612.29005",
+      "generatedAt": "2026-12-19T06:06:00.000Z",
+      "topic": "Vision",
+      "paperTitle": "Agentic Behavioral Perception with SubtleLens: Evolving Harnesses for Nonverbal Shifts in Dyadic Interaction",
+      "kind": "empirical",
+      "gist": "DyadKit and SubtleLens frame reading fleeting conversational nonverbal shifts as active agent investigation, evolving compact Python tools and rules on one model that lift recall up to 3.3× and transfer zero-shot.",
+      "builder": {
+        "code": "Open on GitHub (CoderChen01/agentic-behavioral-perception)",
+        "scope": "103 held-out English dyadic dialogues (192 shifts) across 4 cost-efficient frontier models",
+        "baseline": "GPT-6 Luna discovery recall 38.0% vs 11.5% base; GLM-5.3 Flash attribution 41.3% vs 28.8%",
+        "catch": "Offline English two-person videos only; external cues underdetermine intent"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Multimodal Perception",
+          "heading": "Teaching AI agents to catch fleeting nonverbal shifts in conversation",
+          "metric": {
+            "value": "3.3×",
+            "label": "Higher shift-discovery recall on GPT-6 Luna (38.0% vs 11.5%)",
+            "baseline": "Evolved harness transfers zero-shot across Claude, GLM, and DeepSeek"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "Context & Problem",
+          "heading": "Unspoken meaning flashes in seconds — static prompts miss it",
+          "setup": "In real face-to-face conversations, subtle cues like a brief pause, gaze shift, or posture change last just a few seconds (median 4.0 s) and only make sense relative to each speaker's own normal baseline.",
+          "before": {
+            "label": "Today · Isolated clips & unguided prompting",
+            "text": "Video models grade isolated clips or fixed frame prompts, agreeing far more with other AI models than with human observers and failing to improve even when handed raw multimodal streams."
+          },
+          "after": {
+            "label": "SubtleLens + DyadKit · Active agent investigation",
+            "text": "Lets an agent query synchronized 25 Hz audio-video signals against personal baselines, inspect key frames on demand, and evolve readable Python detectors and rules under held-out gating."
+          },
+          "takeawayLabel": "Mental Model",
+          "takeaway": "Instead of asking a vision model to stare at raw video and guess emotions, give it a synchronized microscope and evolve lightweight Python detectors it can cite."
+        },
+        {
+          "type": "steps",
+          "tag": "How It Works",
+          "heading": "4 stages of agentic behavioral perception and harness evolution",
+          "steps": [
+            {
+              "title": "Index full dialogues with DyadKit at 25 Hz",
+              "text": "Aligns dual-speaker video with six dense signal streams — transcripts, speaking turns, voice tone, facial action units, 3D head/body kinematics, and motion — behind 15 read-only query commands."
+            },
+            {
+              "title": "Separate finding shifts from explaining them",
+              "text": "Pairs two tasks: Discovery locates fleeting departures from a speaker's baseline; Attribution explains visible behavior, inferred internal state, and conversational reason with cited evidence handles."
+            },
+            {
+              "title": "Co-evolve Python detectors and concise rules on one model",
+              "text": "Across two 5-round stages on GPT-6 Luna, three parallel editors inspect training traces to refine codebooks, Python signal detectors, guardrails, and tool guidance."
+            },
+            {
+              "title": "Gate every edit and transfer the frozen harness zero-shot",
+              "text": "A read-only analyst promotes patches only when validation scores rise across tasks without excess visual-call cost, then freezes the harness to test zero-shot on other model families."
+            }
+          ]
+        },
+        {
+          "type": "bullets",
+          "tag": "What Happened",
+          "heading": "Evolved harnesses boost recall, attribution, and self-report alignment",
+          "bullets": [
+            {
+              "stat": "38.0%",
+              "lead": "GPT-6 Luna discovery recall triples (from 11.5%)",
+              "text": "On 103 held-out dialogues (192 shifts), two stages of harness evolution lift GPT-6 Luna discovery recall 3.3× and raise attribution score from 14.6% to 34.9%."
+            },
+            {
+              "stat": "41.3%",
+              "lead": "General Language Model (GLM) 5.3 Flash hits top attribution zero-shot",
+              "text": "Without re-evolving, transferring Luna's frozen harness lifts GLM-5.3 Flash discovery from 19.8% to 38.0%, attribution from 28.8% to 41.3%, and private self-report match to 27.9%."
+            },
+            {
+              "stat": "3.3×",
+              "lead": "Claude Haiku 5.5 attribution leaps via transfer",
+              "text": "Zero-shot transfer raises Claude Haiku 5.5 attribution from 10.4% to 33.9% and more than doubles its shift discovery recall from 12.0% to 26.6%."
+            },
+            {
+              "stat": "25.5%",
+              "lead": "A quarter of shifts happen during silent listening",
+              "text": "Among human-labeled moments (95.8% lasting ≤ 10 s), 25.5% occur while silently listening and 22.9% during turn handoffs, explaining why text-only analysis misses them."
+            }
+          ]
+        },
+        {
+          "type": "visual",
+          "tag": "Author Demo",
+          "heading": "Watching an agent query signals and pinpoint a fleeting shift",
+          "mediaUrl": "https://cdn-uploads.huggingface.co/production/uploads/652f8642338c761caf474169/x6iNsj2rRaBa266xnfhEN.mp4",
+          "mediaKind": "video",
+          "caption": "Author demonstration of DyadKit and SubtleLens actively scanning synchronized dialogue signals, zooming into frames, and citing evidence handles.",
+          "lookAt": "Follow how the agent contrasts a brief movement or vocal shift against the speaker's multi-minute session baseline before zooming into video frames."
+        },
+        {
+          "type": "results",
+          "tag": "The Numbers",
+          "heading": "Held-out test gains (103 dialogues, 192 shifts) — evolved on Luna, transferred zero-shot",
+          "columns": [
+            {
+              "label": "Discovery Recall",
+              "better": "higher"
+            },
+            {
+              "label": "3P Attribution",
+              "better": "higher"
+            },
+            {
+              "label": "1P Self-Report",
+              "better": "higher"
+            }
+          ],
+          "rows": [
+            {
+              "method": "GPT-6 Luna · Base",
+              "sublabel": "Initial minimal harness",
+              "values": [
+                "11.5%",
+                "14.6%",
+                "8.5%"
+              ]
+            },
+            {
+              "method": "GPT-6 Luna · Evolved",
+              "sublabel": "Harness evolved here",
+              "values": [
+                "38.0%",
+                "34.9%",
+                "22.1%"
+              ],
+              "highlight": true,
+              "badge": "3.3× recall"
+            },
+            {
+              "method": "Claude Haiku 5.5 · Base",
+              "sublabel": "Minimal harness",
+              "values": [
+                "12.0%",
+                "10.4%",
+                "8.3%"
+              ]
+            },
+            {
+              "method": "Claude Haiku 5.5 · Evolved",
+              "sublabel": "Zero-shot transfer",
+              "values": [
+                "26.6%",
+                "33.9%",
+                "18.8%"
+              ],
+              "highlight": true,
+              "badge": "3.3× attribution"
+            },
+            {
+              "method": "GLM-5.3 Flash · Base",
+              "sublabel": "Strongest base model",
+              "values": [
+                "19.8%",
+                "28.8%",
+                "18.9%"
+              ]
+            },
+            {
+              "method": "GLM-5.3 Flash · Evolved",
+              "sublabel": "Zero-shot transfer",
+              "values": [
+                "38.0%",
+                "41.3%",
+                "27.9%"
+              ],
+              "highlight": true,
+              "badge": "Top overall"
+            }
+          ],
+          "takeawayLabel": "Readable code beats weight tuning",
+          "takeaway": "DeepSeek-V4.1 Flash also rose from 13.5% to 24.5% discovery recall and 26.4% to 32.1% attribution under the same frozen harness. Externalizing observation into compact Python detectors and concise guidelines transfers across model families without retraining weights.",
+          "source": "Table 1 (F6, S, and A_self)"
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Scientific and deployment boundaries",
+          "limitations": [
+            {
+              "lead": "Outward cues underdetermine private feelings",
+              "text": "A brief smile, pause, or glance can mean very different things across people, relationships, and cultures — even human observers frequently diverge from speakers' own self-reports."
+            },
+            {
+              "lead": "Offline English two-person setting only",
+              "text": "All tests run on pre-recorded English dyadic videos using session-local baselines, rather than live multi-party conversations or cross-cultural interactions."
+            },
+            {
+              "lead": "Raw signals without guidance do not help",
+              "text": "Simply giving unguided agents all six multimodal streams fails to lift attribution over video frames alone; structured detectors and guidelines are required."
+            }
+          ],
+          "bestUsedWhen": "Best used when building inspectable, evidence-citing multimodal analysis pipelines for recorded interviews or behavioral research where auditability matters."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Framing behavioral perception as active investigation over synchronized signals outperforms static clip classification or raw signal dumps.",
+            "Inspectable Python detectors and rules evolved on one affordable model transfer zero-shot across four different LLM families.",
+            "Separating visible behavior, inferred state, and conversational reason keeps behavioral claims grounded in citable timestamps."
+          ]
+        }
+      ]
+    },
+    "2612.29408": {
+      "arxivId": "2612.29408",
+      "generatedAt": "2026-12-19T06:06:00.000Z",
+      "topic": "Vision",
+      "paperTitle": "AutoCV-Bench: Can Frontier Models Autonomously Solve Computer Vision Problems?",
+      "kind": "benchmark",
+      "gist": "AutoCV-Bench tests frontier AI models as autonomous computer vision engineers across 46 real-world problems from 77 datasets, reaching human expert scores (72.8 vs 67.4) while delegating coding cuts token cost 59%.",
+      "builder": {
+        "code": "Open on GitHub (mbzuai-oryx/autocv-bench)",
+        "scope": "46 real-world CV problems from 77 datasets, 6 domains, 4 frontier models vs human refs",
+        "baseline": "Gemini 4 Neon CV Expert 72.8 & Claude Fable 5.2 Agent 72.1 vs Human 67.4 & Coding Agent 50.7",
+        "catch": "Headroom remains on hidden distribution shifts & multi-model pipelines"
+      },
+      "slides": [
+        {
+          "type": "cover",
+          "tag": "Autonomous CV Engineering",
+          "heading": "Frontier models match human vision engineers — when they build specialized models",
+          "metric": {
+            "value": "72.8",
+            "label": "Mean 0–100 score for Gemini 4 Neon as a CV planner across 46 problems",
+            "baseline": "vs 67.4 human expert reference and 50.7 standalone coding agent"
+          }
+        },
+        {
+          "type": "compare",
+          "tag": "Context & Problem",
+          "heading": "Use frontier models to engineer vision systems, not replace them",
+          "setup": "Frontier multimodal models understand images well, yet using them directly as per-image predictors is inaccurate on precision tasks like medical localization or shelf detection and far too expensive at scale.",
+          "before": {
+            "label": "Today · Direct prompting or generic coding",
+            "text": "Calling frontier models directly on every image struggles on precision tasks, while standalone coding agents lack domain judgment and average just 50.7 on real vision pipelines."
+          },
+          "after": {
+            "label": "AutoCV-Bench · Autonomous vision engineering",
+            "text": "Tasks frontier models with designing, training, and debugging deployable vision pipelines across 46 real problems — either end-to-end or by guiding a fixed coding agent."
+          },
+          "takeawayLabel": "Mental Model",
+          "takeaway": "Separating vision strategy (frontier planner) from implementation (coding agent) preserves or improves quality while slashing token spend by 59%."
+        },
+        {
+          "type": "steps",
+          "tag": "How It Works",
+          "heading": "4 design pillars of AutoCV-Bench",
+          "steps": [
+            {
+              "title": "Assemble 46 practical problems from 77 datasets",
+              "text": "Covers six domains and eight vision categories — detection, segmentation, optical character recognition (OCR), retrieval, fine-grained recognition, and counting — including 19 multi-dataset problems and 6 zero-shot tests."
+            },
+            {
+              "title": "Calibrate every task with human references and budgets",
+              "text": "Pairs each problem with a fixed compute budget, a calibrated human expert solution (67.4 mean), and a unified 0–100 score across diverse task metrics."
+            },
+            {
+              "title": "Compare end-to-end execution vs planner delegation",
+              "text": "Evaluates four frontier models both as an Independent CV Agent (handling everything) and as a CV Expert (guiding a shared coding implementer)."
+            },
+            {
+              "title": "Audit vision-specific engineering failure modes",
+              "text": "Measures visual inspection habits, adaptation to hidden distribution shifts, and multi-stage pipeline design to pinpoint where automated engineering still lags."
+            }
+          ]
+        },
+        {
+          "type": "bullets",
+          "tag": "What Happened",
+          "heading": "Domain planning beats generic coding by 16–22 points",
+          "bullets": [
+            {
+              "stat": "+22.1 pts",
+              "lead": "Huge gap over a standalone coding agent",
+              "text": "Adding a frontier CV planner lifts the mean score from 50.7 (coding-agent baseline) to 66.5–72.8 across models, isolating vision expertise beyond general coding skill."
+            },
+            {
+              "stat": "−59%",
+              "lead": "Delegating coding cuts token cost more than half",
+              "text": "Moving from Independent CV Agent to CV Expert raises the four-model average from 68.9 to 69.5 while cutting token cost by 59%."
+            },
+            {
+              "stat": "63%",
+              "lead": "Rankings flip between end-to-end execution and planning",
+              "text": "Claude Fable 5.2 leads Independent Agent (72.1, winning 54% of tasks across 6/8 categories), while Gemini 4 Neon leads CV Expert (72.8, winning 63% across all 8 categories)."
+            },
+            {
+              "stat": "+2.5 pts",
+              "lead": "Delegation rescues weaker coding executors",
+              "text": "When coding is handed to the shared implementer, Muse Wonder Full climbs from 64.0 to 66.5, narrowing the gap to top frontier peers."
+            }
+          ]
+        },
+        {
+          "type": "visual",
+          "tag": "Author Demo",
+          "heading": "Inside AutoCV-Bench's autonomous vision engineering runs",
+          "mediaUrl": "https://cdn-uploads.huggingface.co/production/uploads/64636b2551fa6e6306046293/Ug-SjmUmWHuPXdaZdBCff.mp4",
+          "mediaKind": "video",
+          "caption": "Author overview video showing frontier models inspecting datasets, formulating models, and training deployable vision pipelines across 46 tasks.",
+          "lookAt": "Notice how agents inspect visual errors and iterate on specialized detectors or segmenters rather than running a single prompt over raw test images."
+        },
+        {
+          "type": "results",
+          "tag": "The Numbers",
+          "heading": "Mean 0–100 score across all 46 AutoCV-Bench problems",
+          "columns": [
+            {
+              "label": "Independent Agent",
+              "better": "higher"
+            },
+            {
+              "label": "CV Expert Planner",
+              "better": "higher"
+            }
+          ],
+          "rows": [
+            {
+              "method": "Gemini 4 Neon",
+              "sublabel": "Leads all 8 categories as planner",
+              "values": [
+                "71.2",
+                "72.8"
+              ],
+              "highlight": true,
+              "badge": "#1 CV Expert"
+            },
+            {
+              "method": "Claude Fable 5.2",
+              "sublabel": "Leads 6/8 categories end-to-end",
+              "values": [
+                "72.1",
+                "70.2"
+              ],
+              "highlight": true,
+              "badge": "#1 Independent"
+            },
+            {
+              "method": "GPT-6 Astra",
+              "sublabel": "Balanced across both roles",
+              "values": [
+                "68.5",
+                "68.5"
+              ]
+            },
+            {
+              "method": "Human Expert Ref.",
+              "sublabel": "Calibrated human baseline",
+              "values": [
+                "67.4",
+                "67.4"
+              ]
+            },
+            {
+              "method": "Muse Wonder Full",
+              "sublabel": "+2.5 pts via delegation",
+              "values": [
+                "64.0",
+                "66.5"
+              ]
+            },
+            {
+              "method": "Standalone Coding Agent",
+              "sublabel": "No frontier CV planner",
+              "values": [
+                "50.7",
+                "50.7"
+              ]
+            }
+          ],
+          "takeawayLabel": "Role fit matters as much as raw model choice",
+          "takeaway": "All four frontier models clear the standalone coding baseline by 13–22 points and match or exceed the 67.4 human reference on average, yet picking the right architecture (planner + implementer vs solo agent) changes both the winner and token cost.",
+          "source": "Table 1 & Section 6.1–6.2"
+        },
+        {
+          "type": "catch",
+          "tag": "The Catch",
+          "heading": "Where autonomous CV agents still fall short",
+          "limitations": [
+            {
+              "lead": "Hidden distribution shifts remain tough",
+              "text": "Substantial headroom persists when test data shifts quietly away from training distributions, where human engineers still spot subtle domain gaps more effectively."
+            },
+            {
+              "lead": "Multi-stage trained pipelines lag simpler setups",
+              "text": "Models struggle more when tasks require coordinating multiple trained vision models or formulating tricky custom problem decompositions."
+            },
+            {
+              "lead": "Best as engineers, not direct inference replacements",
+              "text": "Results reflect offline pipeline engineering under fixed compute budgets rather than real-time visual inference by the frontier models themselves."
+            }
+          ],
+          "bestUsedWhen": "Best used when automating dataset exploration, model selection, and training loops for domain-specific vision pipelines — especially with a frontier planner paired to a lower-cost coding agent."
+        },
+        {
+          "type": "outro",
+          "tag": "Takeaways",
+          "heading": "Why it matters",
+          "points": [
+            "Frontier models create more practical vision value by building compact, specialized models than by predicting pixels directly.",
+            "Vision domain planning adds +16 to +22 points over general coding agents alone, reaching human-reference averages across 46 tasks.",
+            "Splitting planning from code execution trims token costs by 59% while keeping top accuracy intact."
+          ]
+        }
+      ]
+    },
     "2612.18003": {
       "arxivId": "2612.18003",
       "generatedAt": "2026-12-14T18:52:07Z",

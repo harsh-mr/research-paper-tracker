@@ -1,7 +1,599 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-14T18:55:59.050Z",
+  "updatedAt": "2026-12-19T06:12:35.192Z",
   "items": [
+    {
+      "id": "hn:50958822",
+      "sourceKind": "hackernews",
+      "sourceName": "Hacker News",
+      "title": "Three bugs in Anthropic's verified Rattle parser",
+      "url": "https://modulovalue.com/blog/bugs-in-a-verified-parser/",
+      "discussionUrl": "https://news.ycombinator.com/item?id=50958822",
+      "articleDomain": "modulovalue.com",
+      "authors": [
+        "modulovalue"
+      ],
+      "publishedDate": "2026-12-18",
+      "points": 394,
+      "numComments": 93,
+      "tags": [
+        "Hacker News",
+        "Compilers",
+        "Formal Verification"
+      ],
+      "deck": {
+        "arxivId": "hn:50958822",
+        "generatedAt": "2026-12-19T06:12:00.000Z",
+        "topic": "Systems",
+        "paperTitle": "Three bugs in Anthropic's verified Rattle parser",
+        "kind": "empirical",
+        "gist": "A compiler researcher finds three syntax bugs in Anthropic's formally verified Rattle language parser — illustrating that formal verification checks code against its spec, not whether the spec matches human intent.",
+        "builder": {
+          "code": "Minimal reproducer files & controls in article",
+          "scope": "Syntax audit of Anthropic's Rattle language parser & AnTT executable grammar spec",
+          "baseline": "Each bug paired with a control file differing by a few tokens that parses cleanly",
+          "catch": "Formally speaking, the parser matches its spec — the bugs live in the grammar spec"
+        },
+        "slides": [
+          {
+            "type": "cover",
+            "tag": "Formal Verification",
+            "heading": "How a formally verified parser can still have three real syntax bugs",
+            "metric": {
+              "value": "3 bugs",
+              "label": "Valid-looking Rust-like programs rejected by Anthropic's verified Rattle parser",
+              "baseline": "Despite 100% verified agreement with Rattle's executable grammar spec"
+            }
+          },
+          {
+            "type": "compare",
+            "tag": "Context & Problem",
+            "heading": "Verified against a specification is not the same as bug-free",
+            "setup": "Anthropic released Rattle, a new Rust-like programming language paired with AnTT (a formal verification assistant) and a parser mechanically verified to match its executable grammar specification.",
+            "before": {
+              "label": "Common assumption · \"Verified\" means bug-free",
+              "text": "Engineers often assume a formally verified parser cannot have syntax bugs because the implementation mathematically matches the formal grammar."
+            },
+            "after": {
+              "label": "Reality · The specification itself can carry bugs",
+              "text": "Rattle's parser does exactly what its executable grammar says — yet the grammar spec contains subtle lookahead and keyword edge cases that accidentally reject unintended valid code."
+            },
+            "takeawayLabel": "Mental Model",
+            "takeaway": "Formal verification checks whether your building matches the blueprint; it cannot tell you when the architect accidentally drew a door that opens into a brick wall."
+          },
+          {
+            "type": "steps",
+            "tag": "The 3 Bugs",
+            "heading": "3 concrete grammar edge cases uncovered in Rattle",
+            "steps": [
+              {
+                "title": "Bug 1: Attribute hint before a char, string, or byte literal",
+                "text": "Rattle allows hints like #[allow(...)] before match arms and drops them, but its stray-token check peeks one token past the closing ] and rejects the file if that token is a char, string, or byte literal (while accepting a number)."
+              },
+              {
+                "title": "Bug 2: Supertrait named like a contract keyword",
+                "text": "Words like spec, canceled, panics_only_if, and total_if start contract clauses but are ordinary identifiers elsewhere. After trait bounds, the parser stops at any such word before { — breaking trait declarations where no contract clause is legal."
+              },
+              {
+                "title": "Bug 3: Target contract clause after trait bounds",
+                "text": "Rattle uses the keyword for both in higher-ranked bounds (for Fn(&'a u8)) and target contracts (for \"x86-64-v3\" { .. }). After an impl Copy return type, the parser misreads the target clause, even though ensures works in the exact same spot."
+              }
+            ]
+          },
+          {
+            "type": "visual",
+            "tag": "Reproducer Preview",
+            "heading": "Each bug comes with a near-identical control program that parses",
+            "mediaUrl": "https://modulovalue.com/assets/posts/bugs-in-a-verified-parser/social_preview.png",
+            "mediaKind": "image",
+            "caption": "Side-by-side Rattle syntax reproducer showing how swapping a single literal ('a' vs 1) flips the verified parser from reject to accept.",
+            "lookAt": "Notice how replacing a single character literal with an integer — with zero semantic difference to the hint syntax — makes the parser accept the file."
+          },
+          {
+            "type": "catch",
+            "tag": "The Catch",
+            "heading": "Nuances in calling these parser bugs",
+            "limitations": [
+              {
+                "lead": "Technically, the verification certificate holds",
+                "text": "By formal definition, the parser matches its executable grammar specification, so rejected files are formally 'not Rattle' — making these specification bugs rather than verification failures."
+              },
+              {
+                "lead": "Early research preview",
+                "text": "Anthropic released Rattle and AnTT as a research preview just one day earlier, so early grammar corners are expected and straightforward to patch in the spec."
+              },
+              {
+                "lead": "Applies broadly beyond Rattle",
+                "text": "The author notes finding analogous grammar-specification edge cases in real-world parsers like Dart and drift's SQLite parser — formal methods reduce implementation drift, not spec ambiguity."
+              }
+            ],
+            "bestUsedWhen": "Best used as a design checklist when writing language grammars or formal specs: test contextual keywords, lookahead boundaries, and overloaded tokens with property-based fuzzing alongside formal verification."
+          },
+          {
+            "type": "outro",
+            "tag": "Takeaways",
+            "heading": "Why it matters",
+            "points": [
+              "Formal verification confirms code-to-spec equivalence, not spec-to-intent accuracy — executable specs still need adversarial testing.",
+              "Contextual keywords (like spec) and overloaded tokens (like for) are classic sources of accidental grammar rejections.",
+              "Pairing formal verification with grammar-aware testing catches the subtle boundary bugs that mathematical equivalence checks cannot see."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "hn:50956530",
+      "sourceKind": "hackernews",
+      "sourceName": "Show HN",
+      "title": "107.9 tok/s on one RTX 3090 with Mistral 5 Nano (95B)",
+      "url": "https://github.com/V3sr/chonk.cpp",
+      "discussionUrl": "https://news.ycombinator.com/item?id=50956530",
+      "articleDomain": "github.com",
+      "authors": [
+        "V3sr"
+      ],
+      "publishedDate": "2026-12-18",
+      "points": 259,
+      "numComments": 85,
+      "tags": [
+        "Show HN",
+        "Open Source",
+        "Local AI"
+      ],
+      "githubRepo": "https://github.com/V3sr/chonk.cpp",
+      "deck": {
+        "arxivId": "hn:50956530",
+        "generatedAt": "2026-12-19T06:12:00.000Z",
+        "topic": "Systems",
+        "paperTitle": "107.9 tok/s on one RTX 3090 with Mistral 5 Nano (95B)",
+        "kind": "system",
+        "gist": "chonk.cpp patches llama.cpp with dynamic GPU expert caching, overlapped PCIe prefetch, selective prefill streaming, and multi-token drafting to run a 49.7 GiB 95B sparse model on one 24 GB RTX 3090 at 108+ tok/s.",
+        "builder": {
+          "code": "Open on GitHub (V3sr/chonk.cpp)",
+          "scope": "NemoChonk-Nano-95B-A7B (49.7 GiB) & Qwen4-35B-A3B across 12–96 GB GPUs with SHA-256 receipts",
+          "baseline": "91.3 vs 37.2 tok/s decode (2.45×) and 1,532.8 vs 764.3 tok/s prefill vs stock llama.cpp on 3090",
+          "catch": "Speedups apply only to sparse Mixture-of-Experts models; needs 64 GB+ host RAM"
+        },
+        "slides": [
+          {
+            "type": "cover",
+            "tag": "Local LLM Inference",
+            "heading": "Running a 95B Mixture-of-Experts model at 108+ tok/s on a single 24 GB RTX 3090",
+            "metric": {
+              "value": "2.45×",
+              "label": "Faster 4K decode on RTX 3090 vs stock llama.cpp (91.3 vs 37.2 tok/s)",
+              "baseline": "up to 108.2 tok/s diverse 4K & 119.3 tok/s warm code with drafting"
+            }
+          },
+          {
+            "type": "compare",
+            "tag": "Context & Problem",
+            "heading": "Oversized sparse models stall when spilled layers crawl over PCIe",
+            "setup": "Sparse Mixture-of-Experts models store huge total weights (95B parameters, 49.7 GiB) but activate only a tiny fraction (7B) per word. Fitting them onto one 24 GB consumer GPU means spilling most experts into host system RAM.",
+            "before": {
+              "label": "Stock llama.cpp · Slow PCIe offload",
+              "text": "Spilling oversized expert weights to system RAM leaves the GPU waiting on synchronous transfers and unoptimized prefill loops, dragging a 95B model down to ~35–37 tokens/s on an RTX 3090."
+            },
+            "after": {
+              "label": "chonk.cpp · Hot GPU expert cache + overlapped prefetch",
+              "text": "Drop-in patch stack over llama.cpp adding dynamic GPU expert caching, overlapped PCIe prefetch, selective prefill streaming, CUDA graph caching, and 2-token drafting for 108+ tok/s on one 3090."
+            },
+            "takeawayLabel": "Mental Model",
+            "takeaway": "Keep the hottest experts resident in VRAM and prefetch the next layer's experts over PCIe while the GPU finishes computing the current layer."
+          },
+          {
+            "type": "steps",
+            "tag": "How It Works",
+            "heading": "4 optimizations turning PCIe offload into 100+ tok/s inference",
+            "steps": [
+              {
+                "title": "Cache hot experts dynamically in GPU VRAM",
+                "text": "Splits the 49.7 GiB 95B model between a hot GPU expert cache and 64 GB+ host RAM so frequently routed experts stay on-chip without repeated transfers."
+              },
+              {
+                "title": "Overlap PCIe prefetch with GPU compute",
+                "text": "Streams upcoming expert weights from host RAM across PCIe while the GPU runs current layers, paired with CUDA graph caching and GPU-side greedy token selection."
+              },
+              {
+                "title": "Add selective prefill streaming (v1.1)",
+                "text": "Streams only needed experts during long prompt ingestion, jumping RTX 3090 prefill speed 3.6×–4.2× over v1 (from 392–424 tok/s to 1,533–1,639 tok/s across 4K–32K contexts)."
+              },
+              {
+                "title": "Pair with a compact 1.8 GiB 2-token draft head",
+                "text": "Uses a lightweight multi-token draft model (MTP-2) to propose upcoming tokens and verify them in one pass, reaching 108.2 tok/s on diverse 4K prose and 119.3 tok/s on warm short code."
+              }
+            ]
+          },
+          {
+            "type": "bullets",
+            "tag": "What Happened",
+            "heading": "Verified with SHA-256 receipts across 12 GB to 96 GB GPUs",
+            "bullets": [
+              {
+                "stat": "108.2 t/s",
+                "lead": "Diverse 4K decode on one 24 GB RTX 3090",
+                "text": "Runs the 49.7 GiB NemoChonk-Nano-95B model at 108.2 tok/s on diverse 4K prose, 119.3 tok/s on warm code, and 130.6 tok/s aggregate across 8 concurrent users."
+              },
+              {
+                "stat": "4.18×",
+                "lead": "Prefill jump from v1 to v1.1 at 16K context",
+                "text": "Selective prefill streaming boosts 16K-token prompt processing on RTX 3090 from 392.1 tok/s (v1) to 1,638.5 tok/s (v1.1), nearly 2× faster than stock llama.cpp (864.9 tok/s)."
+              },
+              {
+                "stat": "171.4 t/s",
+                "lead": "Scales smoothly up the single-GPU ladder",
+                "text": "Hits 18.3 tok/s on a 12 GB RTX 3060, 54.4 tok/s on 16 GB A4000, 171.4 tok/s warm code on 32 GB RTX 5090, and 266.3 tok/s (637.4 for 8 users) resident on 96 GB PRO 6000."
+              },
+              {
+                "stat": "+5.2%",
+                "lead": "Exact token parity on Qwen4-35B-A3B",
+                "text": "On an RTX A4000 16 GB running Qwen4-35B-A3B, chonk.cpp beats upstream fitted stock llama.cpp by +5.2% warm decode (131.9 vs 125.4 tok/s) with 6/6 exact token match."
+              }
+            ]
+          },
+          {
+            "type": "visual",
+            "tag": "Benchmark Chart",
+            "heading": "Single-GPU scaling from 12 GB RTX 3060 to 96 GB RTX PRO 6000",
+            "mediaUrl": "https://github.com/V3sr/chonk.cpp/raw/main/docs/visuals_v2/card1_v2_multigpu_scaling.png",
+            "mediaKind": "image",
+            "caption": "chonk.cpp throughput scaling across consumer and workstation GPUs running the 49.7 GiB NemoChonk-Nano-95B-A7B model.",
+            "lookAt": "Compare the steep throughput jump between 16 GB and 24 GB VRAM tiers once the hot expert cache captures most active routes."
+          },
+          {
+            "type": "results",
+            "tag": "The Numbers",
+            "heading": "Controlled same-host RTX 3090 speed (NemoChonk 95B, 3-run medians)",
+            "columns": [
+              {
+                "label": "4K Decode (t/s)",
+                "better": "higher"
+              },
+              {
+                "label": "16K Prefill (t/s)",
+                "better": "higher"
+              },
+              {
+                "label": "32K Decode (t/s)",
+                "better": "higher"
+              }
+            ],
+            "rows": [
+              {
+                "method": "chonk.cpp v1.1",
+                "sublabel": "Selective prefill + hot cache",
+                "values": [
+                  "91.3",
+                  "1,638.5",
+                  "79.3"
+                ],
+                "highlight": true,
+                "badge": "2.45× decode · 1.9× prefill"
+              },
+              {
+                "method": "chonk.cpp v1",
+                "sublabel": "Before selective prefill",
+                "values": [
+                  "90.2",
+                  "392.1",
+                  "67.6"
+                ]
+              },
+              {
+                "method": "Stock llama.cpp",
+                "sublabel": "Same machine & weights",
+                "values": [
+                  "37.2",
+                  "864.9",
+                  "35.1"
+                ]
+              }
+            ],
+            "takeawayLabel": "Same machine, same weights, prompt cache off",
+            "takeaway": "Controlled Windows 11 3-run medians (128 output tokens, prompt cache disabled) isolate the patch stack's 2.26×–2.45× decode gain over stock llama.cpp across 4K–32K contexts, while Linux runs with drafting push diverse 4K decode to 108.2 tok/s.",
+            "source": "Controlled Same-Host Matrix (rtx3090_v2_release_matrix_receipt.json)"
+          },
+          {
+            "type": "catch",
+            "tag": "The Catch",
+            "heading": "Hardware and workload limits to know before installing",
+            "limitations": [
+              {
+                "lead": "Zero caching speedup for dense models",
+                "text": "Dense LLMs activate 100% of their weights on every token, so dynamic expert caching cannot skip spilled layers; dense models fall back to standard llama.cpp speed."
+              },
+              {
+                "lead": "Requires 64 GB+ of host system RAM",
+                "text": "Offloading a 51.5 GiB combined model + draft file from a 12–48 GB GPU still requires 64 GB or more of host RAM to avoid disk thrashing."
+              },
+              {
+                "lead": "Experimental coding draft arm diverges on exact tokens",
+                "text": "An opt-in depth-8 n-gram + draft mode hit 157.8 tok/s on short code but diverged from standard outputs at token 52, so it is kept separate from bit-exact defaults."
+              }
+            ],
+            "bestUsedWhen": "Best used when running oversized sparse Mixture-of-Experts coding or reasoning models locally on a single 16–32 GB consumer GPU with 64 GB+ system RAM."
+          },
+          {
+            "type": "outro",
+            "tag": "Takeaways",
+            "heading": "Why it matters",
+            "points": [
+              "Smart VRAM expert caching and overlapped PCIe prefetch let a 50 GiB 95B model run at 100+ tok/s on a six-year-old 24 GB RTX 3090.",
+              "Selective prefill streaming fixes the long-context Achilles' heel of offloaded MoE inference, speeding 16K prefill 4.18× over v1.",
+              "Publishing SHA-256 checksummed benchmark receipts and honest A/B comparisons sets a high bar for local inference engineering."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "blog-openai:openai-com-index-how-we-built-intelligent-ui",
+      "sourceKind": "lab_blog",
+      "sourceName": "OpenAI",
+      "title": "How we built Intelligent UI in ChatGPT",
+      "url": "https://openai.com/index/how-we-built-intelligent-ui",
+      "articleDomain": "openai.com",
+      "authors": [
+        "Andrew Chen",
+        "Ethan Kay"
+      ],
+      "publishedDate": "2026-12-18",
+      "points": 0,
+      "numComments": 0,
+      "tags": [
+        "OpenAI",
+        "Engineering",
+        "UI Systems"
+      ],
+      "deck": {
+        "arxivId": "blog-openai:openai-com-index-how-we-built-intelligent-ui",
+        "generatedAt": "2026-12-19T06:12:00.000Z",
+        "topic": "Agents",
+        "paperTitle": "How we built Intelligent UI in ChatGPT",
+        "kind": "system",
+        "gist": "OpenAI replaced Markdown-only replies and slow inline HTML WebViews with Intelligent UI: an MDX-like JSX + JavaScript primitive format compiled on the server and rendered natively as answers stream.",
+        "builder": {
+          "code": "Proprietary (ChatGPT response stack)",
+          "scope": "ChatGPT web & mobile response compiler, client runtime, and native UI renderers",
+          "baseline": "Replaces rigid prebuilt cards & slow WebView-hosted inline HTML",
+          "catch": "Requires custom server compiler, sandboxed JS runtime & native renderers"
+        },
+        "slides": [
+          {
+            "type": "cover",
+            "tag": "AI Product Engineering",
+            "heading": "Why ChatGPT moved beyond Markdown and HTML to stream native interactive UIs",
+            "overview": "Inside OpenAI's server-side compiler, MDX-like component primitives, and platform-native renderers for bespoke interactive answers."
+          },
+          {
+            "type": "compare",
+            "tag": "Context & Problem",
+            "heading": "Markdown is too rigid; raw HTML is too slow and fragile on mobile",
+            "setup": "For four years, ChatGPT answered mostly in Markdown text. When OpenAI tried adding interactive visuals, both familiar options hit hard engineering walls.",
+            "before": {
+              "label": "Before · Inline HTML & Prebuilt Cards",
+              "text": "Inline HTML burns huge token counts on layout/styling and crashes mobile apps when multiple WebViews stay open, while prebuilt cards only cover a fixed handful of topics."
+            },
+            "after": {
+              "label": "Intelligent UI · Native MDX-like Primitives",
+              "text": "Lets the model compose custom interfaces from opinionated JSX primitives (like box and text) plus delimited React-style JavaScript, compiled on the server and rendered natively as tokens stream."
+            },
+            "takeawayLabel": "Mental Model",
+            "takeaway": "Give the model Lego-level native primitives with great visual defaults so it spends tokens on layout and logic — not CSS boilerplate."
+          },
+          {
+            "type": "steps",
+            "tag": "How It Works",
+            "heading": "4 architectural pillars behind ChatGPT's Intelligent UI",
+            "steps": [
+              {
+                "title": "Design low-level native primitives with strong defaults",
+                "text": "Instead of raw HTML divs, models write JSX using custom primitives (box, text, etc.) whose built-in defaults look polished with zero styling props, cutting token count and layout mistakes."
+              },
+              {
+                "title": "Build on syntax models already know from pretraining",
+                "text": "Rather than inventing a proprietary UI language, OpenAI adopted standard Markdown, JSX, and React-style JavaScript (state, bindings, callbacks) so post-training focuses on design judgment."
+              },
+              {
+                "title": "Stream partial interfaces with auto-closing compilation",
+                "text": "A server-side compiler auto-closes open JSX tags and Markdown mid-stream, delivering fluid incremental updates while users read instead of waiting for a finished HTML block."
+              },
+              {
+                "title": "Isolate interactive JavaScript behind native renderers",
+                "text": "Special delimiters wrap interactive JavaScript blocks so interactivity can activate early on a safe client runtime, while web and mobile apps draw every component natively without WebViews."
+              }
+            ]
+          },
+          {
+            "type": "visual",
+            "tag": "Architecture Overview",
+            "heading": "Bespoke interactive diagrams, calculators, and comparisons inline in chat",
+            "mediaUrl": "https://images.ctfassets.net/kftzwdyauwt9/6bhvTXKW1JPm2mO2KzI88c/44a3409e56c69f6f31ed69781b376c3c/how-we-built-intelligent-ui-social.png?w=1600&h=900&fit=fill",
+            "mediaKind": "image",
+            "caption": "OpenAI's Intelligent UI system lets ChatGPT synthesize custom visual comparisons, interactive timers, recipe scalers, and diagrams on the fly.",
+            "lookAt": "Notice how each response blends inline native controls and charts seamlessly into ChatGPT's conversation chrome rather than boxing them inside an embedded webpage."
+          },
+          {
+            "type": "catch",
+            "tag": "The Catch",
+            "heading": "Real engineering trade-offs of native generative UI",
+            "limitations": [
+              {
+                "lead": "Major stack rewrite across every client platform",
+                "text": "Replacing WebViews required building a custom server compiler, cross-platform JavaScript runtime, and platform-native component renderers — one of ChatGPT's biggest architecture changes."
+              },
+              {
+                "lead": "Single-pass streaming leaves no edit-compile-fix loop",
+                "text": "Unlike code artifacts refined in a tool loop, everyday chat UIs appear live as tokens stream, placing heavy pressure on component defaults and model post-training."
+              },
+              {
+                "lead": "HTML still wins for full standalone web apps",
+                "text": "OpenAI notes inline HTML remains better suited for one-off mini apps and full site building where users expect arbitrary browser APIs and can wait longer."
+              }
+            ],
+            "bestUsedWhen": "Best used when building high-frequency AI chat interfaces that need low-latency, mobile-safe interactive widgets across unpredictable topics without WebView overhead."
+          },
+          {
+            "type": "outro",
+            "tag": "Takeaways",
+            "heading": "Why it matters",
+            "points": [
+              "Familiar web standards (Markdown + JSX + React state) beat custom DSLs for generative UI because models already master the syntax.",
+              "Strong component defaults act as token compression: fewer styling tokens mean faster streaming and fewer single-pass layout glitches.",
+              "Auto-closing server compilers plus native client renderers turn generative UI from a slow artifact feature into an everyday chat primitive."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "blog-cloudflare:blog-cloudflare-com-bgp-during-rpki-outage",
+      "sourceKind": "lab_blog",
+      "sourceName": "Cloudflare",
+      "title": "Observing BGP during an RPKI outage",
+      "url": "https://blog.cloudflare.com/bgp-during-rpki-outage/",
+      "articleDomain": "blog.cloudflare.com",
+      "authors": [
+        "Bryton Herdes",
+        "Ties de Kock"
+      ],
+      "publishedDate": "2026-12-18",
+      "points": 0,
+      "numComments": 0,
+      "tags": [
+        "Cloudflare",
+        "BGP",
+        "Routing Security",
+        "RPKI"
+      ],
+      "deck": {
+        "arxivId": "blog-cloudflare:blog-cloudflare-com-bgp-during-rpki-outage",
+        "generatedAt": "2026-12-19T06:12:00.000Z",
+        "topic": "Systems",
+        "paperTitle": "Observing BGP during an RPKI outage",
+        "kind": "empirical",
+        "gist": "Cloudflare and RIPE NCC trace how publishing a root RPKI certificate 15 minutes before its validity window broke Routinator validation, exposed thousands of invalid BGP routes, hid 85 valid prefixes, and triggered global routing churn.",
+        "builder": {
+          "code": "Protocol mitigations: RFC 10097 & RFC 10102 (BCP 250)",
+          "scope": "Global BGP messages across all RIPE RIS route collectors during Nov 18, 2026 outage",
+          "baseline": "rpki-client 9.1+ stayed resilient vs unpatched Routinator dropping RIPE routes",
+          "catch": "Operators rejecting NotFound routes or tagging eBGP communities amplify outages"
+        },
+        "slides": [
+          {
+            "type": "cover",
+            "tag": "Internet Infrastructure",
+            "heading": "How a 15-minute certificate timing bug rippled across global Internet routing",
+            "metric": {
+              "value": "85",
+              "label": "Previously valid IP prefixes vanished from global BGP routing",
+              "baseline": "plus thousands of invalid routes exposed during a 15-min RPKI window"
+            }
+          },
+          {
+            "type": "compare",
+            "tag": "Context & Problem",
+            "heading": "One missing fallback rule turned a root certificate renewal into a routing storm",
+            "setup": "Networks use Resource Public Key Infrastructure (RPKI) certificates to check whether a Border Gateway Protocol (BGP) route announcement is legitimate before accepting traffic paths.",
+            "before": {
+              "label": "What broke · No fallback on root certificates",
+              "text": "RIPE NCC published its renewed Trust Anchor (TA) certificate 15 minutes before its validity start (14:10 vs 14:25 UTC). Because root certificates lacked failed-fetch fallback, unpatched validators dropped the entire RIPE tree."
+            },
+            "after": {
+              "label": "The fix · RFC 10097 fallback + fail-open routing",
+              "text": "RFC 10097 (published the exact same day and already shipped in rpki-client 9.1+) keeps the last valid root certificate on fetch errors, while RFC 10102 warns against leaking RPKI state into external BGP tags."
+            },
+            "takeawayLabel": "Mental Model",
+            "takeaway": "RPKI validation must fail open gracefully: if the trust anchor glitches, keep the last good cache and treat unknown routes as passable — don't drop live customer prefixes."
+          },
+          {
+            "type": "steps",
+            "tag": "How It Happened",
+            "heading": "4-step chain reaction inside global BGP route collectors",
+            "steps": [
+              {
+                "title": "Premature publication hit the root of the trust tree",
+                "text": "On Nov 18, 2026, RIPE NCC's renewed Trust Anchor entered publication at 14:10:02 UTC with a validity start of 14:25:43 UTC — visible to validators for 15 minutes while technically not yet valid."
+              },
+              {
+                "title": "Unpatched Routinator instances wiped RIPE records",
+                "text": "While rpki-client (v9.1+) kept cached data, the most widely deployed validator (Routinator) had not yet shipped RFC 10097, causing every RIPE-covered prefix to flip to NotFound."
+              },
+              {
+                "title": "Thousands of invalid routes leaked while 85 valid prefixes vanished",
+                "text": "Across RIPE RIS route collectors, thousands of previously blocked invalid announcements (mostly wrong maxLength rules) became visible, while fail-closed upstreams dropped up to 85 valid prefixes."
+              },
+              {
+                "title": "Transitive BGP community tags amplified global UPDATE churn",
+                "text": "Networks that stamped RPKI Valid status into external BGP communities triggered two massive waves of UPDATE churn across the Internet — first stripping tags when routes turned NotFound, then re-adding them."
+              }
+            ]
+          },
+          {
+            "type": "bullets",
+            "tag": "Key Findings",
+            "heading": "Three concrete lessons from RIPE RIS telemetry",
+            "bullets": [
+              {
+                "stat": "15 min",
+                "lead": "Early root-certificate publication window",
+                "text": "Publishing a root Trust Anchor certificate 15 minutes before its NotBefore timestamp invalidated every child Route Origin Authorization under RIPE for unpatched validators."
+              },
+              {
+                "stat": "85",
+                "lead": "Valid prefixes blackholed by fail-closed filters",
+                "text": "Up to 85 previously valid prefixes became unreachable because some upstream networks reject NotFound routes instead of failing open as recommended."
+              },
+              {
+                "stat": "2 waves",
+                "lead": "Unnecessary BGP UPDATE storms from community tagging",
+                "text": "Valid-to-NotFound transitions should cause zero routing churn, yet networks propagating RPKI state in external BGP communities (against RFC 10102) flooded global collectors."
+              }
+            ]
+          },
+          {
+            "type": "visual",
+            "tag": "Telemetry Diagram",
+            "heading": "How RPKI publication steps propagate to global routers",
+            "mediaUrl": "https://blog.cloudflare.com/_image?href=https%3A%2F%2Fblog.cloudflare.com%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01MA5051ZK2Z7HG3N0AJFVK868.png&w=2400&h=1350&f=webp&fit=cover&position=center",
+            "mediaKind": "image",
+            "caption": "Cloudflare and RIPE NCC analysis of BGP behavior during the November 18, 2026 RPKI trust anchor renewal incident.",
+            "lookAt": "Follow the validation pipeline from Trust Anchor publication through Relying Party caches down to router filtering decisions."
+          },
+          {
+            "type": "catch",
+            "tag": "The Catch",
+            "heading": "Operational realities behind RPKI resilience",
+            "limitations": [
+              {
+                "lead": "Failing open temporarily exposes invalid routes",
+                "text": "Accepting NotFound routes protects availability during a validator outage, at the deliberate cost of letting previously blocked misoriginations propagate briefly until validation recovers."
+              },
+              {
+                "lead": "Validator monoculture magnifies single-implementation bugs",
+                "text": "Because Routinator holds the largest market share and lacked RFC 10097 at the time, networks without diverse validator implementations felt the full blast radius."
+              },
+              {
+                "lead": "Measurement filtered to stable RIPE RIS sessions",
+                "text": "The BGP telemetry excludes RouteViews (which lacks session state messages) and focuses on BGP sessions that remained stable all day to cut noise."
+              }
+            ],
+            "bestUsedWhen": "Best used when auditing your network's RPKI deployment: run diverse RFC 10097-compliant validators, accept NotFound routes, and strip internal RPKI communities on external BGP edges."
+          },
+          {
+            "type": "outro",
+            "tag": "Takeaways",
+            "heading": "Why it matters",
+            "points": [
+              "RPKI is now critical to Internet stability as well as security: root-certificate fallback (RFC 10097) and diverse validators are essential.",
+              "Rejecting NotFound routes turns any RPKI or RTR hiccup into a customer outage — fail open by accepting both Valid and NotFound prefixes.",
+              "Stop exporting RPKI validation states in transitive external BGP communities (RFC 10102) so validation blips don't cause global routing churn."
+            ]
+          }
+        ]
+      }
+    },
     {
       "id": "hn:50889013",
       "sourceKind": "hackernews",
